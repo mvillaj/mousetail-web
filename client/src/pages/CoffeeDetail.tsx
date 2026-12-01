@@ -13,6 +13,7 @@ import { useAi } from '../lib/ai';
 import { useMachines } from '../lib/machines';
 import { useSuggestProfile } from '../lib/suggestProfile';
 import { Banner, Empty, Modal, Stars, Stat, Working, useElapsed } from '../components/ui';
+import CoffeePhoto from '../components/CoffeePhoto';
 import { DialInChart } from '../components/charts';
 import ShotForm from '../components/ShotForm';
 import { daysOffRoast, fmt, relativeDate } from '../lib/format';
@@ -52,17 +53,24 @@ export default function CoffeeDetail() {
   return (
     <>
       <div className="page-head spread">
-        <div>
-          <Link className="back small dim" to={mine ? '/coffees' : '/explore'}>
-            ← back
-          </Link>
-          <h1>{c.name}</h1>
-          <p>
-            {c.roaster}
-            {c.origin ? ` · ${c.origin}` : ''}
-            {c.region ? `, ${c.region}` : ''}
-            {c.producer ? ` · ${c.producer}` : ''}
-          </p>
+        <div className="coffee-detail-head">
+          {c.photoUrl ? (
+            <div className="coffee-detail-photo">
+              <CoffeePhoto src={c.photoUrl} roaster={c.roaster} roastLevel={c.roastLevel} eager />
+            </div>
+          ) : null}
+          <div>
+            <Link className="back small dim" to={mine ? '/coffees' : '/explore'}>
+              ← back
+            </Link>
+            <h1>{c.name}</h1>
+            <p>
+              {c.roaster}
+              {c.origin ? ` · ${c.origin}` : ''}
+              {c.region ? `, ${c.region}` : ''}
+              {c.producer ? ` · ${c.producer}` : ''}
+            </p>
+          </div>
         </div>
         <div className="row">
           {capabilities.profiling !== 'none' ? (

@@ -13,7 +13,12 @@ import { isCloudflareEdge } from './cloudflare.ts';
  */
 export function keyByUserOrIp(req: Request): string {
   const userId = (req as AuthedRequest).userId;
-  return userId ? `user:${userId}` : ipKeyGenerator(clientAddress(req));
+  return userId ? `user:${userId}` : keyByIp(req);
+}
+
+/** The address alone, for routes that run before there is a user to key on. */
+export function keyByIp(req: Request): string {
+  return ipKeyGenerator(clientAddress(req));
 }
 
 /**
@@ -44,6 +49,21 @@ export const globalLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   keyGenerator: keyByUserOrIp,
+  message: message('Too many requests. Try again shortly.'),
+});
+
+/**
+ * Bag photos. Explore can show 200 cards, each its own request, so these get
+ * a bigger budget of their own instead of counting against globalLimiter.
+ * Per address, never per user: /api/photos runs before Clerk, so there is no
+ * user to key on, and everyone behind one NAT shares the budget.
+ */
+export const photoLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 3000,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: keyByIp,
   message: message('Too many requests. Try again shortly.'),
 });
 

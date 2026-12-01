@@ -14,6 +14,7 @@ import type {
   Shot,
 } from '@brewlab/shared';
 import { jsonCol } from './db.ts';
+import { photoUrl } from './photos.ts';
 
 type Row = Record<string, any>;
 
@@ -88,6 +89,7 @@ export const toCoffee = (r: Row): Coffee => ({
   clonedFromId: r.cloned_from_id ?? null,
   createdAt: r.created_at,
   pinnedAt: r.pinned_at ?? null,
+  photoUrl: r.photo_id ? photoUrl(r.photo_id) : null,
   shotCount: r.shot_count ?? undefined,
   avgRating: r.avg_rating ?? null,
   wellRatedShotCount: r.well_rated_count ?? undefined,

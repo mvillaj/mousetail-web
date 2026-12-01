@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import express from 'express';
-import { keyByUserOrIp } from './limits.ts';
+import { keyByIp, keyByUserOrIp } from './limits.ts';
 
 // A real Express app with the same trust setting as index.ts, so req.ip is
 // derived the way it is in production rather than stubbed.
@@ -15,7 +15,7 @@ before(async () => {
   app.get('/key', (req, res) => {
     const userId = req.get('x-test-user');
     if (userId) Object.assign(req, { userId });
-    res.json({ key: keyByUserOrIp(req) });
+    res.json({ key: req.query.by === 'ip' ? keyByIp(req) : keyByUserOrIp(req) });
   });
   const server = app.listen(0, '127.0.0.1');
   await new Promise((done) => server.once('listening', done));
@@ -25,8 +25,8 @@ before(async () => {
 
 after(() => close());
 
-async function keyFor(headers: Record<string, string>): Promise<string> {
-  const res = await fetch(`${base}/key`, { headers });
+async function keyFor(headers: Record<string, string>, by = ''): Promise<string> {
+  const res = await fetch(`${base}/key${by ? `?by=${by}` : ''}`, { headers });
   return ((await res.json()) as { key: string }).key;
 }
 
@@ -83,5 +83,12 @@ test('a signed-in user is keyed by account, not address', async () => {
   assert.equal(
     await keyFor({ 'fly-client-ip': '203.0.113.7', 'x-test-user': 'usr_1' }),
     'user:usr_1',
+  );
+});
+
+test('keyByIp (photos) keys on the address even when a user is known', async () => {
+  assert.equal(
+    await keyFor({ 'fly-client-ip': '203.0.113.7', 'x-test-user': 'usr_1' }, 'ip'),
+    '203.0.113.7',
   );
 });

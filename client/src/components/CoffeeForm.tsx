@@ -1,9 +1,15 @@
-import { useState } from 'react';
-import { asUrl, type Coffee, type CoffeeExtraction } from '@brewlab/shared';
+import { useEffect, useRef, useState } from 'react';
+import { asUrl, type Coffee, type CoffeeExtraction, type RoastLevel } from '@brewlab/shared';
 import { api } from '../lib/api';
 import { useAi } from '../lib/ai';
+import { preparePhoto } from '../lib/photo';
 import { Banner, Field, Working } from './ui';
+import CoffeePhoto from './CoffeePhoto';
 import { PROCESSES, ROAST_LEVELS } from '../lib/format';
+
+/** What saving does to the photo: leave it, put this one up, or take it down. */
+type PhotoChange =
+  { kind: 'keep' } | { kind: 'set'; blob: Blob; preview: string } | { kind: 'remove' };
 
 export default function CoffeeForm({
   existing,
@@ -30,6 +36,37 @@ export default function CoffeeForm({
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const [photo, setPhoto] = useState<PhotoChange>({ kind: 'keep' });
+  const [preparing, setPreparing] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  // A new coffee whose photo then failed to upload. Saving again updates it
+  // rather than adding the same bag twice.
+  const [created, setCreated] = useState<Coffee | null>(null);
+
+  const preview = photo.kind === 'set' ? photo.preview : null;
+  useEffect(() => () => (preview ? URL.revokeObjectURL(preview) : undefined), [preview]);
+
+  const shownPhoto =
+    photo.kind === 'set' ? photo.preview : photo.kind === 'remove' ? null : existing?.photoUrl;
+
+  async function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    // Cleared, so picking the same file again still fires a change.
+    e.target.value = '';
+    if (!file) return;
+    setPreparing(true);
+    setPhotoError(null);
+    try {
+      const blob = await preparePhoto(file);
+      setPhoto({ kind: 'set', blob, preview: URL.createObjectURL(blob) });
+    } catch (err) {
+      setPhotoError((err as Error).message);
+    } finally {
+      setPreparing(false);
+    }
+  }
 
   const ai = useAi();
   const [paste, setPaste] = useState('');
@@ -97,9 +134,25 @@ export default function CoffeeForm({
           .map((s) => s.trim())
           .filter(Boolean),
       };
-      const saved = existing
-        ? await api<Coffee>(`/coffees/${existing.id}`, { method: 'PATCH', body })
+      const target = existing ?? created;
+      let saved = target
+        ? await api<Coffee>(`/coffees/${target.id}`, { method: 'PATCH', body })
         : await api<Coffee>('/coffees', { method: 'POST', body });
+      if (!target) setCreated(saved);
+      try {
+        if (photo.kind === 'set') {
+          saved = await api<Coffee>(`/coffees/${saved.id}/photo`, {
+            method: 'PUT',
+            body: photo.blob,
+          });
+        } else if (photo.kind === 'remove') {
+          saved = await api<Coffee>(`/coffees/${saved.id}/photo`, { method: 'DELETE' });
+        }
+      } catch (err) {
+        throw new Error(
+          `The coffee is saved, but the photo didn't save: ${(err as Error).message}`,
+        );
+      }
       onSaved(saved);
     } catch (err) {
       setError((err as Error).message);
@@ -155,6 +208,61 @@ export default function CoffeeForm({
           </div>
         </div>
       ) : null}
+
+      <div className="photo-field">
+        <div className="photo-field-frame">
+          <CoffeePhoto
+            src={shownPhoto ?? null}
+            roaster={form.roaster}
+            roastLevel={(form.roastLevel || null) as RoastLevel | null}
+            eager
+          />
+        </div>
+        <div className="stack-sm">
+          <span className="field-label" id="photo-label">
+            Bag photo
+          </span>
+          <span className="hint" id="photo-hint">
+            Shown on the coffee's card. Location data is stripped before it uploads.
+          </span>
+          <div className="row">
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={pickPhoto}
+              data-testid="photo-input"
+            />
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => fileInput.current?.click()}
+              disabled={preparing}
+              aria-busy={preparing}
+              aria-describedby="photo-hint"
+            >
+              {preparing ? (
+                <Working label="Preparing" />
+              ) : shownPhoto ? (
+                'Replace photo'
+              ) : (
+                'Add photo'
+              )}
+            </button>
+            {shownPhoto ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setPhoto(existing?.photoUrl ? { kind: 'remove' } : { kind: 'keep' })}
+              >
+                Remove
+              </button>
+            ) : null}
+          </div>
+          {photoError ? <Banner kind="bad">{photoError}</Banner> : null}
+        </div>
+      </div>
 
       <div className="grid grid-2">
         <Field label="Coffee name">

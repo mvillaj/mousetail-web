@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import cors from 'cors';
 import express from 'express';
 import { clerkMiddleware } from '@clerk/express';
-import { globalLimiter } from './lib/limits';
+import { globalLimiter, photoLimiter } from './lib/limits';
 import { encryptionConfigured } from './lib/crypto';
 import { errorResponse } from './lib/http';
 import { serveClient } from './lib/static';
@@ -15,6 +15,7 @@ import { coffeeRouter } from './routes/coffees';
 import { fellowRouter } from './routes/fellow';
 import { grinderRouter } from './routes/grinders';
 import { machineRouter } from './routes/machines';
+import { photoRouter } from './routes/photos';
 import { aiRouter } from './routes/ai';
 import { profileRouter } from './routes/profiles';
 import { shotRouter } from './routes/shots';
@@ -55,6 +56,10 @@ app.use(express.json({ limit: '1mb' }));
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, node: process.version });
 });
+
+// Bag photos, ahead of the global limiter: one page can load hundreds, and
+// they need no session. They have a limit of their own (photoLimiter).
+app.use('/api/photos', photoLimiter, photoRouter);
 
 // After /api/health so a flood cannot make the liveness probe fail, which would
 // turn a traffic problem into a machine the platform believes is dead. Scoped

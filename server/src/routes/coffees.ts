@@ -4,6 +4,7 @@ import { bool, db, id, nowIso } from '../lib/db';
 import { optionalAuth, requireAuth, type AuthedRequest } from '../lib/auth';
 import { toCoffee } from '../lib/rows';
 import { coffeeFor, ownCoffee, pinCoffee, publicCoffees, shelfOf } from '../lib/coffees';
+import { copyPhoto, readPhotoBody, removePhoto, retirePhotoUrl, setPhoto } from '../lib/photos';
 
 export const coffeeRouter: Router = Router();
 
@@ -112,6 +113,8 @@ coffeeRouter.patch('/:id', (req: AuthedRequest, res) => {
     req.params.id,
     req.userId!,
   );
+  // Going private: the photo URL Explore handed out stops working.
+  if (existing.is_public && !d.isPublic) retirePhotoUrl(db, String(req.params.id));
   res.json(ownCoffee(db, String(req.params.id)));
 });
 
@@ -134,6 +137,23 @@ function pin(pinned: boolean) {
 coffeeRouter.put('/:id/pin', pin(true));
 coffeeRouter.delete('/:id/pin', pin(false));
 
+/** The bag's photo, as the raw image bytes (see readPhotoBody). */
+coffeeRouter.put('/:id/photo', ...readPhotoBody, (req: AuthedRequest, res) => {
+  if (!setPhoto(db, String(req.params.id), req.userId!, res.locals.photo, nowIso())) {
+    res.status(404).json({ error: 'Coffee not found' });
+    return;
+  }
+  res.json(ownCoffee(db, String(req.params.id)));
+});
+
+coffeeRouter.delete('/:id/photo', (req: AuthedRequest, res) => {
+  if (!removePhoto(db, String(req.params.id), req.userId!)) {
+    res.status(404).json({ error: 'Coffee not found' });
+    return;
+  }
+  res.json(ownCoffee(db, String(req.params.id)));
+});
+
 /** Copy someone else's published bag onto my shelf, private by default. */
 coffeeRouter.post('/:id/clone', (req: AuthedRequest, res) => {
   const src = db.prepare('SELECT * FROM coffees WHERE id = ?').get(req.params.id) as any;
@@ -142,12 +162,22 @@ coffeeRouter.post('/:id/clone', (req: AuthedRequest, res) => {
     return;
   }
   const cid = id('cof');
-  writeCoffee(
-    cid,
-    req.userId!,
-    { ...toCoffee(src), isPublic: false, roastDate: null },
-    src.id,
-    nowIso(),
-  );
+  // One step: a clone that failed halfway would exist without its photo, and
+  // clicking Clone again would add a second one.
+  db.exec('BEGIN');
+  try {
+    writeCoffee(
+      cid,
+      req.userId!,
+      { ...toCoffee(src), isPublic: false, roastDate: null },
+      src.id,
+      nowIso(),
+    );
+    copyPhoto(db, src.id, cid, nowIso());
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
   res.status(201).json(ownCoffee(db, cid));
 });
