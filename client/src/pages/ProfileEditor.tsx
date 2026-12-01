@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Sparkles, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Sparkles, X } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   DEFAULT_TRANSITION,
@@ -24,7 +24,7 @@ import { api, ApiError, useApi } from '../lib/api';
 import { useDelayPassed } from '../hooks/useDelayPassed';
 import { Banner, Field, Modal, NumberInput, Segmented } from '../components/ui';
 import { useToast } from '../components/Toast';
-import { ProfileCurve, STAGE_COLOUR } from '../components/charts';
+import { ProfileCurve, STAGE_COLOUR, STAGE_NAME } from '../components/charts';
 import { fmt, fToC, roundF } from '../lib/format';
 
 const BLANK: Es1Profile = {
@@ -362,18 +362,28 @@ export default function ProfileEditor() {
         <ProfileCurve profile={profile} height={230} />
         <div className="row-wrap small mt-3">
           {profile.stages.map((s, i) => (
-            <span key={s.id} className="tag" style={{ borderColor: STAGE_COLOUR[s.kind] }}>
-              <span style={{ color: STAGE_COLOUR[s.kind] }}>●</span> {i + 1}. {s.label ?? s.kind} ·{' '}
-              {s.durationS}s ·{' '}
-              {s.pressureBar === s.endPressureBar
-                ? `${s.pressureBar} bar`
-                : `${s.pressureBar}→${s.endPressureBar} bar`}
+            <span key={s.id} className="tag stage-chip">
+              <span
+                className="stage-dot"
+                style={{ background: STAGE_COLOUR[s.kind] }}
+                aria-hidden="true"
+              />
+              <span className="mono">{i + 1}</span> {s.label ?? STAGE_NAME[s.kind]}
+              <span className="stage-chip-figures">
+                <span className="mono">{s.durationS}</span>s ·{' '}
+                <span className="mono">
+                  {s.pressureBar === s.endPressureBar
+                    ? s.pressureBar
+                    : `${s.pressureBar}→${s.endPressureBar}`}
+                </span>{' '}
+                bar
+              </span>
             </span>
           ))}
         </div>
       </div>
 
-      <div className="grid grid-2 mb-4">
+      <div className="grid profile-top mb-4">
         <div className="card">
           <div className="card-head">
             <h2>Recipe</h2>
@@ -393,7 +403,7 @@ export default function ProfileEditor() {
                 placeholder="When you reach for this one."
               />
             </Field>
-            <div className="grid grid-3">
+            <div className="grid fields-3">
               <Field label="Dose (g)">
                 <NumberInput
                   step={ES1_LIMITS.doseG.step}
@@ -429,26 +439,28 @@ export default function ProfileEditor() {
                 />
               </Field>
             </div>
-            <Field
-              label="Declining temperature"
-              hint="Lets the water cool through the shot instead of holding the brew temperature."
-            >
-              <Segmented
-                options={DECLINING_TEMP_OPTIONS}
-                value={profile.decliningTemp ? 'on' : 'off'}
-                onChange={(v) => patch({ decliningTemp: v === 'on' })}
-              />
-            </Field>
-            <Field
-              label="Transitions"
-              hint="How the machine moves from one phase's pressure to the next: eased, or straight away."
-            >
-              <Segmented
-                options={TRANSITION_OPTIONS}
-                value={profile.transition ?? DEFAULT_TRANSITION}
-                onChange={(transition) => patch({ transition })}
-              />
-            </Field>
+            <div className="grid fields-2">
+              <Field
+                label="Declining temperature"
+                hint="Lets the water cool through the shot instead of holding the brew temperature."
+              >
+                <Segmented
+                  options={DECLINING_TEMP_OPTIONS}
+                  value={profile.decliningTemp ? 'on' : 'off'}
+                  onChange={(v) => patch({ decliningTemp: v === 'on' })}
+                />
+              </Field>
+              <Field
+                label="Transitions"
+                hint="How the machine moves from one phase's pressure to the next: eased, or straight away."
+              >
+                <Segmented
+                  options={TRANSITION_OPTIONS}
+                  value={profile.transition ?? DEFAULT_TRANSITION}
+                  onChange={(transition) => patch({ transition })}
+                />
+              </Field>
+            </div>
             <label className="checkbox">
               <input
                 type="checkbox"
@@ -464,7 +476,7 @@ export default function ProfileEditor() {
           <div className="card-head">
             <h2>Shot summary</h2>
           </div>
-          <div className="grid grid-2">
+          <div className="grid summary-stats">
             <div>
               <div className="stat-label">Total time</div>
               <div className="stat-value">
@@ -523,7 +535,7 @@ export default function ProfileEditor() {
               <span className="small faint">Wets the puck at low pressure before the shot.</span>
             </div>
             {shot.preInfusion ? (
-              <div className="grid grid-3">
+              <div className="grid fields-3">
                 <Field label="Seconds">
                   <NumberInput
                     min={ES1_LIMITS.preInfusion.durationS.min}
@@ -567,7 +579,8 @@ export default function ProfileEditor() {
                 onClick={addInfusion}
                 disabled={shot.infusions.length >= ES1_LIMITS.stages.max - 2}
               >
-                + Add step
+                <Plus aria-hidden="true" />
+                Add step
               </button>
             </div>
             <div className="stack-sm">
@@ -602,8 +615,9 @@ export default function ProfileEditor() {
                       onClick={() => moveInfusion(i, -1)}
                       disabled={i === 0}
                       title="Move up"
+                      aria-label="Move infusion step up"
                     >
-                      ↑
+                      <ArrowUp aria-hidden="true" />
                     </button>
                     <button
                       type="button"
@@ -611,8 +625,9 @@ export default function ProfileEditor() {
                       onClick={() => moveInfusion(i, 1)}
                       disabled={i === shot.infusions.length - 1}
                       title="Move down"
+                      aria-label="Move infusion step down"
                     >
-                      ↓
+                      <ArrowDown aria-hidden="true" />
                     </button>
                     <button
                       type="button"

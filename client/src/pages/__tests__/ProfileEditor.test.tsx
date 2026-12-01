@@ -360,3 +360,22 @@ describe('Profile editor declining temperature', () => {
     expect(JSON.parse(String(patch!.body)).profile.decliningTemp).toBe(true);
   });
 });
+
+describe('Profile editor stage chips', () => {
+  it('names an unlabelled stage the way the editor does, not by its identifier', async () => {
+    const answer = stubProfiles();
+    renderAt('/profiles/prf_light');
+    const light = record('prf_light', 'Light Roast');
+    light.profile = {
+      ...light.profile,
+      stages: light.profile.stages.map(({ label: _label, ...s }) => s),
+    };
+    await answer('prf_light', light);
+    await screen.findByLabelText('Name');
+    const chips = [...document.querySelectorAll('.stage-chip')].map((c) => c.textContent);
+    expect(chips).toHaveLength(3);
+    expect(chips[0]).toMatch(/^1 Pre-infusion/);
+    expect(chips[1]).toMatch(/^2 Infusion/);
+    expect(chips[2]).toMatch(/^3 Ramp down/);
+  });
+});

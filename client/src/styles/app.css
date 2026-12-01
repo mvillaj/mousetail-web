@@ -48,6 +48,7 @@
   --stage-pre: #5b8fc0;
   --stage-infusion: #c4874a;
   --stage-ramp: #8f552d;
+  --on-stage: #2a1408;
 
   /* The pressure line is brew data, so like the stages it ignores the finish. */
   --chart-pressure: #a5612c;
@@ -2268,6 +2269,48 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
   font-size: 0.8rem;
   color: var(--text-faint);
 }
+/* A segmented choice in a form sizes to its options rather than stretching a
+   half-empty track across the column. Phones make it full width (below). */
+.field > .segmented {
+  align-self: flex-start;
+}
+
+/* Profile editor: the recipe gets the room, the summary sits beside it at its
+   own height, and short number fields share a row. */
+.profile-top {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: start;
+}
+.fields-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+}
+.fields-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+/* Two up beside the recipe, four across once the summary has the full width:
+   never three and an orphan. */
+.summary-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 601px) and (max-width: 1020px) {
+  .summary-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.stage-chip {
+  gap: 6px;
+}
+.stage-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.stage-chip-figures {
+  color: var(--text-faint);
+}
 
 input:not([type='checkbox']):not([type='radio']):not([type='range']),
 select,
@@ -2814,7 +2857,9 @@ button.list-item[aria-busy='true'] .working-bars {
   place-items: center;
   font-size: 0.75rem;
   font-family: var(--mono);
-  color: var(--on-action);
+  /* The stage colours are fixed, so the ink on them is too: --on-action follows
+     the finish and went cream-on-tan under Sesame. */
+  color: var(--on-stage);
 }
 .infusion-actions {
   display: flex;
@@ -3121,6 +3166,9 @@ button.list-item[aria-busy='true'] .working-bars {
 }
 
 @media (max-width: 1020px) {
+  .profile-top {
+    grid-template-columns: 1fr;
+  }
   .dash-top {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3164,7 +3212,9 @@ button.list-item[aria-busy='true'] .working-bars {
   }
 
   .grid-2,
-  .grid-3 {
+  .grid-3,
+  .fields-3,
+  .fields-2 {
     grid-template-columns: 1fr;
   }
   .grid-4 {

@@ -54,7 +54,7 @@ export const ES1_LIMITS = {
 } as const;
 
 export const RANGE_NOTES: Record<string, string> = {
-  tempC: 'Published by Fellow: 122-201 degF (50-94 degC). Captured profiles top out at 201 degF.',
+  tempC: 'Published by Fellow: 122-201 °F (50-94 °C). Captured profiles top out at 201 °F.',
   pressureBar:
     'Captured infusion and pre-infusion pressures span 3-9 bar; the app caps pre-infusion at 1-9.',
   stageDurationS: 'Confirmed from the app UI: infusion and ramp-down steps run 1-120 s.',
