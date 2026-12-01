@@ -24,7 +24,7 @@ export default function Explore() {
   const params = new URLSearchParams();
   if (q) params.set('q', q);
   if (roast) params.set('roast', roast);
-  const coffees = useApi<Coffee[]>(`/coffees/public?${params}`, [q, roast]);
+  const coffees = useApi<Coffee[]>(`/coffees/public?${params}`);
   const profiles = useApi<BrewProfileRecord[]>(canProfile ? '/profiles/public' : null);
 
   async function cloneCoffee(c: Coffee) {

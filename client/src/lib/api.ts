@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 /**
  * Clerk holds the session, and its `getToken()` is async — so instead of reading
@@ -187,7 +187,7 @@ const settledData = (entry: Prefetched | undefined) =>
  * first load, and one that has already landed is on screen from the first
  * render too.
  */
-export function useApi<T>(path: string | null, deps: unknown[] = []) {
+export function useApi<T>(path: string | null) {
   const [data, setData] = useState<T | null>(
     () => (recalled(path)?.data ?? settledData(peekPrefetched(path))) as T | null,
   );
@@ -195,7 +195,7 @@ export function useApi<T>(path: string | null, deps: unknown[] = []) {
   const [loading, setLoading] = useState(() => Boolean(path) && data == null);
   const first = useRef(true);
 
-  const reload = useCallback(async () => {
+  const reload = async () => {
     if (!path) {
       setData(null);
       setLoading(false);
@@ -235,12 +235,10 @@ export function useApi<T>(path: string | null, deps: unknown[] = []) {
     } finally {
       setLoading(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, ...deps]);
+  };
 
-  useEffect(() => {
-    void reload();
-  }, [reload]);
+  const load = useEffectEvent(() => void reload());
+  useEffect(() => load(), [path]);
 
   return { data, error, loading, reload, setData };
 }

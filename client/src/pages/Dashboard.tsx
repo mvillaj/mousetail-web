@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Coffee as CoffeeIcon, Plus } from 'lucide-react';
 import {
@@ -82,15 +82,15 @@ export default function Dashboard() {
   }, [location.state, location.pathname, navigate]);
 
   const latest = shots.data?.[0] ?? null;
-  const suggestion = useMemo(() => (latest ? suggestNextShot(latest) : null), [latest]);
+  const suggestion = latest ? suggestNextShot(latest) : null;
 
-  const activeCoffeeShots = useMemo(() => {
-    if (!shots.data || !latest?.coffeeId) return [];
-    return shots.data
-      .filter((s) => s.coffeeId === latest.coffeeId)
-      .slice(0, STRIP_MAX)
-      .reverse();
-  }, [shots.data, latest]);
+  const activeCoffeeShots =
+    shots.data && latest?.coffeeId
+      ? shots.data
+          .filter((s) => s.coffeeId === latest.coffeeId)
+          .slice(0, STRIP_MAX)
+          .reverse()
+      : [];
 
   function refreshAll() {
     void shots.reload();

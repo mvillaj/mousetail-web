@@ -1,12 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 export type ThemePref = 'light' | 'dark' | 'auto';
 
@@ -97,18 +89,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const [finish, setFinishState] = useState<Finish>(() => storedFinish());
 
-  const setFinish = useCallback((f: Finish) => {
+  const setFinish = (f: Finish) => {
     localStorage.setItem(FINISH_KEY, f);
     setFinishState(f);
     applyFinish(f);
-  }, []);
+  };
 
-  const setPref = useCallback((p: ThemePref) => {
+  const setPref = (p: ThemePref) => {
     localStorage.setItem(KEY, p);
     setPrefState(p);
     setResolved(p === 'auto' ? systemTheme() : p);
     applyTheme(p);
-  }, []);
+  };
 
   // On "auto", track the OS live rather than only at load.
   useEffect(() => {
@@ -123,10 +115,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => mq.removeEventListener('change', onChange);
   }, [pref]);
 
-  const value = useMemo<ThemeState>(
-    () => ({ pref, resolved, setPref, finish, setFinish }),
-    [pref, resolved, setPref, finish, setFinish],
-  );
+  const value: ThemeState = { pref, resolved, setPref, finish, setFinish };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

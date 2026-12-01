@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { AiStatus } from '@brewlab/shared';
 import { api } from './api';
 
@@ -18,8 +18,7 @@ export function AiProvider({ children }: { children: ReactNode }) {
       .catch(() => setStatus({ enabled: false, reason: 'The server did not report AI status.' }));
   }, []);
 
-  const value = useMemo(() => status, [status]);
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={status}>{children}</Ctx.Provider>;
 }
 
 export function useAi(): AiStatus {

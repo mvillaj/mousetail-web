@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowRight, RotateCcw } from 'lucide-react';
 import {
@@ -105,6 +105,7 @@ function prefersReducedMotion() {
 const VB_W = 1000;
 const VB_H = 400;
 const VB_TOP = 132;
+const HERO_PATHS = curvePaths(HERO, VB_W, VB_H, VB_TOP);
 
 function HeroPull() {
   const clip = useRef<SVGRectElement>(null);
@@ -122,7 +123,7 @@ function HeroPull() {
   const [done, setDone] = useState(false);
   const [inView, setInView] = useState(false);
 
-  const { line, area, y } = useMemo(() => curvePaths(HERO, VB_W, VB_H, VB_TOP), []);
+  const { line, area, y } = HERO_PATHS;
 
   // The pull sits below the photo, so it waits to be seen before the pump starts.
   useEffect(() => {
@@ -399,10 +400,14 @@ function HeroPull() {
 
 /* ── Stage gutter: the shot, with one stage lit ────────────────────────────── */
 
+const MARK_W = 220;
+const MARK_H = 72;
+const MARK_PATHS = curvePaths(HERO, MARK_W, MARK_H, 8);
+
 function StageMark({ kind }: { kind: StageKind }) {
-  const W = 220;
-  const H = 72;
-  const { line, area } = useMemo(() => curvePaths(HERO, W, H, 8), []);
+  const W = MARK_W;
+  const H = MARK_H;
+  const { line, area } = MARK_PATHS;
   const band = HERO_BANDS.find((b) => b.stage.kind === kind)!;
   const colour = STAGE_COLOUR[kind];
   const x0 = (band.from / HERO_TOTAL) * W;

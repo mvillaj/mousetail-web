@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useAuth as useClerkAuth } from '@clerk/clerk-react';
 import type { Machine, Me, PublicUser } from '@brewlab/shared';
 import { DASHBOARD_REQUESTS } from '../pages/dashboardRequests';
@@ -100,27 +100,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [isLoaded, isSignedIn, clerkUserId]);
 
-  const value = useMemo<AuthState>(
-    () => ({
-      user,
-      ready,
-      signedIn: Boolean(isLoaded && isSignedIn),
-      initialMachines,
-      logout: () => {
-        setUser(null);
-        setInitialMachines(null);
-        clearCache();
-        rememberOnboarded(null);
-        void signOut();
-      },
-      setUser,
-      markOnboarded: async () => {
-        setUser(await api<PublicUser>('/auth/me/onboarded', { method: 'POST' }));
-        rememberOnboarded(clerkUserId ?? null);
-      },
-    }),
-    [user, ready, isLoaded, isSignedIn, clerkUserId, initialMachines, signOut],
-  );
+  const value: AuthState = {
+    user,
+    ready,
+    signedIn: Boolean(isLoaded && isSignedIn),
+    initialMachines,
+    logout: () => {
+      setUser(null);
+      setInitialMachines(null);
+      clearCache();
+      rememberOnboarded(null);
+      void signOut();
+    },
+    setUser,
+    markOnboarded: async () => {
+      setUser(await api<PublicUser>('/auth/me/onboarded', { method: 'POST' }));
+      rememberOnboarded(clerkUserId ?? null);
+    },
+  };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -1,9 +1,8 @@
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
-  useMemo,
+  useEffectEvent,
   useState,
   type ReactNode,
 } from 'react';
@@ -46,7 +45,7 @@ export function MachineProvider({ children }: { children: ReactNode }) {
   // matched no route and the catch-all sent it home.
   const [loadedFor, setLoadedFor] = useState<string | null | undefined>(undefined);
 
-  const reload = useCallback(async () => {
+  const reload = async () => {
     if (!userId) {
       setMachines([]);
       setLoadedFor(null);
@@ -61,36 +60,33 @@ export function MachineProvider({ children }: { children: ReactNode }) {
     }
     setMachines(next);
     setLoadedFor(userId);
-  }, [userId]);
+  };
 
   // The first load for a user comes with /auth/me, so a reload of the page
   // costs one round trip rather than two in a row. Later reloads (after adding
   // a machine, say) go to /machines as before. Keyed on the user, not on
   // initialMachines, so an account update that swaps the user object leaves
   // the bench alone.
-  useEffect(() => {
+  const load = useEffectEvent(() => {
     if (userId && initialMachines) {
       setMachines(initialMachines);
       setLoadedFor(userId);
       return;
     }
     void reload();
-    // Deliberately keyed on the user alone, through reload (see above).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reload]);
+  });
+  useEffect(() => load(), [userId]);
 
   const ready = loadedFor === userId;
 
-  const value = useMemo<MachineState>(() => {
-    const active = activeMachine(machines);
-    return {
-      machines,
-      active,
-      capabilities: active ? capabilitiesOf(active) : NO_MACHINE_CAPABILITIES,
-      ready,
-      reload,
-    };
-  }, [machines, ready, reload]);
+  const active = activeMachine(machines);
+  const value: MachineState = {
+    machines,
+    active,
+    capabilities: active ? capabilitiesOf(active) : NO_MACHINE_CAPABILITIES,
+    ready,
+    reload,
+  };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
