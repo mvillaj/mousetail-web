@@ -1,6 +1,6 @@
 import { RefreshCw, WifiOff } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
-import { useOnline } from '../lib/online';
+import { useOnline } from '../hooks/useOnline';
 import { Banner } from './ui';
 
 /**

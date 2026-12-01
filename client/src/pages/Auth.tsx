@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { SignIn, SignUp } from '@clerk/clerk-react';
 import BrandLockup from '../components/BrandLockup';
-import { useClerkAppearance } from '../lib/clerkAppearance';
+import { useClerkAppearance } from '../hooks/useClerkAppearance';
 
 /**
  * The form itself is Clerk's now — this page keeps the hero and the segmented

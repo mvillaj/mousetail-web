@@ -19,7 +19,7 @@ import {
   type RampDownStep,
 } from '@brewlab/shared';
 import { api, ApiError, useApi } from '../lib/api';
-import { useDelayPassed } from '../lib/delay';
+import { useDelayPassed } from '../hooks/useDelayPassed';
 import { Banner, Field, Modal } from '../components/ui';
 import { ProfileCurve, STAGE_COLOUR } from '../components/charts';
 import { fmt, fToC, roundF } from '../lib/format';

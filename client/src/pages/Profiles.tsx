@@ -10,8 +10,9 @@ import {
 } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
 import { useAi } from '../lib/ai';
-import { useSuggestProfile } from '../lib/suggestProfile';
-import { Banner, Empty, Modal, Working, useElapsed } from '../components/ui';
+import { useSuggestProfile } from '../hooks/useSuggestProfile';
+import { Banner, Empty, Modal, Working } from '../components/ui';
+import { useElapsed } from '../hooks/useElapsed';
 import { ProfileCurve } from '../components/charts';
 import { tempF } from '../lib/format';
 

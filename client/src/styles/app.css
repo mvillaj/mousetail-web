@@ -939,7 +939,7 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
 
 /* ── The collapsible sidebar (desktop) ───────────────────────────────────────
    A rail of icons, or open with its labels, as it was last left on this device
-   (lib/sidebar.ts; data-sidebar on the shell). Labels, headings and the
+   (hooks/useSidebar.ts; data-sidebar on the shell). Labels, headings and the
    wordmark fade but stay in the page, so link names are the same either way,
    and no icon moves.
 
