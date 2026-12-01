@@ -1,4 +1,5 @@
 import { act, render, waitFor } from '@testing-library/react';
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DASHBOARD_REQUESTS } from '../../pages/dashboardRequests';
 import { clearCache, prefetch } from '../api';
@@ -37,7 +38,10 @@ function stubMe(me: object) {
 
 let auth: ReturnType<typeof useAuth>;
 function Probe() {
-  auth = useAuth();
+  const value = useAuth();
+  useEffect(() => {
+    auth = value;
+  });
   return null;
 }
 const renderAuth = () =>

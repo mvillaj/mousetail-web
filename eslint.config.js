@@ -26,12 +26,18 @@ export default tseslint.config(
   {
     files: ['client/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
-    plugins: { 'react-hooks': reactHooks },
-    // The two classic hooks rules. The plugin's recommended set now also carries
-    // the React Compiler rules, which this app does not use yet.
+  },
+  {
+    // The classic hooks rules plus the React Compiler's: a component that breaks
+    // the rules of React is skipped by the compiler, so these flag it.
+    ...reactHooks.configs.flat.recommended,
+    files: ['client/**/*.{ts,tsx}'],
     rules: {
-      'react-hooks/rules-of-hooks': 'error',
+      ...reactHooks.configs.flat.recommended.rules,
       'react-hooks/exhaustive-deps': 'error',
+      // Advice only, not something the compiler bails out on. Every effect it
+      // flags here loads data or syncs with the DOM, Clerk or the router.
+      'react-hooks/set-state-in-effect': 'off',
     },
   },
   {

@@ -86,7 +86,9 @@ function preloadFonts(): Plugin {
 export default defineConfig({
   define: { __CLERK_JS_VERSION__: JSON.stringify(clerkJsVersion()) },
   plugins: [
-    react(),
+    // The React Compiler memoizes components and hooks at build time, so the
+    // app writes no useMemo, useCallback or memo of its own.
+    react({ babel: { plugins: ['babel-plugin-react-compiler'] } }),
     preloadFonts(),
     VitePWA({
       // Prompt, not auto: an update that reloads the page mid-way through a

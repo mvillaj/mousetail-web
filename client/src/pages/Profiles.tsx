@@ -33,7 +33,7 @@ export default function Profiles() {
   const navigate = useNavigate();
   const [picking, setPicking] = useState(false);
   // Only fetched once the picker opens: most visits here never start a profile.
-  const coffees = useApi<Coffee[]>(picking ? '/coffees' : null, [picking]);
+  const coffees = useApi<Coffee[]>(picking ? '/coffees' : null);
   const ai = useAi();
   const { suggest, suggesting, error: suggestError } = useSuggestProfile();
   const designingFor = useElapsed(suggesting != null);

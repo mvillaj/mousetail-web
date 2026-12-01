@@ -9,9 +9,7 @@ import { TASTE_LABELS, fmt, relativeDate, tempF } from '../lib/format';
 
 export default function Shots() {
   const [coffeeFilter, setCoffeeFilter] = useState('');
-  const shots = useApi<Shot[]>(`/shots${coffeeFilter ? `?coffeeId=${coffeeFilter}` : ''}`, [
-    coffeeFilter,
-  ]);
+  const shots = useApi<Shot[]>(`/shots${coffeeFilter ? `?coffeeId=${coffeeFilter}` : ''}`);
   const coffees = useApi<Coffee[]>('/coffees');
   const grinders = useApi<Grinder[]>('/grinders');
   const profiles = useApi<BrewProfileRecord[]>('/profiles');

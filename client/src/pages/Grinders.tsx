@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   BUILT_IN_GRINDERS,
   calibrateFromTwoPoints,
@@ -151,10 +151,7 @@ function Converter({ grinders }: { grinders: Grinder[] }) {
   const to = grinders.find((g) => g.id === toId)!;
   const value = Number(setting);
 
-  const result = useMemo(
-    () => (Number.isFinite(value) ? convertSetting(from, value, to) : null),
-    [from, to, value],
-  );
+  const result = Number.isFinite(value) ? convertSetting(from, value, to) : null;
 
   return (
     <div className="card">
