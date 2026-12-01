@@ -25,7 +25,7 @@
         "rule": "broken-image",
         "value": "*",
         "files": [
-          "client/src/lib/photo.test.ts"
+          "client/src/lib/__tests__/photo.test.ts"
         ],
         "createdAt": "2026-12-01T01:03:58.774Z",
         "reason": "Claude: a stubbed Image class in a unit test, never rendered"
