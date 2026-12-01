@@ -84,7 +84,26 @@ export function aiClient(): Anthropic {
   return client;
 }
 
-export const AI_MODEL = 'claude-opus-5';
+/**
+ * Both routes are bounded: extraction fills a fixed schema, and the profile
+ * route explains a curve the rules already built. Sonnet at medium effort
+ * matched Opus 5 on both in a side-by-side run, at about a quarter of the cost
+ * and faster. Changing the model means revisiting the prices in ai-budget.ts.
+ */
+export const AI_MODEL = 'claude-sonnet-5-5';
+
+/** Set explicitly: the default moves between models. `low` dropped stated altitude ranges. */
+export const AI_EFFORT = 'medium';
+
+/**
+ * If a safety classifier declines a request, the API reruns it on a fallback
+ * model inside the same call instead of returning nothing. Unlikely on coffee
+ * copy, but cheap to have. Requests go through `client.beta.messages` for it.
+ */
+export const AI_FALLBACK: Pick<Anthropic.Beta.MessageCreateParams, 'betas' | 'fallbacks'> = {
+  betas: ['server-side-fallback-2026-07-01'],
+  fallbacks: 'default',
+};
 
 /**
  * An exhausted credit balance arrives as a 403 whose error type is

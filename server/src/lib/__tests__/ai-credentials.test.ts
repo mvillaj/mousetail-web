@@ -86,7 +86,7 @@ test('the Fly client exchanges a Fly token and calls the API with the result', a
             id: 'msg_1',
             type: 'message',
             role: 'assistant',
-            model: 'claude-opus-5',
+            model: 'claude-sonnet-5-5',
             content: [{ type: 'text', text: 'ok' }],
             stop_reason: 'end_turn',
             usage: { input_tokens: 1, output_tokens: 1 },
@@ -104,7 +104,7 @@ test('the Fly client exchanges a Fly token and calls the API with the result', a
       async () => 'fly.jwt.here',
     );
     await client.messages.create({
-      model: 'claude-opus-5',
+      model: 'claude-sonnet-5-5',
       max_tokens: 16,
       messages: [{ role: 'user', content: 'hi' }],
     });
