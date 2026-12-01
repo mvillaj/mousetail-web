@@ -2,7 +2,17 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Confidence, Field, Modal, ModalHeaderSlot, RatingInput, Stars, Working } from '../ui';
+import {
+  Confidence,
+  Field,
+  Modal,
+  fitNumber,
+  ModalHeaderSlot,
+  NumberInput,
+  RatingInput,
+  Stars,
+  Working,
+} from '../ui';
 
 describe('Field', () => {
   it('ties the label to its input', () => {
@@ -209,5 +219,187 @@ describe('Working', () => {
     expect(screen.queryByText('3s')).not.toBeInTheDocument();
     rerender(<Working label="Thinking" seconds={4} />);
     expect(screen.getByText('4s')).toBeInTheDocument();
+  });
+});
+
+describe('NumberInput', () => {
+  function Dose({ onValue }: { onValue?: (n: number) => void }) {
+    const [dose, setDose] = useState(18);
+    return (
+      <>
+        <Field label="Dose (g)" hint="Grams in.">
+          <NumberInput
+            step="0.1"
+            min={5}
+            max={25}
+            value={dose}
+            onChange={(n) => {
+              setDose(n);
+              onValue?.(n);
+            }}
+          />
+        </Field>
+        <output>{dose}</output>
+      </>
+    );
+  }
+
+  it('is tied to its label and hint like a native input', () => {
+    render(<Dose />);
+    const input = screen.getByLabelText('Dose (g)');
+    expect(input).toHaveAttribute('type', 'number');
+    expect(input).toHaveAccessibleDescription('Grams in.');
+  });
+
+  it('can be cleared and typed into again, without snapping to 0', async () => {
+    const onValue = vi.fn();
+    render(<Dose onValue={onValue} />);
+    const input = screen.getByLabelText('Dose (g)');
+    await userEvent.clear(input);
+    expect(input).toHaveValue(null);
+    expect(onValue).not.toHaveBeenCalled();
+    await userEvent.type(input, '20.5');
+    expect(input).toHaveValue(20.5);
+    expect(screen.getByRole('status')).toHaveTextContent('20.5');
+  });
+
+  it('goes back to the last number when left empty', async () => {
+    render(<Dose />);
+    const input = screen.getByLabelText('Dose (g)');
+    await userEvent.clear(input);
+    await userEvent.tab();
+    expect(input).toHaveValue(18);
+  });
+});
+
+describe('NumberInput limits', () => {
+  function Ratio({ onValue }: { onValue: (n: number) => void }) {
+    const [ratio, setRatio] = useState(2);
+    return (
+      <Field label="Ratio">
+        <NumberInput
+          min={1}
+          max={5}
+          step={0.5}
+          value={ratio}
+          onChange={(n) => {
+            setRatio(n);
+            onValue(n);
+          }}
+        />
+      </Field>
+    );
+  }
+
+  it('passes on nothing out of range while typing, and holds to the limit on blur', async () => {
+    const onValue = vi.fn();
+    render(<Ratio onValue={onValue} />);
+    const input = screen.getByLabelText('Ratio');
+    await userEvent.clear(input);
+    await userEvent.type(input, '7');
+    expect(onValue).not.toHaveBeenCalled();
+    await userEvent.tab();
+    expect(onValue).toHaveBeenLastCalledWith(5);
+    expect(input).toHaveValue(5);
+  });
+
+  it('rounds what was typed to the step on blur', async () => {
+    const onValue = vi.fn();
+    render(<Ratio onValue={onValue} />);
+    const input = screen.getByLabelText('Ratio');
+    await userEvent.clear(input);
+    await userEvent.type(input, '2.3');
+    await userEvent.tab();
+    expect(input).toHaveValue(2.5);
+  });
+
+  it('leaves the value alone when the field is only passed through', async () => {
+    const onValue = vi.fn();
+    render(<Ratio onValue={onValue} />);
+    await userEvent.click(screen.getByLabelText('Ratio'));
+    await userEvent.tab();
+    expect(onValue).not.toHaveBeenCalled();
+  });
+});
+
+describe('NumberInput out of range', () => {
+  function Ratio({
+    onAdjust,
+  }: {
+    onAdjust: (typed: number, fitted: number, why: 'range' | 'step') => void;
+  }) {
+    const [ratio, setRatio] = useState(2);
+    return (
+      <Field label="Ratio">
+        <NumberInput
+          min={1}
+          max={5}
+          step={0.5}
+          value={ratio}
+          onChange={setRatio}
+          onAdjust={onAdjust}
+        />
+      </Field>
+    );
+  }
+
+  it('is marked invalid while it holds a number past its limits', async () => {
+    render(<Ratio onAdjust={() => {}} />);
+    const input = screen.getByLabelText('Ratio');
+    await userEvent.clear(input);
+    await userEvent.type(input, '8');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    await userEvent.tab();
+    expect(input).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('says when it changed what was typed, and whether the step or a limit did', async () => {
+    const onAdjust = vi.fn();
+    render(<Ratio onAdjust={onAdjust} />);
+    const input = screen.getByLabelText('Ratio');
+    await userEvent.clear(input);
+    await userEvent.type(input, '2.3');
+    await userEvent.tab();
+    expect(onAdjust).toHaveBeenLastCalledWith(2.3, 2.5, 'step');
+    await userEvent.clear(input);
+    await userEvent.type(input, '8');
+    await userEvent.tab();
+    expect(onAdjust).toHaveBeenLastCalledWith(8, 5, 'range');
+  });
+
+  it('says nothing when what was typed is already on a step', async () => {
+    const onAdjust = vi.fn();
+    render(<Ratio onAdjust={onAdjust} />);
+    const input = screen.getByLabelText('Ratio');
+    await userEvent.clear(input);
+    await userEvent.type(input, '3.5');
+    await userEvent.tab();
+    expect(onAdjust).not.toHaveBeenCalled();
+    expect(input).toHaveValue(3.5);
+  });
+});
+
+describe('NumberInput holding a value past its limits', () => {
+  it('is marked invalid before anything is typed', () => {
+    render(
+      <Field label="Dose (g)">
+        <NumberInput min={6} max={30} step={0.1} value={5.5} onChange={() => {}} />
+      </Field>,
+    );
+    expect(screen.getByLabelText('Dose (g)')).toHaveAttribute('aria-invalid', 'true');
+  });
+});
+
+describe('fitNumber', () => {
+  it('clamps, and rounds to the step counted from min', () => {
+    expect(fitNumber(7, { min: 1, max: 5, step: 0.5 })).toBe(5);
+    expect(fitNumber(0.2, { min: 1, max: 5, step: 0.5 })).toBe(1);
+    expect(fitNumber(2.74, { min: 1, max: 5, step: 0.5 })).toBe(2.5);
+    expect(fitNumber(18.25, { min: 5, max: 25, step: '0.1' })).toBe(18.3);
+    expect(fitNumber(0.3, { step: 0.1 })).toBe(0.3);
+    // No step means 1, as it does to the browser.
+    expect(fitNumber(5.4, { min: 1, max: 60 })).toBe(5);
+    expect(fitNumber(5.6, {})).toBe(6);
+    expect(fitNumber(12.345, { step: 'any' })).toBe(12.345);
   });
 });

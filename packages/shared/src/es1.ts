@@ -18,8 +18,10 @@ export const ES1_LIMITS = {
   pressureBar: { min: 1, max: 9, step: 0.1 },
   stageDurationS: { min: 1, max: 60, step: 1 },
   totalDurationS: { max: 180 },
-  doseG: { min: 5, max: 25, step: 0.1 },
-  ratio: { min: 1, max: 4, step: 0.1 },
+  /** Confirmed from the Fellow app UI: 6 to 30 g in steps of 0.1. */
+  doseG: { min: 6, max: 30, step: 0.1 },
+  /** Confirmed from the Fellow app UI: 1:1 to 1:5 in steps of 0.5. */
+  ratio: { min: 1, max: 5, step: 0.5 },
   stages: { min: 1, max: 12 },
   /**
    * Flow is only settable on pre-infusion (`preInfusionFillFlowRate` on the wire);
@@ -44,7 +46,8 @@ export const RANGE_NOTES: Record<string, string> = {
   pressureBar:
     'Captured infusion and pre-infusion pressures span 3-9 bar; the app caps pre-infusion at 1-9.',
   stageDurationS: 'Not published. Longest captured infusion step is 30 s.',
-  doseG: 'Not published. Every captured profile uses an 18 g dose.',
+  doseG: 'Confirmed from the app UI: 6-30 g in steps of 0.1. Every captured profile uses 18 g.',
+  ratio: 'Confirmed from the app UI: 1:1 to 1:5 in steps of 0.5.',
   preInfusion: 'Confirmed from the app UI: 1-120 s, 1-9 bar in whole bar, 1-6.5 ml/s in 0.1 steps.',
   grindSize:
     'Unknown scale. Captured values run 0 to 2 in tenths; every factory profile is 0, which suggests a relative offset rather than an absolute setting.',
@@ -91,6 +94,16 @@ export function totalDurationS(p: Pick<Es1Profile, 'stages'>): number {
 export function peakPressureBar(p: Pick<Es1Profile, 'stages'>): number | null {
   if (!p.stages.length) return null;
   return Math.max(...p.stages.flatMap((s) => [s.pressureBar, s.endPressureBar]));
+}
+
+/**
+ * Round a ratio to the nearest step the Fellow app offers, within its range.
+ * Saved profiles may still hold an older in-between ratio; this is for the
+ * ones the app works out itself.
+ */
+export function snapRatio(ratio: number): number {
+  const { min, max, step } = ES1_LIMITS.ratio;
+  return Math.min(max, Math.max(min, Math.round(ratio / step) * step));
 }
 
 export function yieldG(p: Pick<Es1Profile, 'doseG' | 'ratio'>): number {

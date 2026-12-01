@@ -2299,6 +2299,11 @@ textarea:focus {
   border-color: var(--action);
   box-shadow: 0 0 0 4px var(--focus-ring);
 }
+/* A NumberInput holding a number outside its limits, until blur brings it back. */
+input[data-out-of-range],
+input[data-out-of-range]:focus {
+  border-color: var(--bad);
+}
 input[type='number'],
 .numeric {
   font-family: var(--mono);
@@ -3624,6 +3629,152 @@ button.list-item[aria-busy='true'] .working-bars {
 @media (max-width: 860px) {
   .app-status {
     /* Clear the fixed tab bar, which is about 64px tall plus its own inset. */
+    bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Toasts (components/Toast.tsx): a stack in the bottom-right corner, newest in
+   front. Positions, the fan-out and the exits are motion's; this is the look,
+   the timer bar and the tucked state. */
+.toast-viewport {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 80;
+  width: min(360px, calc(100% - 32px));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.toast-viewport:not(:has(.toast-slot)) {
+  pointer-events: none;
+}
+.toast-slot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  transform-origin: 50% 100%;
+}
+.toast {
+  --toast-tone: var(--cool);
+  position: relative;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+  /* Vertical scrolling stays the page's; the toast only takes sideways swipes. */
+  touch-action: pan-y;
+  cursor: grab;
+}
+.toast:active {
+  cursor: grabbing;
+}
+.toast-success {
+  --toast-tone: var(--good);
+}
+.toast-warn {
+  --toast-tone: var(--warn);
+}
+.toast-error {
+  --toast-tone: var(--bad);
+}
+.toast-body {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: start;
+  padding: 12px 10px 14px 14px;
+  transition: opacity 0.2s;
+}
+/* Tucked behind the front toast: only its edge shows, so its words would just
+   be noise peeking out. */
+.toast-slot[data-behind] .toast-body {
+  opacity: 0;
+}
+.toast-icon {
+  display: grid;
+  color: var(--toast-tone);
+  padding-top: 1px;
+}
+.toast-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.toast-text {
+  min-width: 0;
+}
+.toast-title {
+  margin: 0;
+  font-weight: 600;
+  font-size: 0.92rem;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.toast-description {
+  margin: 2px 0 0;
+  color: var(--text-dim);
+  font-size: 0.86rem;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.toast-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px -2px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+.toast-close:hover {
+  background: color-mix(in oklab, var(--text) 8%, transparent);
+  color: var(--text);
+}
+.toast-close:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.toast-close svg {
+  width: 16px;
+  height: 16px;
+}
+/* The timer. Its animation ending is what dismisses the toast, so pausing the
+   animation pauses the toast. */
+.toast-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: color-mix(in oklab, var(--toast-tone) 80%, transparent);
+  transform-origin: 0 50%;
+  animation-name: toast-timer;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+.toast-viewport[data-paused] .toast-progress {
+  animation-play-state: paused;
+}
+@keyframes toast-timer {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+@media (max-width: 860px) {
+  .toast-viewport {
+    /* Clear the fixed tab bar, as .app-status does. */
+    left: 16px;
+    width: auto;
     bottom: calc(80px + env(safe-area-inset-bottom));
   }
 }

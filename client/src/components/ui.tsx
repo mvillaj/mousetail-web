@@ -6,6 +6,7 @@ import {
   useEffect,
   useId,
   useState,
+  type ComponentProps,
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -40,8 +41,8 @@ export function Field({
 
   const control =
     isValidElement<{ id?: string; 'aria-describedby'?: string }>(children) &&
-    typeof children.type === 'string' &&
-    LABELABLE.has(children.type)
+    (children.type === NumberInput ||
+      (typeof children.type === 'string' && LABELABLE.has(children.type)))
       ? children
       : null;
 
@@ -74,6 +75,88 @@ export function Field({
         </span>
       ) : null}
     </div>
+  );
+}
+
+const parseNumber = (text: string) => {
+  const n = Number(text);
+  return text.trim() !== '' && Number.isFinite(n) ? n : null;
+};
+
+/**
+ * Bring a typed number onto the field's grid: rounded to `step` (counted from
+ * `min`, as the browser does) and held within `min` and `max`. Like the
+ * browser, a missing step means 1; only `step="any"` leaves it unrounded.
+ */
+export function fitNumber(
+  n: number,
+  { min, max, step }: { min?: number | string; max?: number | string; step?: number | string },
+): number {
+  const lo = min === undefined ? null : Number(min);
+  const hi = max === undefined ? null : Number(max);
+  const by = step === 'any' ? null : Number(step ?? 1);
+  let v = n;
+  if (by && by > 0) {
+    const base = lo ?? 0;
+    const decimals = (String(by).split('.')[1] ?? '').length;
+    v = Number((base + Math.round((v - base) / by) * by).toFixed(decimals));
+  }
+  if (hi !== null && v > hi) v = hi;
+  if (lo !== null && v < lo) v = lo;
+  return v;
+}
+
+/**
+ * A number field bound to a number. While you type it keeps your text, so the
+ * field can be empty or half-typed ("1.") without snapping back to 0, and only
+ * a number within `min` and `max` reaches `onChange`; anything outside them,
+ * typed or loaded, is marked invalid while it is there. On blur whatever was typed is brought onto
+ * the field's grid (`fitNumber`: 7 on a 1-5 field becomes 5, 2.3 on a field
+ * in half steps becomes 2.5), and `onAdjust` hears about any change from what
+ * was typed, and whether a limit or the step made it. A field left empty goes
+ * back to the last number it held.
+ */
+export function NumberInput({
+  value,
+  onChange,
+  onAdjust,
+  ...rest
+}: Omit<ComponentProps<'input'>, 'value' | 'onChange' | 'type'> & {
+  value: number;
+  onChange: (value: number) => void;
+  onAdjust?: (typed: number, fitted: number, why: 'range' | 'step') => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const inRange = (n: number) =>
+    (rest.min === undefined || n >= Number(rest.min)) &&
+    (rest.max === undefined || n <= Number(rest.max));
+  const typed = draft === null ? null : parseNumber(draft);
+  // What's typed, or else what's held: a value saved before the limits it is
+  // now checked against is marked too, so a failed save is never a surprise.
+  const outOfRange = typed !== null ? !inRange(typed) : !inRange(value);
+  return (
+    <input
+      {...rest}
+      type="number"
+      aria-invalid={outOfRange || rest['aria-invalid'] || undefined}
+      data-out-of-range={outOfRange || undefined}
+      value={draft ?? String(value)}
+      onChange={(e) => {
+        const text = e.target.value;
+        setDraft(text);
+        const n = parseNumber(text);
+        if (n !== null && inRange(n)) onChange(n);
+      }}
+      onBlur={(e) => {
+        if (typed !== null) {
+          const fitted = fitNumber(typed, rest);
+          if (fitted !== value) onChange(fitted);
+          if (fitted !== typed) onAdjust?.(typed, fitted, outOfRange ? 'range' : 'step');
+        }
+        setDraft(null);
+        rest.onBlur?.(e);
+      }}
+    />
   );
 }
 

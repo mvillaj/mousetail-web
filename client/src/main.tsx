@@ -11,6 +11,7 @@ import { MachineProvider } from './lib/machines';
 import { loadMotionFeatures } from './lib/motion';
 import { ThemeProvider, applyTheme, storedPref } from './lib/theme';
 import { AiProvider } from './lib/ai';
+import { ToastProvider } from './components/Toast';
 import './styles/fonts.css';
 import './styles/app.css';
 
@@ -69,8 +70,10 @@ createRoot(document.getElementById('root')!).render(
               <AuthProvider>
                 <MachineProvider>
                   <AiProvider>
-                    <App />
-                    <AppStatus />
+                    <ToastProvider>
+                      <App />
+                      <AppStatus />
+                    </ToastProvider>
                   </AiProvider>
                 </MachineProvider>
               </AuthProvider>

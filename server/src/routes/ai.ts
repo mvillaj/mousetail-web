@@ -104,7 +104,8 @@ const PROFILE_SCHEMA = {
   properties: {
     description: { type: 'string' },
     tempNudgeF: { type: 'integer' },
-    ratioNudge: { type: 'number' },
+    // The machine's ratio moves in half steps, so a nudge is one step or none.
+    ratioNudge: { type: 'number', enum: [-NUDGE_LIMITS.ratio, 0, NUDGE_LIMITS.ratio] },
     rationale: { type: 'string' },
   },
   required: ['description', 'tempNudgeF', 'ratioNudge', 'rationale'],
@@ -246,7 +247,8 @@ aiRouter.post('/suggest-profile/:coffeeId', async (req: AuthedRequest, res) => {
         'The shot has already been worked out from the coffee by fixed rules, so the same ' +
         'coffee always starts from the same curve. Do not redesign it. You may nudge two ' +
         `things: brew temperature by up to ${NUDGE_LIMITS.tempF} °F either way, in whole ` +
-        `degrees, and the ratio by up to ${NUDGE_LIMITS.ratio} either way. Nudge only when ` +
+        `degrees, and the ratio by exactly -${NUDGE_LIMITS.ratio}, 0 or ${NUDGE_LIMITS.ratio}, ` +
+        'the only steps the machine offers. Nudge only when ' +
         'something the rules do not read -- tasting notes, varietal, roaster notes -- gives ' +
         'a clear reason. Otherwise return 0 for both; when in doubt, 0.\n\n' +
         'Work in Fahrenheit throughout and do not mention Celsius.\n\n' +
