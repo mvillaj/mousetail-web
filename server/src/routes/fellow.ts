@@ -18,6 +18,7 @@ import {
   preservedFrom,
   profileOrigin,
   describePayloadLoss,
+  explainLoginFailure,
   isSessionExpired,
   SESSION_EXPIRED_MESSAGE,
   type Es1WireProfileRead,
@@ -182,8 +183,9 @@ fellowRouter.post('/connect', fellowConnectLimiter, async (req: AuthedRequest, r
     session = await client.login(parsed.data.email, parsed.data.password);
     devices = await client.listDevices(session);
   } catch (err) {
-    // Fellow's own answer (wrong password, account locked) is the user's to read.
-    res.status(401).json({ error: (err as Error).message });
+    // Fellow's raw answer is for the log; the user gets what to do next.
+    console.error('Fellow sign-in failed:', (err as Error).message);
+    res.status(401).json({ error: explainLoginFailure(err) });
     return;
   }
   try {
