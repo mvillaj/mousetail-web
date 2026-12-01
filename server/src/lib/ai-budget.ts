@@ -1,13 +1,17 @@
-import { db, id, nowIso } from './db';
+import { db, id, nowIso } from './db.ts';
 
 /**
- * USD per million tokens for claude-opus-5, the model in ai.ts.
+ * USD per million tokens for claude-sonnet-5-5, the model in ai.ts.
  *
  * These are not interchangeable across the family — the input:output ratio
  * differs by model — so changing AI_MODEL means revisiting this table. Cached
- * reads bill at a tenth of input.
+ * reads bill at a twentieth of input on this model.
+ *
+ * A request rescued by a refusal fallback is billed by Anthropic at the
+ * fallback model's rates but metered here at these; the model column in
+ * ai_usage records which one answered.
  */
-const USD_PER_MTOK = { input: 5, output: 25, cached: 0.5 } as const;
+const USD_PER_MTOK = { input: 2, output: 10, cached: 0.1 } as const;
 
 /** The subset of Anthropic's usage object we bill on. */
 export interface ModelUsage {
@@ -62,7 +66,7 @@ export function aiDisabledByFlag(): boolean {
  * a ceiling enforced on the way out has already lost.
  *
  * The last call of a day can overshoot the cap, because its cost is unknown
- * until it returns. That is bounded by one call — roughly twenty cents at the
+ * until it returns. That is bounded by one call — roughly eight cents at the
  * larger route's ceiling — and is the price of not pre-counting tokens on every
  * request.
  */
