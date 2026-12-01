@@ -30,8 +30,8 @@ export default function CoffeeDetail() {
   // The profile call thinks before it answers, so it can run for tens of
   // seconds. Real elapsed time beats a fake progress bar.
   const designingFor = useElapsed(suggesting);
-  const coffee = useApi<Coffee>(`/coffees/${id}`, [id]);
-  const shots = useApi<Shot[]>(`/shots?coffeeId=${id}`, [id]);
+  const coffee = useApi<Coffee>(`/coffees/${id}`);
+  const shots = useApi<Shot[]>(`/shots?coffeeId=${id}`);
   const coffees = useApi<Coffee[]>('/coffees');
   const grinders = useApi<Grinder[]>('/grinders');
   const profiles = useApi<BrewProfileRecord[]>('/profiles');

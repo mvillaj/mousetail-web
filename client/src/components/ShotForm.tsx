@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   grindBucket,
   grindSettingError,
@@ -61,13 +61,10 @@ function ShotFormDetailed({
   const machine = machines.find((m) => m.id === machineId) ?? active;
   const tempRange = machine?.limits.tempC ?? { min: 0, max: 130 };
   const setting = Number(grindSetting);
-  const microns = useMemo(
-    () =>
-      grinder && grindSetting !== '' && Number.isFinite(setting)
-        ? Math.round(settingToMicrons(grinder, setting))
-        : null,
-    [grinder, grindSetting, setting],
-  );
+  const microns =
+    grinder && grindSetting !== '' && Number.isFinite(setting)
+      ? Math.round(settingToMicrons(grinder, setting))
+      : null;
   const grindProblem = grinder && grindSetting !== '' ? grindSettingError(grinder, setting) : null;
 
   const dose = Number(doseG) || 0;

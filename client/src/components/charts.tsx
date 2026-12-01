@@ -50,12 +50,11 @@ export function ProfileCurve({
     .map((p, i) => `${i === 0 ? 'M' : 'L'}${x(p.t).toFixed(1)},${yFlow(p.flow).toFixed(1)}`)
     .join(' ');
 
-  let cursor = 0;
-  const bands = profile.stages.map((s) => {
-    const band = { stage: s, from: cursor, to: cursor + s.durationS };
-    cursor += s.durationS;
-    return band;
-  });
+  const bands: { stage: (typeof profile.stages)[number]; from: number; to: number }[] = [];
+  for (const s of profile.stages) {
+    const from = bands.at(-1)?.to ?? 0;
+    bands.push({ stage: s, from, to: from + s.durationS });
+  }
 
   return (
     <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Pressure profile">

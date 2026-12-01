@@ -234,7 +234,7 @@ describe('remembered answers', () => {
 
   it('draws a remembered answer when a page switches back to a path', async () => {
     server({ '/shots?coffeeId=a': ['a1'], '/shots?coffeeId=b': ['b1'] });
-    const { result, rerender } = renderHook(({ path }) => useApi<string[]>(path, [path]), {
+    const { result, rerender } = renderHook(({ path }) => useApi<string[]>(path), {
       initialProps: { path: '/shots?coffeeId=a' },
     });
     await waitFor(() => expect(result.current.data).toEqual(['a1']));

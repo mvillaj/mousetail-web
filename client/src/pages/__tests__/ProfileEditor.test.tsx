@@ -1,4 +1,5 @@
 import { act, render, screen, within } from '@testing-library/react';
+import { useEffect } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -51,7 +52,10 @@ function stubProfiles() {
 
 let go: (path: string) => void = () => {};
 function Driver() {
-  go = useNavigate();
+  const navigate = useNavigate();
+  useEffect(() => {
+    go = navigate;
+  }, [navigate]);
   return null;
 }
 

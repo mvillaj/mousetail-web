@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Citrus, Coffee, Smile, Wheat, type LucideIcon } from 'lucide-react';
 import {
@@ -69,13 +69,10 @@ export default function ShotFormSimple({
   const record = usable.find((p) => p.id === profileId) ?? null;
   const grinder = grinders.find((g) => g.id === grinderId) ?? null;
   const setting = Number(grindSetting);
-  const microns = useMemo(
-    () =>
-      grinder && grindSetting !== '' && Number.isFinite(setting)
-        ? Math.round(settingToMicrons(grinder, setting))
-        : null,
-    [grinder, grindSetting, setting],
-  );
+  const microns =
+    grinder && grindSetting !== '' && Number.isFinite(setting)
+      ? Math.round(settingToMicrons(grinder, setting))
+      : null;
   const grindProblem = grinder && grindSetting !== '' ? grindSettingError(grinder, setting) : null;
 
   async function submit(e: React.FormEvent) {

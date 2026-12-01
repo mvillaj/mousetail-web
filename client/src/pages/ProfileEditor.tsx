@@ -43,6 +43,10 @@ interface PushResult {
   code?: string;
 }
 
+function newId(prefix: string) {
+  return `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
+}
+
 export default function ProfileEditor() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -55,7 +59,7 @@ export default function ProfileEditor() {
   } | null;
   const isNew = !id;
 
-  const record = useApi<BrewProfileRecord>(id ? `/profiles/${id}` : null, [id]);
+  const record = useApi<BrewProfileRecord>(id ? `/profiles/${id}` : null);
   const fellow = useApi<FellowConnectionStatus>('/fellow/status');
 
   const [profile, setProfile] = useState<Es1Profile>(draft?.draft ?? BLANK);
@@ -105,10 +109,6 @@ export default function ProfileEditor() {
 
   function setShot(next: Es1Shot) {
     setProfile((prev) => ({ ...prev, stages: buildStages(next) }));
-  }
-
-  function newId(prefix: string) {
-    return `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
   }
 
   function togglePreInfusion(on: boolean) {

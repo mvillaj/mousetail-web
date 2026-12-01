@@ -1,6 +1,5 @@
 import {
   ViewTransition,
-  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -411,24 +410,22 @@ export function MoreSheet({
   const [opened] = useState(location.key);
   // Closing plays the sheet out before it unmounts. Without it the sheet hung
   // over the next page for the whole page transition, then vanished in a frame.
-  const [closing, setClosing] = useState(false);
-  const close = useCallback(() => setClosing(true), []);
+  const [closeTapped, setCloseTapped] = useState(false);
+  const close = () => setCloseTapped(true);
+  // Any navigation from inside the sheet closes it: at the tap (below), so it
+  // leaves while the page changes, and here for any that didn't come from it.
+  const closing = closeTapped || location.key !== opened;
   useEffect(() => {
     if (!closing) return;
     // Matches the exit in app.css; also covers reduced motion, which has none.
     const t = window.setTimeout(onClose, SHEET_OUT_MS);
     return () => window.clearTimeout(t);
   }, [closing, onClose]);
-  // Any navigation from inside the sheet closes it: at the tap (below), so it
-  // leaves while the page changes, and here for any that didn't come from it.
   useEffect(() => {
-    if (location.key !== opened) close();
-  }, [location.key, opened, close]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setCloseTapped(true);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [close]);
+  }, []);
   // Hold the page still underneath, so a drag on the sheet never scrolls it.
   useEffect(() => {
     const root = document.documentElement;
