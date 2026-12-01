@@ -1,18 +1,20 @@
-import type {
-  BrewProfileRecord,
-  ChangelogEntry,
-  Coffee,
-  Es1Profile,
-  Grinder,
-  GrinderCalibration,
-  GrinderScale,
-  Machine,
-  MachineCapabilities,
-  MachineLimits,
-  Process,
-  RoastLevel,
-  Shot,
+import {
+  isTransition,
+  type BrewProfileRecord,
+  type ChangelogEntry,
+  type Coffee,
+  type Es1Profile,
+  type Grinder,
+  type GrinderCalibration,
+  type GrinderScale,
+  type Machine,
+  type MachineCapabilities,
+  type MachineLimits,
+  type Process,
+  type RoastLevel,
+  type Shot,
 } from '@brewlab/shared';
+import { decliningTempFromWire } from '../fellow/live.ts';
 import { jsonCol } from './db.ts';
 import { photoUrl } from './photos.ts';
 
@@ -125,13 +127,36 @@ export const toShot = (r: Row): Shot => ({
   createdAt: r.created_at,
 });
 
+/**
+ * A profile imported before transitions and declining temperature were editable
+ * has neither stored, yet a push replays the original's from `source_wire`. Read
+ * those in, so the editor shows what the machine will get rather than the default.
+ */
+function withImportedSettings(profile: Es1Profile, sourceWire: unknown): Es1Profile {
+  if (!profile) return profile;
+  const original = jsonCol<{ transition?: unknown; decliningTemp?: unknown } | null>(
+    sourceWire,
+    null,
+  );
+  if (!original) return profile;
+  return {
+    ...(isTransition(original.transition) ? { transition: original.transition } : {}),
+    ...decliningTempFromWire(original.decliningTemp),
+    // Whatever was saved on the profile itself wins.
+    ...profile,
+  };
+}
+
 export const toProfile = (r: Row): BrewProfileRecord => ({
   id: r.id,
   userId: r.user_id,
   name: r.name,
   description: r.description ?? null,
   isPublic: Boolean(r.is_public),
-  profile: jsonCol<Es1Profile>(r.profile, null as unknown as Es1Profile),
+  profile: withImportedSettings(
+    jsonCol<Es1Profile>(r.profile, null as unknown as Es1Profile),
+    r.source_wire,
+  ),
   syncState: r.sync_state,
   origin: (r.origin ?? 'local') as BrewProfileRecord['origin'],
   sourceDeviceId: r.source_device_id ?? null,
