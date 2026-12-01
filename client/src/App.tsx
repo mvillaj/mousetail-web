@@ -494,6 +494,16 @@ function Shell({ children }: { children: React.ReactNode }) {
   const { pathname, key } = useLocation();
   const navigationType = useNavigationType();
 
+  // Which page is showing, for the transition key below. A replace keeps the
+  // page and corrects its URL: saving a new profile swaps /profiles/new for
+  // /profiles/<id>, and a new key there would remount the editor and lose what
+  // it just said ("Saved."). Push and back to another path make a new page.
+  const [seen, setSeen] = useState({ pathname, page: 0 });
+  if (seen.pathname !== pathname) {
+    setSeen({ pathname, page: navigationType === 'REPLACE' ? seen.page : seen.page + 1 });
+  }
+  const page = seen.page;
+
   // Says how each page arrived, for the page transition's CSS: back and
   // forward (popstate) stay still, as native back does. React usually renders
   // those at once anyway, but not always, so this makes it certain. A layout
@@ -547,12 +557,12 @@ function Shell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="main">
-        {/* A new key per path makes following a link a view transition, since
+        {/* A new key per page makes following a link a view transition, since
             BrowserRouter updates inside startTransition; the first paint
             isn't one. default="none" leaves updates that keep the page alone.
             The div gives the transition one element to capture, whatever the
             page renders. */}
-        <ViewTransition key={pathname} enter="route-enter" exit="route-exit" default="none">
+        <ViewTransition key={page} enter="route-enter" exit="route-exit" default="none">
           <div>{children}</div>
         </ViewTransition>
       </main>

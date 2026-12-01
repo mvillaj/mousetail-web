@@ -33,6 +33,31 @@ vi.mock('../lib/machines', () => ({
 // The routing is under test here, not the pages.
 vi.mock('../pages/Dashboard', () => ({ default: () => <h1>Dashboard page</h1> }));
 vi.mock('../pages/GettingStarted', () => ({ default: () => <h1>Getting started page</h1> }));
+// A page with state of its own, to see whether a navigation remounts it.
+vi.mock('../pages/CoffeeDetail', async () => {
+  const { useState } = await import('react');
+  const { useNavigate } = await import('react-router-dom');
+  return {
+    default: function CoffeeDetail() {
+      const navigate = useNavigate();
+      const [note, setNote] = useState('');
+      return (
+        <>
+          <h1>Coffee page</h1>
+          <p>{note || 'No note'}</p>
+          <button
+            onClick={() => {
+              navigate('/coffees/saved', { replace: true });
+              setNote('Saved.');
+            }}
+          >
+            Save
+          </button>
+        </>
+      );
+    },
+  };
+});
 
 function renderSheet() {
   const onClose = vi.fn();
@@ -205,6 +230,26 @@ describe('page transitions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await screen.findByRole('heading', { name: 'Dashboard page' });
     expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  // Saving a new profile swaps /profiles/new for /profiles/<id> with a replace.
+  // That is the same page, so it must not remount and lose "Saved.".
+  it('keeps the page through a replace, and swaps it on a push to another path', async () => {
+    authUser = { displayName: 'Old', onboardedAt: '2026-10-01T00:00:00.000Z' };
+    render(
+      <MemoryRouter initialEntries={['/coffees/new']}>
+        <ThemeProvider>
+          <App />
+          <Link to="/coffees/other">Other coffee</Link>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Other coffee' }));
+    expect(await screen.findByText('No note')).toBeTruthy();
   });
 });
 
