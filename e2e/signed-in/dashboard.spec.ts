@@ -32,7 +32,8 @@ test('a slow reload fills in the shell and asks for the bench only once', async 
   });
 
   await page.goto('/');
-  await expect(page.getByRole('status')).toHaveText('Loading');
+  // The toast stack keeps a status region of its own on every page, so name this one.
+  await expect(page.getByRole('status').filter({ hasText: /^Loading$/ })).toHaveCount(1);
   await expect(page.getByText(/warming up/i)).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: /, E2E$/ })).toBeVisible();
   expect(machineCalls).toEqual([]);

@@ -35,7 +35,7 @@ import {
 } from '../machines.ts';
 import { coffeeExtractionSchema, profileNameFor, suggestionToProfile } from '../ai.ts';
 import { NUDGE_LIMITS, baselineFor } from '../baseline.ts';
-import { buildStages, splitStages } from '../es1.ts';
+import { buildStages, snapRatio, splitStages } from '../es1.ts';
 import { roundF } from '../temp.ts';
 import {
   accountUpdateSchema,
@@ -326,7 +326,7 @@ test('every coffee the app can describe gets a profile the machine accepts', () 
       }
 });
 
-test('lighter roasts run hotter, longer and at a longer ratio than darker ones', () => {
+test('lighter roasts run hotter, longer and at no shorter a ratio than darker ones', () => {
   const at = (roastLevel: (typeof ROASTS)[number]) =>
     baselineFor({ roastLevel, process: null, altitudeMasl: null });
   const order = ['light', 'medium-light', 'medium', 'medium-dark', 'dark'] as const;
@@ -334,8 +334,9 @@ test('lighter roasts run hotter, longer and at a longer ratio than darker ones',
     const lighter = at(order[i - 1]);
     const darker = at(order[i]);
     assert.ok(lighter.brewTempF > darker.brewTempF, `${order[i - 1]} hotter than ${order[i]}`);
-    assert.ok(lighter.ratio > darker.ratio, `${order[i - 1]} longer ratio than ${order[i]}`);
+    assert.ok(lighter.ratio >= darker.ratio, `${order[i - 1]} no shorter ratio than ${order[i]}`);
   }
+  assert.ok(at('light').ratio > at('dark').ratio, 'light runs longer than dark');
   const { reasons: _unknown, ...unknown } = at(null);
   const { reasons: _medium, ...medium } = at('medium');
   assert.deepEqual(unknown, medium, 'an unknown roast starts from medium');
@@ -370,7 +371,7 @@ test('the model can only nudge temperature and ratio, and only so far', () => {
     (i) => `s${i}`,
   );
   assert.equal(roundF(p.brewTempC), base.brewTempF + NUDGE_LIMITS.tempF);
-  assert.equal(p.ratio, Math.round((base.ratio - NUDGE_LIMITS.ratio) * 10) / 10);
+  assert.equal(p.ratio, base.ratio - NUDGE_LIMITS.ratio);
   assert.deepEqual(
     p.stages.map(({ id: _id, ...st }) => st),
     base.stages,
@@ -378,16 +379,38 @@ test('the model can only nudge temperature and ratio, and only so far', () => {
   );
 });
 
-test('a nudge lands on whole degrees and tenths of a ratio', () => {
+test('a nudge lands on whole degrees and the half steps the Fellow app offers', () => {
   const base = baselineFor(HI_FI);
-  const p = suggestionToProfile(
-    base,
-    { ...NO_NUDGE, tempNudgeF: 1.4, ratioNudge: 0.13 },
-    'Hi-Fi Espresso',
-    (i) => `s${i}`,
-  );
-  assert.equal(roundF(p.brewTempC), base.brewTempF + 1);
-  assert.equal(p.ratio, Math.round((base.ratio + 0.1) * 10) / 10);
+  const nudged = (tempNudgeF: number, ratioNudge: number) =>
+    suggestionToProfile(
+      base,
+      { ...NO_NUDGE, tempNudgeF, ratioNudge },
+      'Hi-Fi Espresso',
+      (i) => `s${i}`,
+    );
+  assert.equal(roundF(nudged(1.4, 0).brewTempC), base.brewTempF + 1);
+  assert.equal(nudged(0, 0.13).ratio, base.ratio, 'too small to reach the next step');
+  assert.equal(nudged(0, 0.3).ratio, base.ratio + 0.5);
+  assert.equal(nudged(0, -0.4).ratio, base.ratio - 0.5);
+  // Halfway rounds away from zero both ways, so a nudge never moves one way only.
+  assert.equal(nudged(0, 0.25).ratio, base.ratio + 0.5);
+  assert.equal(nudged(0, -0.25).ratio, base.ratio - 0.5);
+  assert.equal(nudged(0, -0.2).ratio, base.ratio);
+});
+
+test('every baseline ratio is one the Fellow app can show', () => {
+  for (const roastLevel of ROASTS) {
+    const { ratio } = baselineFor({ roastLevel, process: null, altitudeMasl: null });
+    assert.equal(ratio, snapRatio(ratio), `${roastLevel}: 1:${ratio}`);
+  }
+});
+
+test('ratios snap to half steps within 1:1 to 1:5', () => {
+  assert.equal(snapRatio(2.3), 2.5);
+  assert.equal(snapRatio(2.2), 2);
+  assert.equal(snapRatio(1.8), 2);
+  assert.equal(snapRatio(0.4), ES1_LIMITS.ratio.min);
+  assert.equal(snapRatio(6), ES1_LIMITS.ratio.max);
 });
 
 test('the profile stores Celsius for the Fahrenheit it was worked out in', () => {
@@ -576,6 +599,52 @@ test('pre-infusion holds whole bar, as Fellow insists; infusion steps may not', 
   const refused = at(2.5);
   assert.equal(refused.success, false);
   assert.deepEqual(refused.error?.issues[0]?.path, ['stages', 0, 'pressureBar']);
+});
+
+test('a profile ratio runs 1:1 to 1:5, and older in-between ratios still save', () => {
+  const at = (ratio: number) =>
+    es1ProfileSchema.safeParse({
+      ...GOOD_PROFILE,
+      ratio,
+      stages: [
+        {
+          id: 's',
+          kind: 'infusion',
+          durationS: 25,
+          pressureBar: 9,
+          endPressureBar: 9,
+          flowLimitMlS: 4.5,
+        },
+      ],
+    }).success;
+  // Issue #56: a 1:5 profile from the machine could not be saved.
+  assert.equal(at(5), true);
+  assert.equal(at(1), true);
+  assert.equal(at(2.7), true, 'saved before the 0.5 step');
+  assert.equal(at(5.5), false);
+  assert.equal(at(0.5), false);
+});
+
+test('a profile dose runs 6 to 30 g, as the Fellow app allows', () => {
+  const at = (doseG: number) =>
+    es1ProfileSchema.safeParse({
+      ...GOOD_PROFILE,
+      doseG,
+      stages: [
+        {
+          id: 's',
+          kind: 'infusion',
+          durationS: 25,
+          pressureBar: 9,
+          endPressureBar: 9,
+          flowLimitMlS: 4.5,
+        },
+      ],
+    }).success;
+  assert.equal(at(6), true);
+  assert.equal(at(30), true);
+  assert.equal(at(5.9), false);
+  assert.equal(at(30.1), false);
 });
 
 test('the Fellow opt-in takes an explicit yes and nothing looser', () => {

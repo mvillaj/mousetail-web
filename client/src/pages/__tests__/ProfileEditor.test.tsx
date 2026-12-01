@@ -1,4 +1,5 @@
 import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +12,7 @@ import {
   type BrewProfileRecord,
 } from '@brewlab/shared';
 import ProfileEditor from '../ProfileEditor';
+import { ToastProvider } from '../../components/Toast';
 
 const record = (id: string, stock: string): BrewProfileRecord => {
   const s = STOCK_PROFILES.find((p) => p.name === stock)!;
@@ -61,12 +63,14 @@ function Driver() {
 
 const renderAt = (path: string) =>
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <Driver />
-      <Routes>
-        <Route path="/profiles/:id" element={<ProfileEditor />} />
-      </Routes>
-    </MemoryRouter>,
+    <ToastProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <Driver />
+        <Routes>
+          <Route path="/profiles/:id" element={<ProfileEditor />} />
+        </Routes>
+      </MemoryRouter>
+    </ToastProvider>,
   );
 
 afterEach(() => {
@@ -121,6 +125,7 @@ describe('Profile editor with a suggested draft', () => {
           <Route path="/profiles/new" element={<ProfileEditor />} />
         </Routes>
       </MemoryRouter>,
+      { wrapper: ToastProvider },
     );
 
     const note = await screen.findByRole('region', { name: 'For Hi-Fi Espresso' });
@@ -192,5 +197,91 @@ describe('Sending to Fellow', () => {
       'href',
       '/fellow',
     );
+  });
+});
+
+describe('Profile editor ratio', () => {
+  it('runs 1:1 to 1:5 in the half steps the Fellow app offers', async () => {
+    const answer = stubProfiles();
+    renderAt('/profiles/prf_lever');
+    await answer('prf_lever', record('prf_lever', 'Lever'));
+    const ratio = await screen.findByLabelText('Ratio (1:x)');
+    expect(ratio).toHaveAttribute('min', '1');
+    expect(ratio).toHaveAttribute('max', '5');
+    expect(ratio).toHaveAttribute('step', '0.5');
+  });
+});
+
+describe('Profile editor number fields', () => {
+  it('lets the dose be cleared and retyped, and the yield follows', async () => {
+    const answer = stubProfiles();
+    renderAt('/profiles/prf_lever');
+    await answer('prf_lever', record('prf_lever', 'Lever'));
+    const dose = await screen.findByLabelText('Dose (g)');
+    await userEvent.clear(dose);
+    await userEvent.type(dose, '20');
+    expect(dose).toHaveValue(20);
+    const ratio = screen.getByLabelText('Ratio (1:x)') as HTMLInputElement;
+    const expected = Math.round(20 * Number(ratio.value) * 10) / 10;
+    expect(screen.getByText(`Yield ${expected} g`)).toBeInTheDocument();
+  });
+});
+
+describe('Profile editor limits', () => {
+  it('says so when a typed temperature is pulled back into range', async () => {
+    const answer = stubProfiles();
+    renderAt('/profiles/prf_lever');
+    await answer('prf_lever', record('prf_lever', 'Lever'));
+    const temp = await screen.findByLabelText('Temp (°F)');
+    await userEvent.clear(temp);
+    await userEvent.type(temp, '93');
+    await userEvent.tab();
+    expect(temp).toHaveValue(122);
+    const toast = await screen.findByRole('status');
+    expect(toast).toHaveTextContent('Temp set to 122 °F');
+    expect(toast).toHaveTextContent(
+      '93 °F is past what the ES1 takes. Temperatures here are in Fahrenheit.',
+    );
+  });
+});
+
+describe('Profile editor steps', () => {
+  it('says so when a typed ratio is rounded to the half steps the ES1 offers', async () => {
+    const answer = stubProfiles();
+    renderAt('/profiles/prf_lever');
+    await answer('prf_lever', record('prf_lever', 'Lever'));
+    const ratio = await screen.findByLabelText('Ratio (1:x)');
+    await userEvent.clear(ratio);
+    await userEvent.type(ratio, '2.3');
+    await userEvent.tab();
+    expect(ratio).toHaveValue(2.5);
+    const toast = await screen.findByRole('status');
+    expect(toast).toHaveTextContent('Ratio set to 1:2.5');
+    expect(toast).toHaveTextContent('1:2.3 falls between the steps the ES1 offers.');
+  });
+
+  it('puts rounding a temperature down to whole degrees F, not to the machine', async () => {
+    const answer = stubProfiles();
+    renderAt('/profiles/prf_lever');
+    await answer('prf_lever', record('prf_lever', 'Lever'));
+    const temp = await screen.findByLabelText('Temp (°F)');
+    await userEvent.clear(temp);
+    await userEvent.type(temp, '199.4');
+    await userEvent.tab();
+    expect(temp).toHaveValue(199);
+    const toast = await screen.findByRole('status');
+    expect(toast).toHaveTextContent('Temp set to 199 °F');
+    expect(toast).toHaveTextContent('Temperatures here are set in whole degrees Fahrenheit.');
+    expect(toast).not.toHaveTextContent('ES1');
+  });
+
+  it('takes a dose of 6 to 30 g, as the Fellow app does', async () => {
+    const answer = stubProfiles();
+    renderAt('/profiles/prf_lever');
+    await answer('prf_lever', record('prf_lever', 'Lever'));
+    const dose = await screen.findByLabelText('Dose (g)');
+    expect(dose).toHaveAttribute('min', '6');
+    expect(dose).toHaveAttribute('max', '30');
+    expect(dose).toHaveAttribute('step', '0.1');
   });
 });
