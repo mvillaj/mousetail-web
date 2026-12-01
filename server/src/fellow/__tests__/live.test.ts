@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import {
   describePayloadLoss,
+  explainLoginFailure,
   fromEs1Wire,
   isEditable,
   isSessionExpired,
@@ -307,4 +308,23 @@ test('a 401 from a read carries the status the routes key off', async (t) => {
   assert.equal(isSessionExpired(err), true);
   assert.equal(isSessionExpired(new Error('fetch failed')), false);
   assert.equal(isSessionExpired(null), false);
+});
+
+test("explainLoginFailure never shows Fellow's raw answer", () => {
+  const fellowError = (status: number) =>
+    Object.assign(new Error(`Fellow API ${status} on /v1/auth/login: {"message":"..."}`), {
+      status,
+      body: { shopifyCustomerErrors: [{ code: 'UNIDENTIFIED_CUSTOMER' }] },
+    });
+  assert.match(explainLoginFailure(fellowError(400)), /email and password didn't work/);
+  assert.match(explainLoginFailure(fellowError(401)), /email and password didn't work/);
+  assert.match(explainLoginFailure(fellowError(429)), /Too many sign-in attempts/);
+  assert.match(explainLoginFailure(fellowError(500)), /couldn't sign you in right now/);
+  assert.match(explainLoginFailure(new Error('fetch failed')), /Couldn't reach Fellow/);
+  for (const status of [400, 401, 429, 500]) {
+    assert.doesNotMatch(
+      explainLoginFailure(fellowError(status)),
+      /Fellow API|auth\/login|UNIDENTIFIED/,
+    );
+  }
 });

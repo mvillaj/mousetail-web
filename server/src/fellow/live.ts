@@ -491,6 +491,23 @@ export function isSessionExpired(err: unknown): boolean {
 }
 
 /**
+ * What the user reads when signing in to Fellow fails. Fellow's raw answer
+ * (status, path, Shopify error codes) means nothing to a user, so it goes to the
+ * log and this says only what to do next. Fellow answers a wrong email or
+ * password with a 400 UNIDENTIFIED_CUSTOMER, not a 401, so any 4xx but a rate
+ * limit reads as bad credentials.
+ */
+export function explainLoginFailure(err: unknown): string {
+  const status = (err as { status?: unknown } | null)?.status;
+  if (typeof status !== 'number') return "Couldn't reach Fellow. Try again in a moment.";
+  if (status === 429) return 'Too many sign-in attempts. Wait a few minutes and try again.';
+  if (status >= 400 && status < 500) {
+    return "That email and password didn't work with Fellow. Check them and try again.";
+  }
+  return "Fellow couldn't sign you in right now. Try again in a moment.";
+}
+
+/**
  * Fellow's own words, when it gave any. Its validation errors are NestJS-shaped:
  * `message` is a list of complaints ("email must be an email"), otherwise a string.
  */
