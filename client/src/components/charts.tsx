@@ -15,7 +15,14 @@ const STAGE_COLOUR: Record<Es1Stage['kind'], string> = {
   rampdown: 'var(--stage-ramp)',
 };
 
-export { STAGE_COLOUR };
+/** What each stage is called on screen; a stage's own label wins where it has one. */
+const STAGE_NAME: Record<Es1Stage['kind'], string> = {
+  preinfusion: 'Pre-infusion',
+  infusion: 'Infusion',
+  rampdown: 'Ramp down',
+};
+
+export { STAGE_COLOUR, STAGE_NAME };
 
 /**
  * The shot as the machine will run it: pressure against time, with each phase

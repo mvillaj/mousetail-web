@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ES1_LIMITS } from './es1.ts';
+import { ES1_LIMITS, TRANSITIONS } from './es1.ts';
 
 const L = ES1_LIMITS;
 
@@ -72,7 +72,8 @@ export const shotInputSchema = z.object({
   grindSetting: z.number().nullish(),
   doseG: z.number().min(1).max(50),
   yieldG: z.number().min(1).max(200),
-  shotTimeS: z.number().min(1).max(300),
+  // As long as a profile may run, so a shot logged straight off one always saves.
+  shotTimeS: z.number().min(1).max(L.totalDurationS.max),
   preInfusionS: z.number().min(0).max(120).nullish(),
   brewTempC: z.number().min(0).max(130).nullish(),
   peakPressureBar: z.number().min(0).max(15).nullish(),
@@ -95,8 +96,8 @@ export const es1StageSchema = z
     flowLimitMlS: z.number().min(L.flowMlS.min).max(L.flowMlS.max),
   })
   .strict()
-  // Pre-infusion runs far longer than an infusion step — 1-120s against 1-60s —
-  // so a single bound across every kind rejected shots the machine accepts.
+  // Pre-infusion and the other steps have their own bounds in ES1_LIMITS (both
+  // 1-120s today), so each kind is checked against its own.
   .superRefine((stage, ctx) => {
     const bound = stage.kind === 'preinfusion' ? L.preInfusion.durationS : L.stageDurationS;
     if (stage.durationS < bound.min || stage.durationS > bound.max) {
@@ -126,6 +127,12 @@ export const es1ProfileSchema = z
     doseG: z.number().min(L.doseG.min).max(L.doseG.max),
     ratio: z.number().min(L.ratio.min).max(L.ratio.max),
     brewTempC: z.number().min(L.tempC.min).max(L.tempC.max),
+    // The machine's own scale, still unknown (see RANGE_NOTES.grindSize), so it is
+    // only kept, not bounded. Left off the schema, a save stripped it and the next
+    // push sent the default instead.
+    grindSize: z.number().finite().optional(),
+    transition: z.enum(TRANSITIONS).optional(),
+    decliningTemp: z.boolean().optional(),
     stages: z.array(es1StageSchema).min(L.stages.min).max(L.stages.max),
   })
   .refine((p) => p.stages.reduce((s, x) => s + x.durationS, 0) <= L.totalDurationS.max, {

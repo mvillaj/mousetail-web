@@ -11,7 +11,7 @@ import {
 } from '@brewlab/shared';
 import BrandLockup from '../components/BrandLockup';
 import ShotGlass, { QualityLegend, tasteLabel } from '../components/ShotGlass';
-import { ProfileCurve, STAGE_COLOUR } from '../components/charts';
+import { ProfileCurve, STAGE_COLOUR, STAGE_NAME } from '../components/charts';
 import { baristaLine } from '../lib/coach';
 import { Confidence } from '../components/ui';
 import { pressureEaser, smoothPressurePaths } from '../lib/curve';
@@ -41,11 +41,6 @@ const HERO_BAR = pressureEaser(HERO);
 /** Machine seconds to wall-clock milliseconds: a 35 s shot plays in about 5 s. */
 const MS_PER_SECOND = 140;
 
-const STAGE_NAME: Record<StageKind, string> = {
-  preinfusion: 'Pre-infusion',
-  infusion: 'Infusion',
-  rampdown: 'Ramp down',
-};
 const STAGE_ANCHOR: Record<StageKind, string> = {
   preinfusion: 'log',
   infusion: 'coach',
