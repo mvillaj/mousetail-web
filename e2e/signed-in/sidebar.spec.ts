@@ -400,6 +400,12 @@ test('a window made shorter keeps the current page in the menu', async ({ page }
   // Back from too narrow for a sidebar, it's in view again.
   await page.setViewportSize({ width: 600, height: 480 });
   await expect(sidebar(page)).toBeHidden();
+  // Let the narrow window paint. toBeHidden can pass before a frame does, and
+  // the nav's ResizeObserver only reports at a frame: widened again before one,
+  // the nav never left as far as the page can tell, and stays where it was.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
   await page.setViewportSize({ width: 1440, height: 480 });
   await expect.poll(inView).toBe(true);
 });
