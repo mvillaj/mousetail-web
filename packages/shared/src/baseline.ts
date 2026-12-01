@@ -12,7 +12,7 @@
  * shorter and stepped down from the peak so the back half does not turn bitter.
  */
 
-import type { Es1Stage } from './es1.ts';
+import { ES1_LIMITS, snapRatio, type Es1Stage } from './es1.ts';
 import type { Process, RoastLevel } from './types.ts';
 
 export interface CoffeeTraits {
@@ -70,7 +70,7 @@ const ROAST: Record<RoastLevel, RoastRule> = {
   'medium-light': {
     shape: 'Soft landing',
     tempF: 199,
-    ratio: 2.3,
+    ratio: 2.5,
     preS: 8,
     preBar: 3,
     steps: [[22, 9]],
@@ -79,7 +79,7 @@ const ROAST: Record<RoastLevel, RoastRule> = {
   medium: {
     shape: 'Classic 9 bar',
     tempF: 198,
-    ratio: 2.1,
+    ratio: 2.0,
     preS: 6,
     preBar: 3,
     steps: [[24, 9]],
@@ -101,7 +101,7 @@ const ROAST: Record<RoastLevel, RoastRule> = {
   dark: {
     shape: 'Cool step-down',
     tempF: 194,
-    ratio: 1.8,
+    ratio: 2.0,
     preS: 0,
     preBar: 0,
     steps: [
@@ -200,7 +200,7 @@ export function baselineFor(c: CoffeeTraits): BaselineShot {
 }
 
 /** How far the model may move the baseline, either way. */
-export const NUDGE_LIMITS = { tempF: 2, ratio: 0.2 } as const;
+export const NUDGE_LIMITS = { tempF: 2, ratio: ES1_LIMITS.ratio.step } as const;
 
 export interface Nudge {
   tempF: number;
@@ -211,11 +211,15 @@ const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v))
 
 /**
  * Apply the model's nudge, held to its limits and rounded to what the machine
- * shows: whole degrees F and tenths of a ratio. Whatever the model sends, the
+ * shows: whole degrees F and half steps of ratio. Whatever the model sends, the
  * result stays within reach of the baseline and under the temperature ceiling.
  */
 export function applyNudge(base: BaselineShot, nudge: Nudge): BaselineShot {
   const tempF = Math.round(base.brewTempF + clamp(nudge.tempF || 0, NUDGE_LIMITS.tempF));
-  const ratio = Math.round((base.ratio + clamp(nudge.ratio || 0, NUDGE_LIMITS.ratio)) * 10) / 10;
+  // Whole steps only, rounded the same way up and down, so a nudge either moves
+  // the ratio a step or leaves it, and never vanishes into rounding one way only.
+  const r = clamp(nudge.ratio || 0, NUDGE_LIMITS.ratio);
+  const steps = Math.sign(r) * Math.round(Math.abs(r) / ES1_LIMITS.ratio.step);
+  const ratio = snapRatio(base.ratio + steps * ES1_LIMITS.ratio.step);
   return { ...base, brewTempF: Math.min(MAX_TEMP_F, tempF), ratio };
 }

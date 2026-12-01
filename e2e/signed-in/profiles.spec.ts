@@ -16,3 +16,76 @@ test('the new-profile picker offers a coffee start next to the factory ones', as
   await expect(dialog.getByText(/ANTHROPIC_API_KEY/)).toBeVisible();
   await expect(dialog.getByRole('button', { name: /Blank profile/ })).toBeVisible();
 });
+
+// Issue #56: a 1:5 profile from the machine could not be saved, because the
+// ratio stopped at 4. The Fellow app runs 1:1 to 1:5 in half steps.
+test('a profile saves at a 1:5 ratio, and the ratio moves in half steps', async ({ page }) => {
+  await page.goto('/profiles/new');
+  const ratio = page.getByLabel('Ratio (1:x)');
+  await expect(ratio).toHaveAttribute('max', '5');
+  await expect(ratio).toHaveAttribute('step', '0.5');
+
+  await page.getByLabel('Name').fill('Long ratio e2e');
+  await ratio.fill('5');
+  const created = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/profiles',
+  );
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const res = await created;
+  expect(res.status(), await res.text()).toBeLessThan(300);
+
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
+  await page.reload();
+  await expect(page.getByLabel('Ratio (1:x)')).toHaveValue('5');
+});
+
+// Clearing a number field used to snap it to 0 and fight the next keystrokes.
+test('the dose can be cleared and typed in again', async ({ page }) => {
+  await page.goto('/profiles/new');
+  const dose = page.getByLabel('Dose (g)');
+  await dose.click();
+  await dose.press('ControlOrMeta+a');
+  await dose.press('Backspace');
+  await expect(dose).toHaveValue('');
+  await dose.pressSequentially('18.5');
+  await expect(dose).toHaveValue('18.5');
+  // A blank profile is 1:2.
+  await expect(page.getByText('Yield 37 g')).toBeVisible();
+
+  await dose.press('ControlOrMeta+a');
+  await dose.press('Backspace');
+  await page.getByLabel('Name').click();
+  await expect(dose).toHaveValue('18.5');
+});
+
+test('a ratio typed past 1:5 comes back to 1:5', async ({ page }) => {
+  await page.goto('/profiles/new');
+  const ratio = page.getByLabel('Ratio (1:x)');
+  await ratio.fill('8');
+  await expect(ratio).toHaveAttribute('aria-invalid', 'true');
+  await page.getByLabel('Name').click();
+  await expect(ratio).toHaveValue('5');
+  // Said in a toast, which shows wherever the page is scrolled.
+  const toast = page
+    .getByRole('region', { name: 'Notifications' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Ratio set to 1:5' });
+  await expect(toast).toContainText('1:8 is past what the ES1 takes.');
+  await expect(toast).toBeInViewport();
+  // And it is read out, through the live region that was there all along.
+  await expect(page.getByRole('status').filter({ hasText: 'Ratio set to 1:5' })).toHaveCount(1);
+  // A blank profile doses 18 g.
+  await expect(page.getByText('Yield 90 g')).toBeVisible();
+});
+
+test('a ratio between the half steps is rounded, and says so', async ({ page }) => {
+  await page.goto('/profiles/new');
+  const ratio = page.getByLabel('Ratio (1:x)');
+  await ratio.fill('2.3');
+  await page.getByLabel('Name').click();
+  await expect(ratio).toHaveValue('2.5');
+  const toast = page.getByRole('region', { name: 'Notifications' }).getByRole('status');
+  await expect(toast).toContainText('Ratio set to 1:2.5');
+  await expect(toast).toContainText('1:2.3 falls between the steps the ES1 offers.');
+});

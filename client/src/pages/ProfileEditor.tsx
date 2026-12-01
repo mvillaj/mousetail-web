@@ -20,7 +20,8 @@ import {
 } from '@brewlab/shared';
 import { api, ApiError, useApi } from '../lib/api';
 import { useDelayPassed } from '../hooks/useDelayPassed';
-import { Banner, Field, Modal } from '../components/ui';
+import { Banner, Field, Modal, NumberInput } from '../components/ui';
+import { useToast } from '../components/Toast';
 import { ProfileCurve, STAGE_COLOUR } from '../components/charts';
 import { fmt, fToC, roundF } from '../lib/format';
 
@@ -184,6 +185,21 @@ export default function ProfileEditor() {
   }
 
   const fmtTotal = (seconds: number) => `${Math.round(seconds)}s`;
+
+  // A number typed past the machine's limits, or between its steps, is brought
+  // onto them on blur; say so, where it's seen wherever the page is scrolled,
+  // so a value never changes under someone without a word.
+  const toast = useToast();
+  const adjustNote =
+    (label: string, fmt: (n: number) => string, notes: { range?: string; step?: string } = {}) =>
+    (typed: number, fitted: number, why: 'range' | 'step') =>
+      toast({
+        title: `${label} set to ${fmt(fitted)}`,
+        description:
+          why === 'range'
+            ? `${fmt(typed)} is past what the ES1 takes.${notes.range ?? ''}`
+            : (notes.step ?? `${fmt(typed)} falls between the steps the ES1 offers.`),
+      });
 
   async function save() {
     setBusy(true);
@@ -365,33 +381,37 @@ export default function ProfileEditor() {
             </Field>
             <div className="grid grid-3">
               <Field label="Dose (g)">
-                <input
-                  type="number"
-                  step="0.1"
+                <NumberInput
+                  step={ES1_LIMITS.doseG.step}
                   min={ES1_LIMITS.doseG.min}
                   max={ES1_LIMITS.doseG.max}
                   value={profile.doseG}
-                  onChange={(e) => patch({ doseG: Number(e.target.value) })}
+                  onChange={(n) => patch({ doseG: n })}
+                  onAdjust={adjustNote('Dose', (n) => `${n} g`)}
                 />
               </Field>
               <Field label="Ratio (1:x)" hint={`Yield ${yieldG(profile)} g`}>
-                <input
-                  type="number"
-                  step="0.1"
+                <NumberInput
+                  step={ES1_LIMITS.ratio.step}
                   min={ES1_LIMITS.ratio.min}
                   max={ES1_LIMITS.ratio.max}
                   value={profile.ratio}
-                  onChange={(e) => patch({ ratio: Number(e.target.value) })}
+                  onChange={(n) => patch({ ratio: n })}
+                  onAdjust={adjustNote('Ratio', (n) => `1:${n}`)}
                 />
               </Field>
               <Field label="Temp (°F)" hint={RANGE_NOTES.tempC}>
-                <input
-                  type="number"
+                <NumberInput
                   step="1"
                   min={roundF(ES1_LIMITS.tempC.min)}
                   max={roundF(ES1_LIMITS.tempC.max)}
                   value={roundF(profile.brewTempC)}
-                  onChange={(e) => patch({ brewTempC: fToC(Number(e.target.value)) })}
+                  onChange={(n) => patch({ brewTempC: fToC(n) })}
+                  onAdjust={adjustNote('Temp', (n) => `${n} °F`, {
+                    range: ' Temperatures here are in Fahrenheit.',
+                    // The machine takes hundredths of a °C; whole °F is this editor's choice.
+                    step: 'Temperatures here are set in whole degrees Fahrenheit.',
+                  })}
                 />
               </Field>
             </div>
@@ -471,32 +491,32 @@ export default function ProfileEditor() {
             {shot.preInfusion ? (
               <div className="grid grid-3">
                 <Field label="Seconds">
-                  <input
-                    type="number"
+                  <NumberInput
                     min={ES1_LIMITS.preInfusion.durationS.min}
                     max={ES1_LIMITS.preInfusion.durationS.max}
                     value={shot.preInfusion.durationS}
-                    onChange={(e) => patchPre({ durationS: Number(e.target.value) })}
+                    onChange={(n) => patchPre({ durationS: n })}
+                    onAdjust={adjustNote('Pre-infusion time', (n) => `${n} s`)}
                   />
                 </Field>
                 <Field label="Bar">
-                  <input
-                    type="number"
+                  <NumberInput
                     step={ES1_LIMITS.preInfusion.holdPressureBar.step}
                     min={ES1_LIMITS.preInfusion.holdPressureBar.min}
                     max={ES1_LIMITS.preInfusion.holdPressureBar.max}
                     value={shot.preInfusion.pressureBar}
-                    onChange={(e) => patchPre({ pressureBar: Number(e.target.value) })}
+                    onChange={(n) => patchPre({ pressureBar: n })}
+                    onAdjust={adjustNote('Pre-infusion pressure', (n) => `${n} bar`)}
                   />
                 </Field>
                 <Field label="Fill flow ml/s">
-                  <input
-                    type="number"
+                  <NumberInput
                     step="0.1"
                     min={ES1_LIMITS.preInfusion.fillFlowMlS.min}
                     max={ES1_LIMITS.preInfusion.fillFlowMlS.max}
                     value={shot.preInfusion.flowLimitMlS}
-                    onChange={(e) => patchPre({ flowLimitMlS: Number(e.target.value) })}
+                    onChange={(n) => patchPre({ flowLimitMlS: n })}
+                    onAdjust={adjustNote('Fill flow', (n) => `${n} ml/s`)}
                   />
                 </Field>
               </div>
@@ -523,22 +543,22 @@ export default function ProfileEditor() {
                     {i + 1}
                   </div>
                   <Field label="Seconds">
-                    <input
-                      type="number"
+                    <NumberInput
                       min={ES1_LIMITS.stageDurationS.min}
                       max={ES1_LIMITS.stageDurationS.max}
                       value={inf.durationS}
-                      onChange={(e) => patchInfusion(i, { durationS: Number(e.target.value) })}
+                      onChange={(n) => patchInfusion(i, { durationS: n })}
+                      onAdjust={adjustNote(`Step ${i + 1} time`, (n) => `${n} s`)}
                     />
                   </Field>
                   <Field label="Bar">
-                    <input
-                      type="number"
+                    <NumberInput
                       step="0.1"
                       min={ES1_LIMITS.pressureBar.min}
                       max={ES1_LIMITS.pressureBar.max}
                       value={inf.pressureBar}
-                      onChange={(e) => patchInfusion(i, { pressureBar: Number(e.target.value) })}
+                      onChange={(n) => patchInfusion(i, { pressureBar: n })}
+                      onAdjust={adjustNote(`Step ${i + 1} pressure`, (n) => `${n} bar`)}
                     />
                   </Field>
                   <div className="infusion-actions">
@@ -596,22 +616,22 @@ export default function ProfileEditor() {
             {shot.rampDown ? (
               <div className="grid grid-3">
                 <Field label="Seconds">
-                  <input
-                    type="number"
+                  <NumberInput
                     min={ES1_LIMITS.stageDurationS.min}
                     max={ES1_LIMITS.stageDurationS.max}
                     value={shot.rampDown.durationS}
-                    onChange={(e) => patchRamp({ durationS: Number(e.target.value) })}
+                    onChange={(n) => patchRamp({ durationS: n })}
+                    onAdjust={adjustNote('Ramp-down time', (n) => `${n} s`)}
                   />
                 </Field>
                 <Field label="End bar">
-                  <input
-                    type="number"
+                  <NumberInput
                     step="0.1"
                     min={ES1_LIMITS.pressureBar.min}
                     max={ES1_LIMITS.pressureBar.max}
                     value={shot.rampDown.endPressureBar}
-                    onChange={(e) => patchRamp({ endPressureBar: Number(e.target.value) })}
+                    onChange={(n) => patchRamp({ endPressureBar: n })}
+                    onAdjust={adjustNote('Ramp-down end pressure', (n) => `${n} bar`)}
                   />
                 </Field>
               </div>
