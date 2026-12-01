@@ -12,7 +12,7 @@ import {
 import { useApi } from '../lib/api';
 import { DASHBOARD } from './dashboardRequests';
 import { useAuth } from '../lib/auth';
-import { useDelayPassed } from '../lib/delay';
+import { useDelayPassed } from '../hooks/useDelayPassed';
 import { baristaLine } from '../lib/coach';
 import { Banner, Confidence, Empty, Modal, Stars } from '../components/ui';
 import ShotForm from '../components/ShotForm';

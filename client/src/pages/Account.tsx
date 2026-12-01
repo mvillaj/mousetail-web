@@ -3,7 +3,7 @@ import { useClerk, useUser } from '@clerk/clerk-react';
 import type { PublicUser } from '@brewlab/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { useClerkAppearance } from '../lib/clerkAppearance';
+import { useClerkAppearance } from '../hooks/useClerkAppearance';
 import { Banner, Field } from '../components/ui';
 import { FinishPicker, ThemeToggle } from '../components/Appearance';
 

@@ -33,11 +33,11 @@ import {
 import { NO_MACHINE_CAPABILITIES, type MachineCapabilities } from '@brewlab/shared';
 import { useAuth } from './lib/auth';
 import { useMachines } from './lib/machines';
-import { useDelayPassed } from './lib/delay';
-import { sidebarStartsOpen, slideProgress, useSidebar } from './lib/sidebar';
-import { usePageTitle } from './lib/pageTitle';
-import { useScrollEdges } from './lib/useScrollEdges';
-import { useScrolling } from './lib/useScrolling';
+import { useDelayPassed } from './hooks/useDelayPassed';
+import { sidebarStartsOpen, slideProgress, useSidebar } from './hooks/useSidebar';
+import { usePageTitle } from './hooks/usePageTitle';
+import { useScrollEdges } from './hooks/useScrollEdges';
+import { useScrolling } from './hooks/useScrolling';
 import AuthPage from './pages/Auth';
 import Landing from './pages/Landing';
 import Dashboard from './pages/Dashboard';
