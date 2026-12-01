@@ -22,7 +22,15 @@ import { UPSTREAM_FAILED } from '../lib/http';
 import { aiLimiter } from '../lib/limits';
 import { budgetRefusal, recordUsage } from '../lib/ai-budget';
 import { toCoffee } from '../lib/rows';
-import { AI_MODEL, aiClient, aiEnabled, aiUnavailableReason, isOutOfCredit } from '../lib/ai';
+import {
+  AI_EFFORT,
+  AI_FALLBACK,
+  AI_MODEL,
+  aiClient,
+  aiEnabled,
+  aiUnavailableReason,
+  isOutOfCredit,
+} from '../lib/ai';
 
 export const aiRouter: Router = Router();
 
@@ -139,7 +147,8 @@ aiRouter.post('/extract-coffee', async (req: AuthedRequest, res) => {
   }
 
   try {
-    const response = await aiClient().messages.parse({
+    const response = await aiClient().beta.messages.parse({
+      ...AI_FALLBACK,
       model: AI_MODEL,
       max_tokens: 4000,
       system:
@@ -159,10 +168,10 @@ aiRouter.post('/extract-coffee', async (req: AuthedRequest, res) => {
         "Tasting notes should be the roaster's own short descriptors, lowercased, without " +
         'commentary.',
       messages: [{ role: 'user', content: source }],
-      output_config: { format: jsonSchemaOutputFormat(COFFEE_SCHEMA) },
+      output_config: { effort: AI_EFFORT, format: jsonSchemaOutputFormat(COFFEE_SCHEMA) },
     });
 
-    recordUsage(req.userId!, 'extract-coffee', AI_MODEL, response.usage);
+    recordUsage(req.userId!, 'extract-coffee', response.model, response.usage);
 
     const check = coffeeExtractionSchema.safeParse(response.parsed_output);
     if (!check.success) {
@@ -236,7 +245,8 @@ aiRouter.post('/suggest-profile/:coffeeId', async (req: AuthedRequest, res) => {
   const base = baselineFor(coffee);
 
   try {
-    const response = await aiClient().messages.parse({
+    const response = await aiClient().beta.messages.parse({
+      ...AI_FALLBACK,
       model: AI_MODEL,
       max_tokens: 8000,
       thinking: { type: 'adaptive' },
@@ -264,10 +274,10 @@ aiRouter.post('/suggest-profile/:coffeeId', async (req: AuthedRequest, res) => {
             `The baseline shot:\n${describeBaseline(base)}`,
         },
       ],
-      output_config: { format: jsonSchemaOutputFormat(PROFILE_SCHEMA) },
+      output_config: { effort: AI_EFFORT, format: jsonSchemaOutputFormat(PROFILE_SCHEMA) },
     });
 
-    recordUsage(req.userId!, 'suggest-profile', AI_MODEL, response.usage);
+    recordUsage(req.userId!, 'suggest-profile', response.model, response.usage);
 
     const check = profileSuggestionSchema.safeParse(response.parsed_output);
     if (!check.success) {
