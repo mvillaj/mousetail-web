@@ -3878,20 +3878,14 @@ button.list-item[aria-busy='true'] .working-bars {
   display: none;
 }
 
-/* "Dialed in" stamp, set into the corner of a coffee card. */
-.list-item.has-stamp {
-  position: relative;
-  padding-bottom: 54px;
-}
+/* "Dialed in" stamp, at the foot of a coffee card. */
 .stamp {
-  position: absolute;
-  right: 16px;
-  bottom: 12px;
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 12px 5px 9px;
-  font-size: 0.78rem;
+  gap: 5px;
+  padding: 3px 10px 3px 7px;
+  font-size: 0.7rem;
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -3903,8 +3897,252 @@ button.list-item[aria-busy='true'] .working-bars {
   cursor: help;
 }
 .stamp svg {
-  width: 18px;
-  height: 18px;
+  width: 15px;
+  height: 15px;
+}
+
+/* ── Coffee cards ──────────────────────────────────────────────────────────
+   The bag's photo on top, then its name, one line of what it is, and how
+   fresh it is. Pin and the more menu float over the photo's corner. */
+
+.coffee-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+.coffee-card-media {
+  position: relative;
+}
+/* Runs to the card's edge: no border, so no ring of surface around the photo. */
+.coffee-card-photo {
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--wash);
+}
+
+/* The photo, or the tile that stands in for one. Fills whatever frame it's in. */
+.coffee-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* A solid block of the roast's colour, like a bag's label, so the tile holds
+   its own against the page ground instead of fading into it. --tile is how
+   much of the roast shows (dimmer in dark); --ink is the initial's colour,
+   dark on the pale roasts and cream on the deep ones. */
+.coffee-photo-empty {
+  --roast: var(--crema-unknown);
+  --tile: color-mix(in oklab, var(--roast) 100%, var(--surface));
+  --ink: color-mix(in oklab, var(--roast) 40%, #2b211c);
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(
+      120% 90% at 28% 18%,
+      color-mix(in oklab, var(--tile) 82%, #fff) 0%,
+      transparent 62%
+    ),
+    var(--tile);
+}
+:root[data-theme='dark'] .coffee-photo-empty {
+  --tile: color-mix(in oklch, var(--roast) 74%, var(--surface));
+}
+.coffee-photo-empty span {
+  font-family: var(--display);
+  font-size: clamp(2.5rem, 7vw, 4.5rem);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink);
+}
+/* The roast's colour, from the same crema scale the shot glass uses. */
+.coffee-photo-empty[data-roast='light'] {
+  --roast: var(--crema-sour);
+}
+.coffee-photo-empty[data-roast='medium-light'] {
+  --roast: var(--crema-sourish);
+}
+.coffee-photo-empty[data-roast='medium'] {
+  --roast: var(--crema-balanced);
+  --ink: color-mix(in oklab, var(--roast) 25%, #fffdfa);
+}
+.coffee-photo-empty[data-roast='medium-dark'] {
+  --roast: var(--crema-bitterish);
+  --ink: color-mix(in oklab, var(--roast) 25%, #fffdfa);
+}
+.coffee-photo-empty[data-roast='dark'] {
+  --roast: var(--crema-bitter);
+  --ink: color-mix(in oklab, var(--roast) 25%, #fffdfa);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .coffee-card-photo .coffee-photo {
+    transition: transform 0.5s var(--ease-out);
+  }
+  .coffee-card:hover .coffee-card-photo .coffee-photo {
+    transform: scale(1.03);
+  }
+}
+
+/* Chips over the photo: frosted so they read on any bag. */
+.coffee-card-badge,
+.coffee-card-corner .btn-icon {
+  background: color-mix(in oklab, var(--surface) 86%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-chip);
+}
+.coffee-card-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text);
+  pointer-events: none;
+}
+.coffee-card-corner {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+}
+.coffee-card-corner .btn-icon {
+  border-radius: 999px;
+  color: var(--text);
+}
+.coffee-card-corner .btn-icon:hover {
+  background: var(--surface);
+}
+
+.coffee-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  padding: 14px 18px 16px;
+}
+.coffee-card-title {
+  font-weight: 600;
+  color: var(--text);
+}
+.coffee-card-meta {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.86rem;
+  color: var(--text-dim);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.coffee-card-meta.faint {
+  color: var(--text-faint);
+}
+.coffee-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+.coffee-card-action {
+  margin-left: auto;
+}
+
+/* A card's more menu (CardMenu). */
+.card-menu {
+  position: relative;
+}
+.card-menu-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-pop);
+}
+.card-menu-list button {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+}
+.card-menu-list button:hover,
+.card-menu-list button:focus-visible {
+  background: var(--wash);
+  outline: none;
+}
+.card-menu-list button.danger {
+  color: var(--bad);
+}
+
+/* A coffee's own page: its photo beside its name. */
+.coffee-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.coffee-detail-photo {
+  flex: none;
+  width: 132px;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+@media (max-width: 560px) {
+  .coffee-detail-photo {
+    width: 96px;
+  }
+}
+
+/* The photo picker at the top of the coffee form. */
+.photo-field {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.photo-field-frame {
+  flex: none;
+  width: 152px;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--wash);
+}
+.photo-field-frame .coffee-photo-empty span {
+  font-size: 2.5rem;
+}
+.field-label {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.photo-field .hint {
+  font-size: 0.8rem;
+  color: var(--text-faint);
 }
 
 /* A tooltip we draw ourselves: the native title one is too easy to miss. */

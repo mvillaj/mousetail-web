@@ -74,6 +74,12 @@ export interface Coffee {
    * is only ever filled in for the owner, never on someone else's view.
    */
   pinnedAt: string | null;
+  /**
+   * A photo of the bag, or null. Uploaded and removed on its own
+   * (PUT/DELETE /coffees/:id/photo), not through the coffee's fields. A new
+   * photo has a new URL, so it is safe to cache.
+   */
+  photoUrl: string | null;
   /** Aggregates, present on list/detail reads. */
   shotCount?: number;
   avgRating?: number | null;

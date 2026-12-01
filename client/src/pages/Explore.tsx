@@ -86,11 +86,12 @@ export default function Explore() {
 
       {activeTab === 'coffees' ? (
         coffees.data?.length ? (
-          <div className="grid grid-2">
+          <div className="grid grid-2 shelf-grid">
             {coffees.data.map((c) => (
               <CoffeeCard
                 key={c.id}
                 coffee={c}
+                byline
                 action={
                   <button className="btn btn-sm" onClick={() => cloneCoffee(c)}>
                     Clone

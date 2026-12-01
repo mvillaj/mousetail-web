@@ -53,6 +53,15 @@ describe('api', () => {
     expect(init.headers).toMatchObject({ 'Content-Type': 'application/json' });
   });
 
+  it('sends a Blob as itself, typed by its own type', async () => {
+    const fetch = mockFetch(respond(200, {}));
+    const photo = new Blob(['bytes'], { type: 'image/webp' });
+    await api('/coffees/cof_1/photo', { method: 'PUT', body: photo });
+    const init = fetch.mock.calls[0][1];
+    expect(init.body).toBe(photo);
+    expect(init.headers['Content-Type']).toBe('image/webp');
+  });
+
   it('resolves undefined for 204 No Content', async () => {
     mockFetch(respond(204));
     await expect(api('/shots/1', { method: 'DELETE' })).resolves.toBeUndefined();

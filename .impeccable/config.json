@@ -14,6 +14,15 @@
         "value": "fraunces",
         "createdAt": "2026-11-05T17:17:51.651Z",
         "reason": "Claude: Fraunces is the established display face in DESIGN.md; fonts.css only self-hosts the existing choice, user asked to fix load flicker, not change type"
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "client/src/lib/photo.test.ts"
+        ],
+        "createdAt": "2026-12-01T01:03:58.774Z",
+        "reason": "Claude: a stubbed Image class in a unit test, never rendered"
       }
     ]
   }
