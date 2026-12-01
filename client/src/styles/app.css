@@ -44,18 +44,6 @@
   --shadow-bar: 0 -8px 24px -18px rgba(40, 28, 20, 0.3);
   --shadow-chip: 0 1px 3px rgba(40, 28, 20, 0.12);
 
-  /* The shot glass. The liquid is drawn, not themed, so only the glass itself
-     and the empty space inside it change between light and dark. */
-  --espresso-liquid: #3a2215;
-  --crema-sour: #ecdba6;
-  --crema-sourish: #ddb977;
-  --crema-balanced: #c4874a;
-  --crema-bitterish: #8f552d;
-  --crema-bitter: #5a341d;
-  --crema-unknown: #cdb9a2;
-  --glass-stroke: rgba(43, 33, 28, 0.34);
-  --glass-fill: rgba(255, 255, 255, 0.55);
-
   /* Profile-chart stages: fixed brew colours, independent of the finish. */
   --stage-pre: #5b8fc0;
   --stage-infusion: #c4874a;
@@ -66,6 +54,14 @@
   --chart-band-opacity: 0.1;
   --chart-target-opacity: 0.14;
   --chart-area-opacity: 0.22;
+
+  /* Roast colours, pale to dark, for a coffee card with no photo. */
+  --roast-light: #ecdba6;
+  --roast-medium-light: #ddb977;
+  --roast-medium: #c4874a;
+  --roast-medium-dark: #8f552d;
+  --roast-dark: #5a341d;
+  --roast-unknown: #cdb9a2;
 
   --control-h: 2.75rem;
   --radius: 20px;
@@ -124,11 +120,9 @@
   --shadow-bar: 0 -8px 24px -18px rgba(0, 0, 0, 0.6);
   --shadow-chip: none;
 
-  --glass-stroke: rgba(246, 239, 232, 0.36);
-  --glass-fill: rgba(255, 255, 255, 0.04);
-  /* The bitter end lifts in dark so it stays apart from the liquid and the card. */
-  --crema-bitterish: #a8693c;
-  --crema-bitter: #84512e;
+  /* The dark roasts lift so they stay apart from the card. */
+  --roast-medium-dark: #a8693c;
+  --roast-dark: #84512e;
 
   --stage-pre: #7eaad6;
   --stage-infusion: #d49a5c;
@@ -1081,11 +1075,14 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
     opacity: 0;
     transform: rotate(80deg) scale(0.82);
   }
-  /* To the drop on the wordmark's tail. */
+  /* The ring's drop lets go in place; the wordmark's own drop then falls from
+     its tail, as on the sign-in page. */
   .shell[data-sidebar='open'] .sidebar .ring-drop {
-    fill: #d9622b;
     opacity: 0;
-    transform: translate(139.3px, 4.55px) scale(0.8);
+  }
+  .sidebar .brand-drop {
+    transform-box: fill-box;
+    transform-origin: 50% 0;
   }
 
   /* The loading frame, shaped like what lands in it: in the rail, a square
@@ -1148,8 +1145,8 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
   }
 
   /* Closing: in step with the sidebar's edge, so the drop stays inside it. The
-     tail's curl hands over to the drop before either has moved, and the ring
-     waits for the word to go. */
+     wordmark's drop goes before either has moved, and the ring, with its own
+     drop, waits for the word to go. */
   .sidebar .brand-word {
     transition: clip-path 0.3s var(--rail-ease);
   }
@@ -1157,28 +1154,26 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
     transition: opacity 0.06s linear;
   }
   .sidebar .ring-drop {
-    transition:
-      opacity 0.05s linear,
-      transform 0.32s var(--rail-ease),
-      fill 0.32s linear;
+    transition: opacity 0.16s linear 0.22s;
   }
   .sidebar .ring-round {
     transition:
       opacity 0.16s linear 0.22s,
       transform 0.3s var(--ease-out) 0.16s;
   }
-  /* Opening: the drop leads and the word follows it, on one curve. */
+  /* Opening: the word writes in, then the drop falls from its tail with the
+     sign-in page's overshoot. */
   .shell[data-sidebar='open'] .sidebar .brand-word {
     transition: clip-path 0.52s var(--rail-ease);
   }
   .shell[data-sidebar='open'] .sidebar .brand-drop {
-    transition: opacity 0.1s linear 0.44s;
+    transition: none;
+  }
+  .shell[data-moved][data-sidebar='open'] .sidebar .brand-drop {
+    animation: brand-drop 0.45s 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) both;
   }
   .shell[data-sidebar='open'] .sidebar .ring-drop {
-    transition:
-      opacity 0.1s linear 0.46s,
-      transform 0.52s var(--rail-ease),
-      fill 0.52s linear;
+    transition: opacity 0.1s linear;
   }
   .shell[data-sidebar='open'] .sidebar .ring-round {
     transition:
@@ -1449,6 +1444,24 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
 .sheet .sidebar-foot {
   padding: 14px 4px 0;
   margin-top: 16px;
+}
+.sheet-overlay[data-closing] {
+  animation: fade-out 0.18s ease-in both;
+  pointer-events: none;
+}
+.sheet-overlay[data-closing] .sheet {
+  animation: sheet-down 0.18s ease-in both;
+}
+@keyframes sheet-down {
+  to {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
 }
 @keyframes sheet-up {
   from {
@@ -2827,50 +2840,17 @@ button.list-item[aria-busy='true'] .working-bars {
   margin-left: auto;
 }
 
-/* ── The shot glass (signature) ─────────────────────────────────────────────
-   Liquid height is yield on one fixed scale everywhere, so glasses compare
-   honestly; the crema band's colour is the taste. */
+/* ── The shot cup (signature) ───────────────────────────────────────────────
+   Seen from above; the coffee and its crema show how the shot tasted. */
 .shot-glass {
   display: block;
   overflow: visible;
 }
-.shot-glass .glass-back {
-  fill: var(--glass-fill);
-}
-.shot-glass .glass-rim {
-  fill: none;
-  stroke: var(--glass-stroke);
-  stroke-width: 1.5;
-}
-.shot-glass .liquid {
-  fill: var(--espresso-liquid);
-}
-.shot-glass .handle {
-  fill: none;
-  stroke: var(--glass-stroke);
-  stroke-width: 1.5;
-}
-.shot-glass .fleck {
-  fill: rgba(255, 255, 255, 0.28);
-}
-.shot-glass .crema-edge {
-  fill: rgba(255, 255, 255, 0.35);
-}
-.shot-glass .over {
-  fill: none;
-  stroke: var(--text-faint);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.shot-glass .shine {
-  stroke: rgba(255, 255, 255, 0.5);
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  fill: none;
-}
-:root[data-theme='dark'] .shot-glass .shine {
-  stroke: rgba(255, 255, 255, 0.14);
+/* The saucer takes the card's own ink, so the cup sits on whatever finish
+   the card wears. Its shadow is an SVG filter in the component, kept dark,
+   since a light ink would glow. */
+.shot-glass .saucer {
+  fill: var(--on-body-line);
 }
 
 /* ── Dashboard ─────────────────────────────────────────────────────────────── */
@@ -2897,11 +2877,43 @@ button.list-item[aria-busy='true'] .working-bars {
   gap: 8px 24px;
   align-items: center;
   position: relative;
-  overflow: hidden;
+  /* Clip, not hidden: the rosetta runs past the edges, and a hidden overflow
+     can still be scrolled when focus or scrollIntoView reaches inside. */
+  overflow: clip;
+  /* Keeps the layers below behind the content but in front of the fill. */
+  isolation: isolate;
 }
+/* The card's texture: a rosetta, the latte art a well-pulled shot earns,
+   large and cropped off the corner. It's the milk from a photo of a real pour,
+   used as a mask and filled with the card's own ink so it follows every
+   finish, over a fine grain like the machine's powder-coated body. */
+.coach::before,
+.coach::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.coach::before {
+  height: 150%;
+  aspect-ratio: 640 / 626;
+  right: -26%;
+  bottom: -52%;
+  background: var(--on-body);
+  opacity: 0.2;
+  transform: rotate(-14deg);
+  mask: url('../assets/latte/rosetta-mask.webp') center / contain no-repeat;
+}
+.coach::after {
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px;
+  mix-blend-mode: soft-light;
+  opacity: 0.22;
+}
+/* Centred on the text beside it: the headline, reason and readings. */
 .coach-glass {
-  grid-row: span 2;
-  align-self: end;
+  align-self: center;
 }
 .coach-headline {
   margin: 0;
@@ -3061,23 +3073,10 @@ button.list-item[aria-busy='true'] .working-bars {
   font-size: 0.8rem;
   color: var(--text-faint);
 }
-.dialin-legend i {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  margin-right: 6px;
-  vertical-align: -1px;
-  box-shadow: 0 0 0 1px var(--border-strong);
-}
-.dialin-legend i.sour {
-  background: var(--crema-sour);
-}
-.dialin-legend i.balanced {
-  background: var(--crema-balanced);
-}
-.dialin-legend i.bitter {
-  background: var(--crema-bitter);
+.dialin-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* A slow first load: the coach and dial-in placeholders take roughly the
@@ -3184,6 +3183,12 @@ button.list-item[aria-busy='true'] .working-bars {
     padding: 20px 18px 18px;
     border-radius: 20px;
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* A narrow card would put the rosetta behind the text; keep it in the corner. */
+  .coach::before {
+    height: 105%;
+    right: -16%;
+    bottom: -38%;
   }
   .coach-glass {
     position: absolute;
@@ -3462,7 +3467,7 @@ button.list-item[aria-busy='true'] .working-bars {
    authored moment. */
 .coach-glass .liquid-group {
   transform-box: fill-box;
-  transform-origin: bottom;
+  transform-origin: center;
   animation: pour 0.9s var(--ease-out) both;
 }
 /* ── View transitions: app-wide baseline ─────────────────────────────────────
@@ -3489,13 +3494,15 @@ button.list-item[aria-busy='true'] .working-bars {
    Back and forward (data-navigation="pop", set by Shell) stay still, as native
    back does, and so does everything under reduced motion. While a transition
    runs React holds other updates, so data that lands mid-transition shows when
-   it ends: at most the 0.26s below. */
+   it ends: at most the 0.3s below. The new page starts as the old one ends,
+   so the two never show through each other: crossfaded, both were part
+   transparent at once and the old title ghosted over the new. */
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-navigation='pop'])::view-transition-old(.route-exit) {
-    animation: route-out 0.12s ease-in both;
+    animation: route-out 0.1s ease-in both;
   }
   :root:not([data-navigation='pop'])::view-transition-new(.route-enter) {
-    animation: route-in 0.26s var(--ease-out) both;
+    animation: route-in 0.22s var(--ease-out) 0.08s both;
   }
 }
 @keyframes route-out {
@@ -3513,9 +3520,21 @@ button.list-item[aria-busy='true'] .working-bars {
     transform: none;
   }
 }
+/* On a phone the page is the whole screen, so its snapshot is large and the
+   slide is a texture moving at full size: fade alone, which stays smooth. */
+@media (max-width: 860px) {
+  @keyframes route-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
 @keyframes pour {
   from {
-    transform: scaleY(0.15);
+    transform: scale(0.15);
   }
   to {
     transform: none;
@@ -3937,7 +3956,7 @@ button.list-item[aria-busy='true'] .working-bars {
    much of the roast shows (dimmer in dark); --ink is the initial's colour,
    dark on the pale roasts and cream on the deep ones. */
 .coffee-photo-empty {
-  --roast: var(--crema-unknown);
+  --roast: var(--roast-unknown);
   --tile: color-mix(in oklab, var(--roast) 100%, var(--surface));
   --ink: color-mix(in oklab, var(--roast) 40%, #2b211c);
   display: grid;
@@ -3960,23 +3979,23 @@ button.list-item[aria-busy='true'] .working-bars {
   line-height: 1;
   color: var(--ink);
 }
-/* The roast's colour, from the same crema scale the shot glass uses. */
+/* The roast's colour, from the --roast-* tokens at the top. */
 .coffee-photo-empty[data-roast='light'] {
-  --roast: var(--crema-sour);
+  --roast: var(--roast-light);
 }
 .coffee-photo-empty[data-roast='medium-light'] {
-  --roast: var(--crema-sourish);
+  --roast: var(--roast-medium-light);
 }
 .coffee-photo-empty[data-roast='medium'] {
-  --roast: var(--crema-balanced);
+  --roast: var(--roast-medium);
   --ink: color-mix(in oklab, var(--roast) 25%, #fffdfa);
 }
 .coffee-photo-empty[data-roast='medium-dark'] {
-  --roast: var(--crema-bitterish);
+  --roast: var(--roast-medium-dark);
   --ink: color-mix(in oklab, var(--roast) 25%, #fffdfa);
 }
 .coffee-photo-empty[data-roast='dark'] {
-  --roast: var(--crema-bitter);
+  --roast: var(--roast-dark);
   --ink: color-mix(in oklab, var(--roast) 25%, #fffdfa);
 }
 

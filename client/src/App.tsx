@@ -1,5 +1,6 @@
 import {
   ViewTransition,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -17,13 +18,8 @@ import {
   useNavigationType,
 } from 'react-router-dom';
 import {
-  BookOpen,
   Bean,
   ChevronDown,
-  CloudCog,
-  Coffee as CoffeeIcon,
-  Compass,
-  Cog,
   History,
   LayoutGrid,
   LogOut,
@@ -31,18 +27,15 @@ import {
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
-  Sprout,
   Plus,
-  UserRound,
-  Waves,
   X,
-  type LucideIcon,
 } from 'lucide-react';
 import { NO_MACHINE_CAPABILITIES, type MachineCapabilities } from '@brewlab/shared';
 import { useAuth } from './lib/auth';
 import { useMachines } from './lib/machines';
 import { useDelayPassed } from './lib/delay';
 import { sidebarStartsOpen, slideProgress, useSidebar } from './lib/sidebar';
+import { usePageTitle } from './lib/pageTitle';
 import { useScrollEdges } from './lib/useScrollEdges';
 import { useScrolling } from './lib/useScrolling';
 import AuthPage from './pages/Auth';
@@ -63,12 +56,13 @@ import GettingStarted from './pages/GettingStarted';
 import BrandLockup from './components/BrandLockup';
 import BrandRing from './components/BrandRing';
 import RailLabel from './components/RailLabel';
+import * as NavIcons from './components/NavIcons';
 import { FinishPicker, ThemeToggle } from './components/Appearance';
 
 interface NavLinkDef {
   to: string;
   label: string;
-  icon: LucideIcon;
+  icon: NavIcons.NavIcon;
   end?: boolean;
   show: boolean;
 }
@@ -78,43 +72,78 @@ export function navFor(caps: MachineCapabilities) {
     {
       section: 'Brewing',
       links: [
-        { to: '/', label: 'Dashboard', icon: LayoutGrid, end: true, show: true },
-        { to: '/shots', label: 'Shot log', icon: History, show: true },
-        { to: '/profiles', label: 'Profiles', icon: Waves, show: caps.profiling !== 'none' },
+        { to: '/', label: 'Dashboard', icon: NavIcons.LayoutGrid, end: true, show: true },
+        { to: '/shots', label: 'Shot log', icon: NavIcons.History, show: true },
+        {
+          to: '/profiles',
+          label: 'Profiles',
+          icon: NavIcons.Waves,
+          show: caps.profiling !== 'none',
+        },
       ],
     },
     {
       section: 'Equipment',
       links: [
-        { to: '/machines', label: 'Machines', icon: CoffeeIcon, show: true },
-        { to: '/grinders', label: 'Grinders', icon: Cog, show: true },
+        { to: '/machines', label: 'Machines', icon: NavIcons.Coffee, show: true },
+        { to: '/grinders', label: 'Grinders', icon: NavIcons.Cog, show: true },
       ],
     },
     {
       section: 'Library',
       links: [
-        { to: '/coffees', label: 'My coffees', icon: Bean, show: true },
-        { to: '/explore', label: 'Explore', icon: Compass, show: true },
+        { to: '/coffees', label: 'My coffees', icon: NavIcons.Bean, show: true },
+        { to: '/explore', label: 'Explore', icon: NavIcons.Compass, show: true },
       ],
     },
     {
       section: 'Settings',
       links: [
-        { to: '/account', label: 'My account', icon: UserRound, show: true },
-        { to: '/fellow', label: 'Fellow account', icon: CloudCog, show: caps.cloud === 'fellow' },
+        { to: '/account', label: 'My account', icon: NavIcons.UserRound, show: true },
+        {
+          to: '/fellow',
+          label: 'Fellow account',
+          icon: NavIcons.CloudCog,
+          show: caps.cloud === 'fellow',
+        },
       ],
     },
     {
       section: 'About',
       links: [
-        { to: '/getting-started', label: 'Getting started', icon: Sprout, show: true },
-        { to: '/changelog', label: 'Changelog', icon: BookOpen, show: true },
+        { to: '/getting-started', label: 'Getting started', icon: NavIcons.Sprout, show: true },
+        { to: '/changelog', label: 'Changelog', icon: NavIcons.BookOpen, show: true },
       ],
     },
   ];
   return groups
     .map((g) => ({ ...g, links: g.links.filter((l) => l.show) }))
     .filter((g) => g.links.length > 0);
+}
+
+/**
+ * A sidebar link whose icon plays its move while the link is pointed at or
+ * tabbed to: the whole row is the target, not just the 19px icon.
+ */
+function NavItem({ link, rail }: { link: NavLinkDef; rail: boolean }) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  return (
+    <NavLink
+      to={link.to}
+      end={link.end}
+      title={rail ? link.label : undefined}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      // Keyboard focus only: a click focuses the link too, and the move
+      // shouldn't play again on every click.
+      onFocus={(e) => setFocused(e.currentTarget.matches(':focus-visible'))}
+      onBlur={() => setFocused(false)}
+    >
+      <link.icon className="nav-icon" animate={hovered || focused} />
+      <span className="nav-text">{link.label}</span>
+    </NavLink>
+  );
 }
 
 /** How far in from an edge the sidebar's nav fades; .nav-frame in app.css. */
@@ -136,10 +165,7 @@ function Nav({
         <div className="nav-group" key={group.section}>
           <div className="nav-label">{group.section}</div>
           {group.links.map((l) => (
-            <NavLink key={l.to} to={l.to} end={l.end} title={rail ? l.label : undefined}>
-              <l.icon className="nav-icon" aria-hidden="true" />
-              <span className="nav-text">{l.label}</span>
-            </NavLink>
+            <NavItem key={l.to} link={l} rail={rail} />
           ))}
         </div>
       ))}
@@ -368,6 +394,9 @@ function TabBar({ onMore }: { onMore: () => void }) {
 /** Destinations the tab bar already carries, so the sheet doesn't repeat them. */
 const IN_TAB_BAR = new Set(['/', '/shots', '/coffees']);
 
+/** How long the sheet takes to leave; keep with .sheet-overlay[data-closing]. */
+const SHEET_OUT_MS = 180;
+
 export function MoreSheet({
   groups,
   onClose,
@@ -380,15 +409,26 @@ export function MoreSheet({
     .map((g) => ({ ...g, links: g.links.filter((l) => !IN_TAB_BAR.has(l.to)) }))
     .filter((g) => g.links.length > 0);
   const [opened] = useState(location.key);
-  // Any navigation from inside the sheet closes it.
+  // Closing plays the sheet out before it unmounts. Without it the sheet hung
+  // over the next page for the whole page transition, then vanished in a frame.
+  const [closing, setClosing] = useState(false);
+  const close = useCallback(() => setClosing(true), []);
   useEffect(() => {
-    if (location.key !== opened) onClose();
-  }, [location.key, opened, onClose]);
+    if (!closing) return;
+    // Matches the exit in app.css; also covers reduced motion, which has none.
+    const t = window.setTimeout(onClose, SHEET_OUT_MS);
+    return () => window.clearTimeout(t);
+  }, [closing, onClose]);
+  // Any navigation from inside the sheet closes it: at the tap (below), so it
+  // leaves while the page changes, and here for any that didn't come from it.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    if (location.key !== opened) close();
+  }, [location.key, opened, close]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [close]);
   // Hold the page still underneath, so a drag on the sheet never scrolls it.
   useEffect(() => {
     const root = document.documentElement;
@@ -401,21 +441,30 @@ export function MoreSheet({
   // Close on click, not mousedown: iOS Safari doesn't fire mouse events for a
   // tap on a plain div, but React gives onClick targets the hook Safari needs.
   return (
-    <div className="sheet-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div
+      className="sheet-overlay"
+      data-closing={closing || undefined}
+      onClick={(e) => e.target === e.currentTarget && close()}
+    >
       <div className="sheet" role="dialog" aria-modal="true" aria-label="More">
         <div className="sheet-head">
           <h2>More</h2>
           <button
             type="button"
             className="btn btn-ghost btn-icon"
-            onClick={onClose}
+            onClick={close}
             aria-label="Close"
             title="Close"
           >
             <X aria-hidden="true" />
           </button>
         </div>
-        <div className="sheet-body">
+        <div
+          className="sheet-body"
+          onClickCapture={(e) => {
+            if ((e.target as Element).closest('.nav a')) close();
+          }}
+        >
           <Nav groups={rest} />
           <Settings inline />
         </div>
@@ -459,6 +508,14 @@ function Shell({ children }: { children: React.ReactNode }) {
       delete root.dataset.navigation;
     };
   }, [navigationType, key]);
+
+  // A new page starts at the top. The document is what scrolls on a phone, so
+  // without this the next page opens part-way down, or jumps once it's shorter
+  // than the old offset. Back and forward are left to the browser. A layout
+  // effect, so it lands before the transition captures the new page.
+  useLayoutEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo?.({ top: 0, left: 0, behavior: 'instant' });
+  }, [pathname, navigationType]);
 
   return (
     <div
@@ -578,6 +635,7 @@ export default function App() {
   const { user, ready, signedIn } = useAuth();
   const { capabilities, ready: benchReady } = useMachines();
   const { pathname } = useLocation();
+  usePageTitle(pathname, user != null);
 
   if (!ready || (user && !benchReady)) {
     return <Loading shell={signedIn} />;

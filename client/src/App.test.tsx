@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Link, MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App, { MoreSheet, navFor } from './App';
@@ -50,10 +50,10 @@ function renderSheet() {
 
 describe('MoreSheet', () => {
   // iOS Safari never sends mousedown for a tap on the backdrop, only click.
-  it('closes when the backdrop is clicked', () => {
+  it('closes when the backdrop is clicked', async () => {
     const { onClose, overlay } = renderSheet();
     fireEvent.click(overlay);
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it('stays open when the sheet itself is clicked', () => {
@@ -62,16 +62,24 @@ describe('MoreSheet', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('closes on Escape', () => {
+  it('closes on Escape', async () => {
     const { onClose } = renderSheet();
     fireEvent.keyDown(window, { key: 'Escape' });
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
-  it('closes from its Close button', () => {
+  it('closes from its Close button', async () => {
     const { onClose } = renderSheet();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('plays out before closing, and leaves at the tap on a link', async () => {
+    const { onClose, overlay } = renderSheet();
+    fireEvent.click(screen.getByRole('link', { name: 'Grinders' }));
+    expect(overlay).toHaveAttribute('data-closing');
+    expect(onClose).not.toHaveBeenCalled();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
   it('holds the page still while open and releases it on close', () => {
@@ -181,12 +189,31 @@ describe('page transitions', () => {
     unmount();
     expect(navigation()).toBeUndefined();
   });
+
+  it('starts a new page at the top, and leaves back and forward to the browser', async () => {
+    authUser = { displayName: 'Old', onboardedAt: '2026-10-01T00:00:00.000Z' };
+    const scrollTo = vi.fn();
+    window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
+    renderApp();
+    scrollTo.mockClear();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Go' }));
+    await screen.findByRole('heading', { name: 'Getting started page' });
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+
+    scrollTo.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await screen.findByRole('heading', { name: 'Dashboard page' });
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
 });
 
 describe('the sidebar', () => {
   afterEach(() => localStorage.clear());
-  const renderShell = () => {
+  /** `left` is how it was last left on this device; null is a first visit. */
+  const renderShell = (left: 'open' | 'rail' | null = 'rail') => {
     authUser = { displayName: 'Ada', onboardedAt: '2026-10-01T00:00:00.000Z' };
+    if (left) localStorage.setItem('brewlab.sidebar', left);
     return render(
       <MemoryRouter>
         <ThemeProvider>
@@ -197,7 +224,48 @@ describe('the sidebar', () => {
   };
   const aside = () => screen.getByRole('complementary');
 
-  it('is a rail until opened: icons named in tooltips, the account behind its initial', () => {
+  it('starts open on a first visit, with labels rather than tooltips', () => {
+    const { container } = renderShell(null);
+    expect(container.querySelector('.shell')).toHaveAttribute('data-sidebar', 'open');
+    expect(within(aside()).getByRole('link', { name: 'Grinders' })).not.toHaveAttribute('title');
+  });
+
+  it('plays a link’s icon while the link is hovered, and only that one', () => {
+    renderShell(null);
+    const link = within(aside()).getByRole('link', { name: 'Grinders' });
+    const playing = () => aside().querySelectorAll('.nav-icon[data-animating]');
+    expect(playing()).toHaveLength(0);
+
+    fireEvent.pointerEnter(link);
+    expect(playing()).toHaveLength(1);
+    expect(link.querySelector('.nav-icon')).toHaveAttribute('data-animating', 'true');
+
+    fireEvent.pointerLeave(link);
+    expect(playing()).toHaveLength(0);
+  });
+
+  it('plays a link’s icon when tabbed to, but not when focused by a click', () => {
+    renderShell(null);
+    const link = within(aside()).getByRole('link', { name: 'Grinders' });
+    const icon = () => link.querySelector('.nav-icon');
+    const focusVisible = vi.spyOn(link, 'matches');
+
+    // A click focuses the link too; the move shouldn't replay on every one.
+    focusVisible.mockReturnValue(false);
+    fireEvent.focus(link);
+    expect(icon()).not.toHaveAttribute('data-animating');
+    fireEvent.blur(link);
+
+    focusVisible.mockReturnValue(true);
+    fireEvent.focus(link);
+    expect(focusVisible).toHaveBeenLastCalledWith(':focus-visible');
+    expect(icon()).toHaveAttribute('data-animating', 'true');
+
+    fireEvent.blur(link);
+    expect(icon()).not.toHaveAttribute('data-animating');
+  });
+
+  it('is a rail when left as one: icons named in tooltips, the account behind its initial', () => {
     const { container } = renderShell();
     expect(container.querySelector('.shell')).toHaveAttribute('data-sidebar', 'rail');
     expect(within(aside()).getByRole('link', { name: 'Grinders' })).toHaveAttribute(
