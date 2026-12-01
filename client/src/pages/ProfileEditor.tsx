@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
+  DEFAULT_TRANSITION,
   FELLOW_SESSION_EXPIRED,
   ES1_LIMITS,
   RANGE_NOTES,
@@ -17,10 +18,11 @@ import {
   type InfusionStep,
   type PreInfusionStep,
   type RampDownStep,
+  type Transition,
 } from '@brewlab/shared';
 import { api, ApiError, useApi } from '../lib/api';
 import { useDelayPassed } from '../hooks/useDelayPassed';
-import { Banner, Field, Modal, NumberInput } from '../components/ui';
+import { Banner, Field, Modal, NumberInput, Segmented } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { ProfileCurve, STAGE_COLOUR } from '../components/charts';
 import { fmt, fToC, roundF } from '../lib/format';
@@ -32,8 +34,20 @@ const BLANK: Es1Profile = {
   doseG: 18,
   ratio: 2,
   brewTempC: 93,
+  transition: DEFAULT_TRANSITION,
+  decliningTemp: false,
   stages: [makeStage('preinfusion'), makeStage('infusion'), makeStage('rampdown')],
 };
+
+const DECLINING_TEMP_OPTIONS = [
+  { value: 'off', label: 'Off' },
+  { value: 'on', label: 'On' },
+] as const;
+
+const TRANSITION_OPTIONS: readonly { value: Transition; label: string }[] = [
+  { value: 'smooth', label: 'Smooth' },
+  { value: 'fast', label: 'Fast' },
+];
 
 /** What /fellow/push answers, whether Fellow took the profile or not. */
 interface PushResult {
@@ -415,6 +429,26 @@ export default function ProfileEditor() {
                 />
               </Field>
             </div>
+            <Field
+              label="Declining temperature"
+              hint="Lets the water cool through the shot instead of holding the brew temperature."
+            >
+              <Segmented
+                options={DECLINING_TEMP_OPTIONS}
+                value={profile.decliningTemp ? 'on' : 'off'}
+                onChange={(v) => patch({ decliningTemp: v === 'on' })}
+              />
+            </Field>
+            <Field
+              label="Transitions"
+              hint="How the machine moves from one phase's pressure to the next: eased, or straight away."
+            >
+              <Segmented
+                options={TRANSITION_OPTIONS}
+                value={profile.transition ?? DEFAULT_TRANSITION}
+                onChange={(transition) => patch({ transition })}
+              />
+            </Field>
             <label className="checkbox">
               <input
                 type="checkbox"

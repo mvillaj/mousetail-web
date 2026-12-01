@@ -1,4 +1,4 @@
-import type { Es1Profile, FellowDevice } from '@brewlab/shared';
+import { isTransition, type Es1Profile, type FellowDevice } from '@brewlab/shared';
 import type { FellowClient, FellowSession, PushResult } from './types';
 
 /**
@@ -194,10 +194,12 @@ const DEFAULT_GRIND_SIZE = 2;
 const ASSUMED_INFUSION_FLOW_ML_S = 4.5;
 
 /**
- * Fields the ES1 sends that our `Es1Profile` has nowhere to put. Left alone they
- * get re-pinned to OBSERVED_DEFAULTS on every write, which is harmless for a
- * profile authored here and lossy for one imported from the machine -- so an
- * import carries its original wire record and we replay them.
+ * Fields the ES1 sends that our `Es1Profile` has nowhere to put, or had nowhere
+ * to put when older profiles were imported. Left alone they get re-pinned to
+ * OBSERVED_DEFAULTS on every write, which is harmless for a profile authored
+ * here and lossy for one imported from the machine -- so an import carries its
+ * original wire record and we replay them. `transition` and `decliningTemp` now
+ * live on the profile too, and when set there they win (see toEs1Payload).
  */
 export type PreservedWireFields = Pick<
   Es1WireProfile,
@@ -252,7 +254,17 @@ export function toEs1Payload(
     // no original and keeps the observed constants.
     ...OBSERVED_DEFAULTS,
     ...(preserved ?? {}),
+    // Both are editable, so what the profile says now beats the original.
+    ...(profile.transition ? { transition: profile.transition } : {}),
+    ...(profile.decliningTemp === undefined
+      ? {}
+      : { decliningTemp: profile.decliningTemp ? 'on' : 'off' }),
   };
+}
+
+/** "on" / "off" -> a boolean; anything else is left off for the preserved original to carry. */
+export function decliningTempFromWire(value: unknown): { decliningTemp?: boolean } {
+  return value === 'on' || value === 'off' ? { decliningTemp: value === 'on' } : {};
 }
 
 /**
@@ -311,6 +323,9 @@ export function fromEs1Wire(wire: Es1WireProfileRead): Es1Profile {
     ratio: wire.ratio,
     brewTempC: wire.temperature,
     grindSize: wire.grindSize,
+    // A value we don't know is left off, so the preserved original carries it.
+    ...(isTransition(wire.transition) ? { transition: wire.transition } : {}),
+    ...decliningTempFromWire(wire.decliningTemp),
     stages,
   };
 }

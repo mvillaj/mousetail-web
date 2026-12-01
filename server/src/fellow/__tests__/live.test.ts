@@ -194,16 +194,56 @@ test('only a custom profile is editable', () => {
 });
 
 test('preserved wire fields survive a round-trip instead of reverting', () => {
-  // CUSTOM carries transition 'fast' and decliningTemp 'on'; the observed
-  // defaults are 'smooth' and 'off', so a bare round-trip silently rewrites them.
+  // Transition and declining temperature live on the profile itself, so they
+  // survive even without the original.
   const bare = toEs1Payload(fromEs1Wire(CUSTOM));
-  assert.equal(bare.transition, 'smooth', 'without the original, defaults are pinned');
-  assert.equal(bare.decliningTemp, 'off');
+  assert.equal(bare.transition, 'fast');
+  assert.equal(bare.decliningTemp, 'on');
+  // adaptive has nowhere on the profile; without the original it is pinned.
+  assert.equal(toEs1Payload(fromEs1Wire({ ...CUSTOM, adaptive: true })).adaptive, false);
 
   const kept = toEs1Payload(fromEs1Wire(CUSTOM), preservedFrom(CUSTOM));
   assert.equal(kept.transition, 'fast');
   assert.equal(kept.decliningTemp, 'on');
   assert.equal(kept.adaptive, CUSTOM.adaptive);
+});
+
+test('the transition is read off the wire and onto the profile', () => {
+  assert.equal(fromEs1Wire(CUSTOM).transition, 'fast');
+  assert.equal(fromEs1Wire(LEVER).transition, 'smooth');
+  // Unknown to us: left off, so the preserved original carries it through.
+  const odd = { ...CUSTOM, transition: 'gentle' };
+  assert.equal(fromEs1Wire(odd).transition, undefined);
+  assert.equal(toEs1Payload(fromEs1Wire(odd), preservedFrom(odd)).transition, 'gentle');
+});
+
+test('a transition set in the editor wins over the imported original', () => {
+  const edited = { ...fromEs1Wire(CUSTOM), transition: 'smooth' as const };
+  assert.equal(toEs1Payload(edited, preservedFrom(CUSTOM)).transition, 'smooth');
+});
+
+test('a profile with no transition is sent as smooth', () => {
+  const { transition: _drop, ...older } = fromEs1Wire(LEVER);
+  assert.equal(toEs1Payload(older).transition, 'smooth');
+});
+
+test('declining temperature is read off the wire as on or off', () => {
+  assert.equal(fromEs1Wire(CUSTOM).decliningTemp, true);
+  assert.equal(fromEs1Wire(LEVER).decliningTemp, false);
+  // Unknown to us: left off, so the preserved original carries it through.
+  const odd = { ...CUSTOM, decliningTemp: 'auto' };
+  assert.equal(fromEs1Wire(odd).decliningTemp, undefined);
+  assert.equal(toEs1Payload(fromEs1Wire(odd), preservedFrom(odd)).decliningTemp, 'auto');
+});
+
+test('declining temperature set in the editor wins over the imported original', () => {
+  const edited = { ...fromEs1Wire(CUSTOM), decliningTemp: false };
+  assert.equal(toEs1Payload(edited, preservedFrom(CUSTOM)).decliningTemp, 'off');
+});
+
+test('a profile with no declining temperature is sent as off', () => {
+  const { decliningTemp: _drop, ...older } = fromEs1Wire(CUSTOM);
+  assert.equal(toEs1Payload(older).decliningTemp, 'off');
 });
 
 test('a preserved original never overrides the folder we write into', () => {

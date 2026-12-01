@@ -35,13 +35,14 @@ import {
 } from '../machines.ts';
 import { coffeeExtractionSchema, profileNameFor, suggestionToProfile } from '../ai.ts';
 import { NUDGE_LIMITS, baselineFor } from '../baseline.ts';
-import { buildStages, snapRatio, splitStages } from '../es1.ts';
+import { DEFAULT_TRANSITION, buildStages, snapRatio, splitStages, type StageKind } from '../es1.ts';
 import { roundF } from '../temp.ts';
 import {
   accountUpdateSchema,
   es1ProfileSchema,
   es1StageSchema,
   fellowOptInSchema,
+  shotInputSchema,
 } from '../schemas.ts';
 import { flowRate, isDialedIn, ratioOf, suggestNextShot } from '../dialin.ts';
 import {
@@ -569,13 +570,38 @@ test('a single infusion is labelled without a number', () => {
   assert.equal(stages.find((s) => s.kind === 'infusion')!.label, 'Infusion');
 });
 
-test('pre-infusion may run longer than an infusion step', () => {
-  // 90s is legal on the machine and used to fail, because one duration bound was
-  // applied to every kind.
-  const stages = buildStages({ ...SHOT, preInfusion: { ...SHOT.preInfusion, durationS: 90 } });
-  const parsed = es1StageSchema.safeParse(stages[0]);
-  assert.equal(parsed.success, true);
-  assert.equal(es1StageSchema.safeParse({ ...stages[1], durationS: 90 }).success, false);
+test('pre-infusion, infusion and ramp-down steps each run up to 120s, as the Fellow app allows', () => {
+  const stages = buildStages(SHOT);
+  const at = (kind: StageKind, durationS: number) =>
+    es1StageSchema.safeParse({ ...stages.find((s) => s.kind === kind)!, durationS }).success;
+  for (const kind of ['preinfusion', 'infusion', 'rampdown'] as const) {
+    assert.equal(at(kind, 120), true, `${kind} at 120s`);
+    assert.equal(at(kind, 121), false, `${kind} at 121s`);
+    assert.equal(at(kind, 0), false, `${kind} at 0s`);
+  }
+});
+
+test('a profile transition is smooth or fast, and may be absent on older profiles', () => {
+  const at = (transition?: unknown) =>
+    es1ProfileSchema.safeParse({
+      ...GOOD_PROFILE,
+      ...(transition === undefined ? {} : { transition }),
+      stages: [
+        {
+          id: 's',
+          kind: 'infusion',
+          durationS: 25,
+          pressureBar: 9,
+          endPressureBar: 9,
+          flowLimitMlS: 4.5,
+        },
+      ],
+    });
+  assert.equal(at('smooth').data?.transition, 'smooth');
+  assert.equal(at('fast').data?.transition, 'fast');
+  assert.equal(at().success, true, 'saved before transitions were editable');
+  assert.equal(at('instant').success, false);
+  assert.equal(DEFAULT_TRANSITION, 'smooth');
 });
 
 const GOOD_PROFILE = { id: 'p', name: 'x', doseG: 18, ratio: 2, brewTempC: 93, stages: [] };
@@ -746,4 +772,79 @@ test('a coffee is dialed in at three shots rated four stars or better', () => {
   assert.equal(isDialedIn(0), false);
   assert.equal(isDialedIn(undefined), false);
   assert.equal(isDialedIn(null), false);
+});
+
+test('a shot may run as long as its steps allow, past the old 180 s guess', () => {
+  // Seen in the Fellow app, 2026-11-30: a profile targeting 361 s.
+  const stages = buildStages({
+    preInfusion: { id: 'p', durationS: 120, pressureBar: 3, flowLimitMlS: 4 },
+    infusions: [
+      { id: 'i1', durationS: 120, pressureBar: 9 },
+      { id: 'i2', durationS: 1, pressureBar: 9 },
+    ],
+    rampDown: { id: 'r', durationS: 120, endPressureBar: 3 },
+  });
+  assert.equal(totalDurationS({ stages }), 361);
+  assert.equal(es1ProfileSchema.safeParse({ ...GOOD_PROFILE, stages }).success, true);
+
+  // Every stage at its longest still fits.
+  assert.equal(
+    ES1_LIMITS.totalDurationS.max,
+    ES1_LIMITS.preInfusion.durationS.max +
+      (ES1_LIMITS.stages.max - 1) * ES1_LIMITS.stageDurationS.max,
+  );
+});
+
+test('a shot logged straight off the longest profile still saves', () => {
+  const at = (shotTimeS: number) =>
+    shotInputSchema.safeParse({ doseG: 6, yieldG: 30, shotTimeS }).success;
+  // The simple shot form sends the profile's total time as the shot time.
+  assert.equal(at(361), true, 'the 361 s profile seen in the Fellow app');
+  assert.equal(at(ES1_LIMITS.totalDurationS.max), true);
+  assert.equal(at(ES1_LIMITS.totalDurationS.max + 1), false);
+});
+
+test('a saved profile keeps its grind size, so a push does not send the default', () => {
+  const at = (grindSize?: number) =>
+    es1ProfileSchema.safeParse({
+      ...GOOD_PROFILE,
+      ...(grindSize === undefined ? {} : { grindSize }),
+      stages: [
+        {
+          id: 's',
+          kind: 'infusion',
+          durationS: 25,
+          pressureBar: 9,
+          endPressureBar: 9,
+          flowLimitMlS: 4.5,
+        },
+      ],
+    });
+  // Every factory profile carries 0, which is falsy and easy to lose.
+  assert.equal(at(0).data?.grindSize, 0);
+  assert.equal(at(1.5).data?.grindSize, 1.5);
+  assert.equal(at().success, true, 'authored here, with none');
+  assert.equal(at(Infinity).success, false);
+});
+
+test('a profile declining temperature is on or off, and may be absent on older profiles', () => {
+  const at = (decliningTemp?: unknown) =>
+    es1ProfileSchema.safeParse({
+      ...GOOD_PROFILE,
+      ...(decliningTemp === undefined ? {} : { decliningTemp }),
+      stages: [
+        {
+          id: 's',
+          kind: 'infusion',
+          durationS: 25,
+          pressureBar: 9,
+          endPressureBar: 9,
+          flowLimitMlS: 4.5,
+        },
+      ],
+    });
+  assert.equal(at(true).data?.decliningTemp, true);
+  assert.equal(at(false).data?.decliningTemp, false);
+  assert.equal(at().success, true, 'saved before it was editable');
+  assert.equal(at('on').success, false, 'the wire spelling stays on the wire');
 });

@@ -89,3 +89,46 @@ test('a ratio between the half steps is rounded, and says so', async ({ page }) 
   await expect(toast).toContainText('Ratio set to 1:2.5');
   await expect(toast).toContainText('1:2.3 falls between the steps the ES1 offers.');
 });
+
+// The Fellow app runs infusion and ramp-down steps to 120 s, and sets the
+// transition between phases (smooth by default) and declining temperature (off
+// by default) on the profile itself.
+test('a profile saves a long ramp-down, fast transitions and declining temperature', async ({
+  page,
+}) => {
+  await page.goto('/profiles/new');
+  const transitions = page.getByRole('group', { name: 'Transitions' });
+  await expect(transitions.getByRole('button', { name: 'Smooth' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
+  await page.getByLabel('Name').fill('Long ramp e2e');
+  const ramp = page.getByLabel('Seconds').last();
+  await expect(ramp).toHaveAttribute('max', '120');
+  await ramp.fill('90');
+  await transitions.getByRole('button', { name: 'Fast' }).click();
+  const declining = page.getByRole('group', { name: 'Declining temperature' });
+  await expect(declining.getByRole('button', { name: 'Off' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await declining.getByRole('button', { name: 'On' }).click();
+
+  const created = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/profiles',
+  );
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const res = await created;
+  expect(res.status(), await res.text()).toBeLessThan(300);
+  await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
+
+  await page.reload();
+  await expect(page.getByLabel('Seconds').last()).toHaveValue('90');
+  await expect(
+    page.getByRole('group', { name: 'Transitions' }).getByRole('button', { name: 'Fast' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    page.getByRole('group', { name: 'Declining temperature' }).getByRole('button', { name: 'On' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+});

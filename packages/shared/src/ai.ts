@@ -8,7 +8,7 @@
  * allowed anywhere near the database or the machine.
  *
  * That two-step is the safety property worth keeping: a model that invents a
- * 15-bar stage or a 300-second shot fails `es1ProfileSchema` and never reaches
+ * 15-bar stage or a 200-second infusion step fails `es1ProfileSchema` and never reaches
  * the editor, let alone the ES1.
  */
 

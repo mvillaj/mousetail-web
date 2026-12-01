@@ -11,18 +11,30 @@
  * stock profiles where they do not. Anything inferred is marked in RANGE_NOTES.
  */
 
+const PRE_INFUSION_MAX_S = 120;
+const STAGE_MAX_S = 120;
+const STAGES_MAX = 12;
+
 export const ES1_LIMITS = {
   /** Confirmed: no captured profile exceeds 94. 93.88 appears once -- the machine
    *  displays Fahrenheit (tempUnit: "f"), so values are not always clean 0.5 steps. */
   tempC: { min: 50, max: 94, step: 0.01 },
   pressureBar: { min: 1, max: 9, step: 0.1 },
-  stageDurationS: { min: 1, max: 60, step: 1 },
-  totalDurationS: { max: 180 },
+  /** Infusion and ramp-down steps. Confirmed from the Fellow app UI: 1-120 s. */
+  stageDurationS: { min: 1, max: STAGE_MAX_S, step: 1 },
+  /**
+   * Not confirmed. Fellow publishes no cap on the whole shot; the app has saved
+   * 361 s (seen 2026-11-30), and nothing longer has been tried. So the bound is
+   * only what the steps allow: a full pre-infusion, then every other stage at
+   * its longest. If Fellow has a lower cap, a push past it is refused by Fellow,
+   * not caught here. Was 180 s, a guess that refused profiles the machine takes.
+   */
+  totalDurationS: { max: PRE_INFUSION_MAX_S + (STAGES_MAX - 1) * STAGE_MAX_S },
   /** Confirmed from the Fellow app UI: 6 to 30 g in steps of 0.1. */
   doseG: { min: 6, max: 30, step: 0.1 },
   /** Confirmed from the Fellow app UI: 1:1 to 1:5 in steps of 0.5. */
   ratio: { min: 1, max: 5, step: 0.5 },
-  stages: { min: 1, max: 12 },
+  stages: { min: 1, max: STAGES_MAX },
   /**
    * Flow is only settable on pre-infusion (`preInfusionFillFlowRate` on the wire);
    * infusion and ramp-down steps carry no flow field. Range confirmed from the
@@ -31,7 +43,7 @@ export const ES1_LIMITS = {
   flowMlS: { min: 1, max: 6.5, step: 0.1 },
   /** Pre-infusion runs far longer than an infusion step. Confirmed from the app UI. */
   preInfusion: {
-    durationS: { min: 1, max: 120, step: 1 },
+    durationS: { min: 1, max: PRE_INFUSION_MAX_S, step: 1 },
     /**
      * Whole bar only. Confirmed by a refused push, 2026-10-29: Fellow answered
      * 400 "preInfusionHoldPressure must be an integer number" to 2.5.
@@ -45,15 +57,30 @@ export const RANGE_NOTES: Record<string, string> = {
   tempC: 'Published by Fellow: 122-201 degF (50-94 degC). Captured profiles top out at 201 degF.',
   pressureBar:
     'Captured infusion and pre-infusion pressures span 3-9 bar; the app caps pre-infusion at 1-9.',
-  stageDurationS: 'Not published. Longest captured infusion step is 30 s.',
+  stageDurationS: 'Confirmed from the app UI: infusion and ramp-down steps run 1-120 s.',
   doseG: 'Confirmed from the app UI: 6-30 g in steps of 0.1. Every captured profile uses 18 g.',
   ratio: 'Confirmed from the app UI: 1:1 to 1:5 in steps of 0.5.',
+  totalDurationS:
+    'Not published. The app has saved a 361 s shot; anything longer is untested, so Fellow may refuse it.',
   preInfusion: 'Confirmed from the app UI: 1-120 s, 1-9 bar in whole bar, 1-6.5 ml/s in 0.1 steps.',
   grindSize:
     'Unknown scale. Captured values run 0 to 2 in tenths; every factory profile is 0, which suggests a relative offset rather than an absolute setting.',
 };
 
 export type StageKind = 'preinfusion' | 'infusion' | 'rampdown';
+
+/**
+ * How the machine moves from one phase's pressure to the next: eased or
+ * immediate. Profile-wide, not per stage. Sent as `transition` on the wire;
+ * the Fellow app offers both and defaults to smooth.
+ */
+export const TRANSITIONS = ['smooth', 'fast'] as const;
+export type Transition = (typeof TRANSITIONS)[number];
+export const DEFAULT_TRANSITION: Transition = 'smooth';
+
+export function isTransition(value: unknown): value is Transition {
+  return (TRANSITIONS as readonly unknown[]).includes(value);
+}
 
 export interface Es1Stage {
   id: string;
@@ -83,6 +110,14 @@ export interface Es1Profile {
    * normalised against the grinder registry.
    */
   grindSize?: number;
+  /** Absent on profiles saved before it was editable; read it as DEFAULT_TRANSITION. */
+  transition?: Transition;
+  /**
+   * Lets the brew temperature fall through the shot. "on" / "off" on the wire;
+   * the Fellow app defaults to off. Absent on profiles saved before it was
+   * editable; read it as off.
+   */
+  decliningTemp?: boolean;
   stages: Es1Stage[];
 }
 

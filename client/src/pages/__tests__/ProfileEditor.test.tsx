@@ -285,3 +285,78 @@ describe('Profile editor steps', () => {
     expect(dose).toHaveAttribute('step', '0.1');
   });
 });
+
+describe('Profile editor step times', () => {
+  it('lets infusion and ramp-down steps run to 120 s, as the Fellow app does', async () => {
+    const answer = stubProfiles();
+    renderAt('/profiles/prf_light');
+    await answer('prf_light', record('prf_light', 'Light Roast'));
+    const seconds = await screen.findAllByLabelText('Seconds');
+    // Pre-infusion, the one infusion step, then the ramp-down.
+    expect(seconds).toHaveLength(3);
+    for (const input of seconds) expect(input).toHaveAttribute('max', '120');
+
+    const ramp = seconds[2];
+    await userEvent.clear(ramp);
+    await userEvent.type(ramp, '90');
+    await userEvent.tab();
+    expect(ramp).toHaveValue(90);
+    expect(screen.queryByText(/Ramp-down time set to/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Profile editor transitions', () => {
+  it('reads a profile saved without one as smooth, and saves the one picked', async () => {
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/fellow/status') return json(200, { optedIn: false });
+      if (init?.method === 'PATCH') return json(200, {});
+      return json(200, record('prf_lever', 'Lever'));
+    });
+    vi.stubGlobal('fetch', fetch);
+    renderAt('/profiles/prf_lever');
+
+    const group = await screen.findByRole('group', { name: 'Transitions' });
+    const smooth = within(group).getByRole('button', { name: 'Smooth' });
+    const fast = within(group).getByRole('button', { name: 'Fast' });
+    expect(smooth).toHaveAttribute('aria-pressed', 'true');
+    expect(fast).toHaveAttribute('aria-pressed', 'false');
+
+    await userEvent.click(fast);
+    expect(fast).toHaveAttribute('aria-pressed', 'true');
+    expect(smooth).toHaveAttribute('aria-pressed', 'false');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() =>
+      expect(fetch.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true),
+    );
+    const [, patch] = fetch.mock.calls.find(([, init]) => init?.method === 'PATCH')!;
+    expect(JSON.parse(String(patch!.body)).profile.transition).toBe('fast');
+  });
+});
+
+describe('Profile editor declining temperature', () => {
+  it('reads a profile saved without it as off, and saves it turned on', async () => {
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/fellow/status') return json(200, { optedIn: false });
+      if (init?.method === 'PATCH') return json(200, {});
+      return json(200, record('prf_lever', 'Lever'));
+    });
+    vi.stubGlobal('fetch', fetch);
+    renderAt('/profiles/prf_lever');
+
+    const group = await screen.findByRole('group', { name: 'Declining temperature' });
+    const off = within(group).getByRole('button', { name: 'Off' });
+    const on = within(group).getByRole('button', { name: 'On' });
+    expect(off).toHaveAttribute('aria-pressed', 'true');
+
+    await userEvent.click(on);
+    expect(on).toHaveAttribute('aria-pressed', 'true');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() =>
+      expect(fetch.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true),
+    );
+    const [, patch] = fetch.mock.calls.find(([, init]) => init?.method === 'PATCH')!;
+    expect(JSON.parse(String(patch!.body)).profile.decliningTemp).toBe(true);
+  });
+});
