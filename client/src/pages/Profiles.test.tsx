@@ -28,6 +28,7 @@ const coffee = (over: Partial<Coffee>): Coffee => ({
   clonedFromId: null,
   createdAt: '2026-10-01T00:00:00.000Z',
   pinnedAt: null,
+  photoUrl: null,
   ...over,
 });
 

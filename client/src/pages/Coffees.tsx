@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Pin, Trash2 } from 'lucide-react';
+import { Pin } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { LayoutGroup } from 'motion/react';
 import * as m from 'motion/react-m';
@@ -7,6 +7,7 @@ import { splitShelf, type Coffee } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
 import { Banner, Empty, Modal } from '../components/ui';
 import CoffeeCard from '../components/CoffeeCard';
+import CardMenu from '../components/CardMenu';
 import CoffeeForm from '../components/CoffeeForm';
 
 /** How a card moves when pinning shifts the shelf. */
@@ -86,8 +87,8 @@ export default function Coffees() {
     <m.div key={c.id} layoutId={`shelf-${c.id}`} layout="position" transition={SHELF_MOVE}>
       <CoffeeCard
         coffee={c}
-        action={
-          <div className="row">
+        corner={
+          <>
             <button
               ref={(el) => {
                 if (el) pinButtons.current.set(c.id, el);
@@ -101,18 +102,14 @@ export default function Coffees() {
             >
               <Pin aria-hidden="true" />
             </button>
-            <button className="btn btn-ghost btn-sm" onClick={() => setEditing(c)}>
-              Edit
-            </button>
-            <button
-              className="btn btn-ghost btn-icon"
-              onClick={() => remove(c)}
-              aria-label={`Delete ${c.name}`}
-              title="Delete"
-            >
-              <Trash2 aria-hidden="true" />
-            </button>
-          </div>
+            <CardMenu
+              label={`More for ${c.name}`}
+              items={[
+                { label: 'Edit', onSelect: () => setEditing(c) },
+                { label: 'Delete', onSelect: () => void remove(c), danger: true },
+              ]}
+            />
+          </>
         }
       />
     </m.div>

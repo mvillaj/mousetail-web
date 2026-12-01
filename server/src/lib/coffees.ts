@@ -14,7 +14,8 @@ const SELECT = `
          (SELECT COUNT(*) FROM shots s WHERE s.coffee_id = c.id) AS shot_count,
          (SELECT ROUND(AVG(s.rating), 2) FROM shots s WHERE s.coffee_id = c.id AND s.rating IS NOT NULL) AS avg_rating,
          (SELECT COUNT(*) FROM shots s WHERE s.coffee_id = c.id AND s.rating >= ${DIALED_IN_MIN_RATING}) AS well_rated_count,
-         (SELECT COUNT(*) FROM coffees k WHERE k.cloned_from_id = c.id) AS clone_count
+         (SELECT COUNT(*) FROM coffees k WHERE k.cloned_from_id = c.id) AS clone_count,
+         (SELECT p.id FROM coffee_photos p WHERE p.coffee_id = c.id) AS photo_id
   FROM coffees c JOIN users u ON u.id = c.owner_id
 `;
 

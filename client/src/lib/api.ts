@@ -51,17 +51,21 @@ export async function api<T = unknown>(
 ): Promise<T> {
   const token = await tokenGetter();
   const hasBody = init.body !== undefined;
+  // A Blob (a photo) goes up as itself, typed by its own type; anything else as JSON.
+  const blob = init.body instanceof Blob ? init.body : null;
   const method = (init.method ?? 'GET').toUpperCase();
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {
       ...init,
       headers: {
-        ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
+        ...(hasBody
+          ? { 'Content-Type': blob ? blob.type || 'application/octet-stream' : 'application/json' }
+          : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...init.headers,
       },
-      body: hasBody ? JSON.stringify(init.body) : undefined,
+      body: blob ?? (hasBody ? JSON.stringify(init.body) : undefined),
     });
   } finally {
     // Anything that may have changed data, done or failed, voids every

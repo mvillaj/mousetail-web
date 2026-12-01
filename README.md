@@ -17,9 +17,7 @@ account.
 
 **Stack:** TypeScript end to end · React + Vite SPA · Express on Node 22 with the
 built-in `node:sqlite` · zod schemas shared by client and server · Clerk for
-auth · Claude for the model-backed features · Fly.io with Litestream backups ·
-node:test, Vitest and Playwright, with deploys gated on all three. It runs locally
-for development, or as a single container with the API serving the built client.
+auth · Claude for the model-backed features · node:test, Vitest and Playwright.
 
 > **Not affiliated with Fellow.** Mousetail is an independent hobby project. It is not
 > affiliated with, endorsed by or supported by Fellow Products, and it talks to
@@ -68,7 +66,7 @@ a `pnpm dev` you have open. They sign in through your Clerk keys from `.env`, wh
 must be a **development** instance (`sk_test_`): the first run creates a test user,
 `e2e+clerk_test@example.com`. AI features stay disabled during the run. Run
 `pnpm exec playwright install chromium` once before the first run. In CI the
-same suite runs as the `e2e` job, and deploy waits on it.
+same suite runs as the `e2e` job.
 
 ---
 
@@ -208,53 +206,19 @@ the wrong one anywhere with data you care about.
 Read from a gitignored `.env` at the repo root, or from the environment. See
 `.env.example` for the full, commented list; the server reloads it on restart.
 
-| Variable                                                                                    | Default                  | Meaning                                                                                       |
-| ------------------------------------------------------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------- |
-| `CLERK_PUBLISHABLE_KEY`                                                                     | _(unset)_                | **Required.** The API verifies session tokens with it                                         |
-| `VITE_CLERK_PUBLISHABLE_KEY`                                                                | _(unset)_                | **Required.** Same value; Vite only exposes `VITE_`-prefixed vars to the bundle               |
-| `CLERK_SECRET_KEY`                                                                          | _(unset)_                | **Required.** Server only — never let this reach the client                                   |
-| `PORT`                                                                                      | `4000`                   | API port                                                                                      |
-| `BREWLAB_DB`                                                                                | `server/data/brewlab.db` | SQLite file                                                                                   |
-| `BREWLAB_ENCRYPTION_KEY`                                                                    | _(unset)_                | Encrypts the Fellow token at rest. Without it the app runs but connecting Fellow fails        |
-| `BREWLAB_ADMIN_EMAILS`                                                                      | _(unset)_                | Comma-separated emails allowed to post changelog entries                                      |
-| `CORS_ORIGINS`                                                                              | _(unset)_                | Comma-separated allowlist. Unset: same-origin only in production, `localhost:5173` in dev     |
-| `ANTHROPIC_API_KEY`                                                                         | _(unset)_                | Enables the two model-backed features; without it they show disabled                          |
-| `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_SERVICE_ACCOUNT_ID` | _(unset)_                | On Fly, enable the model features with workload identity federation instead of a key          |
-| `AI_USER_DAILY_USD`, `AI_GLOBAL_DAILY_USD`                                                  | `1`, `5`                 | Daily model-spend ceilings per user and per instance, reset at midnight UTC                   |
-| `FELLOW_API_HOST`                                                                           | Fellow's AWS endpoint    | Override to go through a proxy                                                                |
-
-#### Model credentials on Fly without a key
-
-In production the server can authenticate to the Claude API with Fly's OIDC
-identity instead of a stored `ANTHROPIC_API_KEY`. In the Claude Console, under
-**Settings → Workload identity → Connect workload → Custom OIDC**, register:
-
-- issuer `https://oidc.fly.io/<fly-org-slug>` (JWKS discovery)
-- a rule matching subject prefix `<fly-org-slug>:es1-brew-lab:*` and audience
-  `https://api.anthropic.com` (`FEDERATION_AUDIENCE` in `server/src/lib/fly-oidc.ts`)
-
-Put the rule, organization and service account IDs in `fly.toml`'s `[env]` as
-the three `ANTHROPIC_*` variables above, then `fly secrets unset ANTHROPIC_API_KEY`
-— a set key always wins over federation. The server mints a fresh Fly token from
-`/.fly/api` for every exchange, since Anthropic accepts each token only once.
-
-## Deploying
-
-One Fly machine serves the API and the built SPA, with SQLite on a persistent
-volume and Litestream streaming backups to object storage. `Dockerfile`,
-`docker-entrypoint.sh` and `fly.toml` are in the repo root:
-
-```bash
-fly volumes create brewlab_data --size 1 --region sjc
-fly secrets set CLERK_SECRET_KEY=sk_live_... CLERK_PUBLISHABLE_KEY=pk_live_... \
-  BREWLAB_ENCRYPTION_KEY="$(openssl rand -base64 32)"
-fly deploy --build-arg VITE_CLERK_PUBLISHABLE_KEY=pk_live_...
-```
-
-`VITE_CLERK_PUBLISHABLE_KEY` must be a **build arg**, not a `fly secret` — Vite
-inlines it into the bundle at build time, so setting it as a secret silently
-produces a client that cannot sign anyone in. The same value is _also_ needed as
-the runtime secret `CLERK_PUBLISHABLE_KEY`, which the API verifies tokens with.
+| Variable                                   | Default                  | Meaning                                                                                   |
+| ------------------------------------------ | ------------------------ | ----------------------------------------------------------------------------------------- |
+| `CLERK_PUBLISHABLE_KEY`                    | _(unset)_                | **Required.** The API verifies session tokens with it                                     |
+| `VITE_CLERK_PUBLISHABLE_KEY`               | _(unset)_                | **Required.** Same value; Vite only exposes `VITE_`-prefixed vars to the bundle           |
+| `CLERK_SECRET_KEY`                         | _(unset)_                | **Required.** Server only — never let this reach the client                               |
+| `PORT`                                     | `4000`                   | API port                                                                                  |
+| `BREWLAB_DB`                               | `server/data/brewlab.db` | SQLite file                                                                               |
+| `BREWLAB_ENCRYPTION_KEY`                   | _(unset)_                | Encrypts the Fellow token at rest. Without it the app runs but connecting Fellow fails    |
+| `BREWLAB_ADMIN_EMAILS`                     | _(unset)_                | Comma-separated emails allowed to post changelog entries                                  |
+| `CORS_ORIGINS`                             | _(unset)_                | Comma-separated allowlist. Unset: same-origin only in production, `localhost:5173` in dev |
+| `ANTHROPIC_API_KEY`                        | _(unset)_                | Enables the two model-backed features; without it they show disabled                      |
+| `AI_USER_DAILY_USD`, `AI_GLOBAL_DAILY_USD` | `1`, `5`                 | Daily model-spend ceilings per user and per instance, reset at midnight UTC               |
+| `FELLOW_API_HOST`                          | Fellow's AWS endpoint    | Override to go through a proxy                                                            |
 
 ## Where the numbers come from
 

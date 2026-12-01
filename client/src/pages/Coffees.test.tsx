@@ -27,6 +27,7 @@ const coffee = (id: string, name: string, createdAt: string, pinnedAt: string | 
     clonedFromId: null,
     createdAt,
     pinnedAt,
+    photoUrl: null,
   }) satisfies Coffee;
 
 const json = (status: number, body: unknown) =>
@@ -215,7 +216,29 @@ describe('My coffees: pinning', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Pin Peru' }));
     server.answer();
     await waitFor(() => expect(document.querySelector('.banner')).not.toBeNull());
-    await userEvent.click(screen.getByRole('button', { name: 'Delete Ethiopia' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More for Ethiopia' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
     await waitFor(() => expect(screen.queryByText(/Couldn't pin Peru/)).toBeNull());
+  });
+});
+
+describe('My coffees: the more menu', () => {
+  it('edits a coffee from its menu', async () => {
+    serve([coffee('cof_b', 'Peru', '2026-02-01')]);
+    renderShelf();
+    await userEvent.click(await screen.findByRole('button', { name: 'More for Peru' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    expect(await screen.findByRole('heading', { name: 'Edit coffee' })).toBeInTheDocument();
+  });
+
+  it('deletes a coffee from its menu', async () => {
+    const server = serve([coffee('cof_b', 'Peru', '2026-02-01')]);
+    renderShelf();
+    await userEvent.click(await screen.findByRole('button', { name: 'More for Peru' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    expect(server.fetch).toHaveBeenCalledWith(
+      '/api/coffees/cof_b',
+      expect.objectContaining({ method: 'DELETE' }),
+    );
   });
 });
