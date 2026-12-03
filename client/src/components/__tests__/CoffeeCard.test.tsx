@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Coffee } from '@brewlab/shared';
 import CoffeeCard from '../CoffeeCard';
 
@@ -87,11 +87,104 @@ describe('CoffeeCard', () => {
   });
 });
 
-describe('CoffeeCard dialed-in stamp', () => {
+describe('CoffeeCard dialed-in chip', () => {
   it('shows once three shots have been rated four stars or better', () => {
     show(coffee({ shotCount: 5, wellRatedShotCount: 3 }));
     expect(screen.getByText('Dialed in')).toBeInTheDocument();
     expect(screen.getByRole('tooltip')).toHaveTextContent('3 shots rated 4 stars or more');
+  });
+
+  it('sits on the photo with the steaming cup, not in the foot of the card', () => {
+    const { container } = show(coffee({ shotCount: 5, wellRatedShotCount: 3 }));
+    const chip = screen.getByText('Dialed in');
+    expect(chip).toHaveClass('dialed-chip');
+    expect(container.querySelector('.coffee-card-media')).toContainElement(chip);
+    expect(chip.querySelector('svg.dialed-chip-cup')).not.toBeNull();
+    expect(container.querySelector('.coffee-card-foot')).toBeNull();
+  });
+
+  it('can be reached by keyboard, to read why', () => {
+    show(coffee({ shotCount: 5, wellRatedShotCount: 4 }));
+    expect(screen.getByText('Dialed in')).toHaveAttribute('tabindex', '0');
+  });
+
+  it('lets the steam rise while the card is hovered', () => {
+    const { container } = show(coffee({ shotCount: 5, wellRatedShotCount: 3 }));
+    const card = container.querySelector('.coffee-card')!;
+    const cup = () => container.querySelector('.dialed-chip-cup');
+    expect(cup()).not.toHaveAttribute('data-animating');
+    fireEvent.pointerEnter(card);
+    expect(cup()).toHaveAttribute('data-animating', 'true');
+    fireEvent.pointerLeave(card);
+    expect(cup()).not.toHaveAttribute('data-animating');
+  });
+
+  it('lets the steam rise while the card has keyboard focus', () => {
+    const { container } = show(coffee({ shotCount: 5, wellRatedShotCount: 3 }));
+    const cup = () => container.querySelector('.dialed-chip-cup');
+    fireEvent.focus(screen.getByRole('link', { name: 'Ethiopia Guji' }));
+    expect(cup()).toHaveAttribute('data-animating', 'true');
+    fireEvent.blur(screen.getByRole('link', { name: 'Ethiopia Guji' }));
+    expect(cup()).not.toHaveAttribute('data-animating');
+  });
+
+  it('is described by its tooltip, for screen readers', () => {
+    show(coffee({ shotCount: 5, wellRatedShotCount: 3 }));
+    expect(screen.getByText('Dialed in')).toHaveAccessibleDescription(
+      '3 shots rated 4 stars or more',
+    );
+  });
+
+  it('stays still if the chip appears while the card is already hovered', () => {
+    const { container, rerender } = show(coffee({ shotCount: 5, wellRatedShotCount: 3 }));
+    fireEvent.pointerEnter(container.querySelector('.coffee-card')!);
+    rerender(
+      <MemoryRouter>
+        <CoffeeCard coffee={coffee({ shotCount: 5, wellRatedShotCount: 2 })} />
+      </MemoryRouter>,
+    );
+    fireEvent.pointerLeave(container.querySelector('.coffee-card')!);
+    rerender(
+      <MemoryRouter>
+        <CoffeeCard coffee={coffee({ shotCount: 5, wellRatedShotCount: 3 })} />
+      </MemoryRouter>,
+    );
+    expect(container.querySelector('.dialed-chip-cup')).not.toHaveAttribute('data-animating');
+  });
+
+  describe('clicked', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const withHover = (hover: boolean) =>
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query === '(hover: hover)' ? hover : false,
+        media: query,
+      }));
+    const showRoutes = () =>
+      render(
+        <MemoryRouter initialEntries={['/explore']}>
+          <Routes>
+            <Route
+              path="/explore"
+              element={<CoffeeCard coffee={coffee({ shotCount: 5, wellRatedShotCount: 3 })} />}
+            />
+            <Route path="/coffees/:id" element={<p>Coffee page</p>} />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+    it('opens the coffee with a mouse, as the photo under it would', () => {
+      withHover(true);
+      showRoutes();
+      fireEvent.click(screen.getByText('Dialed in'));
+      expect(screen.getByText('Coffee page')).toBeInTheDocument();
+    });
+
+    it('stays put on a touch screen, so a tap can show why', () => {
+      withHover(false);
+      showRoutes();
+      fireEvent.click(screen.getByText('Dialed in'));
+      expect(screen.queryByText('Coffee page')).toBeNull();
+    });
   });
 
   it('stays off with fewer than three', () => {

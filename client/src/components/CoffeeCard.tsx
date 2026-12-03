@@ -1,8 +1,9 @@
-import { Link } from 'react-router-dom';
-import { BadgeCheck } from 'lucide-react';
+import { useId, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { DIALED_IN_MIN_RATING, isDialedIn, type Coffee } from '@brewlab/shared';
 import { daysOffRoast } from '../lib/format';
 import CoffeePhoto from './CoffeePhoto';
+import { Coffee as SteamingCup } from './NavIcons';
 
 /** Roaster · Origin, Region · Process · Roast: one line for what a bag is. */
 export function coffeeMeta(c: Coffee): string {
@@ -13,12 +14,39 @@ export function coffeeMeta(c: Coffee): string {
 }
 
 /**
+ * "Dialed in", as a chip on the bag's photo: the twin of the Shared badge, with
+ * the sidebar's steaming cup, whose steam rises while the card is hovered or
+ * focused. Why it's dialed in shows on hover, keyboard focus, or a tap.
+ *
+ * It sits over the photo's link, so with a mouse a click opens the coffee as
+ * the photo would. On a touch screen there's no hover, so a tap shows the why
+ * instead; the coffee's name is still the link there.
+ */
+function DialedInChip({ to, count, steaming }: { to: string; count: number; steaming: boolean }) {
+  const navigate = useNavigate();
+  const tip = useId();
+  const open = () => {
+    if (window.matchMedia?.('(hover: hover)').matches) navigate(to);
+  };
+  return (
+    <span className="dialed-chip" tabIndex={0} aria-describedby={tip} onClick={open}>
+      <SteamingCup animate={steaming} className="dialed-chip-cup" />
+      Dialed in
+      <span className="dialed-chip-tip" role="tooltip" id={tip}>
+        {count} shots rated {DIALED_IN_MIN_RATING} stars or more
+      </span>
+    </span>
+  );
+}
+
+/**
  * A bag on a shelf: its photo, its name, one line of what it is, and how fresh
  * it is. Everything else (tasting notes, shots, ratings) is on its own page.
  *
  * `corner` sits over the photo's top right: the actions you reach for often
  * (pin, the more menu). `action` sits at the foot of the card (Explore's
- * Clone). `byline` adds who shared it, for coffees that aren't yours.
+ * Clone). A coffee that's dialed in says so on its photo. `byline` adds who
+ * shared it, for coffees that aren't yours.
  */
 export default function CoffeeCard({
   coffee,
@@ -34,8 +62,17 @@ export default function CoffeeCard({
   const off = daysOffRoast(coffee.roastDate);
   const dialedIn = isDialedIn(coffee.wellRatedShotCount);
   const to = `/coffees/${coffee.id}`;
+  // Only drives the chip's steam; the card's own hover styles are CSS. Always
+  // tracked, so it can't be left on if the chip comes and goes mid-hover.
+  const [steaming, setSteaming] = useState(false);
   return (
-    <article className="coffee-card">
+    <article
+      className="coffee-card"
+      onPointerEnter={() => setSteaming(true)}
+      onPointerLeave={() => setSteaming(false)}
+      onFocus={() => setSteaming(true)}
+      onBlur={() => setSteaming(false)}
+    >
       <div className="coffee-card-media">
         {/* The title below is the link people and screen readers use; this
             one is a bigger target for a pointer and skipped by everyone else. */}
@@ -47,6 +84,9 @@ export default function CoffeeCard({
           />
         </Link>
         {coffee.isPublic ? <span className="coffee-card-badge">Shared</span> : null}
+        {dialedIn ? (
+          <DialedInChip to={to} count={coffee.wellRatedShotCount ?? 0} steaming={steaming} />
+        ) : null}
         {corner ? <div className="coffee-card-corner">{corner}</div> : null}
       </div>
 
@@ -62,20 +102,11 @@ export default function CoffeeCard({
           </p>
         ) : null}
 
-        {off != null || dialedIn || action ? (
+        {off != null || action ? (
           <div className="coffee-card-foot">
             {off != null ? (
               <span className={`tag ${off > 30 ? 'bad' : off < 5 ? '' : 'good'}`}>
                 {off}d off roast
-              </span>
-            ) : null}
-            {dialedIn ? (
-              <span className="stamp" tabIndex={0}>
-                <BadgeCheck aria-hidden="true" />
-                Dialed in
-                <span className="stamp-tip" role="tooltip">
-                  {coffee.wellRatedShotCount} shots rated {DIALED_IN_MIN_RATING} stars or more
-                </span>
               </span>
             ) : null}
             {action ? <div className="coffee-card-action">{action}</div> : null}
