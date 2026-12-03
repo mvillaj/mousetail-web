@@ -1743,6 +1743,9 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
   margin: -6px 0 16px;
   max-width: 72ch;
 }
+.modal .fellow-note {
+  margin: 0;
+}
 .fellow-rows {
   display: flex;
   flex-direction: column;
@@ -2416,6 +2419,77 @@ input[type='range'] {
   background: var(--border-strong);
 }
 
+/* Tabs (components/Tabs.tsx): the segmented pill's look, with the "on" chip
+   as one pill that slides between tabs. Panels slide 12px either way as they
+   hand over; the panels box gives them that much room before it clips. */
+.tabs-list {
+  display: flex;
+  background: color-mix(in oklab, var(--text) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text) 6%, transparent);
+  border-radius: 999px;
+  padding: 4px;
+  gap: 2px;
+}
+.tabs-tab {
+  position: relative;
+  flex: 1;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding: 6px 12px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: color 0.2s ease;
+}
+.tabs-tab:hover,
+.tabs-tab.on {
+  color: var(--text);
+}
+.tabs-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    var(--shadow-chip);
+}
+.tabs-label,
+.tabs-count {
+  position: relative;
+}
+.tabs-count {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-dim);
+}
+:root[data-theme='dark'] .tabs-list {
+  background: var(--surface-2);
+  box-shadow: none;
+}
+:root[data-theme='dark'] .tabs-pill {
+  background: var(--border-strong);
+  box-shadow: none;
+}
+.tabs-panels {
+  overflow: hidden;
+  margin: 0 -14px;
+  padding: 0 14px;
+}
+.tabs-panel {
+  padding-top: 14px;
+}
+.tabs-panel:focus-visible {
+  outline-offset: -2px;
+}
+
 /* ── Bits ──────────────────────────────────────────────────────────────────── */
 
 .tag {
@@ -2704,26 +2778,31 @@ button.list-item[aria-busy='true'] .working-bars {
 }
 
 /* Modal */
+/* The scrim fades and blurs in on its own layer, behind the modal, so the
+   modal's own fade (Modal in ui.tsx) is not multiplied by it. */
 .overlay {
   position: fixed;
   inset: 0;
-  background: var(--scrim);
   display: flex;
   align-items: flex-start;
   justify-content: center;
   padding: 48px 16px;
   overflow-y: auto;
   z-index: 50;
-  animation: fade-in 0.18s var(--ease-out);
+}
+.overlay-scrim {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
 }
 .modal {
+  position: relative;
   background: var(--surface);
   border-radius: 24px;
   box-shadow: var(--shadow-pop);
   width: 100%;
   max-width: 620px;
   padding: 26px;
-  animation: modal-in 0.28s var(--ease-out);
 }
 :root[data-theme='dark'] .modal {
   border: 1px solid var(--border-strong);
@@ -3962,8 +4041,6 @@ button.list-item[aria-busy='true'] .working-bars {
   .coach-glass .liquid-group,
   .brand-pour .brand-word,
   .brand-pour .brand-drop,
-  .modal,
-  .overlay,
   .sheet,
   .sheet-overlay,
   .skel,

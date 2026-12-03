@@ -102,7 +102,7 @@ export function navFor(caps: MachineCapabilities) {
         {
           to: '/fellow',
           label: 'Fellow account',
-          icon: NavIcons.CloudCog,
+          icon: NavIcons.FellowMark,
           show: caps.cloud === 'fellow',
         },
       ],

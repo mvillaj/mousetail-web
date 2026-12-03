@@ -1,6 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, LazyMotion, MotionGlobalConfig, domMax } from 'motion/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   Confidence,
@@ -175,6 +177,52 @@ describe('Modal', () => {
     );
     await userEvent.click(screen.getByText('body'));
     expect(onClose).not.toHaveBeenCalled();
+  });
+  it('closes when the scrim around it is pressed', async () => {
+    const onClose = vi.fn();
+    const { container } = render(
+      <Modal title="Edit shot" onClose={onClose}>
+        body
+      </Modal>,
+    );
+    await userEvent.click(container.querySelector('.overlay-scrim')!);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays open when something rendered through a portal from inside it is pressed', async () => {
+    const onClose = vi.fn();
+    render(
+      <Modal title="Edit shot" onClose={onClose}>
+        {createPortal(<button>Picker option</button>, document.body)}
+      </Modal>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Picker option' }));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('leaves the page once closed inside AnimatePresence', async () => {
+    MotionGlobalConfig.skipAnimations = true;
+    function Host() {
+      const [open, setOpen] = useState(true);
+      return (
+        <LazyMotion features={domMax}>
+          <AnimatePresence>
+            {open ? (
+              <Modal key="m" title="Edit shot" onClose={() => setOpen(false)}>
+                body
+              </Modal>
+            ) : null}
+          </AnimatePresence>
+        </LazyMotion>
+      );
+    }
+    try {
+      render(<Host />);
+      await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    } finally {
+      MotionGlobalConfig.skipAnimations = false;
+    }
   });
 });
 

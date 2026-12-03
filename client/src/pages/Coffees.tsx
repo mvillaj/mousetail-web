@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { Pin } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { LayoutGroup } from 'motion/react';
+import { AnimatePresence, LayoutGroup } from 'motion/react';
 import * as m from 'motion/react-m';
 import { splitShelf, type Coffee } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
@@ -173,26 +173,29 @@ export default function Coffees() {
         </Empty>
       )}
 
-      {editing !== undefined ? (
-        <Modal
-          title={editing ? 'Edit coffee' : 'Add coffee'}
-          onClose={() => setEditing(undefined)}
-          wide
-        >
-          <CoffeeForm
-            existing={editing}
-            onSaved={(saved) => {
-              const wasNew = !editing;
-              setEditing(undefined);
-              setPinError(null);
-              setSaid('');
-              void coffees.reload();
-              // Straight to the new coffee, where the profile suggestion is.
-              if (wasNew) navigate(`/coffees/${saved.id}`);
-            }}
-          />
-        </Modal>
-      ) : null}
+      <AnimatePresence>
+        {editing !== undefined ? (
+          <Modal
+            key="editing"
+            title={editing ? 'Edit coffee' : 'Add coffee'}
+            onClose={() => setEditing(undefined)}
+            wide
+          >
+            <CoffeeForm
+              existing={editing}
+              onSaved={(saved) => {
+                const wasNew = !editing;
+                setEditing(undefined);
+                setPinError(null);
+                setSaid('');
+                void coffees.reload();
+                // Straight to the new coffee, where the profile suggestion is.
+                if (wasNew) navigate(`/coffees/${saved.id}`);
+              }}
+            />
+          </Modal>
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

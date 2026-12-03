@@ -4,13 +4,15 @@ import {
   isValidElement,
   useContext,
   useEffect,
+  useLayoutEffect,
   useId,
+  useRef,
   useState,
   type ComponentProps,
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useReducedMotion } from 'motion/react';
+import { useIsPresent, useReducedMotion, type Transition, type Variants } from 'motion/react';
 import * as m from 'motion/react-m';
 import { CircleCheck, CircleDot, CircleHelp, Star, X, type LucideIcon } from 'lucide-react';
 import type { Suggestion } from '@brewlab/shared';
@@ -320,6 +322,64 @@ export function ModalHeaderSlot({ children }: { children: ReactNode }) {
   return slot ? createPortal(children, slot) : <>{children}</>;
 }
 
+/** animate-ui's dialog curve: the backdrop and the popup's fade share it. */
+const MODAL_EASE: Transition['ease'] = [0.215, 0.61, 0.355, 1];
+
+const SCRIM: Variants = {
+  closed: { opacity: 0, backdropFilter: 'blur(0px)' },
+  open: {
+    opacity: 1,
+    backdropFilter: 'blur(3px)',
+    transition: { duration: 0.4, ease: MODAL_EASE },
+  },
+};
+
+/**
+ * The popup tips forward into place, out of a blur: animate-ui's dialog. It
+ * leaves the way it came, quicker, and is gone before the scrim clears. With
+ * reduced motion it only fades and sharpens.
+ *
+ * At rest the modal has no transform or filter at all: either would make it
+ * the containing block for anything fixed inside it, like a menu or a picker.
+ * The filter ends as none; the transform would keep its perspective even
+ * upright, so uprightIsNone drops it there.
+ */
+const popup = (reduce: boolean): Variants => ({
+  closed: {
+    opacity: 0,
+    filter: 'blur(4px)',
+    ...(reduce ? {} : { rotateX: -20, scale: 0.8 }),
+    transition: { duration: 0.2, ease: [0.33, 0.17, 0.67, 0.5] },
+  },
+  open: {
+    opacity: 1,
+    filter: 'blur(0px)',
+    ...(reduce ? {} : { rotateX: 0, scale: 1 }),
+    transition: {
+      type: 'spring',
+      stiffness: 150,
+      damping: 25,
+      opacity: { duration: 0.4, ease: MODAL_EASE },
+      filter: { duration: 0.4, ease: MODAL_EASE },
+    },
+    transitionEnd: { filter: 'none' },
+  },
+});
+
+/** No transform at all once the popup is upright and full size. */
+function uprightIsNone(
+  { rotateX = 0, scale = 1 }: { rotateX?: unknown; scale?: unknown },
+  generated: string,
+) {
+  return Number.parseFloat(String(rotateX)) === 0 && Number.parseFloat(String(scale)) === 1
+    ? 'none'
+    : generated;
+}
+
+/**
+ * A dialog over the page. Render it inside an AnimatePresence to let it play
+ * its way out; without one it still plays its way in and simply goes on close.
+ */
 export function Modal({
   title,
   onClose,
@@ -332,19 +392,58 @@ export function Modal({
   children: ReactNode;
 }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const scrim = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion() ?? false;
+  // On its way out it is still drawn, but no longer there to talk to.
+  const present = useIsPresent();
+  // animate-ui's 500px suits its small dialog. Against a fixed 500px a tall
+  // one tips its top edge far out at you as it comes in, so the eye stays as
+  // far back for every size: 1.2 heights. Measured before the first paint, so
+  // the way in already uses it, and again as it leaves, since it may have
+  // grown since (Simple to Detailed in the shot form).
+  const [perspective, setPerspective] = useState(500);
+  useLayoutEffect(() => {
+    const h = box.current?.offsetHeight;
+    if (h) setPerspective(Math.max(500, Math.round(h * 1.2)));
+  }, [present]);
   useEffect(() => {
+    if (!present) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, present]);
 
   return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div
+    <div
+      className="overlay"
+      style={present ? undefined : { pointerEvents: 'none' }}
+      // Only a press on the scrim or the overlay's own edge closes it. A
+      // containment test would also close on anything React-portaled out of
+      // the dialog, since React bubbles events through portals.
+      onMouseDown={(e) => (e.target === e.currentTarget || e.target === scrim.current) && onClose()}
+    >
+      <m.div
+        ref={scrim}
+        className="overlay-scrim"
+        aria-hidden="true"
+        variants={SCRIM}
+        initial="closed"
+        animate="open"
+        exit="closed"
+      />
+      <m.div
+        ref={box}
         className={`modal${wide ? ' wide' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        variants={popup(reduce)}
+        initial="closed"
+        animate="open"
+        exit="closed"
+        style={{ transformPerspective: perspective }}
+        transformTemplate={uprightIsNone}
       >
         <div className="spread mb-4">
           <h2>{title}</h2>
@@ -356,7 +455,7 @@ export function Modal({
           </div>
         </div>
         <ModalSlot.Provider value={slot}>{children}</ModalSlot.Provider>
-      </div>
+      </m.div>
     </div>
   );
 }

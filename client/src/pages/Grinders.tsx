@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import {
   BUILT_IN_GRINDERS,
   calibrateFromTwoPoints,
@@ -112,28 +113,36 @@ export default function Grinders() {
         <Empty title="No grinders yet">Add the one sitting next to your machine.</Empty>
       )}
 
-      {adding ? (
-        <Modal title="Add a grinder" onClose={() => setAdding(false)} wide>
-          <AddGrinder
-            onSaved={() => {
-              setAdding(false);
-              void grinders.reload();
-            }}
-          />
-        </Modal>
-      ) : null}
+      <AnimatePresence>
+        {adding ? (
+          <Modal key="adding" title="Add a grinder" onClose={() => setAdding(false)} wide>
+            <AddGrinder
+              onSaved={() => {
+                setAdding(false);
+                void grinders.reload();
+              }}
+            />
+          </Modal>
+        ) : null}
+      </AnimatePresence>
 
-      {calibrating ? (
-        <Modal title={`Calibrate ${calibrating.name}`} onClose={() => setCalibrating(null)}>
-          <Calibrate
-            grinder={calibrating}
-            onSaved={() => {
-              setCalibrating(null);
-              void grinders.reload();
-            }}
-          />
-        </Modal>
-      ) : null}
+      <AnimatePresence>
+        {calibrating ? (
+          <Modal
+            key="calibrating"
+            title={`Calibrate ${calibrating.name}`}
+            onClose={() => setCalibrating(null)}
+          >
+            <Calibrate
+              grinder={calibrating}
+              onSaved={() => {
+                setCalibrating(null);
+                void grinders.reload();
+              }}
+            />
+          </Modal>
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }
