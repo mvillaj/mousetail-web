@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { X } from 'lucide-react';
 import {
   changeKinds,
@@ -111,21 +112,24 @@ export default function Changelog() {
         </Empty>
       )}
 
-      {editing ? (
-        <Modal
-          title={editing === 'new' ? 'New entry' : 'Edit entry'}
-          onClose={() => setEditing(null)}
-          wide
-        >
-          <EntryForm
-            entry={editing === 'new' ? null : editing}
-            onSaved={() => {
-              setEditing(null);
-              void reload();
-            }}
-          />
-        </Modal>
-      ) : null}
+      <AnimatePresence>
+        {editing ? (
+          <Modal
+            key="editing"
+            title={editing === 'new' ? 'New entry' : 'Edit entry'}
+            onClose={() => setEditing(null)}
+            wide
+          >
+            <EntryForm
+              entry={editing === 'new' ? null : editing}
+              onSaved={() => {
+                setEditing(null);
+                void reload();
+              }}
+            />
+          </Modal>
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { ArrowDown, ArrowUp, Copy, Plus, Send, Sparkles, X } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -1001,55 +1002,61 @@ export default function ProfileEditor() {
         </div>
       </div>
 
-      {confirmingPush ? (
-        <Modal
-          title={clonesOnPush ? 'Save a copy to Fellow?' : 'Send to Fellow?'}
-          onClose={() => setConfirmingPush(false)}
-        >
-          <div className="stack">
-            <p className="mb-0">{pushTarget}</p>
-            {edited ? (
-              <p className="mb-0">Your unsaved changes are saved here first, then sent.</p>
-            ) : null}
-            <div className="row">
-              <button className="btn btn-primary" onClick={pushToFellow}>
-                {edited ? 'Save and send' : 'Send'}
-              </button>
-              <button className="btn btn-ghost" onClick={() => setConfirmingPush(false)}>
-                Cancel
-              </button>
-            </div>
-          </div>
-        </Modal>
-      ) : null}
-
-      {pushResult ? (
-        <Modal
-          title={pushResult.ok ? 'Sent' : 'Fellow said no'}
-          onClose={() => setPushResult(null)}
-        >
-          <div className="stack">
-            <Banner kind={pushResult.ok ? 'good' : 'bad'}>{pushResult.message}</Banner>
-            {pushResult.code === FELLOW_SESSION_EXPIRED ? (
-              <div>
-                <Link className="btn btn-primary" to="/fellow">
-                  Sign in to Fellow again
-                </Link>
+      <AnimatePresence>
+        {confirmingPush ? (
+          <Modal
+            key="confirmingPush"
+            title={clonesOnPush ? 'Save a copy to Fellow?' : 'Send to Fellow?'}
+            onClose={() => setConfirmingPush(false)}
+          >
+            <div className="stack">
+              <p className="mb-0">{pushTarget}</p>
+              {edited ? (
+                <p className="mb-0">Your unsaved changes are saved here first, then sent.</p>
+              ) : null}
+              <div className="row">
+                <button className="btn btn-primary" onClick={pushToFellow}>
+                  {edited ? 'Save and send' : 'Send'}
+                </button>
+                <button className="btn btn-ghost" onClick={() => setConfirmingPush(false)}>
+                  Cancel
+                </button>
               </div>
-            ) : null}
-            {pushResult.warnings?.length ? (
-              <Banner kind="info">
-                <strong>What the machine will not have received:</strong>
-                <ul className="banner-list">
-                  {pushResult.warnings.map((w) => (
-                    <li key={w}>{w}</li>
-                  ))}
-                </ul>
-              </Banner>
-            ) : null}
-          </div>
-        </Modal>
-      ) : null}
+            </div>
+          </Modal>
+        ) : null}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {pushResult ? (
+          <Modal
+            key="pushResult"
+            title={pushResult.ok ? 'Sent' : 'Fellow said no'}
+            onClose={() => setPushResult(null)}
+          >
+            <div className="stack">
+              <Banner kind={pushResult.ok ? 'good' : 'bad'}>{pushResult.message}</Banner>
+              {pushResult.code === FELLOW_SESSION_EXPIRED ? (
+                <div>
+                  <Link className="btn btn-primary" to="/fellow">
+                    Sign in to Fellow again
+                  </Link>
+                </div>
+              ) : null}
+              {pushResult.warnings?.length ? (
+                <Banner kind="info">
+                  <strong>What the machine will not have received:</strong>
+                  <ul className="banner-list">
+                    {pushResult.warnings.map((w) => (
+                      <li key={w}>{w}</li>
+                    ))}
+                  </ul>
+                </Banner>
+              ) : null}
+            </div>
+          </Modal>
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

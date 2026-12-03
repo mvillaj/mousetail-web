@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LazyMotion, MotionGlobalConfig, domMax } from 'motion/react';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FELLOW_SESSION_EXPIRED, makeStage, type FellowConnectionStatus } from '@brewlab/shared';
 import Fellow from '../Fellow';
 
@@ -29,10 +30,20 @@ function fakeServer(initial: FellowConnectionStatus, profiles: unknown[] = []) {
 
 const renderPage = () =>
   render(
-    <MemoryRouter>
-      <Fellow />
-    </MemoryRouter>,
+    <LazyMotion features={domMax}>
+      <MemoryRouter>
+        <Fellow />
+      </MemoryRouter>
+    </LazyMotion>,
   );
+
+beforeAll(() => {
+  // Dialogs and tab panels come and go at once.
+  MotionGlobalConfig.skipAnimations = true;
+});
+afterAll(() => {
+  MotionGlobalConfig.skipAnimations = false;
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -172,6 +183,69 @@ describe('Fellow page', () => {
     const row = name.closest('.fellow-row') as HTMLElement;
     expect(row).toHaveTextContent('2 stages · 9 bar peak');
     expect(row).not.toHaveTextContent('remote_abc123');
+  });
+
+  it("opens a machine's profiles in a dialog, a tab per folder", async () => {
+    const profile = (remoteId: string, name: string, origin: string, editable = true) => ({
+      remoteId,
+      name,
+      origin,
+      editable,
+      profile: {
+        id: remoteId,
+        name,
+        doseG: 18,
+        ratio: 2,
+        brewTempC: 93,
+        stages: [makeStage('infusion', { pressureBar: 9, endPressureBar: 9 })],
+      },
+    });
+    fakeServer(
+      {
+        optedIn: true,
+        connected: true,
+        email: 'me@example.com',
+        devices: [
+          {
+            id: 'FS_1',
+            displayName: 'Kitchen ES1',
+            model: 'Espresso Series 1',
+            family: 'espresso',
+            supportsEspressoProfiles: true,
+          },
+        ],
+      },
+      [
+        profile('r1', 'Winter drop', 'drop'),
+        profile('r2', 'Classic', 'factory', false),
+        profile('r3', 'Turbo', 'factory', false),
+      ],
+    );
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: /profiles on this machine/i }));
+    const dialog = await screen.findByRole('dialog', { name: 'Profiles on Kitchen ES1' });
+
+    // Nothing of the user's own here, so it opens on the first folder with anything in it.
+    const tabs = within(dialog).getAllByRole('tab');
+    expect(tabs.map((t) => t.getAttribute('aria-label'))).toEqual([
+      'Yours (0)',
+      'Drops (1)',
+      "Fellow's own (2)",
+    ]);
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
+    expect(within(dialog).getByRole('tabpanel')).toHaveTextContent('Winter drop');
+
+    fireEvent.click(tabs[2]);
+    await waitFor(() => expect(within(dialog).getByRole('tabpanel')).toHaveTextContent('Turbo'));
+    const classic = within(dialog).getByText('Classic').closest('.fellow-row') as HTMLElement;
+    expect(classic).toHaveTextContent('read-only');
+
+    fireEvent.click(tabs[0]);
+    expect(await within(dialog).findByText('None of yours yet')).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   describe('when Fellow ends the session', () => {
