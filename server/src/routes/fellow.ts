@@ -11,6 +11,7 @@ import { GENERIC_SERVER_ERROR, UPSTREAM_FAILED } from '../lib/http';
 import { decryptSecret, encryptionConfigured, encryptSecret } from '../lib/crypto';
 import { fellowOptInGate } from '../lib/fellow-opt-in';
 import { fellowConnectLimiter } from '../lib/limits';
+import { createSessionRenewer, type StoredSession } from '../lib/fellow-session';
 import { toProfile } from '../lib/rows';
 import { getFellowClient, type FellowSession } from '../fellow/index';
 import {
@@ -21,6 +22,7 @@ import {
   explainLoginFailure,
   isSessionExpired,
   SESSION_EXPIRED_MESSAGE,
+  tokenLifetime,
   type Es1WireProfileRead,
 } from '../fellow/live';
 import { id } from '../lib/db';
@@ -43,11 +45,23 @@ function loadConnection(userId: string) {
     return null;
   }
   const session: FellowSession = { email: row.email, accessToken };
+  if (row.refresh_token) {
+    try {
+      session.refreshToken = decryptSecret(row.refresh_token);
+    } catch (err) {
+      // Without it the connection still works until the access token runs out.
+      console.error('Could not decrypt the stored Fellow refresh token; ignoring it.', err);
+    }
+  }
   return {
     row,
     session,
+    // Expired for good only with nothing left to renew from. A row marked
+    // expired that still holds a refresh token gets one more try: it may have
+    // been marked by a failure that was not Fellow refusing that token.
+    expired: Boolean(row.expired_at) && !session.refreshToken,
+    stored: { userId, session, connectedAt: row.connected_at } satisfies StoredSession,
     devices: jsonCol(row.devices, [] as any[]),
-    expired: Boolean(row.expired_at),
   };
 }
 
@@ -55,11 +69,44 @@ function loadConnection(userId: string) {
  * Fellow stopped taking the stored token. The row stays, so the page can ask
  * for the password alone; only the first 401 is timestamped.
  */
-function markExpired(userId: string) {
+function markExpired(stored: StoredSession) {
+  // Keyed on connected_at too, so a 401 on the old session never marks a fresh sign-in.
   db.prepare(
-    'UPDATE fellow_connections SET expired_at = COALESCE(expired_at, ?) WHERE user_id = ?',
-  ).run(nowIso(), userId);
+    `UPDATE fellow_connections SET expired_at = COALESCE(expired_at, ?)
+     WHERE user_id = ? AND connected_at = ?`,
+  ).run(nowIso(), stored.userId, stored.connectedAt ?? null);
 }
+
+/**
+ * Renews the 15-minute access token from the refresh token when Fellow answers
+ * 401, and stores both. The log line it writes is how the refresh token's real
+ * lifetime gets measured.
+ */
+const renewer = createSessionRenewer({
+  refresh: (session) => getFellowClient().refresh(session),
+  // Both are keyed on connected_at as well: a sign-in that landed while the
+  // refresh ran owns the row now, and the old session's tokens must not touch it.
+  save(stored, session) {
+    const { changes } = db
+      .prepare(
+        `UPDATE fellow_connections SET access_token = ?, refresh_token = ?, expired_at = NULL
+         WHERE user_id = ? AND connected_at = ?`,
+      )
+      .run(
+        encryptSecret(session.accessToken),
+        session.refreshToken ? encryptSecret(session.refreshToken) : null,
+        stored.userId,
+        stored.connectedAt ?? null,
+      );
+    return Number(changes) > 0;
+  },
+  forget(stored) {
+    db.prepare(
+      'UPDATE fellow_connections SET refresh_token = NULL WHERE user_id = ? AND connected_at = ?',
+    ).run(stored.userId, stored.connectedAt ?? null);
+  },
+  log: (message) => console.info(message),
+});
 
 function sendExpired(res: Response) {
   res
@@ -86,9 +133,9 @@ function requireConnection(userId: string, res: Response) {
 }
 
 /** A Fellow call failed: a refused token ends the session, anything else is passed on. */
-function sendFellowFailure(userId: string, res: Response, err: unknown) {
+function sendFellowFailure(stored: StoredSession, res: Response, err: unknown) {
   if (isSessionExpired(err)) {
-    markExpired(userId);
+    markExpired(stored);
     sendExpired(res);
     return;
   }
@@ -182,6 +229,12 @@ fellowRouter.post('/connect', fellowConnectLimiter, async (req: AuthedRequest, r
   try {
     session = await client.login(parsed.data.email, parsed.data.password);
     devices = await client.listDevices(session);
+    const refresh = tokenLifetime(session.refreshToken);
+    console.info(
+      session.refreshToken
+        ? `Fellow sign-in: refresh token ${refresh ? `good until ${refresh.expiresAt.toISOString()}` : 'carries no expiry'}.`
+        : 'Fellow sign-in returned no refresh token; the session ends with the access token.',
+    );
   } catch (err) {
     // Fellow's raw answer is for the log; the user gets what to do next.
     console.error('Fellow sign-in failed:', (err as Error).message);
@@ -191,16 +244,17 @@ fellowRouter.post('/connect', fellowConnectLimiter, async (req: AuthedRequest, r
   try {
     db.prepare(
       `INSERT INTO fellow_connections
-         (user_id, mode, email, access_token, devices, connected_at, expired_at)
-       VALUES (?, ?, ?, ?, ?, ?, NULL)
+         (user_id, mode, email, access_token, refresh_token, devices, connected_at, expired_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
        ON CONFLICT(user_id) DO UPDATE SET mode=excluded.mode, email=excluded.email,
-         access_token=excluded.access_token, devices=excluded.devices,
-         connected_at=excluded.connected_at, expired_at=NULL`,
+         access_token=excluded.access_token, refresh_token=excluded.refresh_token,
+         devices=excluded.devices, connected_at=excluded.connected_at, expired_at=NULL`,
     ).run(
       req.userId!,
       'live',
       session.email,
       encryptSecret(session.accessToken),
+      session.refreshToken ? encryptSecret(session.refreshToken) : null,
       JSON.stringify(devices),
       nowIso(),
     );
@@ -223,9 +277,13 @@ fellowRouter.get('/devices/:deviceId/profiles', async (req: AuthedRequest, res) 
   const conn = requireConnection(req.userId!, res);
   if (!conn) return;
   try {
-    res.json(await getFellowClient().listProfiles(conn.session, req.params.deviceId));
+    res.json(
+      await renewer.withSession(conn.stored, (session) =>
+        getFellowClient().listProfiles(session, req.params.deviceId),
+      ),
+    );
   } catch (err) {
-    sendFellowFailure(req.userId!, res, err);
+    sendFellowFailure(conn.stored, res, err);
   }
 });
 
@@ -238,9 +296,8 @@ fellowRouter.get('/devices/:deviceId/profiles/parsed', async (req: AuthedRequest
   const conn = requireConnection(req.userId!, res);
   if (!conn) return;
   try {
-    const raw = (await getFellowClient().listProfiles(
-      conn.session,
-      req.params.deviceId,
+    const raw = (await renewer.withSession(conn.stored, (session) =>
+      getFellowClient().listProfiles(session, req.params.deviceId),
     )) as Es1WireProfileRead[];
     res.json(
       raw
@@ -257,7 +314,7 @@ fellowRouter.get('/devices/:deviceId/profiles/parsed', async (req: AuthedRequest
         }),
     );
   } catch (err) {
-    sendFellowFailure(req.userId!, res, err);
+    sendFellowFailure(conn.stored, res, err);
   }
 });
 
@@ -267,13 +324,12 @@ fellowRouter.post('/import/:deviceId/:remoteId', async (req: AuthedRequest, res)
   if (!conn) return;
   let wire: Es1WireProfileRead | undefined;
   try {
-    const raw = (await getFellowClient().listProfiles(
-      conn.session,
-      req.params.deviceId,
+    const raw = (await renewer.withSession(conn.stored, (session) =>
+      getFellowClient().listProfiles(session, req.params.deviceId),
     )) as Es1WireProfileRead[];
     wire = raw.find((w) => w && String(w.id) === req.params.remoteId);
   } catch (err) {
-    sendFellowFailure(req.userId!, res, err);
+    sendFellowFailure(conn.stored, res, err);
     return;
   }
   if (!wire) {
@@ -348,15 +404,28 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
   // updated in place; a factory or Drop import is always written as a new custom
   // profile, leaving the original untouched.
   const updatable = row.origin === 'custom' && row.fellow_profile_id;
-  const result = updatable
-    ? await client.updateProfile(
-        conn.session,
-        deviceId,
-        row.fellow_profile_id,
-        record.profile,
-        preserved,
-      )
-    : await client.pushProfile(conn.session, deviceId, record.profile, preserved);
+  let result: Awaited<ReturnType<typeof client.pushProfile>>;
+  try {
+    result = await renewer.withSession(
+      conn.stored,
+      (session) =>
+        updatable
+          ? client.updateProfile(
+              session,
+              deviceId,
+              row.fellow_profile_id,
+              record.profile,
+              preserved,
+            )
+          : client.pushProfile(session, deviceId, record.profile, preserved),
+      (r) => Boolean(r.sessionExpired),
+    );
+  } catch (err) {
+    // The refresh itself failed without Fellow refusing it. Nothing was sent.
+    const message = (err as Error).message;
+    res.status(UPSTREAM_FAILED).json({ ok: false, message, error: message });
+    return;
+  }
 
   if (result.ok) {
     // A cloned factory profile is now ours: it points at the new remote copy and
@@ -368,7 +437,7 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
        WHERE id=?`,
     ).run(result.fellowProfileId ?? null, nowIso(), nextOrigin, deviceId, record.id);
   } else if (result.sessionExpired) {
-    markExpired(req.userId!);
+    markExpired(conn.stored);
   } else {
     // The only place Fellow's reason is kept once the response has gone.
     console.warn(`Fellow push failed for ${record.id} on ${deviceId}:`, result.message, result.raw);

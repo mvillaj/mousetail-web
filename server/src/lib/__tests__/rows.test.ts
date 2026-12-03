@@ -44,3 +44,15 @@ test('declining temperature is read in from the original the same way', () => {
   );
   assert.equal(toProfile(row(lever, null)).profile.decliningTemp, undefined);
 });
+
+test('the saved description is the one a push sends, not the copy left in the profile', () => {
+  const stale = { ...lever, description: 'From the import' };
+  const record = toProfile({ ...row(stale, null), description: 'Edited here' });
+  assert.equal(record.profile.description, 'Edited here');
+});
+
+test('a cleared description is cleared on the profile too', () => {
+  const stale = { ...lever, description: 'From the import' };
+  const record = toProfile({ ...row(stale, null), description: null });
+  assert.equal(record.profile.description, undefined);
+});

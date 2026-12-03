@@ -4,6 +4,8 @@ import type { Es1Profile, FellowDevice } from '@brewlab/shared';
 export interface FellowSession {
   email: string;
   accessToken: string;
+  /** Renews the access token without the password. Absent on rows stored before refresh. */
+  refreshToken?: string;
 }
 
 export interface PushResult {
@@ -26,6 +28,8 @@ export interface PushResult {
  */
 export interface FellowClient {
   login(email: string, password: string): Promise<FellowSession>;
+  /** A new access token (and the refresh token to use next) from the session's refresh token. */
+  refresh(session: FellowSession): Promise<FellowSession>;
   listDevices(session: FellowSession): Promise<FellowDevice[]>;
   listProfiles(session: FellowSession, deviceId: string): Promise<unknown[]>;
   /** Creates a new profile. Always lands in the custom folder. */
