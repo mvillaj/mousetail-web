@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import express from 'express';
-import { keyByIp, keyByUserOrIp } from '../limits.ts';
+import { globalLimit, keyByIp, keyByUserOrIp } from '../limits.ts';
 
 // A real Express app with the same trust setting as index.ts, so req.ip is
 // derived the way it is in production rather than stubbed.
@@ -91,4 +91,15 @@ test('keyByIp (photos) keys on the address even when a user is known', async () 
     await keyFor({ 'fly-client-ip': '203.0.113.7', 'x-test-user': 'usr_1' }, 'ip'),
     '203.0.113.7',
   );
+});
+
+test('the app-wide limit is 600 unless set to a whole number above 0', () => {
+  assert.equal(globalLimit(undefined), 600);
+  assert.equal(globalLimit(''), 600);
+  assert.equal(globalLimit('  '), 600);
+  assert.equal(globalLimit('abc'), 600);
+  assert.equal(globalLimit('0'), 600);
+  assert.equal(globalLimit('-5'), 600);
+  assert.equal(globalLimit('12.5'), 600);
+  assert.equal(globalLimit('100000'), 100000);
 });

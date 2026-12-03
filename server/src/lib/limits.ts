@@ -42,10 +42,21 @@ export function clientAddress(req: Request): string {
 
 const message = (error: string) => ({ error });
 
+/**
+ * Requests per 15 minutes for globalLimiter: 600, unless
+ * BREWLAB_GLOBAL_RATE_LIMIT sets a whole number above 0. The e2e suite raises
+ * it: every test there is one address on one server, so the run as a whole
+ * would spend a single visitor's budget.
+ */
+export function globalLimit(raw = process.env.BREWLAB_GLOBAL_RATE_LIMIT): number {
+  const n = Number(raw);
+  return raw?.trim() && Number.isInteger(n) && n > 0 ? n : 600;
+}
+
 /** Blunt protection against floods. Generous — the per-route limits do the work. */
 export const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 600,
+  limit: globalLimit(),
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   keyGenerator: keyByUserOrIp,
