@@ -95,6 +95,8 @@ for (const [why, failure] of [
     assert.equal(err.message, RENEWAL_FAILED_MESSAGE);
     assert.equal(err.status, undefined);
     assert.equal(forgotten(), 0);
+    // Only the status or the error's type, never Fellow's answer.
+    assert.match(logs[0], /not refused \((503|429|TypeError)\)\.$/);
     assert.ok(
       !logs.some((m) => /refused the refresh token/.test(m)),
       'a blip is not logged as a lifetime',

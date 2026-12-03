@@ -76,7 +76,7 @@ export function createSessionRenewer(deps: SessionRenewerDeps) {
         next = await deps.refresh(stored.session);
       } catch (err) {
         if (!isRefused(err)) {
-          deps.log(`Fellow refresh failed ${age}, not refused: ${(err as Error).message}`);
+          deps.log(`Fellow refresh failed ${age}, not refused (${failureKind(err)}).`);
           throw new Error(RENEWAL_FAILED_MESSAGE, { cause: err });
         }
         deps.forget(stored);
@@ -125,6 +125,17 @@ export function createSessionRenewer(deps: SessionRenewerDeps) {
   }
 
   return { withSession };
+}
+
+/**
+ * What kind of failure, for the log: Fellow's status, or the error's type when
+ * Fellow never answered. Never the message, which for a Fellow error carries
+ * the sign-in endpoint's response body.
+ */
+function failureKind(err: unknown): string {
+  const status = (err as { status?: unknown } | null)?.status;
+  if (typeof status === 'number') return String(status);
+  return err instanceof Error ? err.name : typeof err;
 }
 
 function describeAge(connectedAt: string | undefined, now: Date): string {
