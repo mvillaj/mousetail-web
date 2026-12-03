@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
@@ -141,7 +141,64 @@ describe('Profile editor with a suggested draft', () => {
   });
 });
 
+/** Answers the confirmation that now comes before anything reaches Fellow. */
+async function confirmSend(name = 'Send') {
+  const confirm = await screen.findByRole('dialog', { name: /to Fellow\?$/ });
+  await act(async () => within(confirm).getByRole('button', { name }).click());
+}
+
 describe('Sending to Fellow', () => {
+  it('says where the profile will land before sending, and sends nothing on Cancel', async () => {
+    const fetch = vi.fn(async (url: string) => {
+      if (url === '/api/fellow/status') return json(200, { optedIn: true, connected: true });
+      return json(200, record('prf_lever', 'Lever'));
+    });
+    vi.stubGlobal('fetch', fetch);
+    renderAt('/profiles/prf_lever');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Send to Fellow' }));
+    const confirm = screen.getByRole('dialog', { name: 'Send to Fellow?' });
+    expect(
+      within(confirm).getByText(/Adds “Lever” to your custom folder on Fellow as a new profile/),
+    ).toBeInTheDocument();
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url]) => String(url).startsWith('/api/fellow/push'))).toBe(
+      false,
+    );
+  });
+
+  it('saves unsaved edits before sending, so Fellow gets what is on screen', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/fellow/status') return json(200, { optedIn: true, connected: true });
+        if (init?.method === 'PATCH') {
+          calls.push('save');
+          return json(200, {});
+        }
+        if (url === '/api/fellow/push/prf_lever') {
+          calls.push('push');
+          return json(200, { ok: true, message: 'Sent to your ES1.', warnings: [] });
+        }
+        return json(200, record('prf_lever', 'Lever'));
+      }),
+    );
+    renderAt('/profiles/prf_lever');
+
+    const group = await screen.findByRole('group', { name: 'Transitions' });
+    await userEvent.click(within(group).getByRole('button', { name: 'Fast' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send to Fellow' }));
+    const confirm = screen.getByRole('dialog', { name: 'Send to Fellow?' });
+    expect(within(confirm).getByText(/unsaved changes are saved here first/)).toBeInTheDocument();
+    await confirmSend('Save and send');
+
+    expect(await screen.findByRole('dialog', { name: 'Sent' })).toBeInTheDocument();
+    expect(calls).toEqual(['save', 'push']);
+  });
+
   it("shows Fellow's reason, but not its raw JSON, when it refuses the profile", async () => {
     const rejected = {
       ok: false,
@@ -162,6 +219,7 @@ describe('Sending to Fellow', () => {
 
     const send = await screen.findByRole('button', { name: 'Send to Fellow' });
     await act(async () => send.click());
+    await confirmSend();
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Fellow said no')).toBeInTheDocument();
@@ -191,6 +249,7 @@ describe('Sending to Fellow', () => {
 
     const send = await screen.findByRole('button', { name: 'Send to Fellow' });
     await act(async () => send.click());
+    await confirmSend();
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('link', { name: /sign in to fellow again/i })).toHaveAttribute(
@@ -291,9 +350,11 @@ describe('Profile editor step times', () => {
     const answer = stubProfiles();
     renderAt('/profiles/prf_light');
     await answer('prf_light', record('prf_light', 'Light Roast'));
-    const seconds = await screen.findAllByLabelText('Seconds');
-    // Pre-infusion, the one infusion step, then the ramp-down.
-    expect(seconds).toHaveLength(3);
+    const seconds = await Promise.all(
+      ['Pre-infusion seconds', 'Infusion seconds', 'Ramp-down seconds'].map((name) =>
+        screen.findByLabelText(name),
+      ),
+    );
     for (const input of seconds) expect(input).toHaveAttribute('max', '120');
 
     const ramp = seconds[2];
@@ -372,10 +433,173 @@ describe('Profile editor stage chips', () => {
     };
     await answer('prf_light', light);
     await screen.findByLabelText('Name');
-    const chips = [...document.querySelectorAll('.stage-chip')].map((c) => c.textContent);
-    expect(chips).toHaveLength(3);
-    expect(chips[0]).toMatch(/^1 Pre-infusion/);
-    expect(chips[1]).toMatch(/^2 Infusion/);
-    expect(chips[2]).toMatch(/^3 Ramp down/);
+    const rows = [...document.querySelectorAll('.phase-name')].map((c) =>
+      c.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toMatch(/^1 ?Pre-infusion/);
+    expect(rows[1]).toMatch(/^2 ?Infusion/);
+    expect(rows[2]).toMatch(/^3 ?Ramp down/);
+  });
+});
+
+describe('Profile editor unsaved changes', () => {
+  it('drops "Saved." on the next edit and says the changes are unsaved', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/fellow/status') return json(200, { optedIn: false });
+        if (init?.method === 'PATCH') return json(200, {});
+        return json(200, record('prf_lever', 'Lever'));
+      }),
+    );
+    renderAt('/profiles/prf_lever');
+
+    const save = await screen.findByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+    expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
+
+    const group = screen.getByRole('group', { name: 'Transitions' });
+    await userEvent.click(within(group).getByRole('button', { name: 'Fast' }));
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    expect(save).toBeEnabled();
+
+    await userEvent.click(save);
+    expect(await screen.findByText('Saved.')).toBeInTheDocument();
+    expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
+    // The stub answers the reload with the original record, so put Smooth back
+    // to match it and the form is clean again; Fast is then a fresh edit.
+    await userEvent.click(within(group).getByRole('button', { name: 'Smooth' }));
+    await userEvent.click(within(group).getByRole('button', { name: 'Fast' }));
+    expect(screen.queryByText('Saved.')).not.toBeInTheDocument();
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+  });
+});
+
+describe('Profile editor phase steps', () => {
+  const lever = () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url === '/api/fellow/status'
+          ? json(200, { optedIn: false })
+          : json(200, record('prf_lever', 'Lever')),
+      ),
+    );
+    renderAt('/profiles/prf_lever');
+  };
+
+  it('duplicates a step right after itself, and moves focus to the copy', async () => {
+    lever();
+    const before = (await screen.findAllByLabelText(/^(Infusion|Step \d+) seconds$/)).length;
+    await userEvent.click(screen.getByRole('button', { name: 'Duplicate step 1' }));
+    const after = screen.getAllByLabelText(/^Step \d+ seconds$/);
+    expect(after).toHaveLength(before + 1);
+    expect(after[1]).toHaveFocus();
+    expect(after[1]).toHaveValue(Number((after[0] as HTMLInputElement).value));
+  });
+
+  it('keeps focus on a step it moves, and says where it went', async () => {
+    lever();
+    await screen.findByLabelText('Ramp-down seconds');
+    await userEvent.click(screen.getByRole('button', { name: 'Move step 1 later' }));
+    expect(screen.getByRole('button', { name: 'Move step 2 later' })).toHaveFocus();
+    expect(screen.getByText('Step 1 moved to 2.')).toBeInTheDocument();
+
+    // Moved to the end, its "later" arrow is off, so focus lands on "earlier".
+    const steps = screen.getAllByLabelText(/^Step \d+ seconds$/).length;
+    await userEvent.click(screen.getByRole('button', { name: `Move step ${steps - 1} later` }));
+    expect(screen.getByRole('button', { name: `Move step ${steps} earlier` })).toHaveFocus();
+  });
+
+  it('never lets a ramp down end above where the last step ends', async () => {
+    lever();
+    const end = await screen.findByLabelText('Ramp-down end bar');
+    const lastBar = screen
+      .getAllByLabelText(/^(Infusion|Step \d+) bar$/)
+      .at(-1) as HTMLInputElement;
+    expect(end).toHaveAttribute('max', lastBar.value);
+
+    await userEvent.clear(lastBar);
+    await userEvent.type(lastBar, '2');
+    await userEvent.tab();
+    expect(Number((end as HTMLInputElement).value)).toBeLessThanOrEqual(2);
+  });
+
+  it('waits for the last step to be left before bringing the ramp end down, and says so', async () => {
+    lever();
+    const end = (await screen.findByLabelText('Ramp-down end bar')) as HTMLInputElement;
+    const lastBar = () =>
+      screen.getAllByLabelText(/^(Infusion|Step \d+) bar$/).at(-1) as HTMLInputElement;
+
+    await userEvent.clear(lastBar());
+    await userEvent.type(lastBar(), '9');
+    await userEvent.tab();
+    await userEvent.clear(end);
+    await userEvent.type(end, '5.5');
+    await userEvent.tab();
+
+    // On the way to 5.8 the field reads 5, below the end: nothing is cut there.
+    await userEvent.clear(lastBar());
+    await userEvent.type(lastBar(), '5.8');
+    await userEvent.tab();
+    expect(end).toHaveValue(5.5);
+    expect(screen.queryByText(/Ramp-down end set to/)).not.toBeInTheDocument();
+
+    await userEvent.clear(lastBar());
+    await userEvent.type(lastBar(), '4');
+    await userEvent.tab();
+    expect(end).toHaveValue(4);
+    expect(await screen.findByText('Ramp-down end set to 4 bar')).toBeInTheDocument();
+  });
+
+  // iOS keeps the focus in a field when Save is tapped, so no blur comes first.
+  it('brings the ramp end down on Save even when the step field was never left', async () => {
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/fellow/status') return json(200, { optedIn: false });
+      if (init?.method === 'PATCH') return json(200, {});
+      return json(200, record('prf_lever', 'Lever'));
+    });
+    vi.stubGlobal('fetch', fetch);
+    renderAt('/profiles/prf_lever');
+    const end = (await screen.findByLabelText('Ramp-down end bar')) as HTMLInputElement;
+    const lastBar = () =>
+      screen.getAllByLabelText(/^(Infusion|Step \d+) bar$/).at(-1) as HTMLInputElement;
+
+    await userEvent.clear(lastBar());
+    await userEvent.type(lastBar(), '9');
+    await userEvent.tab();
+    await userEvent.clear(end);
+    await userEvent.type(end, '7');
+    await userEvent.tab();
+
+    await userEvent.clear(lastBar());
+    await userEvent.type(lastBar(), '5');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await vi.waitFor(() =>
+      expect(fetch.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true),
+    );
+    const [, patch] = fetch.mock.calls.find(([, init]) => init?.method === 'PATCH')!;
+    const stages = JSON.parse(String(patch!.body)).profile.stages as {
+      kind: string;
+      pressureBar: number;
+      endPressureBar: number;
+    }[];
+    const ramp = stages.find((s) => s.kind === 'rampdown')!;
+    expect(ramp.pressureBar).toBe(5);
+    expect(ramp.endPressureBar).toBe(5);
+    expect(await screen.findByText('Ramp-down end set to 5 bar')).toBeInTheDocument();
+  });
+
+  it('keeps a phase name in place when the phase is turned on and off', async () => {
+    lever();
+    const toggle = await screen.findByRole('checkbox', { name: /Pre-infusion/ });
+    const row = toggle.closest('.phase-name') as HTMLElement;
+    const before = row.querySelectorAll('.phase-num').length;
+    await userEvent.click(toggle);
+    expect(row.querySelectorAll('.phase-num')).toHaveLength(before);
+    await userEvent.click(toggle);
+    expect(row.querySelectorAll('.phase-num')).toHaveLength(before);
   });
 });

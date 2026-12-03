@@ -1,10 +1,4 @@
-import {
-  ES1_LIMITS,
-  pressureCurve,
-  totalDurationS,
-  type Es1Profile,
-  type Es1Stage,
-} from '@brewlab/shared';
+import { ES1_LIMITS, totalDurationS, type Es1Profile, type Es1Stage } from '@brewlab/shared';
 import type { Shot } from '@brewlab/shared';
 import { relativeDate } from '../lib/format';
 import { smoothPressurePaths } from '../lib/curve';
@@ -24,23 +18,56 @@ const STAGE_NAME: Record<Es1Stage['kind'], string> = {
 
 export { STAGE_COLOUR, STAGE_NAME };
 
+/** Room around the plot: axis labels sit outside it unless the chart is bare. */
+const CURVE_PAD = { top: 14, right: 46, bottom: 26, left: 34 };
+const BARE_PAD = { top: 14, right: 0, bottom: 2, left: 0 };
+
+/**
+ * Where a pressure sits on a curve `height` units tall, as a fraction from the
+ * top, so labels drawn outside a bare chart can line up with its grid.
+ */
+export function curveBarFraction(bar: number, height = 220) {
+  const pad = BARE_PAD;
+  return (
+    (height - pad.bottom - (bar / ES1_LIMITS.pressureBar.max) * (height - pad.top - pad.bottom)) /
+    height
+  );
+}
+
+/** Round seconds for the time axis: at most five intervals, never 41s or 83s. */
+export function timeTicks(total: number) {
+  const step = [5, 10, 15, 20, 30, 60, 120, 240, 480].find((s) => total / s <= 5) ?? 600;
+  const ticks: number[] = [];
+  for (let t = 0; t <= total + 1e-9; t += step) ticks.push(t);
+  return ticks;
+}
+
 /**
  * The shot as the machine will run it: pressure against time, with each phase
- * shaded in its own colour and the flow ceiling drawn as a dashed overlay.
+ * shaded in its own colour. The dashed line is pre-infusion's fill-flow limit,
+ * the only flow a profile sets, so it spans pre-infusion and nothing else. Joins
+ * between phases follow the profile's transition: eased, or nearly straight.
  */
 export function ProfileCurve({
   profile,
   height = 220,
   width = 720,
+  bare = false,
 }: {
   profile: Es1Profile;
   height?: number;
   /** Narrower boxes render the same 9-unit labels larger, for charts drawn small. */
   width?: number;
+  /**
+   * Plot edge to edge with no axis labels, so rows below can line up with its
+   * time axis. The caller draws the labels at the size it wants (see
+   * curveBarFraction and timeTicks); text inside a stretched chart would shrink.
+   */
+  bare?: boolean;
 }) {
   const W = width;
   const H = height;
-  const pad = { top: 14, right: 46, bottom: 26, left: 34 };
+  const pad = bare ? BARE_PAD : CURVE_PAD;
   const total = Math.max(1, totalDurationS(profile));
   const maxBar = ES1_LIMITS.pressureBar.max;
   const maxFlow = ES1_LIMITS.flowMlS.max;
@@ -49,13 +76,10 @@ export function ProfileCurve({
   const y = (bar: number) => H - pad.bottom - (bar / maxBar) * (H - pad.top - pad.bottom);
   const yFlow = (f: number) => H - pad.bottom - (f / maxFlow) * (H - pad.top - pad.bottom);
 
-  // Pressure is drawn eased, as the pump runs it; the flow ceiling stays a step,
+  // Pressure is drawn with rounded corners, as the pump runs it; the flow ceiling stays a step,
   // because a limit is exactly what the profile says.
   const { line, area } = smoothPressurePaths(profile, x, y);
-  const points = pressureCurve(profile, 0.25);
-  const flowLine = points
-    .map((p, i) => `${i === 0 ? 'M' : 'L'}${x(p.t).toFixed(1)},${yFlow(p.flow).toFixed(1)}`)
-    .join(' ');
+  const pre = profile.stages[0]?.kind === 'preinfusion' ? profile.stages[0] : null;
 
   const bands: { stage: (typeof profile.stages)[number]; from: number; to: number }[] = [];
   for (const s of profile.stages) {
@@ -80,7 +104,7 @@ export function ProfileCurve({
         <g key={bar}>
           <line className="grid-line" x1={pad.left} y1={y(bar)} x2={W - pad.right} y2={y(bar)} />
           {/* The time axis's 0s already marks the origin. */}
-          {bar ? (
+          {bar && !bare ? (
             <text x={pad.left - 7} y={y(bar) + 3} textAnchor="end">
               {bar}
             </text>
@@ -112,15 +136,19 @@ export function ProfileCurve({
       ))}
 
       <path className="chart-fade" d={area} fill="url(#crema-fill)" />
-      <path
-        className="chart-fade"
-        d={flowLine}
-        fill="none"
-        stroke="var(--cool)"
-        strokeWidth="1.4"
-        strokeDasharray="4 3"
-        strokeOpacity="0.75"
-      />
+      {pre ? (
+        <line
+          className="chart-fade"
+          x1={x(0)}
+          x2={x(pre.durationS)}
+          y1={yFlow(pre.flowLimitMlS)}
+          y2={yFlow(pre.flowLimitMlS)}
+          stroke="var(--cool)"
+          strokeWidth="1.4"
+          strokeDasharray="4 3"
+          strokeOpacity="0.75"
+        />
+      ) : null}
       <path
         className="chart-draw"
         pathLength={1}
@@ -138,18 +166,47 @@ export function ProfileCurve({
         x2={W - pad.right}
         y2={H - pad.bottom}
       />
-      {[0, 0.25, 0.5, 0.75, 1].map((f) => (
-        <text key={f} x={x(total * f)} y={H - pad.bottom + 14} textAnchor="middle">
-          {Math.round(total * f)}s
-        </text>
-      ))}
+      {bare
+        ? null
+        : timeTicks(total).map((t) => (
+            <text key={t} x={x(t)} y={H - pad.bottom + 14} textAnchor="middle">
+              {t}s
+            </text>
+          ))}
 
-      <text x={W - pad.right + 6} y={y(maxBar) + 4} fill="var(--chart-pressure)">
-        bar
-      </text>
-      <text x={W - pad.right + 6} y={yFlow(maxFlow) + 4} dy="1.3em" fill="var(--cool)">
-        ml/s
-      </text>
+      {bare ? null : (
+        <>
+          <text x={W - pad.right + 6} y={y(maxBar) + 4} fill="var(--chart-pressure)">
+            bar
+          </text>
+          {pre ? (
+            <text x={W - pad.right + 6} y={yFlow(maxFlow) + 4} dy="1.3em" fill="var(--cool)">
+              ml/s
+            </text>
+          ) : null}
+        </>
+      )}
+    </svg>
+  );
+}
+
+/** The profile's shape and nothing else, small enough to sit beside its name. */
+export function ProfileShape({ profile }: { profile: Es1Profile }) {
+  const W = 112;
+  const H = 30;
+  const total = Math.max(1, totalDurationS(profile));
+  const x = (t: number) => (t / total) * W;
+  const y = (bar: number) => H - 2 - (bar / ES1_LIMITS.pressureBar.max) * (H - 4);
+  const { line } = smoothPressurePaths(profile, x, y, 4);
+  return (
+    <svg className="profile-shape" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+      <path
+        d={line}
+        fill="none"
+        stroke="var(--chart-pressure)"
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

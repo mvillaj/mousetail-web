@@ -104,7 +104,7 @@ test('a profile saves a long ramp-down, fast transitions and declining temperatu
   );
 
   await page.getByLabel('Name').fill('Long ramp e2e');
-  const ramp = page.getByLabel('Seconds').last();
+  const ramp = page.getByLabel('Ramp-down seconds');
   await expect(ramp).toHaveAttribute('max', '120');
   await ramp.fill('90');
   await transitions.getByRole('button', { name: 'Fast' }).click();
@@ -124,11 +124,87 @@ test('a profile saves a long ramp-down, fast transitions and declining temperatu
   await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
 
   await page.reload();
-  await expect(page.getByLabel('Seconds').last()).toHaveValue('90');
+  await expect(page.getByLabel('Ramp-down seconds')).toHaveValue('90');
   await expect(
     page.getByRole('group', { name: 'Transitions' }).getByRole('button', { name: 'Fast' }),
   ).toHaveAttribute('aria-pressed', 'true');
   await expect(
     page.getByRole('group', { name: 'Declining temperature' }).getByRole('button', { name: 'On' }),
   ).toHaveAttribute('aria-pressed', 'true');
+});
+
+// "Saved." used to stay up through later edits, and leaving dropped them
+// without a word.
+test('an edit after saving is marked unsaved, and leaving asks first', async ({ page }) => {
+  await page.goto('/profiles/new');
+  await page.getByLabel('Name').fill('Unsaved e2e');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await expect(save).toBeDisabled();
+
+  await page
+    .getByRole('group', { name: 'Transitions' })
+    .getByRole('button', { name: 'Fast' })
+    .click();
+  await expect(page.getByText('Saved.')).toHaveCount(0);
+  await expect(page.getByText('Unsaved changes')).toBeVisible();
+  await expect(save).toBeEnabled();
+
+  // Declined: the edit stays on screen.
+  page.once('dialog', (d) => d.dismiss());
+  await page.getByRole('link', { name: '← profiles' }).first().click();
+  await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
+  await expect(page.getByText('Unsaved changes')).toBeVisible();
+
+  // Accepted: the link goes through.
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('link', { name: '← profiles' }).first().click();
+  await expect(page).toHaveURL(/\/profiles$/);
+});
+
+test('the browser back button asks before leaving unsaved changes', async ({ page }) => {
+  await page.goto('/profiles');
+  await page.getByRole('button', { name: 'New profile' }).click();
+  await page.getByRole('button', { name: /^Blank profile/ }).click();
+  await page.getByLabel('Name').fill('Back button e2e');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  const here = page.url();
+
+  await page.getByLabel('Pre-infusion seconds').fill('7');
+  await expect(page.getByText('Unsaved changes')).toBeVisible();
+
+  // Declined: back to the profile, edit and all.
+  page.once('dialog', (d) => d.dismiss());
+  await page.goBack();
+  await expect(page).toHaveURL(here);
+  await expect(page.getByLabel('Pre-infusion seconds')).toHaveValue('7');
+  await expect(page.getByText('Unsaved changes')).toBeVisible();
+
+  // Accepted: back goes through.
+  page.once('dialog', (d) => d.accept());
+  await page.goBack();
+  await expect(page).toHaveURL(/\/profiles$/);
+});
+
+test('the phone tab bar asks before Log shot leaves unsaved changes', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/profiles/new');
+  await page.getByLabel('Name').fill('Tab bar e2e');
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await save.click();
+  await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await expect(save).toBeDisabled();
+  await page.getByLabel('Pre-infusion seconds').fill('7');
+  await expect(save).toBeEnabled();
+
+  page.once('dialog', (d) => d.dismiss());
+  await page.getByRole('link', { name: 'Log shot' }).click();
+  await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
+  await expect(page.getByLabel('Pre-infusion seconds')).toHaveValue('7');
 });

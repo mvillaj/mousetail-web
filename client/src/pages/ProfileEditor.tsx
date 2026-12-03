@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, Plus, Sparkles, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, Copy, Plus, Send, Sparkles, X } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   DEFAULT_TRANSITION,
@@ -22,9 +22,17 @@ import {
 } from '@brewlab/shared';
 import { api, ApiError, useApi } from '../lib/api';
 import { useDelayPassed } from '../hooks/useDelayPassed';
-import { Banner, Field, Modal, NumberInput, Segmented } from '../components/ui';
+import { useLeaveGuard } from '../hooks/useLeaveGuard';
+import { Banner, Field, fitNumber, Modal, NumberInput, Segmented } from '../components/ui';
 import { useToast } from '../components/Toast';
-import { ProfileCurve, STAGE_COLOUR, STAGE_NAME } from '../components/charts';
+import {
+  ProfileCurve,
+  ProfileShape,
+  STAGE_COLOUR,
+  STAGE_NAME,
+  curveBarFraction,
+  timeTicks,
+} from '../components/charts';
 import { fmt, fToC, roundF } from '../lib/format';
 
 const BLANK: Es1Profile = {
@@ -58,6 +66,25 @@ interface PushResult {
   code?: string;
 }
 
+/** What Save writes, as one comparable string: what changed since the last save. */
+const snapshotOf = (profile: Es1Profile, description: string, isPublic: boolean) =>
+  JSON.stringify({ profile, description, isPublic });
+
+/**
+ * The shot with its ramp down ending no higher than the last step, and the
+ * end it had, or null when it already does: a ramp down never climbs.
+ */
+function fitRampDown(shot: Es1Shot): { shot: Es1Shot; from: number; was: number } | null {
+  const from = shot.infusions.at(-1)?.pressureBar;
+  const ramp = shot.rampDown;
+  if (!ramp || from === undefined || ramp.endPressureBar <= from) return null;
+  return {
+    shot: { ...shot, rampDown: { ...ramp, endPressureBar: from } },
+    from,
+    was: ramp.endPressureBar,
+  };
+}
+
 function newId(prefix: string) {
   return `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
 }
@@ -67,11 +94,9 @@ export default function ProfileEditor() {
   const navigate = useNavigate();
   // A suggested profile arrives in router state rather than the database, so it
   // is a real draft: close the tab and nothing was ever created.
-  const draft = (useLocation().state ?? null) as {
-    draft: Es1Profile;
-    rationale: string;
-    coffeeName: string;
-  } | null;
+  const routeState = (useLocation().state ?? null) as
+    { draft: Es1Profile; rationale: string; coffeeName: string } | { justSaved: true } | null;
+  const draft = routeState && 'draft' in routeState ? routeState : null;
   const isNew = !id;
 
   const record = useApi<BrewProfileRecord>(id ? `/profiles/${id}` : null);
@@ -80,15 +105,29 @@ export default function ProfileEditor() {
   const [profile, setProfile] = useState<Es1Profile>(draft?.draft ?? BLANK);
   const [isPublic, setIsPublic] = useState(false);
   const [description, setDescription] = useState(draft?.draft.description ?? '');
+  // Creating a profile moves to its own address, and the shell remounts the page
+  // per address, so the new page is told it was just saved.
   const [status, setStatus] = useState<{ kind: 'good' | 'bad' | 'info'; text: string } | null>(
-    null,
+    routeState && 'justSaved' in routeState ? { kind: 'good', text: 'Saved.' } : null,
   );
   const [pushResult, setPushResult] = useState<PushResult | null>(null);
+  const [confirmingPush, setConfirmingPush] = useState(false);
   const [busy, setBusy] = useState(false);
   // Which record the form holds. Until it is this page's, the form still has the
   // blank template in it, and drawing that would flash a curve that isn't yours.
   const [loadedId, setLoadedId] = useState<string | null>(null);
   const loadingPassed = useDelayPassed();
+  // What was last loaded or saved. A new profile or a suggestion starts from what
+  // it opened with, so only the person's own edits count as unsaved work.
+  const [savedSnapshot, setSavedSnapshot] = useState(() =>
+    snapshotOf(draft?.draft ?? BLANK, draft?.draft.description ?? '', false),
+  );
+  const snapshot = useMemo(
+    () => snapshotOf(profile, description, isPublic),
+    [profile, description, isPublic],
+  );
+  const edited = snapshot !== savedSnapshot;
+  useLeaveGuard(edited, 'Leave without saving? Your changes to this profile will be lost.');
 
   // Anything that did not originate in our own custom folder gets written as a
   // new profile rather than over the original, so say so on the button.
@@ -102,6 +141,9 @@ export default function ProfileEditor() {
       setProfile(record.data.profile);
       setIsPublic(record.data.isPublic);
       setDescription(record.data.description ?? '');
+      setSavedSnapshot(
+        snapshotOf(record.data.profile, record.data.description ?? '', record.data.isPublic),
+      );
       setLoadedId(record.data.id);
     }
   }, [record.data]);
@@ -122,9 +164,27 @@ export default function ProfileEditor() {
    */
   const shot = splitStages(profile.stages);
 
-  function setShot(next: Es1Shot) {
-    setProfile((prev) => ({ ...prev, stages: buildStages(next) }));
+  /**
+   * A ramp down falls from where the last step ends; it never climbs. Moving
+   * steps about brings its end down at once; typing the last step's pressure
+   * waits for the field to be left, so "6.5" isn't cut at the "6".
+   */
+  function setShot(next: Es1Shot, fitRamp = true) {
+    const fit = fitRamp ? fitRampDown(next) : null;
+    if (fit) sayRampFitted(fit);
+    setProfile((prev) => ({ ...prev, stages: buildStages(fit?.shot ?? next) }));
   }
+
+  function sayRampFitted({ from, was }: { from: number; was: number }) {
+    toast({
+      title: `Ramp-down end set to ${fmt(from)} bar`,
+      description: `It ended at ${fmt(was)} bar, above where the last step now ends. A ramp down only falls.`,
+    });
+  }
+
+  // The machine runs a fixed number of stages, pre-infusion and ramp down included.
+  const stagesLeft = ES1_LIMITS.stages.max - profile.stages.length;
+  const fullNote = `The ES1 runs up to ${ES1_LIMITS.stages.max} phases in a shot.`;
 
   function togglePreInfusion(on: boolean) {
     setShot({
@@ -178,16 +238,35 @@ export default function ProfileEditor() {
     });
   }
 
-  function patchInfusion(index: number, changes: Partial<InfusionStep>) {
-    setShot({
-      ...shot,
-      infusions: shot.infusions.map((inf, i) => (i === index ? { ...inf, ...changes } : inf)),
-    });
+  function patchInfusion(index: number, changes: Partial<InfusionStep>, fitRamp = true) {
+    setShot(
+      {
+        ...shot,
+        infusions: shot.infusions.map((inf, i) => (i === index ? { ...inf, ...changes } : inf)),
+      },
+      fitRamp,
+    );
   }
+
+  const stepBar = {
+    step: '0.1',
+    min: ES1_LIMITS.pressureBar.min,
+    max: ES1_LIMITS.pressureBar.max,
+  };
 
   function removeInfusion(index: number) {
     if (shot.infusions.length <= 1) return;
     setShot({ ...shot, infusions: shot.infusions.filter((_, i) => i !== index) });
+  }
+
+  function duplicateInfusion(index: number) {
+    if (stagesLeft <= 0) return;
+    const copy = { ...shot.infusions[index], id: newId('inf') };
+    const next = [...shot.infusions];
+    next.splice(index + 1, 0, copy);
+    setShot({ ...shot, infusions: next });
+    setFocusKey(`seconds-${copy.id}`);
+    setAnnouncement(`Step ${index + 1} duplicated as step ${index + 2}.`);
   }
 
   function moveInfusion(index: number, delta: number) {
@@ -196,7 +275,45 @@ export default function ProfileEditor() {
     const next = [...shot.infusions];
     [next[index], next[target]] = [next[target], next[index]];
     setShot({ ...shot, infusions: next });
+    // Stay on the step that moved: its same arrow, or the other one at either end.
+    const moved = next[target].id;
+    const atEnd = target === 0 || target === next.length - 1;
+    setFocusKey(
+      atEnd ? `${delta < 0 ? 'down' : 'up'}-${moved}` : `${delta < 0 ? 'up' : 'down'}-${moved}`,
+    );
+    setAnnouncement(`Step ${index + 1} moved to ${target + 1}.`);
   }
+
+  // Buttons that move or copy a row re-render it; put focus back where it was.
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  useEffect(() => {
+    if (!focusKey) return;
+    document.querySelector<HTMLElement>(`[data-focus="${focusKey}"]`)?.focus();
+    setFocusKey(null);
+  }, [focusKey, profile]);
+
+  // The strip shows the profile's name and shape once the title has scrolled away.
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [titleGone, setTitleGone] = useState(false);
+  useEffect(() => {
+    const el = titleRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setTitleGone(!e.isIntersecting), {
+      rootMargin: '-64px 0px 0px 0px',
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [loadedId]);
+
+  // Mirrors the server's one rule: only a profile Mousetail created on the
+  // machine is replaced in place; anything else lands as a new custom profile.
+  const replacesOnPush = origin === 'custom' && Boolean(record.data?.fellowProfileId);
+  const pushTarget = clonesOnPush
+    ? `Writes “${profile.name}” to your custom folder on Fellow as a new profile. Fellow’s original stays as it is.`
+    : replacesOnPush
+      ? `Replaces “${profile.name}” in your custom folder on Fellow with this version.`
+      : `Adds “${profile.name}” to your custom folder on Fellow as a new profile.`;
 
   const fmtTotal = (seconds: number) => `${Math.round(seconds)}s`;
 
@@ -215,33 +332,57 @@ export default function ProfileEditor() {
             : (notes.step ?? `${fmt(typed)} falls between the steps the ES1 offers.`),
       });
 
-  async function save() {
+  /** Saves what is on screen; true when it was. */
+  async function save(): Promise<boolean> {
     setBusy(true);
     setStatus(null);
+    // The ramp is brought down when the last step's field is left, but a tap on
+    // Save doesn't always leave it (iOS keeps the focus), so check it here too.
+    const fit = fitRampDown(shot);
+    const toSave = fit ? { ...profile, stages: buildStages(fit.shot) } : profile;
+    if (fit) {
+      sayRampFitted(fit);
+      setProfile(toSave);
+    }
+    const sent = snapshotOf(toSave, description, isPublic);
     try {
-      const body = { name: profile.name, description: description || null, isPublic, profile };
+      const body = {
+        name: toSave.name,
+        description: description || null,
+        isPublic,
+        profile: toSave,
+      };
       if (isNew) {
         const created = await api<BrewProfileRecord>('/profiles', { method: 'POST', body });
         // The form already holds what was saved, so there is nothing to wait for.
         setLoadedId(created.id);
-        navigate(`/profiles/${created.id}`, { replace: true });
+        navigate(`/profiles/${created.id}`, { replace: true, state: { justSaved: true } });
       } else {
         await api(`/profiles/${id}`, { method: 'PATCH', body });
         await record.reload();
       }
+      setSavedSnapshot(sent);
       setStatus({ kind: 'good', text: 'Saved.' });
+      return true;
     } catch (err) {
-      setStatus({ kind: 'bad', text: (err as Error).message });
+      setStatus({ kind: 'bad', text: `Not saved: ${(err as Error).message}` });
+      return false;
     } finally {
       setBusy(false);
     }
   }
 
+  /*
+   * Fellow is sent the saved record, never the form, so anything unsaved is
+   * saved first; otherwise "Sent" would describe a profile nobody can see.
+   */
   async function pushToFellow() {
+    setConfirmingPush(false);
     if (isNew) {
       setStatus({ kind: 'bad', text: 'Save the profile first.' });
       return;
     }
+    if ((edited || fitRampDown(shot)) && !(await save())) return;
     setBusy(true);
     try {
       const res = await api<PushResult>(`/fellow/push/${id}`, { method: 'POST', body: {} });
@@ -261,32 +402,41 @@ export default function ProfileEditor() {
     return loadingPassed ? <p className="faint">Loading…</p> : null;
   }
 
-  return (
-    <>
-      <div className="page-head spread">
-        <div>
-          <Link className="back small dim" to="/profiles">
-            ← profiles
-          </Link>
-          <h1>{isNew ? 'New profile' : profile.name}</h1>
-          <p>
-            Optional pre-infusion, one or more flat infusion steps, an optional ramp down. A falling
-            curve is made of successive steps, not a slope — that is how the machine expresses it.
-          </p>
-        </div>
-        <div className="row">
-          {fellowOn ? (
-            <button className="btn" onClick={pushToFellow} disabled={busy || isNew}>
-              {clonesOnPush ? 'Save to Fellow as a copy' : 'Send to Fellow'}
-            </button>
-          ) : null}
-          <button className="btn btn-primary" onClick={save} disabled={busy || overLimit}>
-            {busy ? 'Working…' : 'Save'}
-          </button>
-        </div>
-      </div>
+  const sendLabel = clonesOnPush ? 'Save to Fellow as a copy' : 'Send to Fellow';
+  const actions = (
+    <div className="row profile-actions">
+      {!isNew ? (
+        <span className="profile-dirty" aria-live="polite">
+          {edited ? 'Unsaved changes' : ''}
+        </span>
+      ) : null}
+      {fellowOn ? (
+        <button
+          className="btn profile-send"
+          onClick={() => setConfirmingPush(true)}
+          disabled={busy || isNew || overLimit}
+          aria-label={sendLabel}
+          title={sendLabel}
+        >
+          <Send size={16} aria-hidden="true" />
+          {/* Phones show just the icon: the bar has room for one word. */}
+          <span className="profile-send-text">{sendLabel}</span>
+        </button>
+      ) : null}
+      <button
+        className="btn btn-primary"
+        onClick={save}
+        disabled={busy || overLimit || (!isNew && !edited)}
+      >
+        {busy ? 'Working…' : 'Save'}
+      </button>
+    </div>
+  );
 
-      {status ? (
+  const notices = (
+    <>
+      {/* "Saved." is only true until the next edit. */}
+      {status && !(status.kind === 'good' && edited) ? (
         <div className="mb-4">
           <Banner kind={status.kind}>{status.text}</Banner>
         </div>
@@ -357,111 +507,415 @@ export default function ProfileEditor() {
           </Banner>
         </div>
       ) : null}
+    </>
+  );
 
-      <div className="card mb-4">
-        <ProfileCurve profile={profile} height={230} />
-        <div className="row-wrap small mt-3">
-          {profile.stages.map((s, i) => (
-            <span key={s.id} className="tag stage-chip">
-              <span
-                className="stage-dot"
-                style={{ background: STAGE_COLOUR[s.kind] }}
-                aria-hidden="true"
-              />
-              <span className="mono">{i + 1}</span> {s.label ?? STAGE_NAME[s.kind]}
-              <span className="stage-chip-figures">
-                <span className="mono">{s.durationS}</span>s ·{' '}
-                <span className="mono">
-                  {s.pressureBar === s.endPressureBar
-                    ? s.pressureBar
-                    : `${s.pressureBar}→${s.endPressureBar}`}
-                </span>{' '}
-                bar
-              </span>
-            </span>
-          ))}
-        </div>
+  const brewFields = (
+    <>
+      <div className="grid fields-3">
+        <Field label="Dose (g)">
+          <NumberInput
+            step={ES1_LIMITS.doseG.step}
+            min={ES1_LIMITS.doseG.min}
+            max={ES1_LIMITS.doseG.max}
+            value={profile.doseG}
+            onChange={(n) => patch({ doseG: n })}
+            onAdjust={adjustNote('Dose', (n) => `${n} g`)}
+          />
+        </Field>
+        <Field label="Ratio (1:x)" hint={`Yield ${yieldG(profile)} g`}>
+          <NumberInput
+            step={ES1_LIMITS.ratio.step}
+            min={ES1_LIMITS.ratio.min}
+            max={ES1_LIMITS.ratio.max}
+            value={profile.ratio}
+            onChange={(n) => patch({ ratio: n })}
+            onAdjust={adjustNote('Ratio', (n) => `1:${n}`)}
+          />
+        </Field>
+        <Field label="Temp (°F)" hint={RANGE_NOTES.tempC}>
+          <NumberInput
+            step="1"
+            min={roundF(ES1_LIMITS.tempC.min)}
+            max={roundF(ES1_LIMITS.tempC.max)}
+            value={roundF(profile.brewTempC)}
+            onChange={(n) => patch({ brewTempC: fToC(n) })}
+            onAdjust={adjustNote('Temp', (n) => `${n} °F`, {
+              range: ' Temperatures here are in Fahrenheit.',
+              // The machine takes hundredths of a °C; whole °F is this editor's choice.
+              step: 'Temperatures here are set in whole degrees Fahrenheit.',
+            })}
+          />
+        </Field>
       </div>
+      <div className="grid fields-2">
+        <Field
+          label="Declining temperature"
+          hint="Lets the water cool through the shot instead of holding the brew temperature."
+        >
+          <Segmented
+            options={DECLINING_TEMP_OPTIONS}
+            value={profile.decliningTemp ? 'on' : 'off'}
+            onChange={(v) => patch({ decliningTemp: v === 'on' })}
+          />
+        </Field>
+        <Field
+          label="Transitions"
+          hint="How the machine moves from one phase's pressure to the next: eased, or straight away."
+        >
+          <Segmented
+            options={TRANSITION_OPTIONS}
+            value={profile.transition ?? DEFAULT_TRANSITION}
+            onChange={(transition) => patch({ transition })}
+          />
+        </Field>
+      </div>
+    </>
+  );
 
-      <div className="grid profile-top mb-4">
-        <div className="card">
-          <div className="card-head">
-            <h2>Recipe</h2>
+  /** Where each stage starts and ends, as a share of the shot, by stage id. */
+  const spans = new Map<string, { from: number; to: number }>();
+  {
+    const T = Math.max(1, total);
+    let t = 0;
+    for (const st of profile.stages) {
+      spans.set(st.id, { from: t / T, to: (t + st.durationS) / T });
+      t += st.durationS;
+    }
+  }
+
+  function phaseSpan(id: string, kind: Es1Profile['stages'][number]['kind'], text: string) {
+    const at = spans.get(id);
+    if (!at) return null;
+    return (
+      <div
+        className="phase-span"
+        style={{
+          left: `${at.from * 100}%`,
+          width: `${(at.to - at.from) * 100}%`,
+          background: `color-mix(in oklab, ${STAGE_COLOUR[kind]} 32%, var(--surface))`,
+        }}
+      >
+        {/* Room for a label only on a span wide enough to hold it. */}
+        {at.to - at.from > 0.16 ? <span className="mono">{text}</span> : null}
+      </div>
+    );
+  }
+
+  const unit = (text: string) => (
+    <span className="phase-unit" aria-hidden="true">
+      {text}
+    </span>
+  );
+
+  function phaseRows() {
+    const pre = shot.preInfusion;
+    const ramp = shot.rampDown;
+    const last = shot.infusions.at(-1)?.pressureBar ?? ES1_LIMITS.pressureBar.max;
+    let n = 0;
+    return (
+      <>
+        <div className={`phase-row${pre ? '' : ' is-off'}`}>
+          <div className="phase-gutter">
+            <label className="phase-name checkbox">
+              <input
+                type="checkbox"
+                checked={Boolean(pre)}
+                disabled={!pre && stagesLeft <= 0}
+                title={!pre && stagesLeft <= 0 ? fullNote : undefined}
+                onChange={(e) => togglePreInfusion(e.target.checked)}
+              />
+              {/* The badge keeps its place when the phase is off, so the name
+                  never jumps sideways on toggling. */}
+              {pre ? (
+                <span className="phase-num" style={{ background: STAGE_COLOUR.preinfusion }}>
+                  {++n}
+                </span>
+              ) : (
+                <span className="phase-num phase-num-off" aria-hidden="true" />
+              )}
+              <strong>{STAGE_NAME.preinfusion}</strong>
+              {pre ? null : <span className="phase-from">off · wets the puck at low pressure</span>}
+            </label>
+            {pre ? (
+              <div className="phase-inputs">
+                <label className="phase-num-input">
+                  <NumberInput
+                    aria-label="Pre-infusion seconds"
+                    min={ES1_LIMITS.preInfusion.durationS.min}
+                    max={ES1_LIMITS.preInfusion.durationS.max}
+                    value={pre.durationS}
+                    onChange={(v) => patchPre({ durationS: v })}
+                    onAdjust={adjustNote('Pre-infusion time', (v) => `${v} s`)}
+                  />
+                  {unit('s')}
+                </label>
+                <label className="phase-num-input">
+                  <NumberInput
+                    aria-label="Pre-infusion bar"
+                    step={ES1_LIMITS.preInfusion.holdPressureBar.step}
+                    min={ES1_LIMITS.preInfusion.holdPressureBar.min}
+                    max={ES1_LIMITS.preInfusion.holdPressureBar.max}
+                    value={pre.pressureBar}
+                    onChange={(v) => patchPre({ pressureBar: v })}
+                    onAdjust={adjustNote('Pre-infusion pressure', (v) => `${v} bar`)}
+                  />
+                  {unit('bar')}
+                </label>
+                <label className="phase-num-input">
+                  <NumberInput
+                    aria-label="Fill flow ml/s"
+                    step="0.1"
+                    min={ES1_LIMITS.preInfusion.fillFlowMlS.min}
+                    max={ES1_LIMITS.preInfusion.fillFlowMlS.max}
+                    value={pre.flowLimitMlS}
+                    onChange={(v) => patchPre({ flowLimitMlS: v })}
+                    onAdjust={adjustNote('Fill flow', (v) => `${v} ml/s`)}
+                  />
+                  {unit('ml/s')}
+                </label>
+              </div>
+            ) : null}
           </div>
-          <div className="stack">
-            <Field label="Name">
+          <div className="phase-track">
+            {pre
+              ? phaseSpan(pre.id, 'preinfusion', `${pre.durationS} s · ${pre.pressureBar} bar`)
+              : null}
+          </div>
+        </div>
+
+        {shot.infusions.map((inf, i) => {
+          const only = shot.infusions.length === 1;
+          const step = i + 1;
+          return (
+            <div className="phase-row" key={inf.id}>
+              <div className="phase-gutter">
+                <div className="phase-name">
+                  {/* Holds the checkbox's place, so badges and names line up. */}
+                  <span className="phase-check-gap" aria-hidden="true" />
+                  <span className="phase-num" style={{ background: STAGE_COLOUR.infusion }}>
+                    {++n}
+                  </span>
+                  <strong>{STAGE_NAME.infusion}</strong>
+                  {only ? null : <span className="phase-from">step {step}</span>}
+                </div>
+                <div className="phase-tools">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    data-focus={`up-${inf.id}`}
+                    onClick={() => moveInfusion(i, -1)}
+                    disabled={i === 0}
+                    title="Move earlier"
+                    aria-label={`Move step ${step} earlier`}
+                  >
+                    <ArrowUp aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    data-focus={`down-${inf.id}`}
+                    onClick={() => moveInfusion(i, 1)}
+                    disabled={i === shot.infusions.length - 1}
+                    title="Move later"
+                    aria-label={`Move step ${step} later`}
+                  >
+                    <ArrowDown aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => duplicateInfusion(i)}
+                    disabled={stagesLeft <= 0}
+                    title={stagesLeft <= 0 ? fullNote : 'Duplicate'}
+                    aria-label={`Duplicate step ${step}`}
+                  >
+                    <Copy aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => removeInfusion(i)}
+                    disabled={only}
+                    title={only ? 'A shot needs at least one infusion' : 'Remove'}
+                    aria-label={`Remove step ${step}`}
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="phase-inputs">
+                  <label className="phase-num-input">
+                    <NumberInput
+                      aria-label={only ? 'Infusion seconds' : `Step ${step} seconds`}
+                      data-focus={`seconds-${inf.id}`}
+                      min={ES1_LIMITS.stageDurationS.min}
+                      max={ES1_LIMITS.stageDurationS.max}
+                      value={inf.durationS}
+                      onChange={(v) => patchInfusion(i, { durationS: v })}
+                      onAdjust={adjustNote(`Step ${step} time`, (v) => `${v} s`)}
+                    />
+                    {unit('s')}
+                  </label>
+                  <label className="phase-num-input">
+                    <NumberInput
+                      aria-label={only ? 'Infusion bar' : `Step ${step} bar`}
+                      {...stepBar}
+                      value={inf.pressureBar}
+                      onChange={(v) => patchInfusion(i, { pressureBar: v }, false)}
+                      onBlur={(e) => {
+                        // The field has just put what was typed onto its grid;
+                        // this render hasn't seen that yet, so work it out again.
+                        const typed = e.currentTarget.value.trim();
+                        const bar =
+                          typed !== '' && Number.isFinite(Number(typed))
+                            ? fitNumber(Number(typed), stepBar)
+                            : inf.pressureBar;
+                        patchInfusion(i, { pressureBar: bar });
+                      }}
+                      onAdjust={adjustNote(`Step ${step} pressure`, (v) => `${v} bar`)}
+                    />
+                    {unit('bar')}
+                  </label>
+                </div>
+              </div>
+              <div className="phase-track">
+                {phaseSpan(inf.id, 'infusion', `${inf.durationS} s · ${inf.pressureBar} bar`)}
+              </div>
+            </div>
+          );
+        })}
+
+        <div className="phase-add">
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={addInfusion}
+            disabled={stagesLeft <= 0}
+            title={stagesLeft <= 0 ? fullNote : undefined}
+          >
+            <Plus aria-hidden="true" />
+            Add step
+          </button>
+          {stagesLeft <= 0 ? <span className="phase-from">{fullNote}</span> : null}
+        </div>
+
+        <div className={`phase-row${ramp ? '' : ' is-off'}`}>
+          <div className="phase-gutter">
+            <label className="phase-name checkbox">
               <input
-                value={profile.name}
-                onChange={(e) => patch({ name: e.target.value })}
-                maxLength={50}
+                type="checkbox"
+                checked={Boolean(ramp)}
+                disabled={!ramp && stagesLeft <= 0}
+                title={!ramp && stagesLeft <= 0 ? fullNote : undefined}
+                onChange={(e) => toggleRampDown(e.target.checked)}
               />
-            </Field>
-            <Field label="Description">
-              <input
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="When you reach for this one."
-              />
-            </Field>
-            <div className="grid fields-3">
-              <Field label="Dose (g)">
-                <NumberInput
-                  step={ES1_LIMITS.doseG.step}
-                  min={ES1_LIMITS.doseG.min}
-                  max={ES1_LIMITS.doseG.max}
-                  value={profile.doseG}
-                  onChange={(n) => patch({ doseG: n })}
-                  onAdjust={adjustNote('Dose', (n) => `${n} g`)}
+              {ramp ? (
+                <span
+                  className="phase-num phase-num-dark"
+                  style={{ background: STAGE_COLOUR.rampdown }}
+                >
+                  {++n}
+                </span>
+              ) : (
+                <span className="phase-num phase-num-off" aria-hidden="true" />
+              )}
+              <strong>{STAGE_NAME.rampdown}</strong>
+              <span className="phase-from">{ramp ? `from ${fmt(last)} bar` : 'off'}</span>
+            </label>
+            {ramp ? (
+              <div className="phase-inputs">
+                <label className="phase-num-input">
+                  <NumberInput
+                    aria-label="Ramp-down seconds"
+                    min={ES1_LIMITS.stageDurationS.min}
+                    max={ES1_LIMITS.stageDurationS.max}
+                    value={ramp.durationS}
+                    onChange={(v) => patchRamp({ durationS: v })}
+                    onAdjust={adjustNote('Ramp-down time', (v) => `${v} s`)}
+                  />
+                  {unit('s')}
+                </label>
+                <label className="phase-num-input">
+                  <NumberInput
+                    aria-label="Ramp-down end bar"
+                    step="0.1"
+                    min={ES1_LIMITS.pressureBar.min}
+                    max={last}
+                    value={ramp.endPressureBar}
+                    onChange={(v) => patchRamp({ endPressureBar: v })}
+                    onAdjust={adjustNote('Ramp-down end pressure', (v) => `${v} bar`, {
+                      range: ' A ramp down ends at or below where the last step ends.',
+                    })}
+                  />
+                  {unit('bar')}
+                </label>
+              </div>
+            ) : null}
+          </div>
+          <div className="phase-track">
+            {ramp
+              ? phaseSpan(
+                  ramp.id,
+                  'rampdown',
+                  `${ramp.durationS} s · ${fmt(last)}→${ramp.endPressureBar}`,
+                )
+              : null}
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className="profile-editor">
+        <div className="profile-strip" data-title-gone={titleGone || undefined}>
+          <Link className="back small dim" to="/profiles">
+            ← profiles
+          </Link>
+          <div className="profile-strip-what">
+            <ProfileShape profile={profile} />
+            <div className="profile-strip-text">
+              <span className="profile-strip-name">{profile.name || 'Untitled'}</span>
+              <span className="profile-strip-figures mono">
+                {total} s · {profile.doseG}→{yieldG(profile)} g · {roundF(profile.brewTempC)} °F
+              </span>
+            </div>
+          </div>
+          {actions}
+        </div>
+
+        <Link className="back small dim profile-phone-back" to="/profiles">
+          ← profiles
+        </Link>
+
+        {notices}
+
+        <div className="profile-sheet">
+          <h1 ref={titleRef}>{isNew && !profile.name ? 'New profile' : profile.name}</h1>
+          {description ? <p className="profile-sheet-sub">{description}</p> : null}
+
+          <section className="profile-section" aria-labelledby="profile-details">
+            <div className="profile-section-head">
+              <h2 id="profile-details">Details</h2>
+            </div>
+            <div className="grid profile-details">
+              <Field label="Name">
+                <input
+                  value={profile.name}
+                  onChange={(e) => patch({ name: e.target.value })}
+                  maxLength={50}
                 />
               </Field>
-              <Field label="Ratio (1:x)" hint={`Yield ${yieldG(profile)} g`}>
-                <NumberInput
-                  step={ES1_LIMITS.ratio.step}
-                  min={ES1_LIMITS.ratio.min}
-                  max={ES1_LIMITS.ratio.max}
-                  value={profile.ratio}
-                  onChange={(n) => patch({ ratio: n })}
-                  onAdjust={adjustNote('Ratio', (n) => `1:${n}`)}
-                />
-              </Field>
-              <Field label="Temp (°F)" hint={RANGE_NOTES.tempC}>
-                <NumberInput
-                  step="1"
-                  min={roundF(ES1_LIMITS.tempC.min)}
-                  max={roundF(ES1_LIMITS.tempC.max)}
-                  value={roundF(profile.brewTempC)}
-                  onChange={(n) => patch({ brewTempC: fToC(n) })}
-                  onAdjust={adjustNote('Temp', (n) => `${n} °F`, {
-                    range: ' Temperatures here are in Fahrenheit.',
-                    // The machine takes hundredths of a °C; whole °F is this editor's choice.
-                    step: 'Temperatures here are set in whole degrees Fahrenheit.',
-                  })}
+              <Field label="Description">
+                <input
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="When you reach for this one."
                 />
               </Field>
             </div>
-            <div className="grid fields-2">
-              <Field
-                label="Declining temperature"
-                hint="Lets the water cool through the shot instead of holding the brew temperature."
-              >
-                <Segmented
-                  options={DECLINING_TEMP_OPTIONS}
-                  value={profile.decliningTemp ? 'on' : 'off'}
-                  onChange={(v) => patch({ decliningTemp: v === 'on' })}
-                />
-              </Field>
-              <Field
-                label="Transitions"
-                hint="How the machine moves from one phase's pressure to the next: eased, or straight away."
-              >
-                <Segmented
-                  options={TRANSITION_OPTIONS}
-                  value={profile.transition ?? DEFAULT_TRANSITION}
-                  onChange={(transition) => patch({ transition })}
-                />
-              </Field>
-            </div>
-            <label className="checkbox">
+            <label className="checkbox profile-publish">
               <input
                 type="checkbox"
                 checked={isPublic}
@@ -469,229 +923,105 @@ export default function ProfileEditor() {
               />
               Publish to Explore so other people can clone it
             </label>
-          </div>
-        </div>
+          </section>
 
-        <div className="card">
-          <div className="card-head">
-            <h2>Shot summary</h2>
-          </div>
-          <div className="grid summary-stats">
-            <div>
-              <div className="stat-label">Total time</div>
-              <div className="stat-value">
-                {total}
-                <span className="unit">s</span>
-              </div>
-            </div>
-            <div>
-              <div className="stat-label">In → out</div>
-              <div className="stat-value">
-                {profile.doseG}→{yieldG(profile)}
-                <span className="unit">g</span>
-              </div>
-            </div>
-            <div>
-              <div className="stat-label">Peak pressure</div>
-              <div className="stat-value">
-                {Math.max(...profile.stages.flatMap((s) => [s.pressureBar, s.endPressureBar]))}
-                <span className="unit">bar</span>
-              </div>
-            </div>
-            <div>
-              <div className="stat-label">Phases</div>
-              <div className="stat-value">{profile.stages.length}</div>
-            </div>
-          </div>
-          {overLimit ? (
-            <div className="mt-3">
-              <Banner kind="bad">
-                {total}s is longer than the {ES1_LIMITS.totalDurationS.max}s the machine will
-                accept.
-              </Banner>
-            </div>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="card">
-        <div className="card-head">
-          <h2>Phases</h2>
-          <span className="small faint">{fmtTotal(total)} total</span>
-        </div>
-
-        <div className="stack">
-          {/* Pre-infusion — optional, and the only phase with a flow setting. */}
-          <div className="phase">
-            <div className="phase-head">
-              <label className="checkbox">
-                <input
-                  type="checkbox"
-                  checked={Boolean(shot.preInfusion)}
-                  onChange={(e) => togglePreInfusion(e.target.checked)}
-                />
-                <strong>Pre-infusion</strong>
-              </label>
-              <span className="small faint">Wets the puck at low pressure before the shot.</span>
-            </div>
-            {shot.preInfusion ? (
-              <div className="grid fields-3">
-                <Field label="Seconds">
-                  <NumberInput
-                    min={ES1_LIMITS.preInfusion.durationS.min}
-                    max={ES1_LIMITS.preInfusion.durationS.max}
-                    value={shot.preInfusion.durationS}
-                    onChange={(n) => patchPre({ durationS: n })}
-                    onAdjust={adjustNote('Pre-infusion time', (n) => `${n} s`)}
-                  />
-                </Field>
-                <Field label="Bar">
-                  <NumberInput
-                    step={ES1_LIMITS.preInfusion.holdPressureBar.step}
-                    min={ES1_LIMITS.preInfusion.holdPressureBar.min}
-                    max={ES1_LIMITS.preInfusion.holdPressureBar.max}
-                    value={shot.preInfusion.pressureBar}
-                    onChange={(n) => patchPre({ pressureBar: n })}
-                    onAdjust={adjustNote('Pre-infusion pressure', (n) => `${n} bar`)}
-                  />
-                </Field>
-                <Field label="Fill flow ml/s">
-                  <NumberInput
-                    step="0.1"
-                    min={ES1_LIMITS.preInfusion.fillFlowMlS.min}
-                    max={ES1_LIMITS.preInfusion.fillFlowMlS.max}
-                    value={shot.preInfusion.flowLimitMlS}
-                    onChange={(n) => patchPre({ flowLimitMlS: n })}
-                    onAdjust={adjustNote('Fill flow', (n) => `${n} ml/s`)}
-                  />
-                </Field>
-              </div>
-            ) : null}
-          </div>
-
-          {/* Infusion — one or more flat steps. A falling curve is several of these. */}
-          <div className="phase">
-            <div className="phase-head">
-              <strong>Infusion</strong>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={addInfusion}
-                disabled={shot.infusions.length >= ES1_LIMITS.stages.max - 2}
-              >
-                <Plus aria-hidden="true" />
-                Add step
-              </button>
-            </div>
-            <div className="stack-sm">
-              {shot.infusions.map((inf, i) => (
-                <div className="infusion-row" key={inf.id}>
-                  <div className="handle" style={{ background: STAGE_COLOUR.infusion }}>
-                    {i + 1}
-                  </div>
-                  <Field label="Seconds">
-                    <NumberInput
-                      min={ES1_LIMITS.stageDurationS.min}
-                      max={ES1_LIMITS.stageDurationS.max}
-                      value={inf.durationS}
-                      onChange={(n) => patchInfusion(i, { durationS: n })}
-                      onAdjust={adjustNote(`Step ${i + 1} time`, (n) => `${n} s`)}
-                    />
-                  </Field>
-                  <Field label="Bar">
-                    <NumberInput
-                      step="0.1"
-                      min={ES1_LIMITS.pressureBar.min}
-                      max={ES1_LIMITS.pressureBar.max}
-                      value={inf.pressureBar}
-                      onChange={(n) => patchInfusion(i, { pressureBar: n })}
-                      onAdjust={adjustNote(`Step ${i + 1} pressure`, (n) => `${n} bar`)}
-                    />
-                  </Field>
-                  <div className="infusion-actions">
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => moveInfusion(i, -1)}
-                      disabled={i === 0}
-                      title="Move up"
-                      aria-label="Move infusion step up"
-                    >
-                      <ArrowUp aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => moveInfusion(i, 1)}
-                      disabled={i === shot.infusions.length - 1}
-                      title="Move down"
-                      aria-label="Move infusion step down"
-                    >
-                      <ArrowDown aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => removeInfusion(i)}
-                      disabled={shot.infusions.length <= 1}
-                      title={
-                        shot.infusions.length <= 1 ? 'A shot needs at least one infusion' : 'Remove'
-                      }
-                      aria-label="Remove infusion step"
-                    >
-                      <X aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Ramp down — starts wherever the last infusion ended, so only the end is set. */}
-          <div className="phase">
-            <div className="phase-head">
-              <label className="checkbox">
-                <input
-                  type="checkbox"
-                  checked={Boolean(shot.rampDown)}
-                  onChange={(e) => toggleRampDown(e.target.checked)}
-                />
-                <strong>Ramp down</strong>
-              </label>
-              <span className="small faint">
-                Falls from {fmt(shot.infusions.at(-1)?.pressureBar ?? 9)} bar to the end pressure.
+          <section className="profile-section" aria-labelledby="profile-brew">
+            <div className="profile-section-head">
+              <h2 id="profile-brew">Brew</h2>
+              <span className="profile-section-aside mono">
+                {profile.doseG} g in · {yieldG(profile)} g out
               </span>
             </div>
-            {shot.rampDown ? (
-              <div className="grid grid-3">
-                <Field label="Seconds">
-                  <NumberInput
-                    min={ES1_LIMITS.stageDurationS.min}
-                    max={ES1_LIMITS.stageDurationS.max}
-                    value={shot.rampDown.durationS}
-                    onChange={(n) => patchRamp({ durationS: n })}
-                    onAdjust={adjustNote('Ramp-down time', (n) => `${n} s`)}
-                  />
-                </Field>
-                <Field label="End bar">
-                  <NumberInput
-                    step="0.1"
-                    min={ES1_LIMITS.pressureBar.min}
-                    max={ES1_LIMITS.pressureBar.max}
-                    value={shot.rampDown.endPressureBar}
-                    onChange={(n) => patchRamp({ endPressureBar: n })}
-                    onAdjust={adjustNote('Ramp-down end pressure', (n) => `${n} bar`)}
-                  />
-                </Field>
+            <div className="stack">{brewFields}</div>
+          </section>
+
+          <section className="profile-section" aria-labelledby="profile-phases">
+            <div className="profile-section-head">
+              <h2 id="profile-phases">Phases</h2>
+              <span className="profile-section-aside mono">
+                {fmtTotal(total)} total · peak{' '}
+                {Math.max(...profile.stages.flatMap((s) => [s.pressureBar, s.endPressureBar]))} bar
+              </span>
+            </div>
+            <p className="profile-hint">
+              Optional pre-infusion, one or more flat infusion steps, an optional ramp down. A
+              falling curve is made of successive steps, not a slope — that is how the machine
+              expresses it.
+            </p>
+
+            <div className="phase-plot">
+              <div className="phase-axis" aria-hidden="true">
+                {[3, 6, 9].map((bar) => (
+                  <span key={bar} style={{ top: `${curveBarFraction(bar) * 100}%` }}>
+                    {bar}
+                  </span>
+                ))}
+                <span className="phase-axis-unit" style={{ top: `${curveBarFraction(0) * 100}%` }}>
+                  bar
+                  {shot.preInfusion ? <em>ml/s</em> : null}
+                </span>
+              </div>
+              <div className="phase-curve">
+                <ProfileCurve profile={profile} bare />
+                <div className="phase-ticks" aria-hidden="true">
+                  {timeTicks(Math.max(1, total)).map((t) => (
+                    <span
+                      key={t}
+                      className="mono"
+                      style={{ left: `${(t / Math.max(1, total)) * 100}%` }}
+                      data-edge={
+                        t === 0 ? 'start' : t / Math.max(1, total) > 0.94 ? 'end' : undefined
+                      }
+                    >
+                      {t}s
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {phaseRows()}
+            </div>
+
+            {overLimit ? (
+              <div className="mt-3">
+                <Banner kind="bad">
+                  {total}s is longer than the {ES1_LIMITS.totalDurationS.max}s the machine will
+                  accept.
+                </Banner>
               </div>
             ) : null}
-          </div>
+            <p className="profile-foot">
+              {RANGE_NOTES.pressureBar} {RANGE_NOTES.preInfusion} The dashed line is the fill-flow
+              limit, which only pre-infusion sets.
+            </p>
+            <span className="sr-only" aria-live="polite">
+              {announcement}
+            </span>
+          </section>
         </div>
-
-        <p className="small faint mt-3 mb-0">
-          {RANGE_NOTES.pressureBar} {RANGE_NOTES.preInfusion}
-        </p>
       </div>
+
+      {confirmingPush ? (
+        <Modal
+          title={clonesOnPush ? 'Save a copy to Fellow?' : 'Send to Fellow?'}
+          onClose={() => setConfirmingPush(false)}
+        >
+          <div className="stack">
+            <p className="mb-0">{pushTarget}</p>
+            {edited ? (
+              <p className="mb-0">Your unsaved changes are saved here first, then sent.</p>
+            ) : null}
+            <div className="row">
+              <button className="btn btn-primary" onClick={pushToFellow}>
+                {edited ? 'Save and send' : 'Send'}
+              </button>
+              <button className="btn btn-ghost" onClick={() => setConfirmingPush(false)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
 
       {pushResult ? (
         <Modal

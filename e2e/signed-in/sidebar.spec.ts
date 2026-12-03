@@ -106,7 +106,7 @@ test('turned back part-way, it goes from where it was', async ({ page }) => {
 
 test('the rail covers nothing of the page', async ({ page }) => {
   await page.goto('/profiles/new');
-  const back = page.locator('.page-head .back');
+  const back = page.locator('.profile-strip .back');
   await expect(back).toBeVisible();
   // Its whole length, under where the unwritten word is.
   const covered = await back.evaluate((el) => {

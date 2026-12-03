@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { BrowserRouter, useNavigate } from 'react-router-dom';
 import { ClerkProvider } from '@clerk/clerk-react';
 import { LazyMotion, MotionConfig } from 'motion/react';
+// Its history listener must be on the window before the router adds its own.
+import './hooks/useLeaveGuard';
 import App from './App';
 import AppStatus from './components/AppStatus';
 import { AuthProvider } from './lib/auth';

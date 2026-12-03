@@ -14,7 +14,7 @@ import ShotGlass, { QualityLegend, tasteLabel } from '../components/ShotGlass';
 import { ProfileCurve, STAGE_COLOUR, STAGE_NAME } from '../components/charts';
 import { baristaLine } from '../lib/coach';
 import { Confidence } from '../components/ui';
-import { pressureEaser, smoothPressurePaths } from '../lib/curve';
+import { pressureAt, smoothPressurePaths } from '../lib/curve';
 import pour640 from '../assets/hero/pour-640.jpg';
 import pour1080 from '../assets/hero/pour-1080.jpg';
 import pour1600 from '../assets/hero/pour-1600.jpg';
@@ -37,7 +37,7 @@ import '../styles/landing.css';
 const HERO = STOCK_PROFILES.find((p) => p.name === 'Modern Arc') ?? STOCK_PROFILES[0];
 const HERO_TOTAL = totalDurationS(HERO);
 const HERO_YIELD = HERO.doseG * HERO.ratio;
-const HERO_BAR = pressureEaser(HERO);
+const HERO_BAR = pressureAt(HERO);
 /** Machine seconds to wall-clock milliseconds: a 35 s shot plays in about 5 s. */
 const MS_PER_SECOND = 140;
 

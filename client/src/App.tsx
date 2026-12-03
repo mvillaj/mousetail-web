@@ -8,12 +8,12 @@ import {
   type RefObject,
 } from 'react';
 import {
+  Link,
   NavLink,
   Navigate,
   Route,
   Routes,
   useLocation,
-  useNavigate,
   useNavigationType,
 } from 'react-router-dom';
 import {
@@ -356,7 +356,6 @@ function Settings({ inline = false, rail = false }: { inline?: boolean; rail?: b
 
 /** Phone navigation: four destinations and Log shot, raised, under the thumb. */
 function TabBar({ onMore }: { onMore: () => void }) {
-  const navigate = useNavigate();
   const tab = ({ isActive }: { isActive: boolean }) => `tab${isActive ? ' active' : ''}`;
   return (
     <nav className="tabbar" aria-label="Main">
@@ -368,16 +367,13 @@ function TabBar({ onMore }: { onMore: () => void }) {
         <History aria-hidden="true" />
         Shots
       </NavLink>
-      <button
-        type="button"
-        className="tab tab-log"
-        onClick={() => navigate('/', { state: { log: true } })}
-      >
+      {/* A link, not a button, so a page guarding unsaved work can ask first. */}
+      <Link to="/" state={{ log: true }} className="tab tab-log">
         <span className="tab-log-disc">
           <Plus aria-hidden="true" />
         </span>
         Log shot
-      </button>
+      </Link>
       <NavLink to="/coffees" className={tab}>
         <Bean aria-hidden="true" />
         Coffees
