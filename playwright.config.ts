@@ -47,6 +47,10 @@ export default defineConfig({
       env: {
         PORT: String(API_PORT),
         BREWLAB_DB: E2E_DB,
+        // The whole suite comes from one address, and past 600 requests in 15
+        // minutes the API answered 429, /auth/me included, so the last specs
+        // ran signed out. Production keeps its limit.
+        BREWLAB_GLOBAL_RATE_LIMIT: '100000',
         // Never spend real model calls from a test run: no key, and a config dir
         // with no `ant auth login` credentials in it, so the AI features render
         // in their disabled state.
