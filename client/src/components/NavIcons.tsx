@@ -181,12 +181,12 @@ export const UserRound: NavIcon = (p) => (
 /**
  * Fellow account: Fellow's mark, the ring over a bow tie, filling the 24px
  * frame top to bottom so it holds its own beside the lucide icons.
- * The ring is a touch heavier than lucide's 2px, as Fellow draws it, and the
- * tie is filled. On hover the tie gives a little twist.
+ * The ring takes lucide's 2px stroke so it weighs the same as its neighbours;
+ * the tie is filled, as Fellow draws it. On hover the tie gives a little twist.
  */
 export const FellowMark: NavIcon = (p) => (
   <Svg {...p}>
-    <circle cx="12" cy="8.5" r="5.6" strokeWidth={2.8} />
+    <circle cx="12" cy="8.5" r="5.6" />
     <m.path
       variants={wiggle({ rotate: [0, -12, 9, -4, 0] }, { duration: 0.6, ease: 'easeInOut' })}
       style={{ originX: '12px', originY: '19.65px', transformBox: 'view-box' }}
