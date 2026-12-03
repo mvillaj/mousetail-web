@@ -147,15 +147,30 @@ function withImportedSettings(profile: Es1Profile, sourceWire: unknown): Es1Prof
   };
 }
 
+/**
+ * The editor saves the description to its own column, never into the profile
+ * JSON, so the copy there is whatever an import or an older save left. A push
+ * sends `profile.description` as Fellow's notes, so the column wins here: what
+ * the user last saved is what the machine gets, and a cleared one clears it.
+ */
+function withSavedDescription(profile: Es1Profile, description: unknown): Es1Profile {
+  if (!profile) return profile;
+  const { description: _stale, ...rest } = profile;
+  return typeof description === 'string' && description ? { ...rest, description } : rest;
+}
+
 export const toProfile = (r: Row): BrewProfileRecord => ({
   id: r.id,
   userId: r.user_id,
   name: r.name,
   description: r.description ?? null,
   isPublic: Boolean(r.is_public),
-  profile: withImportedSettings(
-    jsonCol<Es1Profile>(r.profile, null as unknown as Es1Profile),
-    r.source_wire,
+  profile: withSavedDescription(
+    withImportedSettings(
+      jsonCol<Es1Profile>(r.profile, null as unknown as Es1Profile),
+      r.source_wire,
+    ),
+    r.description,
   ),
   syncState: r.sync_state,
   origin: (r.origin ?? 'local') as BrewProfileRecord['origin'],

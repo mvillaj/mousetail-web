@@ -76,7 +76,8 @@ profileRouter.patch('/:id', (req: AuthedRequest, res) => {
   const current = toProfile(existing);
   const parsed = brewProfileInputSchema.safeParse({
     name: req.body.name ?? current.name,
-    description: req.body.description ?? current.description,
+    // `null` is how the editor clears it, so only a missing key keeps the old one.
+    description: 'description' in req.body ? req.body.description : current.description,
     isPublic: req.body.isPublic ?? current.isPublic,
     profile: req.body.profile ?? current.profile,
   });

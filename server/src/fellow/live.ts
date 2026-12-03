@@ -41,6 +41,16 @@ function isEspressoId(deviceId: string): boolean {
  */
 const API = {
   login: '/v1/auth/login',
+  /**
+   * Not in the two clients this file started from, which log in again. Taken
+   * from the Home Assistant integrations for the ES1 (AimanFarooq/ha-fellow-espresso)
+   * and the Aiden (kristofferR/FellowAiden-HomeAssistant): /v2, the refresh
+   * token in the body. Unlike those, it also needs the expired access token as
+   * the bearer: without it Fellow answers 401 "Invalid access token". Checked
+   * against a real account on 2026-12-03, where it answered 201 with a new
+   * 15-minute access token and no new refresh token.
+   */
+  refresh: '/v2/auth/refresh-token',
   devices: '/v1/devices?dataType=real',
   profiles: (deviceId: string) =>
     isEspressoId(deviceId)
@@ -361,9 +371,10 @@ export function isEditable(wire: Es1WireProfileRead): boolean {
 /**
  * What the machine will not receive, in words the UI can show before a push.
  *
- * Shorter than it was: pre-infusion turned out to have a real flow field
- * (`preInfusionFillFlowRate`), so a pre-infusion stage round-trips intact. Only
- * infusion and ramp-down flow ceilings are dropped.
+ * Infusion and ramp-down stages carry a `flowLimitMlS` the wire has no field
+ * for, but it is a required placeholder (4.5) the editor never shows, so it is
+ * not reported: every profile would carry the warning and none could clear it.
+ * Pre-infusion's flow is a real field (`preInfusionFillFlowRate`) and is checked.
  */
 export function describePayloadLoss(profile: Es1Profile): string[] {
   const loss: string[] = [];
@@ -379,12 +390,6 @@ export function describePayloadLoss(profile: Es1Profile): string[] {
 
   if (profile.stages.filter((s) => s.kind === 'rampdown').length > 1) {
     loss.push('The ES1 supports a single ramp-down. Only the first will be sent.');
-  }
-
-  if (profile.stages.some((s) => s.kind !== 'preinfusion' && s.flowLimitMlS)) {
-    loss.push(
-      'Flow ceilings are only settable on pre-infusion. Limits on infusion and ramp-down stages will be ignored.',
-    );
   }
 
   const pi = profile.stages.find((s) => s.kind === 'preinfusion');
@@ -489,6 +494,29 @@ function explainFailure(
 }
 
 /**
+ * When a token was issued and when it stops working, read from its own claims.
+ * Fellow's tokens are JWTs (HS256, `iat` and `exp` in seconds); anything else
+ * reads as null rather than throwing. Only the dates leave here, never the token.
+ */
+export function tokenLifetime(token: string | undefined): {
+  issuedAt: Date;
+  expiresAt: Date;
+} | null {
+  const payload = token?.split('.')[1];
+  if (!payload) return null;
+  try {
+    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      iat?: unknown;
+      exp?: unknown;
+    };
+    if (typeof claims.iat !== 'number' || typeof claims.exp !== 'number') return null;
+    return { issuedAt: new Date(claims.iat * 1000), expiresAt: new Date(claims.exp * 1000) };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * What the user reads when Fellow stops taking the stored token. It names the
  * one fix, which needs only their password: the connection itself is kept.
  */
@@ -496,10 +524,9 @@ export const SESSION_EXPIRED_MESSAGE =
   'Your Fellow sign-in has expired. Enter your Fellow password on the Fellow page to reconnect.';
 
 /**
- * Fellow refused the stored token. Fellow's tokens expire, and there is no
- * refresh call we know of: both reverse-engineered clients log in again with the
- * password, which this app deliberately does not keep. So a 401 ends the session
- * and the user signs in again.
+ * Fellow refused the token. Access tokens last 15 minutes, so a 401 first tries
+ * the refresh token (see routes/fellow.ts); only when that fails too does the
+ * session end and the user sign in again. The password is never kept.
  */
 export function isSessionExpired(err: unknown): boolean {
   return (err as { status?: unknown } | null)?.status === 401;
@@ -535,15 +562,34 @@ function fellowReason(body: unknown): string | null {
 
 export const liveFellowClient: FellowClient = {
   async login(email, password): Promise<FellowSession> {
-    // Fellow also returns a refreshToken. It is deliberately dropped on the
-    // floor: no refresh endpoint is known (both reverse-engineered clients just
-    // log in again), so persisting it only widened what a leaked database would
-    // give away. An expired token is handled by asking for the password again.
-    const body = await request<{ accessToken: string }>(API.login, {
+    // The access token lasts 15 minutes; the refresh token is what keeps the
+    // connection alive past that without holding the password.
+    const body = await request<{ accessToken: string; refreshToken?: string }>(API.login, {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
-    return { email, accessToken: body.accessToken };
+    return {
+      email,
+      accessToken: body.accessToken,
+      ...(body.refreshToken ? { refreshToken: body.refreshToken } : {}),
+    };
+  },
+
+  async refresh(session) {
+    if (!session.refreshToken) throw new Error('No Fellow refresh token to renew with');
+    const body = await request<{ accessToken?: string; refreshToken?: string }>(API.refresh, {
+      method: 'POST',
+      // The expired one: Fellow refuses the refresh without it.
+      token: session.accessToken,
+      body: JSON.stringify({ refreshToken: session.refreshToken }),
+    });
+    if (!body?.accessToken) throw new Error('Fellow answered the refresh without a token');
+    return {
+      email: session.email,
+      accessToken: body.accessToken,
+      // Kept when Fellow does not rotate it; replaced when it does.
+      refreshToken: body.refreshToken ?? session.refreshToken,
+    };
   },
 
   async listDevices(session) {

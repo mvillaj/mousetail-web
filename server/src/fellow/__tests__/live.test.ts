@@ -11,6 +11,7 @@ import {
   profileOrigin,
   SESSION_EXPIRED_MESSAGE,
   toEs1Payload,
+  tokenLifetime,
 } from '../live.ts';
 import type { Es1WireProfileRead } from '../live.ts';
 
@@ -367,4 +368,67 @@ test("explainLoginFailure never shows Fellow's raw answer", () => {
       /Fellow API|auth\/login|UNIDENTIFIED/,
     );
   }
+});
+
+test("infusion stages' placeholder flow is not reported as lost", () => {
+  // Every stage carries a flowLimitMlS, and the editor shows it only for
+  // pre-infusion, so a warning on it would sit on every push with no way to clear it.
+  assert.ok(!describePayloadLoss(fromEs1Wire(LEVER)).some((m) => /flow ceiling/i.test(m)));
+});
+
+test('the profile description goes to Fellow as notes', () => {
+  const p = { ...fromEs1Wire(CUSTOM), description: 'Sweeter, longer pre-infusion' };
+  assert.equal(toEs1Payload(p).notes, 'Sweeter, longer pre-infusion');
+  assert.equal(toEs1Payload({ ...p, description: undefined }).notes, '');
+});
+
+/** A JWT-shaped token with the given claims; the signature is never checked here. */
+const jwt = (claims: object) =>
+  `e30.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.sig`;
+
+test('signing in keeps the refresh token Fellow returns', async (t) => {
+  const fetch = fellowAnswers(201, { accessToken: 'a1', refreshToken: 'r1' });
+  t.after(() => fetch.mock.restore());
+
+  const session = await liveFellowClient.login('me@example.com', 'pw');
+  assert.equal(session.refreshToken, 'r1');
+});
+
+test('a refresh posts the refresh token to /v2, with the expired access token as bearer', async (t) => {
+  const fetch = fellowAnswers(201, { accessToken: 'a2', refreshToken: 'r2' });
+  t.after(() => fetch.mock.restore());
+
+  const next = await liveFellowClient.refresh({ ...SESSION, refreshToken: 'r1' });
+  const [url, init] = fetch.mock.calls[0].arguments as [string, RequestInit];
+  assert.match(url, /\/v2\/auth\/refresh-token$/);
+  assert.equal(init.method, 'POST');
+  assert.deepEqual(JSON.parse(String(init.body)), { refreshToken: 'r1' });
+  // Without it Fellow answers 401 "Invalid access token".
+  assert.equal((init.headers as Record<string, string>).Authorization, 'Bearer tok');
+  assert.deepEqual(next, { email: SESSION.email, accessToken: 'a2', refreshToken: 'r2' });
+});
+
+test('a refresh that returns no new refresh token keeps the old one', async (t) => {
+  const fetch = fellowAnswers(201, { accessToken: 'a2' });
+  t.after(() => fetch.mock.restore());
+
+  const next = await liveFellowClient.refresh({ ...SESSION, refreshToken: 'r1' });
+  assert.equal(next.refreshToken, 'r1');
+});
+
+test('a refused refresh carries its status', async (t) => {
+  const fetch = fellowAnswers(401, { message: 'Unauthorized' });
+  t.after(() => fetch.mock.restore());
+
+  const err = await liveFellowClient.refresh({ ...SESSION, refreshToken: 'r1' }).catch((e) => e);
+  assert.equal(isSessionExpired(err), true);
+});
+
+test("a token's lifetime is read from its claims, and anything else is null", () => {
+  const life = tokenLifetime(jwt({ iat: 1_000, exp: 1_900 }));
+  assert.equal(life?.expiresAt.getTime(), 1_900_000);
+  assert.equal(life!.expiresAt.getTime() - life!.issuedAt.getTime(), 900_000);
+  assert.equal(tokenLifetime('opaque-token'), null);
+  assert.equal(tokenLifetime(jwt({ sub: 'x' })), null);
+  assert.equal(tokenLifetime(undefined), null);
 });
