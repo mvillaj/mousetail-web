@@ -4452,29 +4452,6 @@ button.list-item[aria-busy='true'] .working-bars {
   display: none;
 }
 
-/* "Dialed in" stamp, at the foot of a coffee card. */
-.stamp {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px 3px 7px;
-  font-size: 0.7rem;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--action);
-  border: 2px solid currentColor;
-  border-radius: var(--radius);
-  outline: 1px solid currentColor;
-  outline-offset: 2px;
-  cursor: help;
-}
-.stamp svg {
-  width: 15px;
-  height: 15px;
-}
-
 /* ── Coffee cards ──────────────────────────────────────────────────────────
    The bag's photo on top, then its name, one line of what it is, and how
    fresh it is. Pin and the more menu float over the photo's corner. */
@@ -4565,6 +4542,7 @@ button.list-item[aria-busy='true'] .working-bars {
 
 /* Chips over the photo: frosted so they read on any bag. */
 .coffee-card-badge,
+.dialed-chip,
 .coffee-card-corner .btn-icon {
   background: color-mix(in oklab, var(--surface) 86%, transparent);
   -webkit-backdrop-filter: blur(8px);
@@ -4581,6 +4559,71 @@ button.list-item[aria-busy='true'] .working-bars {
   font-weight: 700;
   color: var(--text);
   pointer-events: none;
+}
+/* "Dialed in": the Shared badge's twin, bottom left of the photo, with the
+   sidebar's steaming cup in the action colour. */
+.dialed-chip {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+}
+.dialed-chip:focus-visible {
+  outline: 3px solid var(--action);
+  outline-offset: 2px;
+}
+.dialed-chip-cup {
+  width: 18px;
+  height: 18px;
+  color: var(--action);
+}
+/* Why it's dialed in, on hover or focus: the native title tooltip is too easy
+   to miss. */
+.dialed-chip-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-pop);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(4px);
+  transition:
+    opacity 0.15s,
+    transform 0.15s var(--ease-out),
+    visibility 0.15s;
+  pointer-events: none;
+}
+.dialed-chip:hover .dialed-chip-tip,
+.dialed-chip:focus-visible .dialed-chip-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+/* No hover on a touch screen: a tap focuses the chip without :focus-visible,
+   so show the why on any focus there. Tapping elsewhere hides it. */
+@media (hover: none) {
+  .dialed-chip:focus .dialed-chip-tip {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
 }
 .coffee-card-corner {
   position: absolute;
@@ -4717,36 +4760,4 @@ button.list-item[aria-busy='true'] .working-bars {
 .photo-field .hint {
   font-size: 0.8rem;
   color: var(--text-faint);
-}
-
-/* A tooltip we draw ourselves: the native title one is too easy to miss. */
-.stamp-tip {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 10px);
-  padding: 6px 10px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-  white-space: nowrap;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-pop);
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(4px);
-  transition:
-    opacity 0.15s,
-    transform 0.15s var(--ease-out),
-    visibility 0.15s;
-  pointer-events: none;
-}
-.stamp:hover .stamp-tip,
-.stamp:focus-visible .stamp-tip {
-  opacity: 1;
-  visibility: visible;
-  transform: none;
 }
