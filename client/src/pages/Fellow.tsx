@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { Coffee, TriangleAlert } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -10,7 +11,8 @@ import {
   type ProfileOrigin,
 } from '@brewlab/shared';
 import { api, ApiError, useApi } from '../lib/api';
-import { Banner, Empty, Field } from '../components/ui';
+import { Banner, Empty, Field, Modal } from '../components/ui';
+import { Tabs, type Tab } from '../components/Tabs';
 import { EspressoMachineIcon } from '../components/EspressoMachineIcon';
 import { fmt, tempF } from '../lib/format';
 
@@ -22,12 +24,19 @@ interface RemoteProfile {
   profile: Es1Profile;
 }
 
-const ORIGIN_TAG: Record<ProfileOrigin, { cls: string; label: string }> = {
-  factory: { cls: '', label: "Fellow's own" },
-  drop: { cls: 'cool', label: 'Drop' },
-  custom: { cls: 'accent', label: 'Yours' },
-  local: { cls: '', label: 'local' },
-};
+/** The folders Fellow sorts a machine's profiles into, as the dialog's tabs. */
+type Folder = 'yours' | 'drops' | 'fellow';
+
+const FOLDERS: { value: Folder; label: string; origins: ProfileOrigin[]; empty: string }[] = [
+  { value: 'yours', label: 'Yours', origins: ['custom', 'local'], empty: 'None of yours yet' },
+  { value: 'drops', label: 'Drops', origins: ['drop'], empty: 'No drops on this machine' },
+  {
+    value: 'fellow',
+    label: "Fellow's own",
+    origins: ['factory'],
+    empty: "None of Fellow's own on this machine",
+  },
+];
 
 /**
  * The warning a user accepts before anything here talks to Fellow. The server
@@ -167,13 +176,104 @@ function DeviceMeta({ device }: { device: FellowDevice }) {
   return <div className="small dim mt-1">{parts.join(' · ')}</div>;
 }
 
+/** One profile on the machine: what it is at a glance, and a way onto the shelf. */
+function RemoteProfileRow({
+  profile: p,
+  importing,
+  onImport,
+}: {
+  profile: RemoteProfile;
+  importing: boolean;
+  onImport: () => void;
+}) {
+  const peak = peakPressureBar(p.profile);
+  return (
+    <div className="fellow-row">
+      <div className="min-w-0">
+        <div className="row-wrap tight">
+          <strong>{p.name}</strong>
+          {!p.editable ? <span className="tag">read-only</span> : null}
+        </div>
+        <div className="small dim mt-1">
+          <span className="mono">{p.profile.stages.length}</span> stages
+          {peak != null ? (
+            <>
+              {' · '}
+              <span className="mono">{fmt(peak)}</span> bar peak
+            </>
+          ) : null}
+          {' · '}
+          {tempF(p.profile.brewTempC)}
+        </div>
+      </div>
+      <div className="fellow-row-actions">
+        <button className="btn btn-sm" disabled={importing} onClick={onImport}>
+          {importing ? 'Importing…' : 'Import'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A machine's profiles, a tab per folder Fellow keeps them in. It opens on
+ * the first folder with anything in it, the user's own first.
+ */
+function RemoteProfiles({
+  list,
+  importing,
+  onImport,
+}: {
+  list: RemoteProfile[];
+  importing: string | null;
+  onImport: (p: RemoteProfile) => void;
+}) {
+  const tabs: Tab<Folder>[] = FOLDERS.map((f) => {
+    const inFolder = list.filter((p) => f.origins.includes(p.origin));
+    return {
+      value: f.value,
+      label: f.label,
+      count: inFolder.length,
+      content: inFolder.length ? (
+        <div className="fellow-rows">
+          {inFolder.map((p) => (
+            <RemoteProfileRow
+              key={p.remoteId}
+              profile={p}
+              importing={importing === p.remoteId}
+              onImport={() => onImport(p)}
+            />
+          ))}
+        </div>
+      ) : (
+        <Empty title={f.empty} />
+      ),
+    };
+  });
+  const first = tabs.find((t) => t.count)?.value;
+
+  return (
+    <div className="stack">
+      <p className="small dim fellow-note">
+        Importing copies a profile onto your shelf. Fellow's own profiles are read-only — editing
+        one and sending it back saves a new profile in your custom folder rather than overwriting
+        the original.
+      </p>
+      <Tabs label="Profile folders" tabs={tabs} defaultValue={first} />
+    </div>
+  );
+}
+
 export default function Fellow() {
   const status = useApi<FellowConnectionStatus>('/fellow/status');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [remote, setRemote] = useState<{ deviceId: string; list: RemoteProfile[] } | null>(null);
+  const [remote, setRemote] = useState<{ device: FellowDevice; list: RemoteProfile[] } | null>(
+    null,
+  );
+  const [loading, setLoading] = useState<string | null>(null);
   const [importing, setImporting] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -204,17 +304,20 @@ export default function Fellow() {
     void status.reload();
   }
 
-  async function loadProfiles(deviceId: string) {
+  async function loadProfiles(device: FellowDevice) {
     setFlash(null);
+    setLoading(device.id);
     try {
-      const list = await api<RemoteProfile[]>(`/fellow/devices/${deviceId}/profiles/parsed`);
-      setRemote({ deviceId, list });
+      const list = await api<RemoteProfile[]>(`/fellow/devices/${device.id}/profiles/parsed`);
+      setRemote({ device, list });
     } catch (err) {
       if (isExpiredError(err)) {
         void status.reload();
         return;
       }
       setFlash((err as Error).message);
+    } finally {
+      setLoading(null);
     }
   }
 
@@ -311,8 +414,12 @@ export default function Fellow() {
                     </div>
                     <div className="fellow-row-actions">
                       {d.supportsEspressoProfiles && !s.expired ? (
-                        <button className="btn btn-sm" onClick={() => loadProfiles(d.id)}>
-                          Profiles on this machine
+                        <button
+                          className="btn btn-sm"
+                          disabled={loading === d.id}
+                          onClick={() => loadProfiles(d)}
+                        >
+                          {loading === d.id ? 'Loading…' : 'Profiles on this machine'}
                         </button>
                       ) : null}
                     </div>
@@ -324,63 +431,29 @@ export default function Fellow() {
             )}
           </section>
 
-          {flash ? <Banner kind="bad">{flash}</Banner> : null}
+          {flash && !remote ? <Banner kind="bad">{flash}</Banner> : null}
 
-          {remote ? (
-            <section className="card">
-              <div className="card-head">
-                <h2>Profiles on this machine</h2>
-                <button className="btn btn-ghost btn-sm" onClick={() => setRemote(null)}>
-                  Close
-                </button>
-              </div>
-              <p className="small dim fellow-note">
-                Importing copies a profile onto your shelf. Fellow's own profiles are read-only —
-                editing one and sending it back saves a new profile in your custom folder rather
-                than overwriting the original.
-              </p>
-              {remote.list.length ? (
-                <div className="fellow-rows">
-                  {remote.list.map((p) => (
-                    <div className="fellow-row" key={p.remoteId}>
-                      <div className="min-w-0">
-                        <div className="row-wrap tight">
-                          <strong>{p.name}</strong>
-                          <span className={`tag ${ORIGIN_TAG[p.origin].cls}`}>
-                            {ORIGIN_TAG[p.origin].label}
-                          </span>
-                          {!p.editable ? <span className="tag">read-only</span> : null}
-                        </div>
-                        <div className="small dim mt-1">
-                          <span className="mono">{p.profile.stages.length}</span> stages
-                          {peakPressureBar(p.profile) != null ? (
-                            <>
-                              {' · '}
-                              <span className="mono">{fmt(peakPressureBar(p.profile))}</span> bar
-                              peak
-                            </>
-                          ) : null}
-                          {' · '}
-                          {tempF(p.profile.brewTempC)}
-                        </div>
-                      </div>
-                      <div className="fellow-row-actions">
-                        <button
-                          className="btn btn-sm"
-                          disabled={importing === p.remoteId}
-                          onClick={() => importProfile(remote.deviceId, p)}
-                        >
-                          {importing === p.remoteId ? 'Importing…' : 'Import'}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <Empty title="No profiles on this machine yet" />
-              )}
-            </section>
-          ) : null}
+          <AnimatePresence>
+            {remote ? (
+              <Modal
+                // A machine of its own each: reopening during the way out must
+                // not bring back the last machine's dialog and its chosen tab.
+                key={remote.device.id}
+                title={`Profiles on ${remote.device.displayName}`}
+                onClose={() => {
+                  setRemote(null);
+                  setFlash(null);
+                }}
+              >
+                {flash ? <Banner kind="bad">{flash}</Banner> : null}
+                <RemoteProfiles
+                  list={remote.list}
+                  importing={importing}
+                  onImport={(p) => importProfile(remote.device.id, p)}
+                />
+              </Modal>
+            ) : null}
+          </AnimatePresence>
         </>
       ) : (
         <section className="card">

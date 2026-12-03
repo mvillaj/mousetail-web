@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Coffee as CoffeeIcon, Plus } from 'lucide-react';
 import {
@@ -389,43 +390,47 @@ export default function Dashboard() {
         </>
       )}
 
-      {logging ? (
-        <Modal title="Log a shot" onClose={() => setLogging(false)} wide>
-          <ShotForm
-            coffees={coffees.data ?? []}
-            grinders={grinders.data ?? []}
-            profiles={profiles.data ?? []}
-            basedOn={latest}
-            onSaved={(shot, s) => {
-              setLogging(false);
-              setJustSaved({ shot, suggestion: s });
-              refreshAll();
-            }}
-          />
-        </Modal>
-      ) : null}
+      <AnimatePresence>
+        {logging ? (
+          <Modal key="log" title="Log a shot" onClose={() => setLogging(false)} wide>
+            <ShotForm
+              coffees={coffees.data ?? []}
+              grinders={grinders.data ?? []}
+              profiles={profiles.data ?? []}
+              basedOn={latest}
+              onSaved={(shot, s) => {
+                setLogging(false);
+                setJustSaved({ shot, suggestion: s });
+                refreshAll();
+              }}
+            />
+          </Modal>
+        ) : null}
+      </AnimatePresence>
 
-      {justSaved ? (
-        <Modal title="Shot logged" onClose={() => setJustSaved(null)}>
-          <div className="stack">
-            <div className="row align-end gap-4">
-              <ShotGlass
-                yieldG={justSaved.shot.yieldG}
-                taste={justSaved.shot.tasteBalance}
-                width={64}
-                className="coach-glass"
-              />
-              <div>
-                <h2 className="coach-line">{baristaLine(justSaved.suggestion)}</h2>
-                <p className="coach-reason">{justSaved.suggestion.reason}</p>
+      <AnimatePresence>
+        {justSaved ? (
+          <Modal key="justSaved" title="Shot logged" onClose={() => setJustSaved(null)}>
+            <div className="stack">
+              <div className="row align-end gap-4">
+                <ShotGlass
+                  yieldG={justSaved.shot.yieldG}
+                  taste={justSaved.shot.tasteBalance}
+                  width={64}
+                  className="coach-glass"
+                />
+                <div>
+                  <h2 className="coach-line">{baristaLine(justSaved.suggestion)}</h2>
+                  <p className="coach-reason">{justSaved.suggestion.reason}</p>
+                </div>
               </div>
+              <button className="btn btn-primary" onClick={() => setJustSaved(null)}>
+                Got it
+              </button>
             </div>
-            <button className="btn btn-primary" onClick={() => setJustSaved(null)}>
-              Got it
-            </button>
-          </div>
-        </Modal>
-      ) : null}
+          </Modal>
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

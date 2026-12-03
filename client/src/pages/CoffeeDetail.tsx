@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { Link, useParams } from 'react-router-dom';
 import {
   suggestNextShot,
@@ -211,22 +212,29 @@ export default function CoffeeDetail() {
         )}
       </div>
 
-      {logging ? (
-        <Modal title={`Log a shot — ${c.name}`} onClose={() => setLogging(false)} wide>
-          <ShotForm
-            coffees={coffees.data ?? []}
-            grinders={grinders.data ?? []}
-            profiles={profiles.data ?? []}
-            defaultCoffeeId={c.id}
-            basedOn={latest}
-            onSaved={() => {
-              setLogging(false);
-              void shots.reload();
-              void coffee.reload();
-            }}
-          />
-        </Modal>
-      ) : null}
+      <AnimatePresence>
+        {logging ? (
+          <Modal
+            key="logging"
+            title={`Log a shot — ${c.name}`}
+            onClose={() => setLogging(false)}
+            wide
+          >
+            <ShotForm
+              coffees={coffees.data ?? []}
+              grinders={grinders.data ?? []}
+              profiles={profiles.data ?? []}
+              defaultCoffeeId={c.id}
+              basedOn={latest}
+              onSaved={() => {
+                setLogging(false);
+                void shots.reload();
+                void coffee.reload();
+              }}
+            />
+          </Modal>
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import {
   BUILT_IN_MACHINES,
   specToUserMachine,
@@ -85,16 +86,18 @@ export default function Machines() {
         <Empty title="No machines yet">Add the one you actually pull shots on.</Empty>
       )}
 
-      {adding ? (
-        <Modal title="Add a machine" onClose={() => setAdding(false)} wide>
-          <AddMachine
-            onSaved={() => {
-              setAdding(false);
-              void reload();
-            }}
-          />
-        </Modal>
-      ) : null}
+      <AnimatePresence>
+        {adding ? (
+          <Modal key="adding" title="Add a machine" onClose={() => setAdding(false)} wide>
+            <AddMachine
+              onSaved={() => {
+                setAdding(false);
+                void reload();
+              }}
+            />
+          </Modal>
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }
