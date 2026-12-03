@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { extractReadable } from '../page-text.ts';
+import { lookup } from 'node:dns';
+import { createServer, type RequestListener } from 'node:http';
+import type { AddressInfo, LookupFunction } from 'node:net';
+import { gzipSync } from 'node:zlib';
+import {
+  extractReadable,
+  fetchPageText,
+  fetchPageTextWith,
+  isPrivate,
+  publicOnlyLookup,
+  type FetchOptions,
+} from '../page-text.ts';
 import { asUrl } from '../../../../packages/shared/src/ai.ts';
 
 /**
@@ -80,4 +91,218 @@ test('a bare link is recognised, prose is not', () => {
   );
   assert.equal(asUrl('file:///etc/passwd'), null);
   assert.equal(asUrl('perccoffee.com/products/outpost'), null, 'no scheme, treat as text');
+});
+
+test('entities decode once, so an escaped entity stays text', () => {
+  const t = extractReadable('<main><p>Write &amp;lt;b&amp;gt; for bold &amp; more</p></main>');
+  assert.ok(t.includes('Write &lt;b&gt; for bold & more'), t);
+  const u = extractReadable('<main><p>caf&#233; &rsquo;n&rsquo; &#8217;tis</p></main>');
+  assert.ok(u.includes("café 'n' 'tis"), u);
+});
+
+test('hex references decode, and references to no printable character are dropped', () => {
+  const t = extractReadable(
+    '<main><p>it&#x27;s caf&#xE9; a&#0;b&#55296;c&#x1F;d&#x110000;e</p></main>',
+  );
+  assert.ok(t.includes("it's café abcde"), JSON.stringify(t));
+});
+
+test('private, loopback and reserved addresses are refused in every spelling', () => {
+  for (const ip of [
+    '127.0.0.1',
+    '10.1.2.3',
+    '172.16.0.1',
+    '172.31.255.255',
+    '192.168.1.1',
+    '169.254.169.254',
+    '100.64.0.1',
+    '0.0.0.0',
+    '255.255.255.255',
+    '::',
+    '::1',
+    '::ffff:127.0.0.1',
+    '::ffff:7f00:1',
+    '::ffff:a9fe:a9fe',
+    '64:ff9b::7f00:1',
+    '64:ff9b:1::808:808', // local-use NAT64, even to a public address
+    '::ffff:0:7f00:1', // IPv4-translated
+    '2002:a9fe:a9fe::', // 6to4 wrapping 169.254.169.254
+    '2002:c0a8:101::1', // 6to4 wrapping 192.168.1.1
+    '2001:0:4136:e378:8000:63bf:3fff:fdd2', // Teredo
+    '2001:db8::1',
+    '100::1',
+    'fec0::1',
+    'fc00::1',
+    'fd12:3456::1',
+    'fe80::1%en0',
+    'ff02::1',
+    'not-an-ip',
+  ]) {
+    assert.equal(isPrivate(ip), true, `${ip} should be private`);
+  }
+  for (const ip of [
+    '8.8.8.8',
+    '172.32.0.1',
+    '1.1.1.1',
+    '2606:4700:4700::1111',
+    '::ffff:8.8.8.8',
+    '64:ff9b::808:808',
+    '2002:808:808::1', // 6to4 wrapping a public address
+    '2001:4860:4860::8888', // in 2001::/16 but not Teredo
+  ]) {
+    assert.equal(isPrivate(ip), false, `${ip} should be public`);
+  }
+});
+
+const lookupOf = (host: string) =>
+  new Promise<unknown>((resolve, reject) =>
+    publicOnlyLookup(host, { all: true }, (err, addresses) =>
+      err ? reject(err) : resolve(addresses),
+    ),
+  );
+
+test('the socket resolver refuses a private address, literal or resolved', async () => {
+  await assert.rejects(lookupOf('127.0.0.1'), /private address/);
+  await assert.rejects(lookupOf('[::ffff:7f00:1]'), /private address/);
+  await assert.rejects(lookupOf('localhost'), /private address/);
+  assert.deepEqual(await lookupOf('8.8.8.8'), [{ address: '8.8.8.8', family: 4 }]);
+});
+
+test('a page on this machine is never fetched', async () => {
+  let hits = 0;
+  const server = createServer((_req, res) => {
+    hits++;
+    res.end('<main>secret internal page with plenty of readable text in it</main>');
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address() as AddressInfo;
+  try {
+    await assert.rejects(fetchPageText(`http://127.0.0.1:${port}/`), /private address/);
+    await assert.rejects(fetchPageText(`http://localhost:${port}/`), /private address/);
+    await assert.rejects(fetchPageText(`http://[::ffff:127.0.0.1]:${port}/`), /private address/);
+    await assert.rejects(fetchPageText('file:///etc/passwd'), /http and https/);
+    assert.equal(hits, 0);
+  } finally {
+    server.close();
+  }
+});
+
+/**
+ * The rest exercise the HTTP client itself, so they lift the private-address
+ * guard (tested above) to reach a server on this machine.
+ */
+const LOCAL: FetchOptions = {
+  checkUrl: (raw) => new URL(raw),
+  lookup: lookup as unknown as LookupFunction,
+  deadlineMs: 2_000,
+  maxBytes: 2_000_000,
+};
+
+const PAGE = '<main><p>Outpost Coffee from San Adolfo, washed Caturra at 1700 MASL.</p></main>';
+
+async function withServer(
+  handler: RequestListener,
+  run: (base: string) => Promise<void>,
+): Promise<void> {
+  const server = createServer(handler);
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address() as AddressInfo;
+  try {
+    await run(`http://127.0.0.1:${port}`);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
+test('a page is read after following its redirects', async () => {
+  await withServer(
+    (req, res) => {
+      if (req.url === '/a') res.writeHead(302, { location: '/b' }).end();
+      else if (req.url === '/b') res.writeHead(301, { location: '/page' }).end();
+      else res.writeHead(200, { 'content-type': 'text/html' }).end(PAGE);
+    },
+    async (base) => {
+      const t = await fetchPageTextWith(`${base}/a`, LOCAL);
+      assert.ok(t.includes('San Adolfo'), t);
+    },
+  );
+});
+
+test('a redirect loop gives up', async () => {
+  await withServer(
+    (_req, res) => res.writeHead(302, { location: '/again' }).end(),
+    async (base) => {
+      await assert.rejects(fetchPageTextWith(base, LOCAL), /redirected too many times/);
+    },
+  );
+});
+
+test('a compressed page is decompressed', async () => {
+  await withServer(
+    (_req, res) =>
+      res
+        .writeHead(200, { 'content-type': 'text/html', 'content-encoding': 'gzip' })
+        .end(gzipSync(PAGE)),
+    async (base) => {
+      assert.ok((await fetchPageTextWith(base, LOCAL)).includes('1700 MASL'));
+    },
+  );
+});
+
+test('an error status or a non-page is refused from the headers alone', async () => {
+  // Both bodies would never finish: a refusal that waited to read them would time out.
+  await withServer(
+    (req, res) => {
+      res.writeHead(req.url === '/missing' ? 404 : 200, { 'content-type': 'image/jpeg' });
+      res.write('x');
+    },
+    async (base) => {
+      await assert.rejects(fetchPageTextWith(`${base}/missing`, LOCAL), /returned 404/);
+      await assert.rejects(fetchPageTextWith(`${base}/photo`, LOCAL), /That link is image\/jpeg/);
+    },
+  );
+});
+
+test('a slow trickle hits the deadline rather than holding the request open', async () => {
+  await withServer(
+    (_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/html' });
+      const drip = setInterval(() => res.write('<p>a</p>'), 20);
+      res.on('close', () => clearInterval(drip));
+    },
+    async (base) => {
+      const started = Date.now();
+      await assert.rejects(fetchPageTextWith(base, { ...LOCAL, deadlineMs: 200 }), /took too long/);
+      assert.ok(Date.now() - started < 1_000);
+    },
+  );
+});
+
+test('a body cut off part way is a failure, not a short page', async () => {
+  await withServer(
+    (_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/html', 'content-length': '10000' });
+      res.write(PAGE);
+      setTimeout(() => res.socket?.destroy(), 20);
+    },
+    async (base) => {
+      await assert.rejects(fetchPageTextWith(base, LOCAL), /part way/);
+    },
+  );
+});
+
+test('an endless page is read up to the cap and no further', async () => {
+  await withServer(
+    (_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/html' });
+      res.write(PAGE);
+      const flood = setInterval(() => res.write('<p>more</p>'.repeat(100)), 5);
+      res.on('close', () => clearInterval(flood));
+    },
+    async (base) => {
+      const t = await fetchPageTextWith(base, { ...LOCAL, maxBytes: 10_000 });
+      assert.ok(t.includes('San Adolfo'), t);
+    },
+  );
 });

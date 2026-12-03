@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -29,9 +30,16 @@ export const bool = (v: unknown) => Number(Boolean(v));
 export const nowIso = () => new Date().toISOString();
 
 let counter = 0;
+/**
+ * `<prefix>_<time><counter><random>`: time in base 36, then a 4-character
+ * counter (it wraps below 0xffff, "1ekf") and a 5-character tail from a
+ * cryptographic source, so ids cannot be guessed from one another.
+ */
 export function id(prefix: string): string {
   counter = (counter + 1) % 0xffff;
-  return `${prefix}_${Date.now().toString(36)}${counter.toString(36).padStart(3, '0')}${Math.random()
+  const count = counter.toString(36).padStart(4, '0');
+  const tail = randomInt(36 ** 5)
     .toString(36)
-    .slice(2, 7)}`;
+    .padStart(5, '0');
+  return `${prefix}_${Date.now().toString(36)}${count}${tail}`;
 }

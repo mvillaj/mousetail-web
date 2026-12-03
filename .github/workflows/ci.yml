@@ -15,6 +15,11 @@ concurrency:
   # prevent — merging two PRs in quick succession killed a release mid-flight.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+# Every job only reads the repository. Deploys authenticate to Fly with their
+# own token, not GITHUB_TOKEN, so nothing here needs write access.
+permissions:
+  contents: read
+
 jobs:
   check:
     name: typecheck, test, build
