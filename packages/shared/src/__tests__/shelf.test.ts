@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { splitShelf } from '../shelf.ts';
+import { openCoffees, splitShelf } from '../shelf.ts';
 import type { Coffee } from '../types.ts';
 
-const coffee = (id: string, createdAt: string, pinnedAt: string | null = null) =>
-  ({ id, createdAt, pinnedAt }) as Coffee;
+const coffee = (
+  id: string,
+  createdAt: string,
+  pinnedAt: string | null = null,
+  finishedAt: string | null = null,
+) => ({ id, createdAt, pinnedAt, finishedAt }) as Coffee;
 const ids = (list: Coffee[]) => list.map((c) => c.id);
 
 test('pinned coffees come first, the latest pin on top; the rest newest first', () => {
@@ -18,15 +22,39 @@ test('pinned coffees come first, the latest pin on top; the rest newest first', 
   assert.deepEqual(ids(rest), ['new', 'old']);
 });
 
-test('an empty shelf, or one with nothing pinned, splits cleanly', () => {
-  assert.deepEqual(splitShelf([]), { pinned: [], rest: [] });
-  const { pinned, rest } = splitShelf([coffee('a', '2026-01-01')]);
+test('finished bags go last, the latest finished first, and leave the pins', () => {
+  const { pinned, rest, finished } = splitShelf([
+    coffee('open', '2026-01-01'),
+    coffee('done-early', '2026-02-01', null, '2026-04-01'),
+    coffee('done-pinned', '2026-01-15', '2026-03-01', '2026-04-03'),
+    coffee('done-late', '2026-01-10', null, '2026-04-02'),
+  ]);
+  assert.deepEqual(ids(pinned), []);
+  assert.deepEqual(ids(rest), ['open']);
+  assert.deepEqual(ids(finished), ['done-pinned', 'done-late', 'done-early']);
+});
+
+test('an empty shelf, or one with nothing pinned or finished, splits cleanly', () => {
+  assert.deepEqual(splitShelf([]), { pinned: [], rest: [], finished: [] });
+  const { pinned, rest, finished } = splitShelf([coffee('a', '2026-01-01')]);
   assert.deepEqual(ids(pinned), []);
   assert.deepEqual(ids(rest), ['a']);
+  assert.deepEqual(ids(finished), []);
 });
 
 test('leaves the list it was given alone', () => {
   const list = [coffee('a', '2026-01-01'), coffee('b', '2026-02-01')];
   splitShelf(list);
   assert.deepEqual(ids(list), ['a', 'b']);
+});
+
+test('a shot is logged against an open bag, or the finished one it was opened on', () => {
+  const list = [
+    coffee('done', '2026-03-01', null, '2026-04-01'),
+    coffee('open-new', '2026-02-01'),
+    coffee('open-old', '2026-01-01'),
+  ];
+  assert.deepEqual(ids(openCoffees(list)), ['open-new', 'open-old']);
+  assert.deepEqual(ids(openCoffees(list, 'done')), ['done', 'open-new', 'open-old']);
+  assert.deepEqual(ids(openCoffees(list, null)), ['open-new', 'open-old']);
 });

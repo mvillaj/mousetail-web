@@ -73,7 +73,8 @@ export default function Coffees() {
     }
   }
 
-  const { pinned, rest } = splitShelf(coffees.data ?? []);
+  const { pinned, rest, finished } = splitShelf(coffees.data ?? []);
+  const labelRest = pinned.length > 0 || finished.length > 0;
 
   const card = (c: Coffee) => (
     // Keyed by coffee so cards glide between groups rather than jump.
@@ -82,19 +83,21 @@ export default function Coffees() {
         coffee={c}
         corner={
           <>
-            <button
-              ref={(el) => {
-                if (el) pinButtons.current.set(c.id, el);
-                else pinButtons.current.delete(c.id);
-              }}
-              className="btn btn-ghost btn-icon pin-toggle"
-              onClick={(e) => togglePin(c, e.currentTarget)}
-              aria-label={`Pin ${c.name}`}
-              aria-pressed={c.pinnedAt != null}
-              title={c.pinnedAt ? 'Unpin' : 'Pin to the top'}
-            >
-              <Pin aria-hidden="true" />
-            </button>
+            {c.finishedAt ? null : (
+              <button
+                ref={(el) => {
+                  if (el) pinButtons.current.set(c.id, el);
+                  else pinButtons.current.delete(c.id);
+                }}
+                className="btn btn-ghost btn-icon pin-toggle"
+                onClick={(e) => togglePin(c, e.currentTarget)}
+                aria-label={`Pin ${c.name}`}
+                aria-pressed={c.pinnedAt != null}
+                title={c.pinnedAt ? 'Unpin' : 'Pin to the top'}
+              >
+                <Pin aria-hidden="true" />
+              </button>
+            )}
             <CardMenu
               label={`More for ${c.name}`}
               items={[
@@ -144,17 +147,30 @@ export default function Coffees() {
           {rest.length ? (
             <m.section
               className="shelf-group"
-              aria-labelledby={pinned.length ? 'shelf-rest' : undefined}
-              aria-label={pinned.length ? undefined : 'Shelf'}
+              aria-labelledby={labelRest ? 'shelf-rest' : undefined}
+              aria-label={labelRest ? undefined : 'Shelf'}
               layout="position"
               transition={SHELF_MOVE}
             >
-              {pinned.length ? (
+              {labelRest ? (
                 <h2 className="shelf-label" id="shelf-rest">
                   On the shelf
                 </h2>
               ) : null}
               <div className="grid grid-2 shelf-grid">{rest.map(card)}</div>
+            </m.section>
+          ) : null}
+          {finished.length ? (
+            <m.section
+              className="shelf-group shelf-finished"
+              aria-labelledby="shelf-finished"
+              layout="position"
+              transition={SHELF_MOVE}
+            >
+              <h2 className="shelf-label" id="shelf-finished">
+                Finished
+              </h2>
+              <div className="grid grid-2 shelf-grid">{finished.map(card)}</div>
             </m.section>
           ) : null}
         </LayoutGroup>

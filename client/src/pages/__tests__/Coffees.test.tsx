@@ -5,7 +5,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Coffee } from '@brewlab/shared';
 import Coffees from '../Coffees';
 
-const coffee = (id: string, name: string, createdAt: string, pinnedAt: string | null = null) =>
+const coffee = (
+  id: string,
+  name: string,
+  createdAt: string,
+  pinnedAt: string | null = null,
+  finishedAt: string | null = null,
+) =>
   ({
     id,
     ownerId: 'usr_1',
@@ -27,6 +33,8 @@ const coffee = (id: string, name: string, createdAt: string, pinnedAt: string | 
     clonedFromId: null,
     createdAt,
     pinnedAt,
+    finishedAt,
+    bagOpenedAt: null,
     photoUrl: null,
   }) satisfies Coffee;
 
@@ -88,6 +96,18 @@ describe('My coffees: pinning', () => {
       'aria-pressed',
       'true',
     );
+  });
+
+  it('puts finished bags in their own group at the bottom, with nothing to pin', async () => {
+    serve([
+      coffee('cof_a', 'Kenya', '2026-01-01', '2026-04-01', '2026-11-30T10:00:00.000Z'),
+      coffee('cof_b', 'Peru', '2026-02-01'),
+    ]);
+    renderShelf();
+    expect(namesIn(await screen.findByRole('region', { name: 'Finished' }))).toEqual(['Kenya']);
+    expect(namesIn(group('On the shelf'))).toEqual(['Peru']);
+    expect(screen.queryByRole('region', { name: 'Pinned' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pin Kenya' })).toBeNull();
   });
 
   it('with nothing pinned, is one shelf with no group headings', async () => {
