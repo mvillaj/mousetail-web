@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { DIALED_IN_MIN_RATING, isDialedIn, type Coffee } from '@brewlab/shared';
-import { daysOffRoast } from '../lib/format';
+import { daysOffRoast, shortDate } from '../lib/format';
 import CoffeePhoto from './CoffeePhoto';
 import { Coffee as SteamingCup } from './NavIcons';
 
@@ -59,7 +59,7 @@ export default function CoffeeCard({
   action?: React.ReactNode;
   byline?: boolean;
 }) {
-  const off = daysOffRoast(coffee.roastDate);
+  const off = coffee.finishedAt ? null : daysOffRoast(coffee.roastDate);
   const dialedIn = isDialedIn(coffee.wellRatedShotCount);
   const to = `/coffees/${coffee.id}`;
   // Only drives the chip's steam; the card's own hover styles are CSS. Always
@@ -102,9 +102,11 @@ export default function CoffeeCard({
           </p>
         ) : null}
 
-        {off != null || action ? (
+        {coffee.finishedAt || off != null || action ? (
           <div className="coffee-card-foot">
-            {off != null ? (
+            {coffee.finishedAt ? (
+              <span className="tag">Finished {shortDate(coffee.finishedAt)}</span>
+            ) : off != null ? (
               <span className={`tag ${off > 30 ? 'bad' : off < 5 ? '' : 'good'}`}>
                 {off}d off roast
               </span>

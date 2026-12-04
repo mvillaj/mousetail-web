@@ -28,6 +28,53 @@ test('add a coffee, land on its page, and find it on the shelf', async ({ page }
   await expect(page.getByRole('link', { name })).toBeVisible();
 });
 
+test('finish a bag, start the next one, then put the coffee away', async ({ page }) => {
+  const name = `E2E Bags ${Date.now()}`;
+  // Local dates: the date inputs take local, not UTC.
+  const daysAgo = (n: number) => {
+    const d = new Date(Date.now() - n * 86400_000);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  await page.goto('/coffees');
+  await page.getByRole('button', { name: 'Add coffee' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add coffee' });
+  await dialog.getByLabel('Coffee name').fill(name);
+  await dialog.getByLabel('Roaster').fill('E2E Roasters');
+  await dialog.getByLabel('Roast date').fill(daysAgo(20));
+  await dialog.getByRole('button', { name: 'Add coffee' }).click();
+
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  await expect(page.getByRole('img', { name: '20 days off roast, in its window' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit coffee' });
+  await edit.getByLabel('Roaster').fill('E2E Roasters & Co');
+  await edit.getByRole('button', { name: 'Save changes' }).click();
+  await expect(edit).toHaveCount(0);
+  await expect(page.getByText('E2E Roasters & Co')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Finished the bag' }).click();
+  const finishing = page.getByRole('dialog', { name: 'Finished the bag?' });
+  await finishing.getByLabel('Roast date on the new bag').fill(daysAgo(2));
+  await finishing.getByRole('button', { name: 'Start the new bag' }).click();
+  await expect(page.getByRole('img', { name: '2 days off roast, still resting' })).toBeVisible();
+  await expect(page.getByText('One earlier bag')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Finished the bag' }).click();
+  await page
+    .getByRole('dialog', { name: 'Finished the bag?' })
+    .getByRole('button', { name: 'No new bag yet' })
+    .click();
+  await expect(page.getByRole('img', { name: /^Bag finished/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Log a shot/ })).toHaveCount(0);
+
+  // A full load, so the grouping comes from the server.
+  await page.goto('/coffees');
+  const finished = page.getByRole('region', { name: 'Finished' });
+  await expect(finished.getByRole('link', { name })).toBeVisible();
+});
+
 test('add a bag photo, see it on the card, then take it down', async ({ page }) => {
   const name = `E2E Photo ${Date.now()}`;
   await page.goto('/coffees');
@@ -67,7 +114,7 @@ test('add a bag photo, see it on the card, then take it down', async ({ page }) 
 
   // On the coffee's own page...
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-  const detailPhoto = page.locator('.coffee-detail-photo img');
+  const detailPhoto = page.locator('.bag-photo img');
   await expect(detailPhoto).toHaveAttribute('src', /^\/api\/photos\/[0-9a-f-]{36}$/);
   await expect
     .poll(() => detailPhoto.evaluate((img: HTMLImageElement) => img.naturalHeight))

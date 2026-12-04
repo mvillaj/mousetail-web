@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   grindBucket,
   grindSettingError,
+  openCoffees,
   settingToMicrons,
   yieldG,
   type BrewProfileRecord,
@@ -310,7 +311,12 @@ function storedMode(): Mode {
  * form by default; everything else, and anyone who prefers the numbers, gets the
  * full form.
  */
-export default function ShotForm(props: Props) {
+export default function ShotForm({ coffees, ...rest }: Props) {
+  // A finished coffee stays only when the form was opened on it or one of its shots.
+  const props = {
+    ...rest,
+    coffees: openCoffees(coffees, rest.defaultCoffeeId ?? rest.basedOn?.coffeeId),
+  };
   const { machines, active } = useMachines();
   const [mode, setMode] = useState<Mode>(storedMode);
   const machine = machines.find((m) => m.id === props.basedOn?.machineId) ?? active;

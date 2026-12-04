@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { daysOffRoast, fmt, ratio, relativeDate, tempF } from '../format';
+import { daysOffRoast, fmt, ratio, relativeDate, shortDate, tempF } from '../format';
 
 describe('fmt', () => {
   it('renders a dash for missing values', () => {
@@ -61,5 +61,21 @@ describe('dates', () => {
   it('daysOffRoast counts whole days and handles a missing date', () => {
     expect(daysOffRoast(null)).toBeNull();
     expect(daysOffRoast(hoursAgo(24 * 12 + 5))).toBe(12);
+  });
+
+  it('daysOffRoast reads a roast date as that day where you are, not in UTC', () => {
+    expect(daysOffRoast('2026-09-14')).toBe(20);
+    expect(daysOffRoast('2026-10-04')).toBe(0);
+    expect(daysOffRoast('2026-10-03')).toBe(1);
+  });
+
+  it('daysOffRoast counts to a given moment, such as when a shot was pulled', () => {
+    expect(daysOffRoast('2026-09-14', new Date('2026-09-24T07:30:00').getTime())).toBe(10);
+  });
+
+  it('shortDate shows a roast date as the day it names', () => {
+    expect(shortDate('2026-09-14')).toBe(
+      new Date(2026, 8, 14).toLocaleDateString([], { month: 'short', day: 'numeric' }),
+    );
   });
 });

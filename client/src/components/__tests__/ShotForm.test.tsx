@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { GRINDERS_BY_ID, type Grinder } from '@brewlab/shared';
+import { GRINDERS_BY_ID, type Coffee, type Grinder } from '@brewlab/shared';
 import ShotForm from '../ShotForm';
 
 vi.mock('../../lib/machines', () => ({
@@ -53,5 +53,47 @@ describe('ShotForm grind setting', () => {
     const input = renderForm(grinder('fellow-opus'));
     await userEvent.type(input, '4.5');
     expect(screen.getByText('Fellow Opus moves in steps of 1')).toBeInTheDocument();
+  });
+});
+
+describe('ShotForm coffee', () => {
+  const coffee = (id: string, name: string, finishedAt: string | null = null) =>
+    ({ id, name, roaster: 'Sey', finishedAt }) as Coffee;
+  const coffees = [
+    coffee('cof_done', 'Finished Kenya', '2026-11-30T10:00:00Z'),
+    coffee('cof_open', 'Open Peru'),
+  ];
+  const options = () =>
+    screen
+      .getAllByRole('option')
+      .map((o) => o.textContent)
+      .filter((t) => t !== '— none —');
+
+  it('offers only open bags, and starts on the newest of them', () => {
+    render(
+      <ShotForm
+        coffees={coffees}
+        grinders={[grinder('fellow-opus-2')]}
+        profiles={[]}
+        onSaved={() => {}}
+      />,
+    );
+    expect(options()).toContain('Open Peru · Sey');
+    expect(options()).not.toContain('Finished Kenya · Sey');
+    expect(screen.getByLabelText('Coffee')).toHaveValue('cof_open');
+  });
+
+  it('keeps a finished bag when the form was opened on it', () => {
+    render(
+      <ShotForm
+        coffees={coffees}
+        grinders={[grinder('fellow-opus-2')]}
+        profiles={[]}
+        defaultCoffeeId="cof_done"
+        onSaved={() => {}}
+      />,
+    );
+    expect(options()).toContain('Finished Kenya · Sey');
+    expect(screen.getByLabelText('Coffee')).toHaveValue('cof_done');
   });
 });

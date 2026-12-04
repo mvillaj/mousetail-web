@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, ExternalLink, PackageCheck, PackageOpen, Pencil, Plus } from 'lucide-react';
 import {
   suggestNextShot,
   type BrewProfileRecord,
@@ -8,18 +9,197 @@ import {
   type Grinder,
   type Shot,
 } from '@brewlab/shared';
-import { useApi } from '../lib/api';
+import { api, useApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useAi } from '../lib/ai';
 import { useMachines } from '../lib/machines';
 import { useSuggestProfile } from '../hooks/useSuggestProfile';
-import { Banner, Empty, Modal, Stars, Stat, Working } from '../components/ui';
+import { Banner, Confidence, Empty, Field, Modal, Stars, Working } from '../components/ui';
 import { useElapsed } from '../hooks/useElapsed';
+import CoffeeForm from '../components/CoffeeForm';
 import CoffeePhoto from '../components/CoffeePhoto';
-import { DialInChart } from '../components/charts';
+import DialInStrip from '../components/DialInStrip';
+import FreshnessDial from '../components/FreshnessDial';
+import ShotGlass, { tasteLabel } from '../components/ShotGlass';
 import ShotForm from '../components/ShotForm';
-import { daysOffRoast, fmt, relativeDate } from '../lib/format';
+import { FRESHNESS_LABEL, bagsOf, freshness, shotDay, shotsByBag, type Bag } from '../lib/bags';
+import { daysOffRoast, fmt, ratio, relativeDate, shortDate } from '../lib/format';
 import { baristaLine } from '../lib/coach';
+
+const STRIP_MAX = 8;
+
+function listOf(words: readonly string[]): string {
+  const [first, ...rest] = words.map((w) => w.trim()).filter(Boolean);
+  if (!first) return '';
+  if (!rest.length) return first;
+  return `${[first, ...rest.slice(0, -1)].join(', ')} and ${rest[rest.length - 1]}`;
+}
+
+function SpecLabel({ c }: { c: Coffee }) {
+  const rows: [string, React.ReactNode][] = [];
+  const place = [c.origin, c.region].filter(Boolean).join(', ');
+  if (place) rows.push(['Origin', place]);
+  if (c.producer) rows.push(['Producer', c.producer]);
+  if (c.process) rows.push(['Process', c.process]);
+  if (c.varietal) rows.push(['Varietal', c.varietal]);
+  if (c.altitudeMasl)
+    rows.push([
+      'Altitude',
+      <>
+        <span className="mono">{c.altitudeMasl.toLocaleString()}</span> m
+      </>,
+    ]);
+  if (c.roastLevel) rows.push(['Roast', c.roastLevel]);
+  if (!rows.length) return null;
+  return (
+    <dl className="spec-label">
+      {rows.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function BagDialog({
+  coffee,
+  onClose,
+  onChanged,
+}: {
+  coffee: Coffee;
+  onClose: () => void;
+  onChanged: (c: Coffee) => void;
+}) {
+  const [roastDate, setRoastDate] = useState('');
+  const [busy, setBusy] = useState<'start' | 'finish' | 'reopen' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  // Frozen at open: the coffee updates on success, before the exit animation ends.
+  const [finished] = useState(coffee.finishedAt != null);
+
+  async function run(kind: 'start' | 'finish' | 'reopen') {
+    setBusy(kind);
+    setError(null);
+    try {
+      const saved = await api<Coffee>(
+        kind === 'start' ? `/coffees/${coffee.id}/bags` : `/coffees/${coffee.id}/finish`,
+        kind === 'start'
+          ? { method: 'POST', body: { roastDate: roastDate || null } }
+          : { method: kind === 'finish' ? 'PUT' : 'DELETE' },
+      );
+      setRoastDate('');
+      onChanged(saved);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      // Reopening mid-exit revives this instance, so it MUST NOT stay busy.
+      setBusy(null);
+    }
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    void run('start');
+  }
+
+  return (
+    <Modal title={finished ? 'Start a new bag' : 'Finished the bag?'} onClose={onClose}>
+      <form className="stack bag-finish" onSubmit={submit}>
+        <p className="dim m-0">
+          {finished
+            ? 'Your shots stay with the coffee. The new bag counts from its own roast date.'
+            : 'Your shots stay with the coffee. Open the next bag now, or put this one away until you buy more.'}
+        </p>
+        <Field label="Roast date on the new bag" hint="Leave it blank if the bag doesn't say.">
+          <input
+            type="date"
+            value={roastDate}
+            max={new Date().toLocaleDateString('en-CA')}
+            onChange={(e) => setRoastDate(e.target.value)}
+          />
+        </Field>
+        {error ? <Banner kind="bad">{error}</Banner> : null}
+        <div className="bag-finish-actions">
+          <button
+            className="btn btn-primary"
+            type="submit"
+            disabled={busy != null}
+            aria-busy={busy === 'start'}
+          >
+            Start the new bag
+          </button>
+          <button
+            className="btn"
+            type="button"
+            onClick={() => void run(finished ? 'reopen' : 'finish')}
+            disabled={busy != null}
+            aria-busy={busy === 'finish' || busy === 'reopen'}
+          >
+            {finished ? 'Put it back on the shelf' : 'No new bag yet'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function bagTitle(bag: Bag): string {
+  if (bag.current) return bag.finishedAt ? 'The last bag' : 'This bag';
+  return bag.roastDate ? `Bag roasted ${shortDate(bag.roastDate)}` : 'An earlier bag';
+}
+
+function bagDates(bag: Bag): string {
+  const parts = [];
+  if (bag.current && bag.roastDate) parts.push(`roasted ${shortDate(bag.roastDate)}`);
+  parts.push(`opened ${shortDate(bag.openedAt)}`);
+  if (bag.finishedAt) parts.push(`finished ${shortDate(bag.finishedAt)}`);
+  return parts.join(' · ');
+}
+
+function ShotRow({ shot, bag }: { shot: Shot; bag: Bag | null }) {
+  const day = bag ? shotDay(bag, shot) : null;
+  return (
+    <li className="bag-shot">
+      <ShotGlass
+        yieldG={shot.yieldG}
+        taste={shot.tasteBalance}
+        width={34}
+        label={tasteLabel(shot.tasteBalance)}
+      />
+      <div className="bag-shot-when">
+        <span>{relativeDate(shot.brewedAt)}</span>
+        {day != null ? (
+          <span className="faint">
+            day <span className="mono">{day}</span>
+          </span>
+        ) : null}
+      </div>
+      <div className="bag-shot-figures">
+        <span>
+          <span className="mono">{fmt(shot.doseG)}</span> →{' '}
+          <span className="mono">{fmt(shot.yieldG)}</span> g
+        </span>
+        <span className="faint">
+          <span className="mono">{ratio(shot.doseG, shot.yieldG)}</span>
+        </span>
+        <span>
+          <span className="mono">{fmt(shot.shotTimeS)}</span> s
+        </span>
+        {shot.grindSetting != null ? (
+          <span>
+            grind <span className="mono">{fmt(shot.grindSetting)}</span>
+            {shot.grinderName ? <span className="faint"> on {shot.grinderName}</span> : null}
+          </span>
+        ) : null}
+      </div>
+      <div className="bag-shot-rating">
+        <Stars value={shot.rating} />
+      </div>
+      {shot.notes ? <p className="bag-shot-notes">{shot.notes}</p> : null}
+    </li>
+  );
+}
 
 export default function CoffeeDetail() {
   const { id } = useParams<{ id: string }>();
@@ -37,179 +217,225 @@ export default function CoffeeDetail() {
   const grinders = useApi<Grinder[]>('/grinders');
   const profiles = useApi<BrewProfileRecord[]>('/profiles');
   const [logging, setLogging] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [bagging, setBagging] = useState(false);
 
   if (coffee.error) return <Banner kind="bad">{coffee.error}</Banner>;
   if (!coffee.data) return <p className="faint">Loading…</p>;
 
   const c = coffee.data;
   const mine = c.ownerId === user?.id;
+  const finished = c.finishedAt != null;
   const list = shots.data ?? [];
+  const bags = bagsOf(c);
+  // Bags are the owner's; a visitor's own shots of it are one list.
+  const groups = mine ? shotsByBag(bags, list) : [{ bag: null, shots: list }];
+  const bagShots = mine ? (groups[0]?.shots ?? []) : list;
+  const latest = bagShots[0] ?? null;
+  const suggestion = latest && !finished ? suggestNextShot(latest) : null;
+  const strip = bagShots.slice(0, STRIP_MAX).reverse();
   const best =
     [...list]
       .filter((s) => s.rating != null)
       .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))[0] ?? null;
-  const latest = list[0] ?? null;
-  const suggestion = latest ? suggestNextShot(latest) : null;
-  const off = daysOffRoast(c.roastDate);
+  const days = daysOffRoast(c.roastDate);
+  const notes = listOf(c.tastingNotes);
+  const profiling = capabilities.profiling !== 'none';
 
   return (
     <>
-      <div className="page-head spread">
-        <div className="coffee-detail-head">
-          {c.photoUrl ? (
-            <div className="coffee-detail-photo">
-              <CoffeePhoto src={c.photoUrl} roaster={c.roaster} roastLevel={c.roastLevel} eager />
-            </div>
-          ) : null}
+      <header className="page-head bag-head">
+        <Link className="back small dim" to={mine ? '/coffees' : '/explore'}>
+          <ArrowLeft aria-hidden="true" />
+          {mine ? 'My coffees' : 'Explore'}
+        </Link>
+        <div className="bag-head-row">
           <div>
-            <Link className="back small dim" to={mine ? '/coffees' : '/explore'}>
-              ← back
-            </Link>
             <h1>{c.name}</h1>
-            <p>
+            <p className="bag-roaster">
               {c.roaster}
-              {c.origin ? ` · ${c.origin}` : ''}
-              {c.region ? `, ${c.region}` : ''}
-              {c.producer ? ` · ${c.producer}` : ''}
+              {c.url ? (
+                <a href={c.url} target="_blank" rel="noopener noreferrer" className="link">
+                  Roaster's page
+                  <ExternalLink aria-hidden="true" />
+                </a>
+              ) : null}
             </p>
           </div>
-        </div>
-        <div className="row">
-          {capabilities.profiling !== 'none' ? (
-            <button
-              className="btn"
-              onClick={() => id && suggest(id)}
-              disabled={!ai.enabled || suggesting}
-              aria-busy={suggesting}
-              title={ai.enabled ? 'Design a starting profile for this coffee' : ai.reason}
-            >
-              {suggesting ? (
-                <Working label="Designing" seconds={designingFor} />
-              ) : (
-                'Suggest a profile'
-              )}
-            </button>
-          ) : null}
           {mine ? (
-            <button className="btn btn-primary" onClick={() => setLogging(true)}>
-              Log a shot
-            </button>
+            <div className="bag-head-actions">
+              <button className="btn btn-ghost" onClick={() => setEditing(true)}>
+                <Pencil aria-hidden="true" />
+                Edit
+              </button>
+              <button className="btn" onClick={() => setBagging(true)}>
+                {finished ? (
+                  <PackageOpen aria-hidden="true" />
+                ) : (
+                  <PackageCheck aria-hidden="true" />
+                )}
+                {finished ? 'Start a new bag' : 'Finished the bag'}
+              </button>
+            </div>
           ) : null}
         </div>
-      </div>
+      </header>
 
-      {suggestError ? <Banner kind="bad">{suggestError}</Banner> : null}
-      {capabilities.profiling !== 'none' && !ai.enabled ? (
-        <p className="page-note small faint">{ai.reason}</p>
-      ) : null}
-
-      <div className="row-wrap mb-5">
-        {c.roastLevel ? <span className="tag">{c.roastLevel}</span> : null}
-        {c.process ? <span className="tag cool">{c.process}</span> : null}
-        {c.varietal ? <span className="tag">{c.varietal}</span> : null}
-        {c.altitudeMasl ? <span className="tag mono">{c.altitudeMasl} masl</span> : null}
-        {off != null ? <span className="tag accent">{off} days off roast</span> : null}
-        {c.tastingNotes.map((n) => (
-          <span key={n} className="tag">
-            {n}
-          </span>
-        ))}
-      </div>
-
-      {c.notes ? (
-        <div className="mb-5">
-          <Banner>{c.notes}</Banner>
-        </div>
-      ) : null}
-
-      <div className="grid grid-4 mb-5">
-        <Stat label="Shots" value={list.length} />
-        <Stat
-          label="Average rating"
-          value={c.avgRating ?? '—'}
-          unit={c.avgRating ? '★' : undefined}
-        />
-        <Stat
-          label="Best pull"
-          value={best ? `${fmt(best.shotTimeS)}s` : '—'}
-          note={
-            best
-              ? `grind ${best.grindSetting ?? '—'} · 1:${(best.yieldG / best.doseG).toFixed(1)}`
-              : undefined
-          }
-        />
-        <Stat label="Cloned by" value={c.cloneCount ?? 0} note="other brewers" />
-      </div>
-
-      {list.length >= 2 ? (
-        <div className="card mb-4">
-          <div className="card-head">
-            <h2>Dial-in</h2>
-            <span className="small faint">shot time over successive pulls</span>
+      <div className="bag-page">
+        <section className="card bag-sheet" aria-label="The bag">
+          <div className="bag-photo-stage">
+            <div className="bag-photo">
+              <CoffeePhoto src={c.photoUrl} roaster={c.roaster} roastLevel={c.roastLevel} eager />
+            </div>
+            {/* Freshness is the owner's bag, not a visitor's. */}
+            {mine ? (
+              <FreshnessDial roastDate={c.roastDate} days={days} finishedAt={c.finishedAt} />
+            ) : null}
           </div>
-          <DialInChart shots={list} />
-        </div>
-      ) : null}
 
-      {suggestion && mine ? (
-        <div className="card mb-4">
-          <div className="card-head">
-            <h2>Next pull</h2>
+          <div className="bag-label">
+            {mine && c.roastDate ? (
+              <p className="bag-roasted small">
+                Roasted <b>{shortDate(c.roastDate)}</b>
+                {!finished && days != null ? (
+                  <span className={`bag-zone zone-${freshness(days)}`}>
+                    {FRESHNESS_LABEL[freshness(days)]}
+                  </span>
+                ) : null}
+              </p>
+            ) : null}
+            <SpecLabel c={c} />
+            {notes ? <p className="bag-notes">Tastes of {notes}</p> : null}
+            {c.notes ? <p className="bag-memo">{c.notes}</p> : null}
+            {mine && c.pastBags?.length ? (
+              <p className="bag-history small faint">
+                {c.pastBags.length === 1
+                  ? 'One earlier bag of this coffee, listed with its shots below.'
+                  : `${c.pastBags.length} earlier bags of this coffee, listed with their shots below.`}
+              </p>
+            ) : null}
           </div>
-          <h3 className="next-pull">{baristaLine(suggestion)}</h3>
-          <p className="dim small m-0 mt-2">{suggestion.reason}</p>
-        </div>
-      ) : null}
+        </section>
 
-      <div className="card">
-        <div className="card-head">
-          <h2>Shot history</h2>
-        </div>
-        {list.length ? (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>When</th>
-                <th>Grinder</th>
-                <th className="num">Grind</th>
-                <th className="num">Dose → Yield</th>
-                <th className="num">Time</th>
-                <th>Rating</th>
-                <th>Notes</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((s) => (
-                <tr key={s.id}>
-                  <td data-label="When" className="dim">
-                    {relativeDate(s.brewedAt)}
-                  </td>
-                  <td data-label="Grinder" className="dim">
-                    {s.grinderName ?? '—'}
-                  </td>
-                  <td data-label="Grind" className="num">
-                    {s.grindSetting ?? '—'}
-                    {s.grindMicrons ? <span className="faint"> · {s.grindMicrons}µm</span> : null}
-                  </td>
-                  <td data-label="Dose → Yield" className="num">
-                    {fmt(s.doseG)} → {fmt(s.yieldG)}
-                  </td>
-                  <td data-label="Time" className="num">
-                    {fmt(s.shotTimeS)}s
-                  </td>
-                  <td data-label="Rating">
-                    <Stars value={s.rating} />
-                  </td>
-                  <td data-label="Notes" className="dim small">
-                    {s.notes}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <Empty title="No shots on this bag yet" />
-        )}
+        {mine ? (
+          <section className="card bag-dialin" aria-labelledby="bag-dialin-title">
+            <div className="card-head">
+              <h2 id="bag-dialin-title">{finished ? 'How the last bag went' : 'Dialing in'}</h2>
+              {suggestion ? <Confidence level={suggestion.confidence} /> : null}
+            </div>
+
+            {suggestion ? (
+              <>
+                <p className="next-pull">{baristaLine(suggestion)}</p>
+                <p className="dim small bag-reason">{suggestion.reason}</p>
+              </>
+            ) : finished ? null : (
+              <p className="dim bag-reason">
+                Log a shot of this bag and the next change shows up here.
+              </p>
+            )}
+
+            {strip.length >= 2 ? (
+              <div className="bag-strip">
+                <DialInStrip shots={strip} />
+              </div>
+            ) : null}
+
+            {finished ? (
+              <p className="small faint m-0">
+                Finished {shortDate(c.finishedAt ?? '')}. Start a new bag to keep dialing in.
+              </p>
+            ) : (
+              <div className="bag-dialin-actions">
+                <button className="btn btn-primary" onClick={() => setLogging(true)}>
+                  <Plus aria-hidden="true" />
+                  Log a shot
+                </button>
+                {profiling ? (
+                  <button
+                    className="btn"
+                    onClick={() => id && suggest(id)}
+                    disabled={!ai.enabled || suggesting}
+                    aria-busy={suggesting}
+                    title={ai.enabled ? 'Design a starting profile for this coffee' : ai.reason}
+                  >
+                    {suggesting ? (
+                      <Working label="Designing" seconds={designingFor} />
+                    ) : (
+                      'Suggest a profile'
+                    )}
+                  </button>
+                ) : null}
+              </div>
+            )}
+            {suggestError ? <Banner kind="bad">{suggestError}</Banner> : null}
+            {profiling && !ai.enabled && !finished ? (
+              <p className="small faint m-0">{ai.reason}</p>
+            ) : null}
+          </section>
+        ) : null}
+
+        <section className="card bag-shots-card" aria-labelledby="bag-shots-title">
+          <div className="card-head">
+            <h2 id="bag-shots-title">{mine ? 'Shots by bag' : 'Your shots of this coffee'}</h2>
+            {list.length ? (
+              <p className="dash-summary bag-summary">
+                <span>
+                  <b>{list.length}</b>
+                  {list.length === 1 ? 'shot' : 'shots'}
+                </span>
+                {c.avgRating ? (
+                  <span>
+                    <b>{fmt(c.avgRating)}</b>average rating
+                  </span>
+                ) : null}
+                {best ? (
+                  <span>
+                    best at <b>{fmt(best.shotTimeS)}</b>s
+                    {best.grindSetting != null ? (
+                      <>
+                        , grind <span className="mono">{fmt(best.grindSetting)}</span>
+                      </>
+                    ) : null}
+                  </span>
+                ) : null}
+                {c.cloneCount ? (
+                  <span>
+                    cloned <b>{c.cloneCount}</b>
+                    {c.cloneCount === 1 ? 'time' : 'times'}
+                  </span>
+                ) : null}
+              </p>
+            ) : null}
+          </div>
+          {list.length ? (
+            groups
+              .filter((g) => g.shots.length || g.bag?.current)
+              .map((g) => (
+                <section key={g.bag?.key ?? 'all'} className="bag-group">
+                  {g.bag && groups.length > 1 ? (
+                    <h3 className="bag-group-head">
+                      {bagTitle(g.bag)}
+                      <span className="small faint">{bagDates(g.bag)}</span>
+                    </h3>
+                  ) : null}
+                  {g.shots.length ? (
+                    <ol className="bag-shots">
+                      {g.shots.map((s) => (
+                        <ShotRow key={s.id} shot={s} bag={g.bag} />
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="small faint m-0">No shots of this bag yet.</p>
+                  )}
+                </section>
+              ))
+          ) : (
+            <Empty title="No shots of this coffee yet">
+              {mine && !finished ? 'Log the first one and it lands here as a cup.' : null}
+            </Empty>
+          )}
+        </section>
       </div>
 
       <AnimatePresence>
@@ -233,6 +459,31 @@ export default function CoffeeDetail() {
               }}
             />
           </Modal>
+        ) : null}
+        {editing ? (
+          <Modal key="editing" title="Edit coffee" onClose={() => setEditing(false)} wide>
+            <CoffeeForm
+              existing={c}
+              onSaved={() => {
+                setEditing(false);
+                void coffee.reload();
+                void coffees.reload();
+              }}
+            />
+          </Modal>
+        ) : null}
+        {bagging ? (
+          <BagDialog
+            // Keyed by mode so reopening mid-exit in the other mode mounts a fresh dialog.
+            key={finished ? 'bag-finished' : 'bag-open'}
+            coffee={c}
+            onClose={() => setBagging(false)}
+            onChanged={(saved) => {
+              setBagging(false);
+              coffee.setData(saved);
+              void coffees.reload();
+            }}
+          />
         ) : null}
       </AnimatePresence>
     </>

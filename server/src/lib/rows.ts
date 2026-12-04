@@ -91,6 +91,8 @@ export const toCoffee = (r: Row): Coffee => ({
   clonedFromId: r.cloned_from_id ?? null,
   createdAt: r.created_at,
   pinnedAt: r.pinned_at ?? null,
+  finishedAt: r.finished_at ?? null,
+  bagOpenedAt: r.bag_opened_at ?? null,
   photoUrl: r.photo_id ? photoUrl(r.photo_id) : null,
   shotCount: r.shot_count ?? undefined,
   avgRating: r.avg_rating ?? null,

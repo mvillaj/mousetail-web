@@ -1,6 +1,4 @@
 import { ES1_LIMITS, totalDurationS, type Es1Profile, type Es1Stage } from '@brewlab/shared';
-import type { Shot } from '@brewlab/shared';
-import { relativeDate } from '../lib/format';
 import { smoothPressurePaths } from '../lib/curve';
 
 const STAGE_COLOUR: Record<Es1Stage['kind'], string> = {
@@ -207,109 +205,6 @@ export function ProfileShape({ profile }: { profile: Es1Profile }) {
         strokeWidth="1.75"
         strokeLinejoin="round"
       />
-    </svg>
-  );
-}
-
-/**
- * The dial-in story for one coffee: shot time over successive pulls, with the
- * target window shaded and each point coloured by how it tasted.
- */
-export function DialInChart({ shots, targetS = 28 }: { shots: Shot[]; targetS?: number }) {
-  const ordered = [...shots].sort((a, b) => a.brewedAt.localeCompare(b.brewedAt));
-  if (ordered.length < 2) return null;
-
-  const W = 720;
-  const H = 200;
-  const pad = { top: 14, right: 16, bottom: 30, left: 34 };
-  const times = ordered.map((s) => s.shotTimeS);
-  const lo = Math.min(...times, targetS - 8) - 2;
-  const hi = Math.max(...times, targetS + 8) + 2;
-
-  const x = (i: number) =>
-    pad.left + (i / Math.max(1, ordered.length - 1)) * (W - pad.left - pad.right);
-  const y = (t: number) => H - pad.bottom - ((t - lo) / (hi - lo)) * (H - pad.top - pad.bottom);
-
-  const path = ordered
-    .map((s, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(s.shotTimeS).toFixed(1)}`)
-    .join(' ');
-  const colour = (s: Shot) =>
-    s.rating == null
-      ? 'var(--text-faint)'
-      : s.rating >= 4
-        ? 'var(--good)'
-        : s.rating >= 3
-          ? 'var(--warn)'
-          : 'var(--bad)';
-
-  return (
-    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Shot time history">
-      <rect
-        className="chart-target"
-        x={pad.left}
-        y={y(targetS + 4)}
-        width={W - pad.left - pad.right}
-        height={Math.max(0, y(targetS - 4) - y(targetS + 4))}
-        fill="var(--good)"
-      />
-      <line
-        className="grid-line"
-        x1={pad.left}
-        y1={y(targetS)}
-        x2={W - pad.right}
-        y2={y(targetS)}
-        strokeDasharray="3 4"
-      />
-      <text x={W - pad.right} y={y(targetS) - 5} textAnchor="end" fill="var(--good)">
-        {targetS}s target
-      </text>
-
-      <path
-        className="chart-draw"
-        pathLength={1}
-        d={path}
-        fill="none"
-        stroke="var(--text-dim)"
-        strokeWidth="1.5"
-        opacity="0.55"
-      />
-      {ordered.map((s, i) => (
-        <g key={s.id}>
-          <circle
-            className="chart-dot"
-            style={{ animationDelay: `${0.35 + (i / ordered.length) * 0.5}s` }}
-            cx={x(i)}
-            cy={y(s.shotTimeS)}
-            r="5"
-            fill={colour(s)}
-            stroke="var(--surface)"
-            strokeWidth="1.5"
-          >
-            <title>{`${relativeDate(s.brewedAt)} · ${s.shotTimeS}s · ${s.rating ?? '–'}★${
-              s.grindSetting != null ? ` · grind ${s.grindSetting}` : ''
-            }`}</title>
-          </circle>
-        </g>
-      ))}
-
-      <line
-        className="axis"
-        x1={pad.left}
-        y1={H - pad.bottom}
-        x2={W - pad.right}
-        y2={H - pad.bottom}
-      />
-      {[lo, (lo + hi) / 2, hi].map((t) => (
-        <text key={t} x={pad.left - 7} y={y(t) + 3} textAnchor="end">
-          {Math.round(t)}s
-        </text>
-      ))}
-      <text x={pad.left} y={H - 8}>
-        {relativeDate(ordered[0].brewedAt)}
-      </text>
-      <text x={W - pad.right} y={H - 8} textAnchor="end">
-        {relativeDate(ordered[ordered.length - 1].brewedAt)}
-      </text>
     </svg>
   );
 }
