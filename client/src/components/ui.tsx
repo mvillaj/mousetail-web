@@ -22,13 +22,7 @@ import { motionReady } from '../lib/motion';
 
 const LABELABLE = new Set(['input', 'select', 'textarea']);
 
-/**
- * A labelled form row. A single native control child is tied to the label with
- * `htmlFor`/`id` (and to the hint with `aria-describedby`), so screen readers
- * announce it and `getByLabel` finds it. Anything else — a rating widget, a list
- * of rows — can't be the target of a `<label>`, so the row becomes a group
- * named by the label instead.
- */
+// A single native child gets `htmlFor`/`id`; anything else can't be a `<label>` target, so the row becomes a named group.
 export function Field({
   label,
   hint,
@@ -86,11 +80,7 @@ const parseNumber = (text: string) => {
   return text.trim() !== '' && Number.isFinite(n) ? n : null;
 };
 
-/**
- * Bring a typed number onto the field's grid: rounded to `step` (counted from
- * `min`, as the browser does) and held within `min` and `max`. Like the
- * browser, a missing step means 1; only `step="any"` leaves it unrounded.
- */
+// Rounded to `step` counted from `min`, as the browser does; only `step="any"` skips rounding.
 export function fitNumber(
   n: number,
   { min, max, step }: { min?: number | string; max?: number | string; step?: number | string },
@@ -109,16 +99,7 @@ export function fitNumber(
   return v;
 }
 
-/**
- * A number field bound to a number. While you type it keeps your text, so the
- * field can be empty or half-typed ("1.") without snapping back to 0, and only
- * a number within `min` and `max` reaches `onChange`; anything outside them,
- * typed or loaded, is marked invalid while it is there. On blur whatever was typed is brought onto
- * the field's grid (`fitNumber`: 7 on a 1-5 field becomes 5, 2.3 on a field
- * in half steps becomes 2.5), and `onAdjust` hears about any change from what
- * was typed, and whether a limit or the step made it. A field left empty goes
- * back to the last number it held.
- */
+// Keeps typed text so "1." doesn't snap back; fits onto the grid on blur and reports adjustments via `onAdjust`.
 export function NumberInput({
   value,
   onChange,
@@ -134,8 +115,7 @@ export function NumberInput({
     (rest.min === undefined || n >= Number(rest.min)) &&
     (rest.max === undefined || n <= Number(rest.max));
   const typed = draft === null ? null : parseNumber(draft);
-  // What's typed, or else what's held: a value saved before the limits it is
-  // now checked against is marked too, so a failed save is never a surprise.
+  // Also mark a held value saved before these limits, so a failed save is never a surprise.
   const outOfRange = typed !== null ? !inRange(typed) : !inRange(value);
   return (
     <input
@@ -174,13 +154,9 @@ export function Stars({ value }: { value: number | null }) {
   );
 }
 
-/** Where the burst's sparks fly, in degrees around the star. */
+// Where the burst's sparks fly, in degrees around the star.
 const SPARKS = [0, 60, 120, 180, 240, 300];
-/**
- * How far from the star's centre they start and finish, in px. They're the
- * star's colour, so they start at its edge: from the centre they'd be lost
- * against it until they'd nearly faded.
- */
+// Starts at the star's edge: they share its colour and would be lost against it from the centre.
 const SPARK_FROM = 17;
 const SPARK_TO = 31;
 
@@ -191,11 +167,7 @@ export function RatingInput({
   value: number | null;
   onChange: (v: number | null) => void;
 }) {
-  // Raising the rating with a click is worth a small celebration: the stars
-  // that click lit pop in turn, and the one you clicked throws off a few
-  // sparks. Lowering or clearing it, and any change not from a click, stays
-  // still. `id` restarts the burst on every raise; `sparks` is decided at the
-  // click, so they never turn up later (say, once motion's engine arrives).
+  // Only a click that raises the rating bursts; `sparks` is fixed at the click so they never arrive late.
   const [raise, setRaise] = useState<{
     star: number;
     from: number;
@@ -272,7 +244,7 @@ const CONFIDENCE_ICON: Record<Suggestion['confidence'], LucideIcon> = {
   low: CircleHelp,
 };
 
-/** How sure the coach is, as an icon and a few words. */
+// How sure the coach is, as an icon and a few words.
 export function Confidence({ level }: { level: Suggestion['confidence'] }) {
   const Icon = CONFIDENCE_ICON[level];
   return (
@@ -298,7 +270,7 @@ export function Banner({
   children,
 }: {
   kind?: 'info' | 'good' | 'bad' | 'warn';
-  /** A leading icon; the banner lays out as icon + text when one is given. */
+  // A leading icon; the banner lays out as icon + text when one is given.
   icon?: LucideIcon;
   children: ReactNode;
 }) {
@@ -311,19 +283,16 @@ export function Banner({
   );
 }
 
-/** Where a modal's header lets its content put controls, next to the close button. */
+// Where a modal's header lets its content put controls, next to the close button.
 const ModalSlot = createContext<HTMLElement | null>(null);
 
-/**
- * Controls that belong in the header of the modal around them, so they do not
- * cost the body a row of their own. Outside a modal they render in place.
- */
+// Outside a modal they render in place.
 export function ModalHeaderSlot({ children }: { children: ReactNode }) {
   const slot = useContext(ModalSlot);
   return slot ? createPortal(children, slot) : <>{children}</>;
 }
 
-/** animate-ui's dialog curve: the backdrop and the popup's fade share it. */
+// animate-ui's dialog curve: the backdrop and the popup's fade share it.
 const MODAL_EASE: Transition['ease'] = [0.215, 0.61, 0.355, 1];
 
 const SCRIM: Variants = {
@@ -335,16 +304,7 @@ const SCRIM: Variants = {
   },
 };
 
-/**
- * The popup tips forward into place, out of a blur: animate-ui's dialog. It
- * leaves the way it came, quicker, and is gone before the scrim clears. With
- * reduced motion it only fades and sharpens.
- *
- * At rest the modal has no transform or filter at all: either would make it
- * the containing block for anything fixed inside it, like a menu or a picker.
- * The filter ends as none; the transform would keep its perspective even
- * upright, so uprightIsNone drops it there.
- */
+// At rest there's no transform or filter, either of which would trap fixed descendants like menus.
 const popup = (reduce: boolean): Variants => ({
   closed: {
     opacity: 0,
@@ -367,7 +327,7 @@ const popup = (reduce: boolean): Variants => ({
   },
 });
 
-/** No transform at all once the popup is upright and full size. */
+// No transform at all once the popup is upright and full size.
 function uprightIsNone(
   { rotateX = 0, scale = 1 }: { rotateX?: unknown; scale?: unknown },
   generated: string,
@@ -377,7 +337,7 @@ function uprightIsNone(
     : generated;
 }
 
-/** Whether a press on a scroller landed on its own vertical scrollbar. */
+// Whether a press on a scroller landed on its own vertical scrollbar.
 function onScrollbar(e: ReactMouseEvent<HTMLElement>) {
   const el = e.currentTarget;
   if (el.offsetWidth === el.clientWidth) return false;
@@ -385,10 +345,7 @@ function onScrollbar(e: ReactMouseEvent<HTMLElement>) {
   return x < 0 || x >= el.clientWidth;
 }
 
-/**
- * A dialog over the page. Render it inside an AnimatePresence to let it play
- * its way out; without one it still plays its way in and simply goes on close.
- */
+// Wrap in AnimatePresence for an exit animation.
 export function Modal({
   title,
   onClose,
@@ -403,13 +360,9 @@ export function Modal({
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion() ?? false;
-  // On its way out it is still drawn, but no longer there to talk to.
+  // While exiting it is still drawn but no longer interactive.
   const present = useIsPresent();
-  // animate-ui's 500px suits its small dialog. Against a fixed 500px a tall
-  // one tips its top edge far out at you as it comes in, so the eye stays as
-  // far back for every size: 1.2 heights. Measured before the first paint, so
-  // the way in already uses it, and again as it leaves, since it may have
-  // grown since (Simple to Detailed in the shot form).
+  // Perspective at 1.2× height so tall dialogs don't tip out at you; re-measured on exit since it may have grown.
   const [perspective, setPerspective] = useState(500);
   useLayoutEffect(() => {
     const h = box.current?.offsetHeight;
@@ -432,16 +385,10 @@ export function Modal({
         animate="open"
         exit="closed"
       />
-      {/* The dialog scrolls in its own layer, beside the scrim rather than
-          around it: with the blurred scrim inside the scroller, a scroll could
-          flash the dialog's photo across the whole screen for a frame. */}
+      {/* Scrolls in its own layer beside the scrim: inside it, a scroll could flash the photo across the screen. */}
       <div
         className="overlay-scroll"
-        // Only a press on the margin around the dialog closes it, and not one on
-        // the scrollbar, which is this element's too. The layer covers the
-        // scrim, so the scrim is never pressed. A containment test would also
-        // close on anything React-portaled out of the dialog, since React
-        // bubbles events through portals.
+        // Only the margin closes it, not the scrollbar; a containment test would close on React portals too.
         onMouseDown={(e) => e.target === e.currentTarget && !onScrollbar(e) && onClose()}
       >
         <m.div
@@ -522,15 +469,7 @@ export function Stat({
   );
 }
 
-/**
- * Busy indicator for the model-backed actions, which can sit for tens of seconds.
- * Built from the same bar vocabulary as the brand mark — an extraction rising and
- * falling — rather than a generic spinner. Colour is `currentColor`, so it reads
- * correctly on a ghost button, a primary button, and in both themes.
- *
- * `seconds` is real elapsed time, not a progress guess: it appears only once the
- * wait is long enough to be worth reassuring about.
- */
+// For waits of tens of seconds; `seconds` is real elapsed time, shown once it's worth reassuring about.
 export function Working({ label, seconds }: { label: string; seconds?: number | null }) {
   return (
     <span className="working">

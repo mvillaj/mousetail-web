@@ -1,19 +1,6 @@
 import { useEffect } from 'react';
 
-/**
- * Asks before leaving a page with unsaved work: on reload or closing the tab
- * (the browser's own prompt), on clicking any in-app link, and on the
- * browser's back and forward buttons. The app runs on a BrowserRouter, which
- * has no navigation blocker, so each is caught before the router sees it:
- * links at the document, history moves by a popstate listener that is added
- * when this module loads, ahead of the router's own. Listeners on the window
- * run in the order they were added, and React renders a popstate update at
- * once, so one added later would only hear of the move after the page had
- * already gone.
- *
- * Code that calls navigate() itself is not caught; in-app navigation that can
- * leave a page should be a link.
- */
+// BrowserRouter has no blocker, so links are caught at the document and popstate by a listener added before the router's. navigate() calls are not caught.
 export function useLeaveGuard(active: boolean, message: string) {
   useEffect(() => {
     if (!active) return;
@@ -54,17 +41,14 @@ export function useLeaveGuard(active: boolean, message: string) {
 
 interface HistoryGuard {
   message: string;
-  /** The router's number for the guarded page's history entry. */
+  // The router's number for the guarded page's history entry.
   here: number | null;
 }
 
 let historyGuard: HistoryGuard | null = null;
 let restoring = false;
 
-// By the time popstate fires the address has already moved, so declining moves
-// it back. The router numbers its entries (state.idx), which says how far;
-// without that, assume one step back. The move back fires popstate too, and
-// the router must not see that one either.
+// popstate fires after the address moved, so declining moves it back by state.idx (else one step), unseen by the router.
 function onPopState(e: PopStateEvent) {
   if (restoring) {
     restoring = false;

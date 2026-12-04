@@ -2,10 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { AiStatus } from '@brewlab/shared';
 import { api } from './api';
 
-/**
- * Whether the server has a model key. Fetched once and shared, because two
- * separate pages need it before they decide whether their control is usable.
- */
+// Fetched once and shared: two pages need it before rendering their control.
 const Ctx = createContext<AiStatus>({ enabled: false });
 
 export function AiProvider({ children }: { children: ReactNode }) {

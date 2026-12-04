@@ -1,16 +1,4 @@
-/**
- * The starting shot for a coffee, worked out by rules rather than by the model.
- *
- * Asking a model for the numbers gave a different curve every time for the same
- * bag. So the numbers come from here: the same coffee always gets the same
- * baseline, and the rules are written down where they can be read and tested.
- * The model is left two small nudges (`applyNudge`) for what the rules cannot
- * read, such as tasting notes, and the job of explaining the result.
- *
- * Anchored on Fellow's own Light, Medium and Dark Roast profiles: lighter and
- * denser wants hotter, longer and a longer ratio; darker and softer wants cooler,
- * shorter and stepped down from the peak so the back half does not turn bitter.
- */
+// Rules, not the model, set the baseline so a coffee always gets the same curve. Anchored on Fellow's roast profiles.
 
 import { ES1_LIMITS, snapRatio, type Es1Stage } from './es1.ts';
 import type { Process, RoastLevel } from './types.ts';
@@ -28,32 +16,32 @@ export interface BaselineShot {
   doseG: number;
   ratio: number;
   stages: BaselineStage[];
-  /** A few words for the curve, which the profile's name carries after the coffee's. */
+  // A few words for the curve, which the profile's name carries after the coffee's.
   shape: string;
-  /** What each rule did, in plain words. Handed to the model to explain from. */
+  // What each rule did, in plain words. Handed to the model to explain from.
   reasons: string[];
 }
 
-/** Every captured profile uses 18 g, and so does every suggestion. */
+// Every captured profile uses 18 g, and so does every suggestion.
 const DOSE_G = 18;
 
-/** 201 °F is 93.9 °C, the hottest whole degree under the machine's 94 °C. */
+// 201 °F is 93.9 °C, the hottest whole degree under the machine's 94 °C.
 const MAX_TEMP_F = 201;
 
-/** Pre-infusion fill flow, unless the process calls for a gentler one. */
+// Pre-infusion fill flow, unless the process calls for a gentler one.
 const FILL_FLOW = 4.5;
 
 interface RoastRule {
   shape: string;
   tempF: number;
   ratio: number;
-  /** Pre-infusion seconds at `preBar`; 0 for none. */
+  // Pre-infusion seconds at `preBar`; 0 for none.
   preS: number;
-  /** Whole bar: Fellow refuses a fractional pre-infusion hold. */
+  // Whole bar: Fellow refuses a fractional pre-infusion hold.
   preBar: number;
-  /** Flat infusion steps, in order, as [seconds, bar]. */
+  // Flat infusion steps, in order, as [seconds, bar].
   steps: [number, number][];
-  /** A closing ramp as [seconds, end bar], or null. */
+  // A closing ramp as [seconds, end bar], or null.
   ramp: [number, number] | null;
 }
 
@@ -90,7 +78,7 @@ const ROAST: Record<RoastLevel, RoastRule> = {
     tempF: 196,
     ratio: 2.0,
     preS: 6,
-    // Was 2.5, which Fellow refuses. 2 keeps it gentler than medium's 3.
+    // Whole bar (Fellow refuses 2.5), and gentler than medium's 3.
     preBar: 2,
     steps: [
       [12, 8.5],
@@ -112,12 +100,12 @@ const ROAST: Record<RoastLevel, RoastRule> = {
   },
 };
 
-/** Processes that drink fast and channel easily: wet the puck slower and longer. */
+// Processes that drink fast and channel easily: wet the puck slower and longer.
 const FRAGILE: Process[] = ['natural', 'anaerobic', 'experimental'];
 
-/** At or above this the beans are dense enough to take more heat. */
+// At or above this the beans are dense enough to take more heat.
 const DENSE_MASL = 1800;
-/** At or below this they are soft enough to want less. */
+// At or below this they are soft enough to want less.
 const SOFT_MASL = 1200;
 
 export function baselineFor(c: CoffeeTraits): BaselineShot {
@@ -199,7 +187,7 @@ export function baselineFor(c: CoffeeTraits): BaselineShot {
   };
 }
 
-/** How far the model may move the baseline, either way. */
+// How far the model may move the baseline, either way.
 export const NUDGE_LIMITS = { tempF: 2, ratio: ES1_LIMITS.ratio.step } as const;
 
 export interface Nudge {
@@ -209,15 +197,10 @@ export interface Nudge {
 
 const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
 
-/**
- * Apply the model's nudge, held to its limits and rounded to what the machine
- * shows: whole degrees F and half steps of ratio. Whatever the model sends, the
- * result stays within reach of the baseline and under the temperature ceiling.
- */
+// Clamp the model's nudge and round to what the machine shows: whole °F, half ratio steps.
 export function applyNudge(base: BaselineShot, nudge: Nudge): BaselineShot {
   const tempF = Math.round(base.brewTempF + clamp(nudge.tempF || 0, NUDGE_LIMITS.tempF));
-  // Whole steps only, rounded the same way up and down, so a nudge either moves
-  // the ratio a step or leaves it, and never vanishes into rounding one way only.
+  // Symmetric rounding so a nudge never vanishes in one direction only.
   const r = clamp(nudge.ratio || 0, NUDGE_LIMITS.ratio);
   const steps = Math.sign(r) * Math.round(Math.abs(r) / ES1_LIMITS.ratio.step);
   const ratio = snapRatio(base.ratio + steps * ES1_LIMITS.ratio.step);

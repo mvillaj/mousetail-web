@@ -28,8 +28,7 @@ export default function CoffeeDetail() {
   const { capabilities } = useMachines();
   const { suggest, suggesting: suggestingFor, error: suggestError } = useSuggestProfile();
   const suggesting = suggestingFor != null;
-  // The profile call thinks before it answers, so it can run for tens of
-  // seconds. Real elapsed time beats a fake progress bar.
+  // The call can take tens of seconds; real elapsed time beats a fake progress bar.
   const designingFor = useElapsed(suggesting);
   const coffee = useApi<Coffee>(`/coffees/${id}`);
   const shots = useApi<Shot[]>(`/shots?coffeeId=${id}`);

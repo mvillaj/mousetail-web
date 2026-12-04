@@ -1,21 +1,5 @@
 #!/usr/bin/env node
-/**
- * HAR analyser for captured Fellow app traffic — zero dependencies, offline.
- *
- *   node scripts/fellow-har.mjs ~/Desktop/fellow-capture.har
- *
- * Point a proxy (Proxyman, Charles, mitmproxy) at the Fellow mobile app, create
- * or edit a custom profile on the ES1, export the session as HAR, then run this.
- *
- * It answers, in order:
- *   1. Which hosts does the app actually talk to?  (is there a second backend?)
- *   2. Which requests mention the ES1 at all?
- *   3. Of those, which ones carry a profile-shaped body?
- *   4. What is that body's schema?
- *
- * Authorization headers and anything token-shaped are redacted on the way out,
- * so the report is safe to paste into a chat or commit to the repo.
- */
+// Offline HAR analyser for Fellow app traffic: `node scripts/fellow-har.mjs capture.har`. Redacts tokens so output is safe to share.
 
 import { readFileSync } from 'node:fs';
 
@@ -37,7 +21,7 @@ if (!entries.length) {
   process.exit(1);
 }
 
-/** Strip anything that looks like a credential before it reaches stdout. */
+// Strip anything that looks like a credential before it reaches stdout.
 function redact(text) {
   if (typeof text !== 'string') return text;
   return text
@@ -80,8 +64,6 @@ const rows = entries.map((e) => {
   };
 });
 
-// --- 1. hosts ----------------------------------------------------------------
-
 console.log(`\n${bold('1. Hosts the app talked to')}`);
 const byHost = new Map();
 for (const r of rows) byHost.set(r.host, (byHost.get(r.host) ?? 0) + 1);
@@ -99,16 +81,12 @@ if (byHost.size === 1 && byHost.has(KNOWN_GATEWAY)) {
   console.log(dim('  (MQTT over WSS to *-ats.iot.<region>.amazonaws.com) or a BLE transport.'));
 }
 
-// --- 2. anything naming the ES1 ---------------------------------------------
-
 console.log(`\n${bold('2. Requests naming the ES1')} ${dim('(FS_ id anywhere in url or body)')}`);
 const es1Rows = rows.filter((r) => r.mentionsEs1);
 if (!es1Rows.length) console.log(dim('  none'));
 for (const r of es1Rows) {
   console.log(`  ${r.method.padEnd(6)} ${String(r.status).padEnd(4)} ${r.host}${r.path}`);
 }
-
-// --- 3. writes ---------------------------------------------------------------
 
 console.log(
   `\n${bold('3. Writes')} ${dim('(POST/PUT/PATCH — where a profile upload would live)')}`,
@@ -119,8 +97,6 @@ for (const r of writes) {
   console.log(`  ${flag} ${r.method.padEnd(6)} ${String(r.status).padEnd(4)} ${r.host}${r.path}`);
 }
 if (!writes.length) console.log(dim('  none'));
-
-// --- 4. the payload ----------------------------------------------------------
 
 const candidates = writes.filter((r) => (r.mentionsEs1 || r.mentionsEspresso) && r.reqBody);
 console.log(`\n${bold('4. Candidate profile payloads')}`);
@@ -148,10 +124,7 @@ for (const r of candidates) {
   }
 }
 
-// --- 5. schema ---------------------------------------------------------------
-// Same inference as fellow-probe.mjs, so a captured ES1 profile can be read the
-// same way we read the Aiden's.
-
+// Same inference as fellow-probe.mjs.
 function describe(values) {
   const types = new Set(
     values.map((v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v)),
@@ -193,9 +166,7 @@ if (payloads.length) {
   );
 }
 
-// --- 6. websockets -----------------------------------------------------------
-// If profiles move over MQTT-over-WSS rather than REST, this is where it shows.
-
+// MQTT-over-WSS profiles would show here.
 const ws = entries.filter((e) => e._webSocketMessages || /^wss?:/.test(e.request.url));
 if (ws.length) {
   console.log(`\n${bold('6. WebSocket traffic')} ${dim('(MQTT over WSS would land here)')}`);

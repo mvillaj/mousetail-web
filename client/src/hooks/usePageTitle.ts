@@ -18,10 +18,7 @@ const PAGES: [prefix: string, title: string][] = [
   ['/changelog', 'Changelog'],
 ];
 
-/**
- * The document title for a path: "Shots | Mousetail". "/" is the landing page
- * when signed out (the home title) and the dashboard when signed in.
- */
+// "/" is the landing page signed out and the dashboard signed in.
 export function pageTitle(pathname: string, signedIn = false): string {
   if (pathname === '/') return signedIn ? `Dashboard | ${SITE}` : HOME_TITLE;
   const page = PAGES.find(([p]) => pathname === p || pathname.startsWith(`${p}/`));

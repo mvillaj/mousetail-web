@@ -3,13 +3,7 @@ import { clerkClient, getAuth } from '@clerk/express';
 import { db, id, nowIso } from './db';
 import { profileFromClerk } from './clerk-profile';
 
-/**
- * Fail at boot, not on the first request. Without these, clerkMiddleware throws
- * per-request and every route — including ones that should be readable while
- * signed out — answers 500 with a stack trace instead of anything actionable.
- * The publishable key is needed server-side too: Clerk derives the instance's
- * issuer and JWKS endpoint from it in order to verify session tokens.
- */
+// Fail at boot: otherwise every route answers 500. Clerk derives the issuer and JWKS from the publishable key.
 function requireClerkKeys() {
   const missing = ['CLERK_SECRET_KEY', 'CLERK_PUBLISHABLE_KEY'].filter(
     (k) => !process.env[k]?.trim(),
@@ -33,30 +27,19 @@ interface UserRow {
   display_name: string;
 }
 
-/**
- * Clerk owns identity; this table owns everything hanging off it. The mapping is
- * deliberately one column wide: `req.userId` stays a local usr_ id, so the six
- * `user_id` foreign keys and every route that reads them are untouched.
- */
+// Maps a Clerk subject to the local usr_ id, so foreign keys and routes stay local.
 function findLocalUser(clerkSubject: string): UserRow | undefined {
   return db
     .prepare('SELECT id, display_name FROM users WHERE clerk_subject = ?')
     .get(clerkSubject) as UserRow | undefined;
 }
 
-/**
- * There is no signup endpoint to hang the first-run setup off any more — Clerk
- * creates the account on its own hosted page and the first we hear of a user is
- * a request that already carries a valid session. So the row gets created here,
- * on first sight. The bench starts empty: getting started asks what the user
- * owns and adds that, rather than assuming everyone has an ES1.
- */
+// Clerk creates accounts on its hosted page, so the row is created on first sight, with an empty bench.
 function insertUser(clerkSubject: string, email: string, displayName: string): UserRow {
   const userId = id('usr');
   db.exec('BEGIN');
   try {
-    // Re-check inside the transaction: two requests from a brand-new user can
-    // both get past the lookup above while the Clerk profile fetch is in flight.
+    // Re-check: two first requests can both pass the lookup while the Clerk fetch is in flight.
     const raced = findLocalUser(clerkSubject);
     if (raced) {
       db.exec('ROLLBACK');
@@ -75,7 +58,7 @@ function insertUser(clerkSubject: string, email: string, displayName: string): U
   }
 }
 
-/** Pulls the name and email off the Clerk profile so the UI has something to show. */
+// Pulls the name and email off the Clerk profile so the UI has something to show.
 async function provision(clerkSubject: string): Promise<UserRow> {
   const { email, displayName } = profileFromClerk(
     clerkSubject,
@@ -84,11 +67,7 @@ async function provision(clerkSubject: string): Promise<UserRow> {
   return insertUser(clerkSubject, email, displayName);
 }
 
-/**
- * Copies Clerk's current name and email onto the local row. The email only
- * moves if no other row holds it: it is UNIQUE here, and a seeded demo brewer
- * sharing an address should not make a rename fail.
- */
+// The email moves only if no other row holds it: it is UNIQUE, and a seeded demo user may share it.
 export function mirrorClerkProfile(
   userId: string,
   profile: { email: string; displayName: string },
@@ -109,11 +88,7 @@ async function resolveUser(req: AuthedRequest): Promise<boolean> {
   return true;
 }
 
-/**
- * Who may write site-wide content (the changelog). An env list rather than a
- * column, so granting it needs no migration and no way to grant it from the app.
- * Unset means nobody, which is the safe reading of a missing setting.
- */
+// Admins come from an env list, so granting needs no migration and the app can't grant it. Unset means nobody.
 function adminEmails(): Set<string> {
   return new Set(
     (process.env.BREWLAB_ADMIN_EMAILS ?? '')
@@ -129,7 +104,7 @@ export function isAdmin(userId: string): boolean {
   return Boolean(row && adminEmails().has(row.email.toLowerCase()));
 }
 
-/** Hard gate: 401 if there is no valid session. */
+// Hard gate: 401 if there is no valid session.
 export async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
   try {
     if (!(await resolveUser(req))) {
@@ -142,7 +117,7 @@ export async function requireAuth(req: AuthedRequest, res: Response, next: NextF
   }
 }
 
-/** Soft gate: attaches the user when present, but lets anonymous callers through. */
+// Soft gate: attaches the user when present, but lets anonymous callers through.
 export async function optionalAuth(req: AuthedRequest, _res: Response, next: NextFunction) {
   try {
     await resolveUser(req);
@@ -152,7 +127,7 @@ export async function optionalAuth(req: AuthedRequest, _res: Response, next: Nex
   }
 }
 
-/** Admin gate. Mount after requireAuth. */
+// Admin gate. Mount after requireAuth.
 export function requireAdmin(req: AuthedRequest, res: Response, next: NextFunction) {
   if (!isAdmin(req.userId!)) {
     res.status(403).json({ error: 'Only the site owner can do that' });

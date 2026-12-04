@@ -29,18 +29,14 @@ interface Props {
   onSaved: (shot: Shot, suggestion: Suggestion) => void;
 }
 
-/** Three honest answers instead of a five-point slider. Values sit on the same -2…+2 scale. */
+// Three honest answers instead of a five-point slider. Values sit on the same -2…+2 scale.
 export const TASTE_CHOICES: { value: number; label: string; hint: string; icon: LucideIcon }[] = [
   { value: -2, label: 'Sour', hint: 'Sharp, thin, makes you squint', icon: Citrus },
   { value: 0, label: 'Just right', hint: 'Sweet and balanced', icon: Smile },
   { value: 2, label: 'Bitter', hint: 'Harsh, dry, burnt', icon: Wheat },
 ];
 
-/**
- * The ES1 runs a profile, and a profile already fixes dose, yield, temperature
- * and timing. So the only things worth asking are which profile, how it was
- * ground, and how it came out. Everything else is read off the profile.
- */
+// A profile fixes dose, yield, temperature and timing, so ask only which profile, the grind and the result.
 export default function ShotFormSimple({
   machine,
   coffees,

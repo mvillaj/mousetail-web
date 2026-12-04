@@ -1,55 +1,20 @@
 import { isTransition, type Es1Profile, type FellowDevice } from '@brewlab/shared';
 import type { FellowClient, FellowSession, PushResult } from './types';
 
-/**
- * Live client for Fellow's cloud API.
- *
- * Endpoints and headers below come from the reverse-engineered Aiden clients
- * (9b/fellow-aiden, simmerkaer/fellow-aiden-ts). Two things to keep in mind:
- *
- *  1. The User-Agent is load-bearing. The API is a mobile-app backend and is
- *     picky about it — which is also why this has to run server-side rather
- *     than from the browser (no CORS headers, and browsers won't let JS set UA).
- *  2. The espresso line is NOT under /devices/{id}. It sits behind a product
- *     segment taken from the device's own `deviceType` ("Solo"), on the v2
- *     stage: /v2/solo/devices/{id}/profiles. Captured from the iOS app on
- *     2026-08-28. This is why every probe of /v1 and /v2 /devices/FS_... came
- *     back 404 "Device could not be found": the brewer controller genuinely
- *     does not know espresso devices, and the ES1 surfaces only in the shared
- *     GET /devices listing.
- *
- * Nothing here runs for a user until they opt in on the Fellow page.
- */
+// Reverse-engineered Fellow API: the User-Agent is load-bearing (so server-side only), and espresso lives under /v2/solo, not /devices.
 
 const API_HOST =
   process.env.FELLOW_API_HOST ?? 'https://l8qtmnc692.execute-api.us-west-2.amazonaws.com';
 
-/** Same discriminator as classifyDevice, for the paths that only receive an id. */
+// Same discriminator as classifyDevice, for the paths that only receive an id.
 function isEspressoId(deviceId: string): boolean {
   return deviceId.startsWith('FS_');
 }
 
-/**
- * Route table. Paths carry their own stage, because the two product lines are
- * not on the same one: the brewer is served from /v1, the espresso machine from
- * /v2 behind a `solo` segment. /v2 also mirrors every /v1 brewer route, so the
- * split is by product, not by version.
- *
- * That segment looks like the lowercased `deviceType` on the device record
- * ("Solo"). If Fellow ships a second espresso model, expect it to get its own
- * segment rather than share this one.
- */
+// Brewer routes are /v1; the ES1 is /v2 behind `solo`, the lowercased `deviceType`. Split is by product, not version.
 const API = {
   login: '/v1/auth/login',
-  /**
-   * Not in the two clients this file started from, which log in again. Taken
-   * from the Home Assistant integrations for the ES1 (AimanFarooq/ha-fellow-espresso)
-   * and the Aiden (kristofferR/FellowAiden-HomeAssistant): /v2, the refresh
-   * token in the body. Unlike those, it also needs the expired access token as
-   * the bearer: without it Fellow answers 401 "Invalid access token". Checked
-   * against a real account on 2026-12-03, where it answered 201 with a new
-   * 15-minute access token and no new refresh token.
-   */
+  // Needs the expired access token as bearer, or Fellow answers 401; returns a new 15-minute token, no new refresh token.
   refresh: '/v2/auth/refresh-token',
   devices: '/v1/devices?dataType=real',
   profiles: (deviceId: string) =>
@@ -62,10 +27,7 @@ const API = {
 } as const;
 const USER_AGENT = process.env.FELLOW_USER_AGENT ?? 'Fellow/5 CFNetwork/1568.300.101 Darwin/24.2.0';
 const RETRY_STATUS = new Set([408, 500, 501, 502, 503, 504]);
-/**
- * Per attempt. Four attempts plus backoff stay under Cloudflare's 100 s, past
- * which it answers the browser with an HTML page and our reason is lost.
- */
+// Per attempt: four attempts plus backoff stay under Cloudflare's 100 s, past which our reason is lost.
 const REQUEST_TIMEOUT_MS = 20_000;
 
 async function request<T>(
@@ -111,27 +73,7 @@ function safeJson(text: string): unknown {
   }
 }
 
-/**
- * The ES1 profile wire format, confirmed against a full GET of the account's
- * profiles and the response to a create, 2026-08-28.
- *
- * The machine does not take a list of typed phases. It takes:
- *   - pre-infusion as four flat fields (enabled + hold pressure + fill flow + duration)
- *   - `infusion[]`, an array of flat {duration, pressure} steps
- *   - ramp-down as three top-level fields, one ramp only
- *
- * A falling pressure curve is expressed as successive flat infusion steps. The
- * factory "Lever" profile is exactly that: six steps, 9 bar down to 4.
- *
- * `folder` partitions the list: "fellow" for the seven factory profiles (ids
- * `1_lightroast` .. `7_turboshot`), "drops" for Fellow's weekly roaster drops
- * (10-char ids, plus notes, imageUrl, blurHash, status), "custom" for the
- * user's own (15-char ids). Only "custom" is ours to write.
- *
- * `version: 16` is identical on every profile in the account, factory ones
- * included -- it is a schema version, not a per-profile counter, and the server
- * sets it. Do not send it.
- */
+// ES1 wire format: flat pre-infusion fields, `infusion[]` steps, one ramp. Only folder "custom" is ours; never send `version`.
 export interface Es1WireProfile {
   title: string;
   notes: string;
@@ -139,36 +81,33 @@ export interface Es1WireProfile {
   grindSize: number;
   dose: number;
   ratio: number;
-  /** Celsius. Not always a clean 0.5 step -- the machine displays Fahrenheit. */
+  // Celsius. Not always a clean 0.5 step -- the machine displays Fahrenheit.
   temperature: number;
   adaptive: boolean;
-  /** "off" | "on" observed. */
+  // "off" | "on" observed.
   decliningTemp: string;
-  /** "smooth" | "fast" observed. */
+  // "smooth" | "fast" observed.
   transition: string;
   preInfusionEnabled: boolean;
-  /** 1-9 bar. */
+  // 1-9 bar.
   preInfusionHoldPressure: number;
-  /** 1-6.5 ml/s, 0.1 steps. */
+  // 1-6.5 ml/s, 0.1 steps.
   preInfusionFillFlowRate: number;
-  /** 1-120 s. */
+  // 1-120 s.
   preInfusionDuration: number;
   infusion: { duration: number; pressure: number }[];
   rampDownEnabled: boolean;
   rampDownEndPressure: number | null;
   rampDownDuration: number | null;
   folder: string;
-  /** Unix seconds at write time. The device record carries the last one applied. */
+  // Unix seconds at write time. The device record carries the last one applied.
   settingsVersion: number;
 }
 
-/** Server-managed fields that come back on a read but must not be sent. */
+// Server-managed fields that come back on a read but must not be sent.
 export interface Es1WireProfileRead extends Es1WireProfile {
   id: string;
-  /**
-   * True on exactly the factory profiles in the captured account. Stronger than
-   * `folder`, which Fellow's own data spells inconsistently.
-   */
+  // True on exactly the factory profiles; stronger than `folder`, which Fellow spells inconsistently.
   isDefaultProfile?: boolean;
   synced?: boolean;
   version?: number;
@@ -179,38 +118,23 @@ export interface Es1WireProfileRead extends Es1WireProfile {
   imageUrl?: string;
 }
 
-/**
- * Observed on every captured profile and not yet varied from the app, so held
- * constant. `adaptive` is true on all of Fellow's Drops and false on everything
- * the user made, which hints at a Fellow-authored flag rather than a user control.
- */
+// Held constant: never varied from the app. `adaptive` looks Fellow-authored, not a user control.
 const OBSERVED_DEFAULTS = {
   adaptive: false,
   decliningTemp: 'off',
   transition: 'smooth',
 } as const;
 
-/** The only folder we are entitled to write into. */
+// The only folder we are entitled to write into.
 const CUSTOM_FOLDER = 'custom';
 
-/** Captured default. The grind scale itself is still unknown -- see RANGE_NOTES. */
+// Captured default; the grind scale itself is unknown (see RANGE_NOTES).
 const DEFAULT_GRIND_SIZE = 2;
 
-/**
- * Infusion and ramp-down steps carry no flow field on the wire; only
- * pre-infusion does. This is what we assume when reconstructing a stage from a
- * profile the machine sent us.
- */
+// Infusion and ramp-down carry no flow on the wire; assumed when reading a profile back.
 const ASSUMED_INFUSION_FLOW_ML_S = 4.5;
 
-/**
- * Fields the ES1 sends that our `Es1Profile` has nowhere to put, or had nowhere
- * to put when older profiles were imported. Left alone they get re-pinned to
- * OBSERVED_DEFAULTS on every write, which is harmless for a profile authored
- * here and lossy for one imported from the machine -- so an import carries its
- * original wire record and we replay them. `transition` and `decliningTemp` now
- * live on the profile too, and when set there they win (see toEs1Payload).
- */
+// Wire fields our model can't hold; an import replays its original so a write doesn't pin them to OBSERVED_DEFAULTS.
 export type PreservedWireFields = Pick<
   Es1WireProfile,
   'adaptive' | 'decliningTemp' | 'transition' | 'roasterName'
@@ -245,12 +169,9 @@ export function toEs1Payload(
     dose: profile.doseG,
     ratio: profile.ratio,
     temperature: profile.brewTempC,
-    // Sent whether or not pre-infusion is on: the app omits them when disabled
-    // and the server fills in 3 bar / 4.5 ml/s / 5 s, which would quietly
-    // overwrite what the user configured before switching it off.
+    // Sent even when disabled: otherwise Fellow fills 3 bar / 4.5 ml/s / 5 s over the user's settings.
     preInfusionEnabled: Boolean(preInfusion),
-    // Whole bar: Fellow refuses a fraction. A profile saved before the editor
-    // enforced that still goes, rounded, and describePayloadLoss says so.
+    // Whole bar: Fellow refuses a fraction. describePayloadLoss reports the rounding.
     preInfusionHoldPressure: preInfusion ? Math.round(preInfusion.pressureBar) : 3,
     preInfusionFillFlowRate: preInfusion?.flowLimitMlS ?? 4.5,
     preInfusionDuration: preInfusion?.durationS ?? 5,
@@ -260,11 +181,10 @@ export function toEs1Payload(
     rampDownDuration: rampDown?.durationS ?? null,
     folder: CUSTOM_FOLDER,
     settingsVersion: Math.floor(Date.now() / 1000),
-    // Defaults first so a preserved original wins; an authored-here profile has
-    // no original and keeps the observed constants.
+    // Defaults first so a preserved original wins.
     ...OBSERVED_DEFAULTS,
     ...(preserved ?? {}),
-    // Both are editable, so what the profile says now beats the original.
+    // Both are editable, so the profile beats the original.
     ...(profile.transition ? { transition: profile.transition } : {}),
     ...(profile.decliningTemp === undefined
       ? {}
@@ -272,19 +192,12 @@ export function toEs1Payload(
   };
 }
 
-/** "on" / "off" -> a boolean; anything else is left off for the preserved original to carry. */
+// "on" / "off" -> a boolean; anything else is left off for the preserved original to carry.
 export function decliningTempFromWire(value: unknown): { decliningTemp?: boolean } {
   return value === 'on' || value === 'off' ? { decliningTemp: value === 'on' } : {};
 }
 
-/**
- * Wire profile -> our model. This is what makes the account's real profiles
- * readable in the editor: the seven factory ones, every weekly Drop, and the
- * user's own customs.
- *
- * The ramp-down is reconstructed as a stage that starts at the final infusion
- * pressure and falls to `rampDownEndPressure`, which is what the machine does.
- */
+// The ramp-down becomes a stage from the final infusion pressure down to `rampDownEndPressure`.
 export function fromEs1Wire(wire: Es1WireProfileRead): Es1Profile {
   const stages: Es1Profile['stages'] = [];
 
@@ -340,18 +253,7 @@ export function fromEs1Wire(wire: Es1WireProfileRead): Es1Profile {
   };
 }
 
-/**
- * Where a wire profile came from. Only 'custom' is writable by us.
- *
- * This **fails closed**: an unrecognised or missing folder is treated as
- * factory, i.e. read-only. The previous version returned 'custom' for anything
- * it did not recognise, which is the wrong way round -- being wrong there means
- * writing over a profile we do not own.
- *
- * The comparison is case-insensitive because Fellow's own data is not
- * consistent: the captured account spells the factory folder "Fellow" and has
- * both "drops" and "Drops" on sibling records.
- */
+// Fails closed: an unknown folder reads as factory. Case-insensitive because Fellow's spelling varies.
 export function profileOrigin(wire: Es1WireProfileRead): 'factory' | 'drop' | 'custom' {
   if (wire.isDefaultProfile === true) return 'factory';
   const folder = String(wire.folder ?? '')
@@ -363,19 +265,12 @@ export function profileOrigin(wire: Es1WireProfileRead): 'factory' | 'drop' | 'c
   return 'factory';
 }
 
-/** Only our own profiles may be written in place. */
+// Only our own profiles may be written in place.
 export function isEditable(wire: Es1WireProfileRead): boolean {
   return profileOrigin(wire) === 'custom';
 }
 
-/**
- * What the machine will not receive, in words the UI can show before a push.
- *
- * Infusion and ramp-down stages carry a `flowLimitMlS` the wire has no field
- * for, but it is a required placeholder (4.5) the editor never shows, so it is
- * not reported: every profile would carry the warning and none could clear it.
- * Pre-infusion's flow is a real field (`preInfusionFillFlowRate`) and is checked.
- */
+// What the machine won't receive. Infusion flowLimitMlS is a placeholder the editor never shows, so it is not reported.
 export function describePayloadLoss(profile: Es1Profile): string[] {
   const loss: string[] = [];
 
@@ -408,20 +303,7 @@ export function describePayloadLoss(profile: Es1Profile): string[] {
   return loss;
 }
 
-/**
- * Work out what a device actually is.
- *
- * Observed on a real two-device account (the reverse-engineered Aiden clients
- * model none of this — they just take devices[0]):
- *
- *   Aiden   id "FB_…"  sku "EBRWS-NA"  no deviceType   profile ids "p7" / "plocal1"
- *   ES1     id "FS_…"  sku "1SSE-NA"   deviceType "Solo"  profile ids "2_mediumroast"
- *
- * The id prefix is the most reliable discriminator — FB for the brewer line, FS
- * for the espresso series — with sku and deviceType as corroboration. Anything
- * unrecognised is reported as 'unknown' rather than guessed at, so a new Fellow
- * product does not silently get sent an espresso profile.
- */
+// By id prefix (FB_ brewer, FS_ espresso), corroborated by sku and deviceType; anything else is 'unknown', never guessed.
 export function classifyDevice(raw: Record<string, unknown>): {
   family: 'espresso' | 'brewer' | 'unknown';
   model: string;
@@ -458,20 +340,12 @@ function normaliseDevice(raw: Record<string, unknown>): FellowDevice {
     enabledFlags: Array.isArray(raw.enabledFlags) ? (raw.enabledFlags as string[]) : [],
     isConnected: raw.isConnected === true,
     supportsEspressoProfiles: family === 'espresso',
-    // Kept verbatim: this is how you discover the fields nobody has documented.
+    // Kept verbatim: it is how undocumented fields get discovered.
     raw,
   };
 }
 
-/**
- * Turn an API failure into something that says what actually happened.
- *
- * History worth keeping: before the route was captured, a push returned a bare
- * 404 "Device could not be found", and that message sent us hunting for a schema
- * bug that did not exist. The device was simply not addressable under
- * /devices/{id} at all -- the espresso line lives under /v2/solo. Now that the
- * path is right, a 404 means something genuinely changed, and this says so.
- */
+// After the route fix, a 404 means something genuinely changed, so say so.
 function explainFailure(
   err: Error & { status?: number; body?: unknown },
   deviceId: string,
@@ -493,11 +367,7 @@ function explainFailure(
   return `Fellow rejected the profile (${err.status}): ${fellowReason(err.body) ?? err.message}`;
 }
 
-/**
- * When a token was issued and when it stops working, read from its own claims.
- * Fellow's tokens are JWTs (HS256, `iat` and `exp` in seconds); anything else
- * reads as null rather than throwing. Only the dates leave here, never the token.
- */
+// Fellow tokens are HS256 JWTs with `iat`/`exp` in seconds; anything else reads as null. Only dates leave here.
 export function tokenLifetime(token: string | undefined): {
   issuedAt: Date;
   expiresAt: Date;
@@ -516,29 +386,16 @@ export function tokenLifetime(token: string | undefined): {
   }
 }
 
-/**
- * What the user reads when Fellow stops taking the stored token. It names the
- * one fix, which needs only their password: the connection itself is kept.
- */
+// Names the one fix, which needs only the password: the connection is kept.
 export const SESSION_EXPIRED_MESSAGE =
   'Your Fellow sign-in has expired. Enter your Fellow password on the Fellow page to reconnect.';
 
-/**
- * Fellow refused the token. Access tokens last 15 minutes, so a 401 first tries
- * the refresh token (see routes/fellow.ts); only when that fails too does the
- * session end and the user sign in again. The password is never kept.
- */
+// A 401 first tries the refresh token (routes/fellow.ts); the password is never kept.
 export function isSessionExpired(err: unknown): boolean {
   return (err as { status?: unknown } | null)?.status === 401;
 }
 
-/**
- * What the user reads when signing in to Fellow fails. Fellow's raw answer
- * (status, path, Shopify error codes) means nothing to a user, so it goes to the
- * log and this says only what to do next. Fellow answers a wrong email or
- * password with a 400 UNIDENTIFIED_CUSTOMER, not a 401, so any 4xx but a rate
- * limit reads as bad credentials.
- */
+// Fellow answers bad credentials with 400 UNIDENTIFIED_CUSTOMER, so any 4xx but 429 reads as bad credentials.
 export function explainLoginFailure(err: unknown): string {
   const status = (err as { status?: unknown } | null)?.status;
   if (typeof status !== 'number') return "Couldn't reach Fellow. Try again in a moment.";
@@ -549,10 +406,7 @@ export function explainLoginFailure(err: unknown): string {
   return "Fellow couldn't sign you in right now. Try again in a moment.";
 }
 
-/**
- * Fellow's own words, when it gave any. Its validation errors are NestJS-shaped:
- * `message` is a list of complaints ("email must be an email"), otherwise a string.
- */
+// Fellow's NestJS validation `message` is a list of complaints or a string.
 function fellowReason(body: unknown): string | null {
   const message = (body as { message?: unknown } | null | undefined)?.message;
   if (Array.isArray(message) && message.length) return message.map(String).join('; ');
@@ -562,8 +416,7 @@ function fellowReason(body: unknown): string | null {
 
 export const liveFellowClient: FellowClient = {
   async login(email, password): Promise<FellowSession> {
-    // The access token lasts 15 minutes; the refresh token is what keeps the
-    // connection alive past that without holding the password.
+    // Access tokens last 15 minutes; the refresh token keeps the connection without the password.
     const body = await request<{ accessToken: string; refreshToken?: string }>(API.login, {
       method: 'POST',
       body: JSON.stringify({ email, password }),

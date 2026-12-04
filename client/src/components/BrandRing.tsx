@@ -1,7 +1,4 @@
-// The extraction ring from the app icon (client/public/favicon.svg), off its
-// tile. The supplied outlines are traced with far more points than a small mark
-// shows, so these keep only the ones that matter: within 0.4 units of the
-// artwork everywhere, which is about 0.03px at the size it's used.
+// From client/public/favicon.svg, simplified to within 0.4 units (about 0.03px at use size).
 const RING =
   'M317.1 139.4L296.2 142L279.4 145.1L268.7 148.2L253.1 154.1L238.1 161.2L217.1 173.6L196 190.2L181.9 204.3L168.5 220.8L162 230.1L153.7 244.7L146.5 259.8L141.1 273.6L135.4 293.2L132.7 306.1L130.3 325.2L130 333.1L130.2 349L132.4 368.1L136.2 384.6L140.5 398.8L149 419.3L155.2 430.8L160.2 438.7L168.9 451.2L177.7 461.6L197.5 481.2L211.3 491.5L225.7 500.4L235.6 505.5L252.7 512.6L277.6 520L302.1 523.8L327.9 523.6L350.3 519.7L369.7 513.2L386.8 506.2L395.1 501.9L412.5 490.9L423 482.9L425 480.1L424.7 479.7L422.6 480.3L404.9 490.2L386 497.5L362.3 503.3L348.9 504.7L329.5 505.6L306.3 503.7L291.4 500.9L268.8 492.7L250.4 483.9L234.5 473.8L222.5 464.2L206.6 449.5L191 429.9L182.2 415.5L172.8 397.4L165.7 378.3L162 359.8L160.1 342.6L160.2 324.6L161.3 311.1L163.2 299.8L168.2 281.8L176.2 261.1L186.3 243.3L200.2 225L218.5 206.6L227.4 199.2L246.5 187L261.3 179.4L276.7 173.1L298.4 167.2L317.2 164.2L332.7 163.1L342.6 163.2L363.8 165.3L387.7 170.4L410.5 178.3L424 184.3L446.5 197.9L463.2 210.7L476.1 222.7L483.8 231.3L491.7 241.9L493.7 243.7L494.3 243.9L494.5 243.4L493 239.5L488.3 231.4L478.1 215.7L464.3 199.3L442.3 179.9L433.1 173.1L418.8 164.2L407.3 158L392 151.3L381.5 147.8L365.2 143.6L357.8 142.1L344.4 140.5L323 139.1Z';
 const STREAM =
@@ -11,15 +8,7 @@ const DROP =
 
 const VIEW = '122 121 421 421';
 
-/**
- * The compact Mousetail mark: an open ring, the pour running round inside it,
- * and its drop. The ring takes the current ink, where the icon's is cream on
- * its espresso tile; the pour and drop keep the icon's colours. Decoration only:
- * it stands beside the wordmark, which carries the name.
- *
- * Two drawings on one grid, because the drop travels: moving a shape inside an
- * SVG lays it out again every frame, and moving the whole drawing doesn't.
- */
+// Decorative; the wordmark carries the name. Two drawings, since moving a shape inside an SVG relays it out every frame.
 export default function BrandRing() {
   return (
     <>

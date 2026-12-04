@@ -1,9 +1,4 @@
-/* ── Landing: the public front page ────────────────────────────────────────────
-   A full-screen photograph of a pour, then one shot across the page in the
-   app's own world: the same ground, cards, pills, glasses and coach as the
-   dashboard. Below the photo everything sits on the tokens in app.css, so both
-   themes and every finish come for free; the only new values are layout, the
-   display scale and the photo's fixed cream ink. */
+/* Below the photo everything uses app.css tokens; the only new values are layout, display scale and the photo's fixed cream ink. */
 
 .landing {
   --gutter: clamp(16px, 4vw, 48px);
@@ -12,15 +7,10 @@
   overflow-x: clip;
 }
 
-/* ── Splash: the pour, full screen ──
-   The photo holds still while the sheet below slides up over it. Its ink is a
-   fixed cream whatever the theme or finish, because the photo never changes;
-   the one press keeps the action colour. */
+/* The photo holds still while the sheet slides over it; its ink is fixed cream since the photo never changes. */
 
 .splash {
-  /* The photo is a dark ground in every theme, so presses and the lockup's
-     stream take the finish's dark-ground action; the tints derive again here
-     because :root resolved them from the theme's own action. */
+  /* A dark ground in every theme, so use the dark-ground action and re-derive the tints. */
   --action: var(--action-on-dark);
   --on-action: var(--on-action-on-dark);
   --action-hover: color-mix(in oklab, var(--action) 86%, #2b211c);
@@ -29,8 +19,7 @@
   --splash-dim: rgba(255, 248, 239, 0.8);
   --splash-inset: max(var(--gutter), calc((100% - var(--measure)) / 2 + var(--gutter)));
   position: sticky;
-  /* Under 520px tall the splash is taller than the window; pin it by its
-     bottom edge instead, so the press can still scroll into view. */
+  /* Under 520px tall, pin by the bottom edge so the press can still scroll into view. */
   top: min(0px, calc(100svh - 520px));
   height: 100vh;
   height: 100svh;
@@ -42,8 +31,7 @@
   background: #1c120c;
   color: var(--splash-ink);
 }
-/* The picture only chooses a format; the bar and copy claim their rows
-   by name so nothing else in the splash can take one. */
+/* The bar and copy claim their rows by name so the picture can't take one. */
 .splash picture {
   display: contents;
 }
@@ -62,8 +50,7 @@
   object-fit: cover;
   object-position: 50% 42%;
 }
-/* Shade where the words sit: the bright steel at the top behind the bar, and
-   the blurred grey lower left behind the headline. The stream stays lit. */
+/* Shade behind the bar and headline; the stream stays lit. */
 .splash-scrim {
   position: absolute;
   inset: 0;
@@ -122,8 +109,6 @@
   margin-top: 28px;
 }
 
-/* ── The sheet: everything after the photo, on the app's own ground ── */
-
 .landing-sheet {
   position: relative;
   z-index: 1;
@@ -138,8 +123,6 @@
   gap: 10px;
   margin-top: 30px;
 }
-
-/* ── Intro: the pull ── */
 
 .landing .intro {
   padding-top: clamp(72px, 12vh, 128px);
@@ -167,8 +150,7 @@
   font-size: 1.04rem;
 }
 
-/* The pull: full-bleed, the profile first as a ghost, then the shot drawn over
-   it with a playhead, and a readout card whose glass fills as it pours. */
+/* The profile as a ghost, the shot drawn over it with a playhead, and a filling glass. */
 .landing .pull {
   margin: clamp(28px, 4.5vh, 56px) 0 0;
 }
@@ -181,8 +163,7 @@
   height: clamp(240px, 34vh, 420px);
   border-bottom: 1px solid var(--border-strong);
 }
-/* The shot ends a gutter short of the edge, so the last reading and dot stay on
-   screen; the bands and baseline still run full-bleed. */
+/* Ends a gutter short so the last reading stays on screen; bands still run full-bleed. */
 .landing .pull-track {
   position: absolute;
   top: 0;
@@ -383,8 +364,6 @@
   color: var(--text);
 }
 
-/* ── Stages: each section carries its slice of the shot in the gutter ── */
-
 .landing .stage {
   max-width: var(--measure);
   margin: 0 auto;
@@ -444,8 +423,6 @@
   max-width: 860px;
   min-width: 0;
 }
-/* ── Demos: the app's own panels, running on sample inputs ── */
-
 .landing .solo-demo {
   max-width: 520px;
 }
@@ -549,8 +526,6 @@
   vertical-align: 1px;
 }
 
-/* ── Close, foot ── */
-
 .landing .close {
   max-width: var(--measure);
   margin: clamp(104px, 16vh, 176px) auto 0;
@@ -604,8 +579,6 @@
   font-size: 0.84rem;
   color: var(--text-dim);
 }
-
-/* ── Smaller screens ── */
 
 @media (max-width: 1020px) {
   .landing .coach-demo {

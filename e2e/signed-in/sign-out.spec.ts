@@ -2,8 +2,7 @@ import { clerk, setupClerkTestingToken } from '@clerk/testing/playwright';
 import { expect, test } from '@playwright/test';
 import { E2E_EMAIL } from '../constants';
 
-// A session of its own: signing out ends only the current session, so the saved
-// one the other signed-in specs load stays good.
+// Its own session: signing out ends only the current one, keeping the saved session good.
 test.use({ storageState: { cookies: [], origins: [] } });
 
 test('signing out returns to the landing page without reloading', async ({ page }) => {
@@ -25,8 +24,7 @@ test('signing out returns to the landing page without reloading', async ({ page 
 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Find the mouse tail');
-  // The landing shows before Clerk finishes signing out, and the reload this
-  // guards against came a few hundred milliseconds after that, so give it time.
+  // The guarded-against reload came a few hundred ms after the landing showed.
   await page.waitForTimeout(1500);
   expect(loads).toBe(0);
 });

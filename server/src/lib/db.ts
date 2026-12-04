@@ -30,11 +30,7 @@ export const bool = (v: unknown) => Number(Boolean(v));
 export const nowIso = () => new Date().toISOString();
 
 let counter = 0;
-/**
- * `<prefix>_<time><counter><random>`: time in base 36, then a 4-character
- * counter (it wraps below 0xffff, "1ekf") and a 5-character tail from a
- * cryptographic source, so ids cannot be guessed from one another.
- */
+// `<prefix>_<time><counter><random>`: base-36 time, 4-char counter, 5-char crypto tail so ids can't be guessed.
 export function id(prefix: string): string {
   counter = (counter + 1) % 0xffff;
   const count = counter.toString(36).padStart(4, '0');

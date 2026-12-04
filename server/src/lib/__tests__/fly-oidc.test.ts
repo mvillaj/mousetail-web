@@ -6,10 +6,7 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { FEDERATION_AUDIENCE, flyIdentityToken } from '../fly-oidc.ts';
 
-/**
- * A stand-in for Fly's Machines API, listening on a unix socket the way the real
- * one does at /.fly/api. Each test swaps in the response it needs.
- */
+// Stands in for Fly's Machines API on a unix socket, like the real /.fly/api.
 let respond: (req: IncomingMessage, body: string, res: ServerResponse) => void;
 const dir = mkdtempSync(join(tmpdir(), 'fly-oidc-'));
 const socket = join(dir, 'api.sock');
@@ -36,14 +33,12 @@ test('asks the OIDC endpoint for a token with our audience', async () => {
   assert.equal(await flyIdentityToken(socket), JWT);
   assert.equal(seen.method, 'POST');
   assert.equal(seen.url, '/v1/tokens/oidc');
-  // The federation rule matches this audience exactly; drift here and every
-  // exchange fails with a rule mismatch.
+  // The federation rule matches this audience exactly.
   assert.deepEqual(JSON.parse(seen.body!), { aud: FEDERATION_AUDIENCE });
 });
 
 test('mints a new token on every call', async () => {
-  // Anthropic rejects a re-presented jti, so caching here would break the
-  // second refresh, ten minutes after boot.
+  // Anthropic rejects a re-presented jti, so caching would break the second refresh.
   let calls = 0;
   respond = (_req, _body, res) => res.end(`${JWT}${++calls}`);
   const first = await flyIdentityToken(socket);

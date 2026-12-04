@@ -5,15 +5,7 @@ export type ThemePref = 'light' | 'dark' | 'auto';
 const KEY = 'brewlab.theme';
 const FINISH_KEY = 'brewlab.finish';
 
-/**
- * A finish is the colour system: its body becomes the one "press me" colour and
- * tints the ground. Mousetail's own orange (Crema orange) is the house finish and the default, so
- * the app stands on its own without anyone owning a particular machine; the rest
- * follow the ES1's body + wood colourways for people who want the app to match
- * theirs. Names describe the colourway only; Mousetail is not affiliated with Fellow.
- * It is a separate axis from light/dark, so the stylesheet keys on data-finish
- * and data-theme together. `body` and `wood` here only paint the picker swatch.
- */
+// A finish sets the action colour and tints the ground, separate from light/dark. Names describe colourways; Mousetail is not affiliated with Fellow.
 export const FINISHES = [
   { value: 'crema', label: 'Crema orange', body: '#d9622b', wood: '#f4efe9', house: true },
   { value: 'sesame-walnut', label: 'Sesame + Walnut', body: '#e9dcc4', wood: '#6b4428' },
@@ -38,11 +30,7 @@ export function applyFinish(finish: Finish) {
   syncThemeColor();
 }
 
-/**
- * Point the browser chrome (and an installed app's status and title bars) at
- * the page's own ground, so they read as one surface in every theme and finish.
- * The palette lives in CSS, so read the colour back rather than duplicating it.
- */
+// Read back from CSS so the palette isn't duplicated.
 export function syncThemeColor() {
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   if (!meta || !document.body) return;
@@ -55,17 +43,13 @@ export function systemTheme(): 'light' | 'dark' {
   return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
 }
 
-/**
- * Someone who has never picked gets light, the base theme, rather than whatever
- * their OS says: the landing and the app open the same way for everyone until
- * they choose. Choosing "auto" still follows the system from then on.
- */
+// Unset means light, not the OS: everyone opens the same until they choose.
 export function storedPref(): ThemePref {
   const raw = localStorage.getItem(KEY);
   return raw === 'light' || raw === 'dark' || raw === 'auto' ? raw : 'light';
 }
 
-/** The attribute is always concrete, so the stylesheet needs one palette per theme. */
+// The attribute is always concrete, so the stylesheet needs one palette per theme.
 export function applyTheme(pref: ThemePref) {
   document.documentElement.dataset.theme = pref === 'auto' ? systemTheme() : pref;
   syncThemeColor();

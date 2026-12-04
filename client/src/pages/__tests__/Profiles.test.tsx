@@ -41,7 +41,7 @@ function stubFetch(handler: (url: string, init?: RequestInit) => Response | Prom
   return fetch;
 }
 
-/** Stands in for the editor: shows which draft it was handed. */
+// Stands in for the editor: shows which draft it was handed.
 function EditorStub() {
   const state = useLocation().state as { coffeeName: string; rationale: string } | null;
   return (

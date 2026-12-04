@@ -4,11 +4,6 @@ import { DatabaseSync } from 'node:sqlite';
 import { after, before, describe, test } from 'node:test';
 import express from 'express';
 
-/**
- * Bag photos: only the owner can set or remove one, a replaced photo gets a
- * new URL, a clone carries the photo with it, and only real images get in.
- */
-
 // rows.ts opens the app's database on import; keep that one in memory too.
 process.env.BREWLAB_DB = ':memory:';
 const { runMigrations } = await import('../migrate.ts');
@@ -130,7 +125,6 @@ test('a clone gets its own copy of the photo, which outlives the original', () =
   removePhoto(db, 'cof_theirs', 'usr_them');
   assert.equal(readPhoto(db, idOf(copy))?.mime, 'image/webp');
 
-  // Cloning a bag with no photo copies nothing.
   copyPhoto(db, 'cof_mine', 'cof_clone', 'now');
   assert.equal(ownCoffee(db, 'cof_clone').photoUrl, copy);
 });
@@ -145,7 +139,6 @@ test('retiring a photo URL keeps the photo but kills the old link', () => {
   assert.notEqual(after, before);
   assert.equal(readPhoto(db, idOf(before)), null);
   assert.deepEqual(new Uint8Array(readPhoto(db, idOf(after))!.bytes), JPEG);
-  // A coffee with no photo: nothing to retire, nothing breaks.
   retirePhotoUrl(db, 'cof_theirs');
   assert.equal(ownCoffee(db, 'cof_theirs').photoUrl, null);
 });
@@ -157,7 +150,7 @@ describe('over HTTP', () => {
 
   before(async () => {
     const app = express();
-    // The same JSON parser index.ts runs ahead of every route.
+    // Same JSON parser index.ts runs ahead of every route.
     app.use(express.json({ limit: '1mb' }));
     app.put('/upload', ...readPhotoBody, (_req, res) => {
       res.json({ mime: res.locals.photo.mime, size: res.locals.photo.bytes.length });

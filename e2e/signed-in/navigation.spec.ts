@@ -37,8 +37,7 @@ test('following a link is a view transition, but launch is not', async ({ page }
   await expect.poll(() => transitions(page)).toBe(1);
   await expect(page.locator('html')).toHaveAttribute('data-navigation', 'push');
 
-  // Back is popstate. React may or may not run it as a transition, so the
-  // page marks it and the CSS keeps it still either way.
+  // React may or may not run popstate as a transition; the page marks it so the CSS keeps it still.
   await page.goBack();
   await expect(page.getByRole('heading', { level: 1, name: /, E2E$/ })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'Shot log' })).toHaveCount(0);

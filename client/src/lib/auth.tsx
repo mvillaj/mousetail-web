@@ -4,12 +4,7 @@ import type { Machine, Me, PublicUser } from '@brewlab/shared';
 import { DASHBOARD_REQUESTS } from '../pages/dashboardRequests';
 import { api, clearCache, prefetch, setTokenGetter } from './api';
 
-/**
- * The Clerk user this browser last saw finish getting started. Only an id, no
- * data: it says the local account already exists, so the dashboard's requests
- * can go out alongside `/auth/me` without racing its first-sight provisioning,
- * and that `/` will show the dashboard rather than send them to getting started.
- */
+// Only an id: it says the local account exists, so prefetching can't race first-sight provisioning.
 const ONBOARDED_KEY = 'brewlab.onboarded';
 
 function wasOnboarded(clerkUserId: string): boolean {
@@ -30,39 +25,30 @@ function rememberOnboarded(clerkUserId: string | null) {
 }
 
 interface AuthState {
-  /** The local profile row, not the Clerk one — routes key off `users.id`. */
+  // The local profile row, not the Clerk one — routes key off `users.id`.
   user: PublicUser | null;
   ready: boolean;
-  /** Clerk has a session, whether or not `/auth/me` has answered yet. */
+  // Clerk has a session, whether or not `/auth/me` has answered yet.
   signedIn: boolean;
-  /**
-   * The bench as `/auth/me` returned it, so MachineProvider can start from it
-   * instead of asking again. Null until then, and after sign-out.
-   */
+  // Lets MachineProvider skip a second request. Null until loaded, and after sign-out.
   initialMachines: Machine[] | null;
   logout: () => void;
-  /** Swap in the profile the server returned after an account change. */
+  // Swap in the profile the server returned after an account change.
   setUser: (user: PublicUser) => void;
-  /** Getting started is done or skipped; stop sending them there. */
+  // Getting started is done or skipped; stop sending them there.
   markOnboarded: () => Promise<void>;
 }
 
 const Ctx = createContext<AuthState | null>(null);
 
-/**
- * Bridges Clerk's session into the shape the app already speaks. Clerk answers
- * "who is signed in"; `/auth/me` answers "which local bench is theirs", and
- * calling it is also what provisions that bench the first time.
- */
+// `/auth/me` maps the Clerk session to the local bench, provisioning it the first time.
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn, userId: clerkUserId, getToken, signOut } = useClerkAuth();
   const [user, setUser] = useState<PublicUser | null>(null);
   const [initialMachines, setInitialMachines] = useState<Machine[] | null>(null);
   const [ready, setReady] = useState(false);
 
-  // Registered during render rather than in an effect on purpose: React runs
-  // child effects before the parent's, so MachineProvider's first fetch would
-  // otherwise go out before the getter existed and get a 401.
+  // During render, not in an effect: child effects run first, so MachineProvider would fetch without a getter and 401.
   setTokenGetter(getToken);
 
   useEffect(() => {

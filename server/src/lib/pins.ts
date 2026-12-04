@@ -1,16 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { Coffee } from '@brewlab/shared';
 
-/**
- * Pinning a coffee to the top of its owner's shelf. The database is passed in
- * so this can be tested against an in-memory one.
- */
-
-/**
- * Pins or unpins a coffee for its owner. Only the owner's own coffee matches,
- * so returns false (and changes nothing) for anyone else's, or a missing one.
- * Pinning an already pinned coffee moves it back to the top.
- */
+// False, changing nothing, unless it is the owner's coffee. Re-pinning moves it back to the top.
 export function setPinned(
   db: DatabaseSync,
   coffeeId: string,
@@ -24,7 +15,7 @@ export function setPinned(
   return Number(changes) > 0;
 }
 
-/** A pin is personal: anyone but the owner sees the coffee unpinned. */
+// A pin is personal: anyone but the owner sees the coffee unpinned.
 export function forViewer(coffee: Coffee, viewerId: string | undefined): Coffee {
   return coffee.ownerId === viewerId ? coffee : { ...coffee, pinnedAt: null };
 }

@@ -2,23 +2,15 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import express, { type RequestHandler } from 'express';
 
-/**
- * Bag photos, for routes/coffees.ts and routes/photos.ts. The client shrinks a
- * photo to PHOTO_MAX_EDGE and re-encodes it before upload (which also drops
- * EXIF, location included), so this limit is only there to stop abuse.
- */
+// The client already shrinks and re-encodes (dropping EXIF), so this limit only stops abuse.
 export const PHOTO_MAX_BYTES = 3 * 1024 * 1024;
 
 export type PhotoType = 'image/jpeg' | 'image/png' | 'image/webp';
 
-/** Where a photo is served from. The id is unguessable; see 010_coffee_photos.sql. */
+// Where a photo is served from. The id is unguessable; see 010_coffee_photos.sql.
 export const photoUrl = (photoId: string) => `/api/photos/${photoId}`;
 
-/**
- * What the bytes are, by their signature. The Content-Type header is the
- * uploader's claim and is never trusted: anything that isn't one of these
- * three is refused, so the server can't be made to serve HTML or SVG.
- */
+// Judged by signature, never Content-Type, so the server can't be made to serve HTML or SVG.
 export function sniffImage(b: Uint8Array): PhotoType | null {
   if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
   if (
@@ -35,10 +27,7 @@ export function sniffImage(b: Uint8Array): PhotoType | null {
 const owns = (db: DatabaseSync, coffeeId: string, ownerId: string) =>
   Boolean(db.prepare('SELECT 1 FROM coffees WHERE id = ? AND owner_id = ?').get(coffeeId, ownerId));
 
-/**
- * Gives the owner's coffee this photo, replacing any it had. False when the
- * coffee isn't theirs, or isn't there.
- */
+// False when the coffee isn't theirs, or isn't there.
 export function setPhoto(
   db: DatabaseSync,
   coffeeId: string,
@@ -61,23 +50,19 @@ export function setPhoto(
   return true;
 }
 
-/** Takes the photo off the owner's coffee. False when the coffee isn't theirs. */
+// Takes the photo off the owner's coffee. False when the coffee isn't theirs.
 export function removePhoto(db: DatabaseSync, coffeeId: string, ownerId: string): boolean {
   if (!owns(db, coffeeId, ownerId)) return false;
   db.prepare('DELETE FROM coffee_photos WHERE coffee_id = ?').run(coffeeId);
   return true;
 }
 
-/**
- * Moves the coffee's photo to a new id, so the old URL stops working. For a
- * coffee going private: anyone who saw it on Explore may still have the old
- * URL, and the id is all it takes to load it.
- */
+// For a coffee going private: the old URL is all it takes to load the photo.
 export function retirePhotoUrl(db: DatabaseSync, coffeeId: string) {
   db.prepare('UPDATE coffee_photos SET id = ? WHERE coffee_id = ?').run(randomUUID(), coffeeId);
 }
 
-/** A clone takes the bag's photo with it, under a new id of its own. */
+// A clone takes the bag's photo with it, under a new id of its own.
 export function copyPhoto(db: DatabaseSync, fromCoffeeId: string, toCoffeeId: string, now: string) {
   db.prepare(
     `INSERT INTO coffee_photos (id, coffee_id, mime, bytes, created_at)
@@ -96,11 +81,7 @@ export function readPhoto(
 
 const rawBody = express.raw({ type: () => true, limit: PHOTO_MAX_BYTES });
 
-/**
- * Reads an uploaded photo off the request into res.locals.photo, or answers
- * 413, 400 or 415 itself. Whatever the Content-Type says, the body is read as
- * bytes and judged by its signature (sniffImage).
- */
+// Answers 413, 400 or 415 itself; the body is judged by signature (sniffImage).
 export const readPhotoBody: RequestHandler[] = [
   (req, res, next) =>
     rawBody(req, res, (err?: { type?: string }) => {
@@ -126,10 +107,7 @@ export const readPhotoBody: RequestHandler[] = [
   },
 ];
 
-/**
- * GET /api/photos/:photoId. No session needed: an <img> can't send the Bearer
- * token, and the unguessable id is the permission (see 010_coffee_photos.sql).
- */
+// No session: an <img> can't send the Bearer token, so the unguessable id is the permission.
 export function servePhoto(db: DatabaseSync): RequestHandler {
   return (req, res) => {
     const photo = readPhoto(db, String(req.params.photoId));
@@ -139,8 +117,7 @@ export function servePhoto(db: DatabaseSync): RequestHandler {
     }
     res.set({
       'Content-Type': photo.mime,
-      // A replaced photo gets a new id, so this URL never changes what it shows.
-      // Private: a removed photo shouldn't live on in a shared cache.
+      // A replaced photo gets a new id; private so a removed photo doesn't live on in a shared cache.
       'Cache-Control': 'private, max-age=31536000, immutable',
       'X-Content-Type-Options': 'nosniff',
     });

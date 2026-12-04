@@ -28,7 +28,7 @@ export function ThemeToggle() {
   );
 }
 
-/** Two-tone swatches, body over wood, like picking the machine itself. */
+// Two-tone swatches, body over wood, like picking the machine itself.
 export function FinishPicker() {
   const { finish, setFinish } = useTheme();
   const current = FINISHES.find((f) => f.value === finish);

@@ -5,8 +5,7 @@ test.beforeEach(async ({ page }) => {
   await setupClerkTestingToken({ page });
 });
 
-// Writes to the shared Clerk test user, so it changes only the last name (the
-// sign-in setup greets by first name) and always puts it back.
+// Shared Clerk user: change only the last name (setup greets by first) and always put it back.
 test('renaming on the account page reaches Clerk and the sidebar', async ({ page }) => {
   await page.goto('/account');
   await expect(page.getByRole('heading', { level: 1, name: 'My account' })).toBeVisible();

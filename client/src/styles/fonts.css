@@ -1,15 +1,4 @@
-/*
- * Self-hosted type, so the installed app has its fonts from the precache on
- * launch and the browser can preload them while Clerk is still loading (see
- * preloadFonts in vite.config.ts). Before, they came from Google Fonts and only
- * started loading once text was on screen, so the first frame drew in the
- * fallback and swapped a moment later.
- *
- * These are Google's own files, latin and latin-ext only. Fraunces is the
- * instance Google serves for `opsz,wght,SOFT@9..144,400..700,100`: optical size
- * and weight stay variable, and SOFT is fixed at 100, which is the soft
- * letterform the headings are drawn in. All three are SIL Open Font License.
- */
+/* Self-hosted so the installed app has fonts from precache and they preload during Clerk's load. Google's latin files, SIL OFL; Fraunces fixes SOFT at 100. */
 
 @font-face {
   font-family: 'Fraunces';

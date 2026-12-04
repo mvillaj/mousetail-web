@@ -1,14 +1,4 @@
-/**
- * Loads motion's engine for LazyMotion (see main.tsx) and says when it's in.
- *
- * Until then, motion elements sit still in their `initial` state, so anything
- * that needs the engine to look right checks `motionReady()` (the rating
- * stars' sparks do). If the engine can't load, that's logged and those simply
- * stay off.
- *
- * Keep this file free of static imports from `motion`: it's on the first-load
- * path, and the engine must stay in its own chunk.
- */
+// Anything that needs the engine checks `motionReady()`. MUST NOT statically import `motion`: the engine stays in its own chunk.
 export function loadMotionFeatures() {
   return import('./motionFeatures').then(
     (engine) => {
@@ -23,5 +13,5 @@ export function loadMotionFeatures() {
   );
 }
 
-/** Whether the engine is in, so animations will actually run. */
+// Whether the engine is in, so animations will actually run.
 export const motionReady = () => document.documentElement.dataset.motion === 'ready';

@@ -54,8 +54,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// Short placeholders that grew into full cards a moment later pushed the whole
-// page down on every reload.
+// Placeholders that grew into full cards pushed the page down on every reload.
 describe('Dashboard first load', () => {
   it('shows only the greeting while a quick load is in flight', () => {
     renderPage();

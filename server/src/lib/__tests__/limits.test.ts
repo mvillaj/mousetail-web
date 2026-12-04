@@ -4,8 +4,7 @@ import { after, before, test } from 'node:test';
 import express from 'express';
 import { globalLimit, keyByIp, keyByUserOrIp } from '../limits.ts';
 
-// A real Express app with the same trust setting as index.ts, so req.ip is
-// derived the way it is in production rather than stubbed.
+// Same trust setting as index.ts, so req.ip is derived as in production.
 let base = '';
 let close: () => void;
 

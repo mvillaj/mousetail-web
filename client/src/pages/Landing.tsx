@@ -25,20 +25,13 @@ import pour1600Webp from '../assets/hero/pour-1600.webp';
 import pour2000Webp from '../assets/hero/pour-2000.webp';
 import '../styles/landing.css';
 
-/**
- * The public front door. It opens on a photograph of a pour and nothing else
- * but the headline and one press, which shows the pull before it asks for an
- * account; the page then slides up over it as one shot:
- * a real factory profile pulls across the full width and pours into a glass,
- * and its stages carry the story below. Every demo runs the app's own shared code on sample inputs,
- * so what a visitor plays with here is what the app will tell them at the bench.
- */
+// Every demo runs the app's shared code on sample inputs, so it matches what the app tells users.
 
 const HERO = STOCK_PROFILES.find((p) => p.name === 'Modern Arc') ?? STOCK_PROFILES[0];
 const HERO_TOTAL = totalDurationS(HERO);
 const HERO_YIELD = HERO.doseG * HERO.ratio;
 const HERO_BAR = pressureAt(HERO);
-/** Machine seconds to wall-clock milliseconds: a 35 s shot plays in about 5 s. */
+// Machine seconds to wall-clock milliseconds: a 35 s shot plays in about 5 s.
 const MS_PER_SECOND = 140;
 
 const STAGE_ANCHOR: Record<StageKind, string> = {
@@ -69,11 +62,7 @@ function bandAt(t: number) {
   return HERO_BANDS.find((b) => t <= b.to) ?? HERO_BANDS[HERO_BANDS.length - 1];
 }
 
-/**
- * How full the glass is at t, for the hero's pour. The profile sets pressure,
- * not flow, so this is an illustration: the cup fills in step with the pressure
- * pushed through the puck, which keeps pre-infusion to a drip.
- */
+// Illustrative: the profile sets pressure, not flow, so fill tracks pressure.
 const POUR = (() => {
   const n = 400;
   const cum = [0];
@@ -81,7 +70,7 @@ const POUR = (() => {
   return (t: number) => cum[Math.round(Math.min(1, Math.max(0, t / HERO_TOTAL)) * n)] / cum[n];
 })();
 
-/** Line and area paths for a profile inside a w×h box, 9 bar at `topY`. */
+// Line and area paths for a profile inside a w×h box, 9 bar at `topY`.
 function curvePaths(profile: Pick<Es1Profile, 'stages'>, w: number, h: number, topY: number) {
   const total = Math.max(1, totalDurationS(profile));
   const x = (t: number) => (t / total) * w;
@@ -94,8 +83,6 @@ function prefersReducedMotion() {
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
 }
-
-/* ── Hero: the pull ────────────────────────────────────────────────────────── */
 
 const VB_W = 1000;
 const VB_H = 400;
@@ -141,8 +128,7 @@ function HeroPull() {
   }, []);
 
   useEffect(() => {
-    // Written straight to the DOM: one React render per frame would be a lot of
-    // reconciling for a line, a dot, a glass and three numbers.
+    // Written to the DOM directly: a React render per frame is too much reconciling.
     const liquid = glass.current?.querySelector<SVGGElement>('.liquid-group');
     const paint = (p: number) => {
       const t = p * HERO_TOTAL;
@@ -157,7 +143,7 @@ function HeroPull() {
         dot.current.style.background = STAGE_COLOUR[stage.kind];
       }
       if (readout.current) {
-        // Half the card's own width, so it never hangs off either end of the track.
+        // Half the card's width, so it never hangs off either end of the track.
         const half = Math.ceil(readout.current.offsetWidth / 2) + 8;
         readout.current.style.left = `clamp(${half}px, ${pct}, calc(100% - ${half}px))`;
       }
@@ -224,8 +210,7 @@ function HeroPull() {
                 />
                 <stop offset="100%" stopColor="var(--chart-pressure)" stopOpacity="0" />
               </linearGradient>
-              {/* The shot's tail past the last reading fades out across the gutter, so
-                  the fill leaves the page instead of stopping in a hard edge. */}
+              {/* The tail fades across the gutter rather than stopping at a hard edge. */}
               <linearGradient
                 id="pull-tail-fade"
                 gradientUnits="userSpaceOnUse"
@@ -257,8 +242,7 @@ function HeroPull() {
                 key={b.stage.id}
                 x={(b.from / HERO_TOTAL) * VB_W}
                 y="0"
-                // The last band runs on past the track to the viewport edge, so the
-                // shot ends inside its stage rather than against a bare column.
+                // The last band runs to the viewport edge, so the shot ends inside its stage.
                 width={
                   ((b.to - b.from) / HERO_TOTAL) * VB_W + (i === HERO_BANDS.length - 1 ? VB_W : 0)
                 }
@@ -393,8 +377,6 @@ function HeroPull() {
   );
 }
 
-/* ── Stage gutter: the shot, with one stage lit ────────────────────────────── */
-
 const MARK_W = 220;
 const MARK_H = 72;
 const MARK_PATHS = curvePaths(HERO, MARK_W, MARK_H, 8);
@@ -438,7 +420,7 @@ function StageMark({ kind }: { kind: StageKind }) {
   );
 }
 
-/** The end of the shot: the glass it poured into. */
+// The end of the shot: the glass it poured into.
 function YieldMark() {
   return (
     <div className="stage-mark yield-mark">
@@ -452,8 +434,6 @@ function YieldMark() {
     </div>
   );
 }
-
-/* ── Demo: a dial-in, as the app draws it ──────────────────────────────────── */
 
 const SAMPLE_TARGET_S = 28;
 const SAMPLE_PULLS = [
@@ -508,8 +488,6 @@ function DialInDemo() {
     </section>
   );
 }
-
-/* ── Demo: the dial-in coach ───────────────────────────────────────────────── */
 
 const SAMPLE_DOSE = 18;
 const SAMPLE_YIELD = 36;
@@ -615,8 +593,6 @@ function CoachDemo() {
   );
 }
 
-/* ── Demo: a profile in the editor ─────────────────────────────────────────── */
-
 const SAMPLE_PROFILE: Es1Profile = {
   id: 'sample',
   name: 'Slow bloom',
@@ -690,8 +666,6 @@ function ProfileDemo() {
   );
 }
 
-/* ── Page ──────────────────────────────────────────────────────────────────── */
-
 function Ctas() {
   return (
     <div className="landing-ctas">
@@ -705,11 +679,7 @@ function Ctas() {
   );
 }
 
-/**
- * The first screen: the pour, a headline and one press. The press shows a shot
- * pull rather than asking for an account; the coach demo asks once it has earned it.
- * Everything else waits below the fold, and the page slides up over the photo as you scroll.
- */
+// The press shows a pull before asking for an account; the page slides over the photo on scroll.
 function Splash() {
   return (
     <section className="splash">

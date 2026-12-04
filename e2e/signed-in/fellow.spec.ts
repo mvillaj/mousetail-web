@@ -5,11 +5,9 @@ test.beforeEach(async ({ page }) => {
   await setupClerkTestingToken({ page });
 });
 
-// Never gets as far as connecting: that would send credentials to Fellow's real
-// API. The opt-in itself is entirely ours, so it is what this covers.
+// Stops before connecting, which would send credentials to Fellow's real API.
 test('the Fellow integration stays off until the warning is accepted', async ({ page }) => {
-  // A cold deep link on purpose: it used to land before the bench loaded, find
-  // no /fellow route mounted, and bounce to the dashboard.
+  // A cold deep link must wait for the bench before matching /fellow.
   await page.goto('/fellow');
 
   await expect(page.getByRole('heading', { name: /read before turning on/i })).toBeVisible();
@@ -29,8 +27,7 @@ test('the Fellow integration stays off until the warning is accepted', async ({ 
   await expect(page.getByLabel('Fellow email')).toHaveCount(0);
 });
 
-// Fellow's side is stubbed: the status as a connected account with one ES1, and
-// that machine's profiles, so nothing here reaches Fellow's real API.
+// Fellow's side is stubbed, so nothing reaches the real API.
 test("a machine's profiles open in a dialog, a tab per folder", async ({ page }) => {
   await page.route('**/api/fellow/status', (route) =>
     route.fulfill({

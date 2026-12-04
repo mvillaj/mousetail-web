@@ -6,11 +6,7 @@ import { test } from 'node:test';
 import { credentialSource, flyFederatedClient } from '../ai.ts';
 import { FLY_API_SOCKET } from '../fly-oidc.ts';
 
-/**
- * Getting detection wrong fails quietly in both directions: AI features that
- * render disabled on a server that could run them, or enabled ones that 401 on
- * first use. So pin down every source, and the order they win in.
- */
+// Wrong detection fails quietly either way, so pin every source and its precedence.
 const CONFIG_DIR = '/cfg';
 const FEDERATION = {
   ANTHROPIC_FEDERATION_RULE_ID: 'fdrl_test',
@@ -25,8 +21,7 @@ test('no credentials anywhere is null', () => {
 });
 
 test('a key or auth token wins over everything', () => {
-  // The SDK lets a stray ANTHROPIC_API_KEY shadow federation, so we must too,
-  // or we'd build a federated client the SDK then ignores.
+  // The SDK lets a stray ANTHROPIC_API_KEY shadow federation, so we must too.
   assert.equal(credentialSource({ ...FEDERATION, ANTHROPIC_API_KEY: 'sk' }, onFly), 'key');
   assert.equal(credentialSource({ ANTHROPIC_AUTH_TOKEN: 'tok' }, nowhere), 'key');
 });
@@ -39,8 +34,7 @@ test('on Fly, the federation IDs alone are enough', () => {
 });
 
 test('off Fly, the federation IDs alone are not', () => {
-  // Locally there is no socket to mint a token from; claiming otherwise would
-  // light up the AI features and then fail every request.
+  // No socket locally; claiming federation would enable AI features that then fail.
   assert.equal(
     credentialSource({ ...FEDERATION, ANTHROPIC_CONFIG_DIR: CONFIG_DIR }, nowhere),
     null,
@@ -68,8 +62,7 @@ test('an `ant auth login` profile still counts', () => {
 });
 
 test('the Fly client exchanges a Fly token and calls the API with the result', async () => {
-  // A fake Anthropic: one token exchange, then one model call that must carry
-  // the token the exchange handed out.
+  // The model call MUST carry the token the exchange handed out.
   const seen: { exchange?: Record<string, string>; authorization?: string } = {};
   const api = createServer((req, res) => {
     let body = '';

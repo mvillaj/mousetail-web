@@ -1,5 +1,4 @@
-// Stand-in for vite-plugin-pwa's virtual module under Vitest. Tests that care
-// about the update prompt replace it with vi.mock.
+// Stand-in for vite-plugin-pwa's virtual module; tests that care replace it with vi.mock.
 import { useState } from 'react';
 
 export function useRegisterSW() {

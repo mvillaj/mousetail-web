@@ -7,16 +7,13 @@ export interface PublicUser {
   email: string;
   displayName: string;
   createdAt: string;
-  /** May write changelog entries. Set by BREWLAB_ADMIN_EMAILS on the server. */
+  // May write changelog entries. Set by BREWLAB_ADMIN_EMAILS on the server.
   isAdmin: boolean;
-  /** When getting started was finished or skipped. Null sends the user there first. */
+  // When getting started was finished or skipped. Null sends the user there first.
   onboardedAt: string | null;
 }
 
-/**
- * What `GET /auth/me` returns: the profile plus the bench. The client needs
- * both before it can draw the shell, so they travel in one round trip.
- */
+// Profile plus bench in one round trip: the shell needs both to render.
 export interface Me extends PublicUser {
   machines: Machine[];
 }
@@ -69,21 +66,14 @@ export interface Coffee {
   isPublic: boolean;
   clonedFromId: string | null;
   createdAt: string;
-  /**
-   * When its owner pinned it to the top of their shelf, or null. Personal: it
-   * is only ever filled in for the owner, never on someone else's view.
-   */
+  // Owner-only: never filled in on someone else's view.
   pinnedAt: string | null;
-  /**
-   * A photo of the bag, or null. Uploaded and removed on its own
-   * (PUT/DELETE /coffees/:id/photo), not through the coffee's fields. A new
-   * photo has a new URL, so it is safe to cache.
-   */
+  // Changed only via PUT/DELETE /coffees/:id/photo. A new photo gets a new URL, so it is cacheable.
   photoUrl: string | null;
-  /** Aggregates, present on list/detail reads. */
+  // Aggregates, present on list/detail reads.
   shotCount?: number;
   avgRating?: number | null;
-  /** Shots rated DIALED_IN_MIN_RATING or higher; see isDialedIn. */
+  // Shots rated DIALED_IN_MIN_RATING or higher; see isDialedIn.
   wellRatedShotCount?: number;
   cloneCount?: number;
 }
@@ -111,7 +101,7 @@ export interface Shot {
   basket: string | null;
   wdt: boolean;
   rating: number | null;
-  /** -2 sour … 0 balanced … +2 bitter */
+  // -2 sour … 0 balanced … +2 bitter
   tasteBalance: number | null;
   flavourNotes: string[];
   notes: string | null;
@@ -130,10 +120,7 @@ export interface BrewProfileRecord {
   syncState: 'local' | 'pushed' | 'stale';
   fellowProfileId: string | null;
   lastPushedAt: string | null;
-  /**
-   * 'local' is authored here. The rest came off a machine: only 'custom' is
-   * ours to write back, and the editor clones the others instead.
-   */
+  // 'local' is authored here. Of machine origins only 'custom' is writable; the editor clones the rest.
   origin: ProfileOrigin;
   sourceDeviceId: string | null;
   createdAt: string;
@@ -141,10 +128,7 @@ export interface BrewProfileRecord {
   ownerName?: string;
 }
 
-/**
- * Fellow product families, distinguished by the device-id prefix the API uses:
- * FS_ for the espresso series, FB_ for the brewer line.
- */
+// By device-id prefix: FS_ is espresso, FB_ is brewer.
 export type FellowFamily = 'espresso' | 'brewer' | 'unknown';
 
 export interface FellowDevice {
@@ -155,7 +139,7 @@ export interface FellowDevice {
   sku?: string | null;
   serialNumber?: string | null;
   firmware?: string;
-  /** ES1 reports `activeProfileId` (e.g. "2_mediumroast"); Aiden `ibSelectedProfileId` ("plocal1"). */
+  // ES1 reports `activeProfileId` (e.g. "2_mediumroast"); Aiden `ibSelectedProfileId` ("plocal1").
   activeProfileId?: string | null;
   enabledFlags?: string[];
   isConnected?: boolean;
@@ -164,26 +148,17 @@ export interface FellowDevice {
 }
 
 export interface FellowConnectionStatus {
-  /**
-   * Whether this user has accepted the experimental-feature warning. Until they
-   * have, nothing else on the Fellow surface is reachable.
-   */
+  // Until true, nothing else on the Fellow surface is reachable.
   optedIn: boolean;
   connected: boolean;
-  /**
-   * Connected, but Fellow has stopped accepting the stored token. The email and
-   * devices are kept, so the page can ask for the password alone.
-   */
+  // Fellow rejects the stored token; email and devices are kept so only the password is asked for.
   expired?: boolean;
   email?: string;
   devices: FellowDevice[];
   warning?: string;
 }
 
-/**
- * The `code` on a Fellow route's error when Fellow refused the stored token.
- * The client keys off this, not the message, to offer the sign-in again.
- */
+// The client keys off this code, not the message, to offer sign-in again.
 export const FELLOW_SESSION_EXPIRED = 'fellow_session_expired';
 
 export type ChangeKind = 'new' | 'improved' | 'fixed';
@@ -192,10 +167,10 @@ export interface ChangelogEntry {
   id: string;
   title: string;
   version: string | null;
-  /** YYYY-MM-DD — the date the update is filed under, not when the row was written. */
+  // YYYY-MM-DD — the date the update is filed under, not when the row was written.
   publishedOn: string;
   changes: { kind: ChangeKind; text: string }[];
-  /** Free-form write-up. Blank lines separate paragraphs. */
+  // Free-form write-up. Blank lines separate paragraphs.
   body: string;
   authorName: string;
   createdAt: string;

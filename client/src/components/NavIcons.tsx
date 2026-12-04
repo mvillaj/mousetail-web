@@ -2,24 +2,9 @@ import type { ReactNode } from 'react';
 import { useReducedMotion, type Transition, type Variants } from 'motion/react';
 import * as m from 'motion/react-m';
 
-/**
- * The sidebar's icons, each with a small move it makes while its link is
- * hovered or focused. The idea is animate-ui's Lucide icons; the drawing is
- * lucide's own (same paths, 24px grid, 2px round strokes), so at rest they
- * match the rest of the app's lucide icons exactly.
- *
- * Built on `m.*` rather than animate-ui's package: that imports the full
- * `motion` component, which LazyMotion's strict mode (main.tsx) refuses.
- *
- * The link decides when: it passes `animate`, and the svg sets its children's
- * variant to 'hover' or 'rest'. Moves that are keyframes play once on the way
- * in; the rest return when the pointer leaves. Anyone who asked for reduced
- * motion gets none: the icons stay at rest. MotionConfig's reducedMotion="user"
- * alone isn't enough here, since it makes a turn snap to its end rather than
- * not happen, and leaves fades running.
- */
+// Lucide's own paths, animated on `m.*` (LazyMotion strict mode refuses `motion`). Reduced motion gets none: reducedMotion="user" alone snaps turns.
 export interface NavIconProps {
-  /** Play the hover move: the link is hovered or focused. */
+  // Play the hover move: the link is hovered or focused.
   animate: boolean;
   className?: string;
 }
@@ -57,10 +42,7 @@ const spring: Transition = { type: 'spring', stiffness: 260, damping: 14 };
 
 type Keyframes = Record<string, number[]>;
 
-/**
- * One-shot keyframes on the way in, a quick settle on the way out. Each move
- * starts and ends at rest, so rest is just every move's first frame.
- */
+// Each move starts and ends at rest, so rest is every move's first frame.
 function wiggle(hover: Keyframes, transition: Transition = quick): Variants {
   const rest = Object.fromEntries(Object.entries(hover).map(([k, frames]) => [k, frames[0]]));
   return { rest, hover: { ...hover, transition } };
@@ -78,12 +60,7 @@ export const LayoutGrid: NavIcon = (p) => (
   </Svg>
 );
 
-/**
- * Shot log: the clock winds back a full turn. Not a wiggle: it ends at -360,
- * which looks like rest but isn't 0, so a rest of 0 would unwind it all again
- * on leave. Rest leaves rotate alone instead: the turn always finishes, and
- * the next hover's keyframes start again from 0, which looks the same.
- */
+// Ends at -360, not 0, so rest leaves rotate alone or leaving would unwind it.
 const windBack: Variants = {
   rest: {},
   hover: { rotate: [0, -360], transition: { duration: 0.7, ease: 'easeInOut' } },
@@ -178,12 +155,7 @@ export const UserRound: NavIcon = (p) => (
   </Svg>
 );
 
-/**
- * Fellow account: Fellow's mark, the ring over a bow tie, filling the 24px
- * frame top to bottom so it holds its own beside the lucide icons.
- * The ring takes lucide's 2px stroke so it weighs the same as its neighbours;
- * the tie is filled, as Fellow draws it. On hover the tie gives a little twist.
- */
+// The ring takes lucide's 2px stroke to match its neighbours; the tie is filled, as Fellow draws it.
 export const FellowMark: NavIcon = (p) => (
   <Svg {...p}>
     <circle cx="12" cy="8.5" r="5.6" />

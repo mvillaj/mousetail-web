@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-/**
- * A ref to put on an element, and that element's height, kept current as it
- * resizes. Undefined until it's known, and for good where ResizeObserver
- * isn't (jsdom): callers fall back to letting the element size itself.
- */
+// Undefined until measured, and always without ResizeObserver (jsdom); callers then let the element size itself.
 export function useHeight<T extends HTMLElement = HTMLDivElement>() {
   const ref = useRef<T>(null);
   const [height, setHeight] = useState<number>();

@@ -10,12 +10,7 @@ import { FinishPicker, ThemeToggle } from '../components/Appearance';
 const memberSince = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
 
-/**
- * The Mousetail account itself, as opposed to the Fellow one below it in the
- * nav. Clerk owns everything here: the name form goes through our server to
- * Clerk so the local copy stays in step, and email, password and sign-in
- * methods open Clerk's own dialog, which handles verification for us.
- */
+// Clerk owns everything here: the name goes through our server, the rest through Clerk's dialog.
 export default function Account() {
   const { user, setUser, logout } = useAuth();
   const { user: clerkUser } = useUser();
@@ -28,9 +23,7 @@ export default function Account() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  // Clerk's dialog changes the account without telling our server. When Clerk
-  // reports a newer profile than the one this page opened with, or an email the
-  // local copy does not have yet, pull it across.
+  // Clerk's dialog doesn't tell our server, so pull across a newer profile or unknown email.
   const stamp = clerkUser?.updatedAt?.getTime();
   const clerkEmail = clerkUser?.primaryEmailAddress?.emailAddress;
   const seen = useRef<number | undefined>(stamp);
@@ -46,8 +39,7 @@ export default function Account() {
       .catch(() => {
         // Best effort: the next visit tries again, and nothing here depends on it.
       });
-    // `user` is left out on purpose: syncing replaces it, and a conflict that
-    // keeps the old email must not turn into a loop.
+    // `user` omitted: syncing replaces it, and a kept old email must not loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stamp, clerkEmail, setUser]);
 
@@ -68,8 +60,7 @@ export default function Account() {
         body: { firstName: firstName.trim(), lastName: lastName.trim() },
       });
       setUser(next);
-      // Refresh Clerk's copy so the form's baseline matches, and remember the
-      // new stamp so the sync above does not fire for our own change.
+      // Remember the new stamp so the sync above doesn't fire for our own change.
       const fresh = await clerkUser?.reload();
       seen.current = fresh?.updatedAt?.getTime() ?? seen.current;
       setFirstName(fresh?.firstName ?? firstName.trim());
@@ -125,8 +116,7 @@ export default function Account() {
               />
             </Field>
           </div>
-          {/* Not an input: Clerk has to verify a new address, so the change
-              happens in its dialog and this only shows where to go. */}
+          {/* Not an input: Clerk must verify a new address, so it happens in its dialog. */}
           <Field label="Email">
             <div className="account-email">
               <span>{clerkEmail ?? user?.email}</span>

@@ -10,14 +10,10 @@ import CoffeeCard from '../components/CoffeeCard';
 import CardMenu from '../components/CardMenu';
 import CoffeeForm from '../components/CoffeeForm';
 
-/** How a card moves when pinning shifts the shelf. */
+// How a card moves when pinning shifts the shelf.
 const SHELF_MOVE = { type: 'spring', stiffness: 320, damping: 30 } as const;
 
-/**
- * When a pin made now sorts: after every pin already on the shelf, whatever
- * this device's clock says, so a new pin goes straight to the top and stays
- * there when the server's own time comes back.
- */
+// After every existing pin regardless of this device's clock, so it stays on top once the server's time returns.
 function pinStamp(shelf: readonly Coffee[]): string {
   const latest = Math.max(
     Date.now(),
@@ -34,11 +30,9 @@ export default function Coffees() {
   // Said out loud by screen readers: a card moving groups isn't otherwise.
   const [said, setSaid] = useState('');
 
-  // The latest toggle per coffee. An answer (or a revert) from an older one
-  // is ignored, so a quick pin-unpin ends where the last click left it.
+  // Older answers are ignored, so a quick pin-unpin ends where the last click left it.
   const latest = useRef(new Map<string, number>());
-  // A card that changes group is a new element, so the pin button you pressed
-  // is gone. Focus follows the coffee to its new place.
+  // A card changing group is a new element, so focus follows the coffee.
   const pinButtons = useRef(new Map<string, HTMLButtonElement>());
   const [refocus, setRefocus] = useState<string | null>(null);
   useLayoutEffect(() => {
@@ -54,7 +48,7 @@ export default function Coffees() {
     void coffees.reload();
   }
 
-  /** Moves straight away, then saves; puts it back if the save fails. */
+  // Moves straight away, then saves; puts it back if the save fails.
   async function togglePin(c: Coffee, button: HTMLButtonElement) {
     const pin = c.pinnedAt == null;
     const turn = (latest.current.get(c.id) ?? 0) + 1;
@@ -82,8 +76,7 @@ export default function Coffees() {
   const { pinned, rest } = splitShelf(coffees.data ?? []);
 
   const card = (c: Coffee) => (
-    // Keyed and laid out by coffee, so a card glides between the groups, and
-    // the others close up behind it, rather than jumping.
+    // Keyed by coffee so cards glide between groups rather than jump.
     <m.div key={c.id} layoutId={`shelf-${c.id}`} layout="position" transition={SHELF_MOVE}>
       <CoffeeCard
         coffee={c}
@@ -134,9 +127,7 @@ export default function Coffees() {
 
       {coffees.data?.length ? (
         <LayoutGroup>
-          {/* Pinned bags sit in their own group on top. The group comes and
-              goes at once: the cards themselves glide (layoutId), and a group
-              fading out would carry a ghost copy of the card that just left. */}
+          {/* The group appears at once; a fading group would carry a ghost of the card that left. */}
           {pinned.length ? (
             <m.section
               className="shelf-group"

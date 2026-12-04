@@ -15,13 +15,9 @@ import {
 } from '../live.ts';
 import type { Es1WireProfileRead } from '../live.ts';
 
-/**
- * Fixtures are verbatim from a GET of a real account on 2026-08-28, trimmed to
- * the profile fields. If Fellow changes the wire format these fail, which is the
- * point: the mapping is reverse-engineered and has no contract behind it.
- */
+// Verbatim from a real account, trimmed: the mapping is reverse-engineered, so a wire change should fail here.
 
-/** Factory profile. Six flat infusion steps are how the ES1 spells a lever curve. */
+// Factory profile. Six flat infusion steps are how the ES1 spells a lever curve.
 const LEVER: Es1WireProfileRead = {
   id: '5_lever',
   title: 'Lever',
@@ -52,7 +48,7 @@ const LEVER: Es1WireProfileRead = {
   settingsVersion: 0,
 };
 
-/** A user profile, with a ramp-down actually enabled. */
+// A user profile, with a ramp-down actually enabled.
 const CUSTOM: Es1WireProfileRead = {
   id: 'vB6YrHqqUllak3x',
   title: 'My Brew3',
@@ -151,7 +147,7 @@ test('pre-infusion outside the machine limits is reported', () => {
 });
 
 test('a fractional pre-infusion hold is sent as whole bar, and the loss is said', () => {
-  // Saved before the editor enforced whole bar. Fellow refuses 2.5 outright.
+  // Predates whole-bar enforcement; Fellow refuses 2.5 outright.
   const p = fromEs1Wire(LEVER);
   p.stages[0] = { ...p.stages[0], pressureBar: 2.5, endPressureBar: 2.5 };
   assert.equal(toEs1Payload(p).preInfusionHoldPressure, 3);
@@ -162,9 +158,7 @@ test('a fractional pre-infusion hold is sent as whole bar, and the loss is said'
   );
 });
 
-// The existing suite only covers folders spelled the way we hoped. These cover
-// the way the real captured account actually spells them, and the shape of a
-// mistake: an unrecognised folder must read as read-only, not writable.
+// Real-account folder spellings, and an unrecognised folder must read as read-only.
 test('an unrecognised or missing folder is treated as read-only', () => {
   assert.equal(profileOrigin({ ...CUSTOM, folder: '' }), 'factory');
   assert.equal(profileOrigin({ ...CUSTOM, folder: 'somethingNew' }), 'factory');
@@ -173,8 +167,7 @@ test('an unrecognised or missing folder is treated as read-only', () => {
 });
 
 test('folder matching is case- and whitespace-insensitive', () => {
-  // The captured account spells the factory folder "Fellow", and has both
-  // "drops" and "Drops" on sibling records.
+  // The captured account spells it "Fellow", and has both "drops" and "Drops".
   assert.equal(profileOrigin({ ...LEVER, folder: 'Fellow' }), 'factory');
   assert.equal(profileOrigin({ ...LEVER, folder: 'FELLOW' }), 'factory');
   assert.equal(profileOrigin({ ...LEVER, folder: '  fellow ' }), 'factory');
@@ -195,8 +188,7 @@ test('only a custom profile is editable', () => {
 });
 
 test('preserved wire fields survive a round-trip instead of reverting', () => {
-  // Transition and declining temperature live on the profile itself, so they
-  // survive even without the original.
+  // Transition and declining temperature live on the profile, so they survive without the original.
   const bare = toEs1Payload(fromEs1Wire(CUSTOM));
   assert.equal(bare.transition, 'fast');
   assert.equal(bare.decliningTemp, 'on');
@@ -252,7 +244,7 @@ test('a preserved original never overrides the folder we write into', () => {
   assert.equal(kept.folder, 'custom', 'a factory original must not drag its folder along');
 });
 
-/** Fellow's answer to a payload it will not take: NestJS validation, as on login. */
+// Fellow's answer to a payload it will not take: NestJS validation, as on login.
 const REJECTED = {
   message: ['temperature must not be greater than 94', 'title must be shorter than 30 characters'],
   error: 'Bad Request',
@@ -371,8 +363,7 @@ test("explainLoginFailure never shows Fellow's raw answer", () => {
 });
 
 test("infusion stages' placeholder flow is not reported as lost", () => {
-  // Every stage carries a flowLimitMlS, and the editor shows it only for
-  // pre-infusion, so a warning on it would sit on every push with no way to clear it.
+  // The editor shows flowLimitMlS only for pre-infusion, so a warning on it could never be cleared.
   assert.ok(!describePayloadLoss(fromEs1Wire(LEVER)).some((m) => /flow ceiling/i.test(m)));
 });
 
@@ -382,7 +373,7 @@ test('the profile description goes to Fellow as notes', () => {
   assert.equal(toEs1Payload({ ...p, description: undefined }).notes, '');
 });
 
-/** A JWT-shaped token with the given claims; the signature is never checked here. */
+// A JWT-shaped token with the given claims; the signature is never checked here.
 const jwt = (claims: object) =>
   `e30.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.sig`;
 

@@ -11,7 +11,7 @@ function Measured() {
   );
 }
 
-/** A ResizeObserver whose callback the test fires, standing in for layout. */
+// A ResizeObserver whose callback the test fires, standing in for layout.
 function fakeResizeObserver() {
   const live = new Set<{ fire: () => void }>();
   const disconnect = vi.fn();
