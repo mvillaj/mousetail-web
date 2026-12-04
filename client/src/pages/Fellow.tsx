@@ -24,7 +24,7 @@ interface RemoteProfile {
   profile: Es1Profile;
 }
 
-/** The folders Fellow sorts a machine's profiles into, as the dialog's tabs. */
+// The folders Fellow sorts a machine's profiles into, as the dialog's tabs.
 type Folder = 'yours' | 'drops' | 'fellow';
 
 const FOLDERS: { value: Folder; label: string; origins: ProfileOrigin[]; empty: string }[] = [
@@ -38,10 +38,7 @@ const FOLDERS: { value: Folder; label: string; origins: ProfileOrigin[]; empty: 
   },
 ];
 
-/**
- * The warning a user accepts before anything here talks to Fellow. The server
- * enforces the opt-in; this is where the user reads what they are agreeing to.
- */
+// The server enforces the opt-in; this is where the user reads the terms.
 export function OptInGate({ onEnabled }: { onEnabled: () => void }) {
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -99,7 +96,7 @@ export function OptInGate({ onEnabled }: { onEnabled: () => void }) {
   );
 }
 
-/** Fellow refused the stored token: the page should ask for the password again. */
+// Fellow refused the stored token: the page should ask for the password again.
 function isExpiredError(err: unknown): boolean {
   return (
     err instanceof ApiError &&
@@ -107,11 +104,7 @@ function isExpiredError(err: unknown): boolean {
   );
 }
 
-/**
- * Fellow stopped taking the stored token. The account and its devices are
- * still known, so this asks for the password alone, not a disconnect and a
- * fresh sign-in.
- */
+// The account and devices are still known, so only the password is asked for.
 function ReconnectCard({ email, onReconnected }: { email: string; onReconnected: () => void }) {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -163,10 +156,7 @@ function ReconnectCard({ email, onReconnected }: { email: string; onReconnected:
   );
 }
 
-/**
- * The line under a device name: the model when it says something the name does
- * not (a renamed machine), and the firmware. Fellow's ids mean nothing to a user.
- */
+// The model only when it differs from the name, plus firmware; Fellow's ids mean nothing to users.
 function DeviceMeta({ device }: { device: FellowDevice }) {
   const parts = [
     device.model && device.model !== device.displayName ? device.model : null,
@@ -176,7 +166,7 @@ function DeviceMeta({ device }: { device: FellowDevice }) {
   return <div className="small dim mt-1">{parts.join(' · ')}</div>;
 }
 
-/** One profile on the machine: what it is at a glance, and a way onto the shelf. */
+// One profile on the machine: what it is at a glance, and a way onto the shelf.
 function RemoteProfileRow({
   profile: p,
   importing,
@@ -215,10 +205,7 @@ function RemoteProfileRow({
   );
 }
 
-/**
- * A machine's profiles, a tab per folder Fellow keeps them in. It opens on
- * the first folder with anything in it, the user's own first.
- */
+// Opens on the first non-empty folder, the user's own first.
 function RemoteProfiles({
   list,
   importing,
@@ -436,8 +423,7 @@ export default function Fellow() {
           <AnimatePresence>
             {remote ? (
               <Modal
-                // A machine of its own each: reopening during the way out must
-                // not bring back the last machine's dialog and its chosen tab.
+                // Per machine, so reopening during exit can't revive the last dialog and tab.
                 key={remote.device.id}
                 title={`Profiles on ${remote.device.displayName}`}
                 onClose={() => {

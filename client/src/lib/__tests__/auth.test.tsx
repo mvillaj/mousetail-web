@@ -62,9 +62,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// The dashboard's requests go out alongside /auth/me, but only for an account
-// this browser has seen finish getting started: a brand-new one is still being
-// provisioned by /auth/me, and is headed for getting started anyway.
+// Prefetch only for an account this browser saw onboard: a new one is still being provisioned by /auth/me.
 describe('AuthProvider prefetch', () => {
   it('starts the dashboard requests for a returning brewer on /', async () => {
     localStorage.setItem('brewlab.onboarded', 'user_clerk_1');

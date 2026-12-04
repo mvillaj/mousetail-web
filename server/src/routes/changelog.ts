@@ -15,7 +15,7 @@ const load = (entryId: string) =>
     required(db.prepare(`${SELECT} WHERE c.id = ?`).get(entryId), 'changelog entry'),
   );
 
-/** Public: release notes are worth reading before you sign up. */
+// Public: release notes are worth reading before you sign up.
 changelogRouter.get('/', (_req, res) => {
   const rows = db
     .prepare(`${SELECT} ORDER BY c.published_on DESC, c.created_at DESC`)

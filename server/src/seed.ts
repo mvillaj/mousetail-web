@@ -1,10 +1,4 @@
-/**
- * Seeds a demo world: three brewers, a shared shelf of coffees, the Fellow
- * factory profiles, and a fortnight of shots that actually tell a story —
- * one bag being dialled in from gushing to good.
- *
- * Safe to re-run: it wipes the tables it owns first.
- */
+// Demo data: three brewers, a shared shelf, factory profiles, and a dial-in story. Wipes its own tables, so safe to re-run.
 import {
   BUILT_IN_GRINDERS,
   BUILT_IN_MACHINES,
@@ -29,12 +23,7 @@ for (const table of [
   db.exec(`DELETE FROM ${table}`);
 }
 
-/**
- * Demo brewers, not accounts. Clerk owns sign-in now, and these rows carry
- * local ids rather than Clerk user ids, so nobody can log in as them — they
- * exist to give the Explore page a populated shelf of public profiles to show
- * a brand-new account on its first visit.
- */
+// Demo brewers with local ids, so nobody can sign in as them; they populate Explore.
 function makeUser(email: string, displayName: string) {
   const uid = id('usr');
   db.prepare(
@@ -185,7 +174,6 @@ function addShot(
   );
 }
 
-// ── People ──────────────────────────────────────────────────────────────────
 const michael = makeUser('michael@example.com', 'Michael');
 const dana = makeUser('dana@example.com', 'Dana');
 const sam = makeUser('sam@example.com', 'Sam');
@@ -193,8 +181,7 @@ const sam = makeUser('sam@example.com', 'Sam');
 const machineSpec = (i: string) => BUILT_IN_MACHINES.find((m) => m.id === i)!;
 const es1 = addMachine(michael, machineSpec('fellow-es1'), true);
 const danaEs1 = addMachine(dana, machineSpec('fellow-es1'), true);
-// Sam runs something off-catalogue, so his account shows the app with the
-// profile studio and Fellow page switched off.
+// Off-catalogue machine, so this account shows the studio and Fellow page switched off.
 addMachine(sam, machineSpec('generic-espresso'), true);
 
 const spec = (i: string) => BUILT_IN_GRINDERS.find((g) => g.id === i)!;
@@ -204,7 +191,6 @@ addGrinder(michael, spec('fellow-opus'));
 const niche = addGrinder(dana, spec('niche-zero'), true);
 addGrinder(sam, spec('df64'), true);
 
-// ── The shared shelf ────────────────────────────────────────────────────────
 const ethiopia = addCoffee(michael, {
   name: 'Guji Uraga',
   roaster: 'Onyx Coffee Lab',
@@ -266,7 +252,6 @@ addCoffee(michael, {
   isPublic: false,
 });
 
-// ── Profiles ────────────────────────────────────────────────────────────────
 const stockByName = Object.fromEntries(STOCK_PROFILES.map((p) => [p.name, p]));
 const lightRoast = addProfile(michael, stockByName['Light Roast'], true);
 addProfile(michael, stockByName['Lever'], true);
@@ -314,7 +299,6 @@ addProfile(
   true,
 );
 
-// ── A dial-in that actually goes somewhere ──────────────────────────────────
 const dialIn: ShotSeed[] = [
   {
     daysAgo: 11,

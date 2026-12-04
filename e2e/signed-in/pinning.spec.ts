@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   await setupClerkTestingToken({ page });
 });
 
-/** Adds a coffee through the form, as someone would, and comes back to the shelf. */
+// Adds a coffee through the form, as someone would, and comes back to the shelf.
 async function addCoffee(page: Page, name: string) {
   await page.goto('/coffees');
   await page.getByRole('button', { name: 'Add coffee' }).click();

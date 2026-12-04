@@ -7,11 +7,7 @@ export interface CardMenuItem {
   danger?: boolean;
 }
 
-/**
- * A card's "more" menu: the actions it needs now and then (edit, delete),
- * kept out of the way of the ones it needs often. Arrow keys move through it,
- * Escape or a click elsewhere closes it, and focus goes back to the button.
- */
+// Arrow keys move through it; Escape or an outside click closes it and returns focus to the button.
 export default function CardMenu({ label, items }: { label: string; items: CardMenuItem[] }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);

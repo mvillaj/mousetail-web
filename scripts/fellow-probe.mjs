@@ -1,18 +1,5 @@
 #!/usr/bin/env node
-/**
- * Fellow cloud API probe — zero dependencies, read-only.
- *
- *   node scripts/fellow-probe.mjs you@example.com 'your-password'
- *   FELLOW_EMAIL=… FELLOW_PASSWORD=… node scripts/fellow-probe.mjs
- *
- * Logs in, lists devices, and dumps every profile and schedule the account has,
- * then prints an inferred field-by-field schema for the espresso device's
- * profiles. Everything lands in fellow-probe-output.json next to this script.
- *
- * It never writes to the API — no POST, PATCH or DELETE. The one job here is to
- * find out what the ES1 profile object actually looks like so we can stop
- * guessing at it in server/src/fellow/live.ts.
- */
+// Read-only probe: `node scripts/fellow-probe.mjs <email> '<password>'`. Dumps profiles and an inferred schema to fellow-probe-output.json.
 
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -56,7 +43,7 @@ async function call(path, { method = 'GET' } = {}) {
   return { status: res.status, ok: res.ok, body };
 }
 
-/** Describe a value the way a schema would: type, and the range we actually saw. */
+// Describe a value the way a schema would: type, and the range we actually saw.
 function describe(values) {
   const types = new Set(
     values.map((v) => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v)),
@@ -71,7 +58,7 @@ function describe(values) {
   return `${type}  ${samples.join(', ')}${samples.length === 6 ? ' …' : ''}`;
 }
 
-/** Union every key across a list of objects, so an optional field is not missed. */
+// Union every key across a list of objects, so an optional field is not missed.
 function inferSchema(objects, prefix = '') {
   const keys = [...new Set(objects.flatMap((o) => Object.keys(o ?? {})))].sort();
   const lines = [];
@@ -160,16 +147,7 @@ for (const raw of devices.body) {
   output.devices.push(entry);
 }
 
-/**
- * Route matrix.
- *
- * `POST /devices/<FS_…>/profiles` comes back 404 "Device could not be found"
- * even though the same token just listed that device. So the question is not
- * "is the payload wrong" — the request never reaches profile validation. This
- * walks the neighbouring routes to find where the espresso device IS known.
- *
- * Read-only: every call below is a GET.
- */
+// GETs neighbouring routes to find where the espresso device is known, since POST profiles 404s before validation.
 async function routeMatrix(entry) {
   const id = entry.id;
   const bare = id.replace(/^[A-Z]{2}_/, '');

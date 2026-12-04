@@ -55,8 +55,7 @@ shotRouter.post('/', (req: AuthedRequest, res) => {
   }
   const s = parsed.data;
 
-  // A shot is always pulled on something. If the client did not say which,
-  // assume the machine on the bench -- the same default the form shows.
+  // Default to the bench machine, as the form does.
   const machineRow = (
     s.machineId
       ? db
@@ -70,8 +69,7 @@ shotRouter.post('/', (req: AuthedRequest, res) => {
   ) as any;
   const machine = machineRow ? toMachine(machineRow) : null;
 
-  // The shot schema only bounds temperature loosely, because what counts as
-  // out of range depends on the machine. Enforce the real range here.
+  // The schema bounds temperature loosely; the real range depends on the machine.
   if (machine && s.brewTempC != null) {
     const { min, max } = machine.limits.tempC;
     if (s.brewTempC < min || s.brewTempC > max) {
@@ -80,8 +78,7 @@ shotRouter.post('/', (req: AuthedRequest, res) => {
     }
   }
 
-  // Freeze the micron equivalent at log time. If the user recalibrates the
-  // grinder later we still know what this shot actually was.
+  // Frozen at log time so a later recalibration doesn't rewrite history.
   let microns: number | null = null;
   if (s.grinderId && s.grindSetting != null) {
     const row = db
@@ -139,7 +136,7 @@ shotRouter.delete('/:id', (req: AuthedRequest, res) => {
   res.status(204).end();
 });
 
-/** Headline numbers for the dashboard. */
+// Headline numbers for the dashboard.
 shotRouter.get('/meta/stats', (req: AuthedRequest, res) => {
   const row = db
     .prepare(

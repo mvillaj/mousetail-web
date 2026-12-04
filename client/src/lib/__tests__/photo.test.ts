@@ -16,7 +16,7 @@ describe('fitWithin', () => {
   });
 });
 
-/** An <img> that decodes to the given size, or fails to. */
+// An <img> that decodes to the given size, or fails to.
 function fakeImage(width: number, height: number, ok = true) {
   return class {
     src = '';

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-/** Seconds since `active` became true, for honest "still going" feedback. */
+// Seconds since `active` became true, for honest "still going" feedback.
 export function useElapsed(active: boolean): number | null {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {

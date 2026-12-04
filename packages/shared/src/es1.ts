@@ -1,53 +1,28 @@
-/**
- * The Fellow Espresso Series 1 profile model.
- *
- * The ES1 builds a shot out of ordered, timed phases. Each phase targets a
- * pressure; the machine modulates flow to hit it, with an optional flow ceiling.
- * A phase whose end pressure differs from its start pressure ramps linearly —
- * that is how the stock "Lever" profile descends 9 → 4 bar over six stages.
- *
- * Ranges below come from Fellow's published figures where they exist
- * (temperature 50-94 °C, pump calibrated to 9 bar of extraction) and from the
- * stock profiles where they do not. Anything inferred is marked in RANGE_NOTES.
- */
+// Ranges come from Fellow's published figures where they exist, else from the stock profiles.
 
 const PRE_INFUSION_MAX_S = 120;
 const STAGE_MAX_S = 120;
 const STAGES_MAX = 12;
 
 export const ES1_LIMITS = {
-  /** Confirmed: no captured profile exceeds 94. 93.88 appears once -- the machine
-   *  displays Fahrenheit (tempUnit: "f"), so values are not always clean 0.5 steps. */
+  // Fractional because the machine displays °F; real profiles hold values like 93.88.
   tempC: { min: 50, max: 94, step: 0.01 },
   pressureBar: { min: 1, max: 9, step: 0.1 },
-  /** Infusion and ramp-down steps. Confirmed from the Fellow app UI: 1-120 s. */
+  // Infusion and ramp-down steps. Confirmed from the Fellow app UI: 1-120 s.
   stageDurationS: { min: 1, max: STAGE_MAX_S, step: 1 },
-  /**
-   * Not confirmed. Fellow publishes no cap on the whole shot; the app has saved
-   * 361 s (seen 2026-11-30), and nothing longer has been tried. So the bound is
-   * only what the steps allow: a full pre-infusion, then every other stage at
-   * its longest. If Fellow has a lower cap, a push past it is refused by Fellow,
-   * not caught here. Was 180 s, a guess that refused profiles the machine takes.
-   */
+  // Unconfirmed: Fellow publishes no total cap (361 s seen), so only the step limits bound it.
   totalDurationS: { max: PRE_INFUSION_MAX_S + (STAGES_MAX - 1) * STAGE_MAX_S },
-  /** Confirmed from the Fellow app UI: 6 to 30 g in steps of 0.1. */
+  // Confirmed from the Fellow app UI: 6 to 30 g in steps of 0.1.
   doseG: { min: 6, max: 30, step: 0.1 },
-  /** Confirmed from the Fellow app UI: 1:1 to 1:5 in steps of 0.5. */
+  // Confirmed from the Fellow app UI: 1:1 to 1:5 in steps of 0.5.
   ratio: { min: 1, max: 5, step: 0.5 },
   stages: { min: 1, max: STAGES_MAX },
-  /**
-   * Flow is only settable on pre-infusion (`preInfusionFillFlowRate` on the wire);
-   * infusion and ramp-down steps carry no flow field. Range confirmed from the
-   * app UI, replacing the earlier guess of 0.5-8 inferred from stock profiles.
-   */
+  // Settable only on pre-infusion (`preInfusionFillFlowRate`). Confirmed from the app UI.
   flowMlS: { min: 1, max: 6.5, step: 0.1 },
-  /** Pre-infusion runs far longer than an infusion step. Confirmed from the app UI. */
+  // Pre-infusion runs far longer than an infusion step. Confirmed from the app UI.
   preInfusion: {
     durationS: { min: 1, max: PRE_INFUSION_MAX_S, step: 1 },
-    /**
-     * Whole bar only. Confirmed by a refused push, 2026-10-29: Fellow answered
-     * 400 "preInfusionHoldPressure must be an integer number" to 2.5.
-     */
+    // Whole bar only: Fellow answers 400 "preInfusionHoldPressure must be an integer number".
     holdPressureBar: { min: 1, max: 9, step: 1 },
     fillFlowMlS: { min: 1, max: 6.5, step: 0.1 },
   },
@@ -69,11 +44,7 @@ export const RANGE_NOTES: Record<string, string> = {
 
 export type StageKind = 'preinfusion' | 'infusion' | 'rampdown';
 
-/**
- * How the machine moves from one phase's pressure to the next: eased or
- * immediate. Profile-wide, not per stage. Sent as `transition` on the wire;
- * the Fellow app offers both and defaults to smooth.
- */
+// Profile-wide, sent as `transition`; the Fellow app defaults to smooth.
 export const TRANSITIONS = ['smooth', 'fast'] as const;
 export type Transition = (typeof TRANSITIONS)[number];
 export const DEFAULT_TRANSITION: Transition = 'smooth';
@@ -87,11 +58,11 @@ export interface Es1Stage {
   kind: StageKind;
   label?: string;
   durationS: number;
-  /** Pressure at the start of the phase, in bar. */
+  // Pressure at the start of the phase, in bar.
   pressureBar: number;
-  /** Pressure at the end of the phase. Equal to pressureBar for a flat stage. */
+  // Pressure at the end of the phase. Equal to pressureBar for a flat stage.
   endPressureBar: number;
-  /** Ceiling the machine will not exceed while chasing the pressure target. */
+  // Ceiling the machine will not exceed while chasing the pressure target.
   flowLimitMlS: number;
 }
 
@@ -100,23 +71,14 @@ export interface Es1Profile {
   name: string;
   description?: string;
   doseG: number;
-  /** Yield expressed as a ratio: 2 means 1:2, i.e. 18 g in → 36 g out. */
+  // Yield expressed as a ratio: 2 means 1:2, i.e. 18 g in → 36 g out.
   ratio: number;
   brewTempC: number;
-  /**
-   * Grind setting stored with the profile, on the machine's own scale.
-   * Captured from the Fellow app as `grindSize: 2`; the scale's bounds and units
-   * are not yet known, so this is carried through untouched rather than
-   * normalised against the grinder registry.
-   */
+  // The machine's own grind scale; bounds unknown, so carried through untouched.
   grindSize?: number;
-  /** Absent on profiles saved before it was editable; read it as DEFAULT_TRANSITION. */
+  // Absent on profiles saved before it was editable; read it as DEFAULT_TRANSITION.
   transition?: Transition;
-  /**
-   * Lets the brew temperature fall through the shot. "on" / "off" on the wire;
-   * the Fellow app defaults to off. Absent on profiles saved before it was
-   * editable; read it as off.
-   */
+  // "on"/"off" on the wire. Absent on older profiles; read it as off.
   decliningTemp?: boolean;
   stages: Es1Stage[];
 }
@@ -125,17 +87,13 @@ export function totalDurationS(p: Pick<Es1Profile, 'stages'>): number {
   return p.stages.reduce((sum, s) => sum + s.durationS, 0);
 }
 
-/** The highest pressure any stage reaches, in bar: the one number a list row can show. */
+// The highest pressure any stage reaches, in bar: the one number a list row can show.
 export function peakPressureBar(p: Pick<Es1Profile, 'stages'>): number | null {
   if (!p.stages.length) return null;
   return Math.max(...p.stages.flatMap((s) => [s.pressureBar, s.endPressureBar]));
 }
 
-/**
- * Round a ratio to the nearest step the Fellow app offers, within its range.
- * Saved profiles may still hold an older in-between ratio; this is for the
- * ones the app works out itself.
- */
+// Snap to the Fellow app's ratio steps; older saved profiles may hold in-between values.
 export function snapRatio(ratio: number): number {
   const { min, max, step } = ES1_LIMITS.ratio;
   return Math.min(max, Math.max(min, Math.round(ratio / step) * step));
@@ -145,7 +103,7 @@ export function yieldG(p: Pick<Es1Profile, 'doseG' | 'ratio'>): number {
   return Math.round(p.doseG * p.ratio * 10) / 10;
 }
 
-/** Sample the pressure curve at 0.5 s resolution for charting. */
+// Sample the pressure curve at 0.5 s resolution for charting.
 export function pressureCurve(p: Pick<Es1Profile, 'stages'>, resolutionS = 0.5) {
   const points: { t: number; bar: number; flow: number; stage: string }[] = [];
   let t = 0;
@@ -183,10 +141,7 @@ export function makeStage(kind: StageKind, overrides: Partial<Es1Stage> = {}): E
   };
 }
 
-/**
- * Fellow's factory profiles, transcribed from the published defaults. They make
- * good seed data and good regression fixtures for the profile editor.
- */
+// Fellow's factory profiles; also seed data and profile-editor regression fixtures.
 export const STOCK_PROFILES: Omit<Es1Profile, 'id'>[] = [
   {
     name: 'Light Roast',
@@ -295,8 +250,7 @@ export const STOCK_PROFILES: Omit<Es1Profile, 'id'>[] = [
         endPressureBar: 9,
         flowLimitMlS: 4.5,
       },
-      // Corrected against the captured factory profile (6_modernarc): the tail
-      // lands at 6 bar, not 3. Light Roast is the one that descends to 3.
+      // Lands at 6 bar, per the captured factory profile; Light Roast is the one that descends to 3.
       {
         id: 's3',
         kind: 'rampdown',
@@ -418,23 +372,7 @@ export const STOCK_PROFILES: Omit<Es1Profile, 'id'>[] = [
   },
 ];
 
-/* ── The shot as the machine actually lets you build it ────────────────────── */
-
-/**
- * `Es1Stage[]` is the storage and wire shape: a flat, ordered list. It can
- * express things the ES1 cannot — a sloped infusion, two ramp-downs, a flow limit
- * on a step that has no flow field — which is why `describePayloadLoss` had to
- * exist.
- *
- * The machine's own editor is narrower, and these types say so:
- *   - pre-infusion, optional, with duration + hold pressure + fill flow
- *   - one or more infusion steps, each just duration + pressure
- *   - a ramp-down, optional, with duration + end pressure
- *
- * A falling curve is successive flat infusion steps, not a slope. The ramp-down
- * starts wherever the last infusion left off, so its start pressure is derived
- * rather than entered.
- */
+// The ES1 editor's shape, narrower than `Es1Stage[]`: a falling curve is flat steps, and the ramp's start is derived.
 export interface PreInfusionStep {
   id: string;
   durationS: number;
@@ -456,12 +394,12 @@ export interface RampDownStep {
 
 export interface Es1Shot {
   preInfusion: PreInfusionStep | null;
-  /** Never empty — a shot with no infusion is not a shot. */
+  // Never empty — a shot with no infusion is not a shot.
   infusions: InfusionStep[];
   rampDown: RampDownStep | null;
 }
 
-/** Read a stored profile as the machine would present it. */
+// Read a stored profile as the machine would present it.
 export function splitStages(stages: Es1Stage[]): Es1Shot {
   const pre = stages.find((s) => s.kind === 'preinfusion') ?? null;
   const ramp = stages.find((s) => s.kind === 'rampdown') ?? null;
@@ -486,7 +424,7 @@ export function splitStages(stages: Es1Stage[]): Es1Shot {
   };
 }
 
-/** Write it back, in the order the machine runs it. */
+// Write it back, in the order the machine runs it.
 export function buildStages(shot: Es1Shot): Es1Stage[] {
   const stages: Es1Stage[] = [];
 
@@ -534,5 +472,5 @@ export function buildStages(shot: Es1Shot): Es1Stage[] {
   return stages;
 }
 
-/** Matches the value `fromEs1Wire` reconstructs with. */
+// Matches the value `fromEs1Wire` reconstructs with.
 const ASSUMED_FLOW_ML_S = 4.5;

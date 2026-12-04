@@ -1,27 +1,27 @@
 import { useId } from 'react';
 import { TASTE_LABELS } from '../lib/format';
 
-/** "Balanced", "Leaning sour", or "Not tasted", for labels beside a cup. */
+// "Balanced", "Leaning sour", or "Not tasted", for labels beside a cup.
 export function tasteLabel(taste: number | null | undefined) {
   return taste == null ? 'Not tasted' : (TASTE_LABELS[taste] ?? 'Not tasted');
 }
 
-/** How a shot's cup looks, seen from above, for one step of quality. */
+// How a shot's cup looks, seen from above, for one step of quality.
 type Pour = {
-  /** The coffee's radial gradient, centre to edge. */
+  // The coffee's radial gradient, centre to edge.
   coffee: [string, string, string];
-  /** The crema's colour, also used for the glow and the flecks. */
+  // The crema's colour, also used for the glow and the flecks.
   crema: string;
-  /** Opacity of the two soft glows round the rim of the coffee. */
+  // Opacity of the two soft glows round the rim of the coffee.
   glow: [number, number];
   flecks: number;
-  /** The crema's shape, or none for a shot nobody tasted. */
+  // The crema's shape, or none for a shot nobody tasted.
   swirl?: string;
-  /** A lighter sheen along the swirl's lower edge. */
+  // A lighter sheen along the swirl's lower edge.
   sheen?: { d: string; fill: string; opacity: number };
 };
 
-/** Three steps of quality, from how far the taste was off balanced. */
+// Three steps of quality, from how far the taste was off balanced.
 const POURS = {
   excellent: {
     coffee: ['#c87e30', '#b66d27', '#924a15'],
@@ -71,24 +71,17 @@ const POURS = {
 
 export type Quality = keyof typeof POURS;
 
-/**
- * Balanced is excellent, leaning either way is fair, and sour or bitter is bad.
- * An untasted shot gets a plain cup, so it never claims a taste nobody recorded.
- */
+// An untasted shot gets a plain cup, so it never claims a taste nobody recorded.
 export function shotQuality(taste: number | null | undefined): Quality {
   if (taste == null) return 'untasted';
   const off = Math.abs(taste);
   return off === 0 ? 'excellent' : off === 1 ? 'fair' : 'bad';
 }
 
-/** Room round the cup for its saucer, in viewBox units. */
+// Room round the cup for its saucer, in viewBox units.
 const SAUCER_PAD = 8;
 
-/**
- * A shot as a cup seen from above: the coffee's colour and its crema show how
- * it tasted. With nothing poured yet (no yield) the cup is empty. On a coloured
- * card, a saucer seats the cup on the card instead of leaving it floating.
- */
+// With no yield the cup is empty; `saucer` seats it on a coloured card.
 export default function ShotGlass({
   yieldG,
   taste,
@@ -100,10 +93,10 @@ export default function ShotGlass({
   yieldG: number | null | undefined;
   taste?: number | null;
   width?: number;
-  /** Accessible name; omit for a decorative cup beside text that says the same. */
+  // Accessible name; omit for a decorative cup beside text that says the same.
   label?: string;
   className?: string;
-  /** Seat the cup on a saucer tinted from the card's own ink. */
+  // Seat the cup on a saucer tinted from the card's own ink.
   saucer?: boolean;
 }) {
   const id = useId();
@@ -141,7 +134,7 @@ export default function ShotGlass({
           <stop offset="1" stopColor={pour.crema} stopOpacity=".86" />
         </linearGradient>
         {saucer ? (
-          // An SVG filter rather than CSS drop-shadow, which Safari ignores on SVG children.
+          // SVG filter, not CSS drop-shadow, which Safari ignores on SVG children.
           <filter id={`${id}shadow`} x="-20%" y="-20%" width="140%" height="140%">
             <feDropShadow
               dx="0"
@@ -213,7 +206,7 @@ export default function ShotGlass({
   );
 }
 
-/** The key to the cups, for a legend under a row of them. */
+// The key to the cups, for a legend under a row of them.
 export function QualityLegend() {
   return (
     <>

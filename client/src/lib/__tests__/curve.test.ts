@@ -4,7 +4,7 @@ import { pressureAt, pressureCorners, roundedPath, smoothPressurePaths } from '.
 
 const arc = STOCK_PROFILES.find((p) => p.name === 'Modern Arc')!;
 
-/** Every number pair in an SVG path, as points. */
+// Every number pair in an SVG path, as points.
 function pathPoints(d: string) {
   return [...d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => ({ x: +m[1], y: +m[2] }));
 }

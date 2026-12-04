@@ -1,10 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react';
 
-/**
- * Names the rail's icon under keyboard focus. A title tooltip only ever comes
- * to a pointer. It's drawn beside the rail rather than in the row because the
- * nav scrolls, and would cut it off. Sight only: every row is already named.
- */
+// Titles only reach a pointer; drawn beside the rail since the scrolling nav would clip it. Visual only.
 export default function RailLabel({ sidebar }: { sidebar: RefObject<HTMLElement | null> }) {
   const [label, setLabel] = useState<{ text: string; top: number } | null>(null);
 
@@ -36,7 +32,7 @@ export default function RailLabel({ sidebar }: { sidebar: RefObject<HTMLElement 
     el.addEventListener('focusin', onFocus);
     el.addEventListener('focusout', drop);
     el.addEventListener('keydown', onKey);
-    // Focus can scroll the nav; scroll doesn't bubble, so it's caught going down.
+    // Scroll doesn't bubble, so catch it on the way down.
     el.addEventListener('scroll', place, { capture: true, passive: true });
     return () => {
       el.removeEventListener('focusin', onFocus);

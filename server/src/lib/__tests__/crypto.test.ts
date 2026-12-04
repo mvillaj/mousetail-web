@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
 
-// Set before importing: the module reads the key lazily, inside each call, so a
-// test can install one without the import order mattering.
+// The module reads the key lazily, so import order doesn't matter.
 process.env.BREWLAB_ENCRYPTION_KEY = randomBytes(32).toString('base64');
 
 const { decryptSecret, encryptSecret, encryptionConfigured } = await import('../crypto.ts');
@@ -19,8 +18,7 @@ test('the ciphertext never contains the plaintext', () => {
 });
 
 test('encrypting twice gives different ciphertext', () => {
-  // A fresh IV each time. Without this, identical tokens would be visibly
-  // identical at rest, which leaks that two accounts share a credential.
+  // A fresh IV each time, or identical tokens would reveal a shared credential at rest.
   assert.notEqual(encryptSecret(TOKEN), encryptSecret(TOKEN));
 });
 
@@ -32,8 +30,7 @@ test('tampering is detected rather than silently decrypted', () => {
 });
 
 test('a plaintext value from before encryption is rejected, not returned', () => {
-  // The failure mode that matters: rows written before this existed must not be
-  // handed back as if they were fine.
+  // Legacy plaintext rows must not be handed back as if they were fine.
   assert.throws(() => decryptSecret('fellow_plaintext_token'), /expected encrypted format/);
 });
 

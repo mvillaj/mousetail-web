@@ -1,10 +1,6 @@
 import type { Suggestion } from '@brewlab/shared';
 
-/**
- * The coach's answer in a barista's voice: one instruction you could say across
- * the counter. The shared suggestion keeps its own headline for logs and tests;
- * this only rewrites how the app says it, never what it says.
- */
+// Rewrites how the suggestion is phrased, never what it says.
 export function baristaLine(s: Suggestion): string {
   const steps = `${s.steps} step${s.steps === 1 ? '' : 's'}`;
   // The ratio targets live in the shared headline ("try 1:2.4"); keep them.

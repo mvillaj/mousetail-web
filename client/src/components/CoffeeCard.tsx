@@ -5,7 +5,7 @@ import { daysOffRoast } from '../lib/format';
 import CoffeePhoto from './CoffeePhoto';
 import { Coffee as SteamingCup } from './NavIcons';
 
-/** Roaster · Origin, Region · Process · Roast: one line for what a bag is. */
+// Roaster · Origin, Region · Process · Roast: one line for what a bag is.
 export function coffeeMeta(c: Coffee): string {
   const place = [c.origin, c.region].filter(Boolean).join(', ');
   return [c.roaster, place, c.process, c.roastLevel ? `${c.roastLevel} roast` : null]
@@ -13,15 +13,7 @@ export function coffeeMeta(c: Coffee): string {
     .join(' · ');
 }
 
-/**
- * "Dialed in", as a chip on the bag's photo: the twin of the Shared badge, with
- * the sidebar's steaming cup, whose steam rises while the card is hovered or
- * focused. Why it's dialed in shows on hover, keyboard focus, or a tap.
- *
- * It sits over the photo's link, so with a mouse a click opens the coffee as
- * the photo would. On a touch screen there's no hover, so a tap shows the why
- * instead; the coffee's name is still the link there.
- */
+// On touch there's no hover, so a tap shows the why; with a mouse a click opens the coffee like the photo.
 function DialedInChip({ to, count, steaming }: { to: string; count: number; steaming: boolean }) {
   const navigate = useNavigate();
   const tip = useId();
@@ -39,15 +31,7 @@ function DialedInChip({ to, count, steaming }: { to: string; count: number; stea
   );
 }
 
-/**
- * A bag on a shelf: its photo, its name, one line of what it is, and how fresh
- * it is. Everything else (tasting notes, shots, ratings) is on its own page.
- *
- * `corner` sits over the photo's top right: the actions you reach for often
- * (pin, the more menu). `action` sits at the foot of the card (Explore's
- * Clone). A coffee that's dialed in says so on its photo. `byline` adds who
- * shared it, for coffees that aren't yours.
- */
+// `corner` sits over the photo's top right, `action` at the card's foot, `byline` names who shared it.
 export default function CoffeeCard({
   coffee,
   corner,
@@ -62,8 +46,7 @@ export default function CoffeeCard({
   const off = daysOffRoast(coffee.roastDate);
   const dialedIn = isDialedIn(coffee.wellRatedShotCount);
   const to = `/coffees/${coffee.id}`;
-  // Only drives the chip's steam; the card's own hover styles are CSS. Always
-  // tracked, so it can't be left on if the chip comes and goes mid-hover.
+  // Always tracked, so the steam can't stick on if the chip comes and goes mid-hover.
   const [steaming, setSteaming] = useState(false);
   return (
     <article
@@ -74,8 +57,7 @@ export default function CoffeeCard({
       onBlur={() => setSteaming(false)}
     >
       <div className="coffee-card-media">
-        {/* The title below is the link people and screen readers use; this
-            one is a bigger target for a pointer and skipped by everyone else. */}
+        {/* A bigger pointer target; the title below is the link keyboards and screen readers use. */}
         <Link to={to} tabIndex={-1} aria-hidden="true" className="coffee-card-photo">
           <CoffeePhoto
             src={coffee.photoUrl}

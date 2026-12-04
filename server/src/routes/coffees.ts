@@ -8,7 +8,7 @@ import { copyPhoto, readPhotoBody, removePhoto, retirePhotoUrl, setPhoto } from 
 
 export const coffeeRouter: Router = Router();
 
-/** The shared library. Anyone can browse it, signed in or not. */
+// The shared library. Anyone can browse it, signed in or not.
 coffeeRouter.get('/public', optionalAuth, (req: AuthedRequest, res) => {
   res.json(
     publicCoffees(db, req.userId, {
@@ -123,7 +123,7 @@ coffeeRouter.delete('/:id', (req: AuthedRequest, res) => {
   res.status(204).end();
 });
 
-/** Pin a coffee to the top of my shelf, or unpin it. Mine only. */
+// Pin a coffee to the top of my shelf, or unpin it. Mine only.
 function pin(pinned: boolean) {
   return (req: AuthedRequest, res: Response) => {
     const coffee = pinCoffee(db, String(req.params.id), req.userId!, pinned, nowIso());
@@ -137,7 +137,7 @@ function pin(pinned: boolean) {
 coffeeRouter.put('/:id/pin', pin(true));
 coffeeRouter.delete('/:id/pin', pin(false));
 
-/** The bag's photo, as the raw image bytes (see readPhotoBody). */
+// The bag's photo, as the raw image bytes (see readPhotoBody).
 coffeeRouter.put('/:id/photo', ...readPhotoBody, (req: AuthedRequest, res) => {
   if (!setPhoto(db, String(req.params.id), req.userId!, res.locals.photo, nowIso())) {
     res.status(404).json({ error: 'Coffee not found' });
@@ -154,7 +154,7 @@ coffeeRouter.delete('/:id/photo', (req: AuthedRequest, res) => {
   res.json(ownCoffee(db, String(req.params.id)));
 });
 
-/** Copy someone else's published bag onto my shelf, private by default. */
+// Copy someone else's published bag onto my shelf, private by default.
 coffeeRouter.post('/:id/clone', (req: AuthedRequest, res) => {
   const src = db.prepare('SELECT * FROM coffees WHERE id = ?').get(req.params.id) as any;
   if (!src || (!src.is_public && src.owner_id !== req.userId)) {
@@ -162,8 +162,7 @@ coffeeRouter.post('/:id/clone', (req: AuthedRequest, res) => {
     return;
   }
   const cid = id('cof');
-  // One step: a clone that failed halfway would exist without its photo, and
-  // clicking Clone again would add a second one.
+  // One transaction, or a half-failed clone exists without its photo and a retry adds a second.
   db.exec('BEGIN');
   try {
     writeCoffee(

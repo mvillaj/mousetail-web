@@ -14,12 +14,7 @@ import {
 } from '../page-text.ts';
 import { asUrl } from '../../../../packages/shared/src/ai.ts';
 
-/**
- * Shaped after a real Shopify product page: a nav full of other coffees, a spec
- * block that holds the facts, and a rack of recommendations at the foot. The
- * page that prompted these tests mentions Colombia 205 times without the coffee
- * itself being Colombian -- every one of them somewhere we must not read.
- */
+// Shaped after a real Shopify page whose nav and recommendations mention Colombia; none of it is the coffee's origin.
 const SHOP_PAGE = `<!doctype html><html><head><title>Outpost</title>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"ProductGroup","name":"Outpost Coffee",
@@ -60,8 +55,7 @@ test('structured product data leads, so the right bag is named first', () => {
 
 test('no other coffee from the page reaches the model', () => {
   const t = extractReadable(SHOP_PAGE);
-  // This is the whole point: every mention of Colombia on the source page belongs
-  // to a different product, and reading any of them gets the origin wrong.
+  // Every Colombia mention belongs to another product.
   assert.equal(/colombia/i.test(t), false, `leaked: ${t}`);
   assert.equal(/Chelchele/i.test(t), false, 'nav must not survive');
 });
@@ -187,10 +181,7 @@ test('a page on this machine is never fetched', async () => {
   }
 });
 
-/**
- * The rest exercise the HTTP client itself, so they lift the private-address
- * guard (tested above) to reach a server on this machine.
- */
+// These lift the private-address guard to reach a local server.
 const LOCAL: FetchOptions = {
   checkUrl: (raw) => new URL(raw),
   lookup: lookup as unknown as LookupFunction,

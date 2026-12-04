@@ -1,12 +1,9 @@
 import { useLayoutEffect, useState, type RefObject } from 'react';
 
-/** How much a scroller may be short of an edge and still count as at it. */
+// How much a scroller may be short of an edge and still count as at it.
 const SLACK_PX = 2;
 
-/**
- * Whether a scroller has more to show above or below what's in view, kept up
- * as it's scrolled, as it's resized, and as what's in it changes size.
- */
+// Updated on scroll, resize, and content size changes.
 export function useScrollEdges(ref: RefObject<HTMLElement | null>) {
   const [edges, setEdges] = useState({ above: false, below: false });
 

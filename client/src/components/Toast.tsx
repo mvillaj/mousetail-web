@@ -18,15 +18,7 @@ import {
 import { createPortal } from 'react-dom';
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 
-/**
- * Toasts: short notes that float in the bottom corner, above whatever the page
- * is scrolled to, and leave on their own. For things worth saying that don't
- * belong to one spot on the page, like a value the editor just changed for you.
- *
- * They stack: the newest in front, older ones tucked behind it a little smaller.
- * Hovering or focusing the stack fans it out and holds every timer; a thin bar
- * along the bottom shows how long each has left. Swipe one right to dismiss it.
- */
+// Hovering or focusing the stack fans it out and pauses every timer; swipe right to dismiss.
 
 export type ToastKind = 'info' | 'success' | 'warn' | 'error';
 
@@ -34,7 +26,7 @@ export interface ToastInput {
   kind?: ToastKind;
   title: string;
   description?: string;
-  /** How long it stays, in ms, while nothing holds it. */
+  // How long it stays, in ms, while nothing holds it.
   duration?: number;
 }
 
@@ -44,25 +36,25 @@ interface ToastItem {
   title: string;
   description?: string;
   duration: number;
-  /** Set when swiped away: the release speed, so it leaves at the finger's pace. */
+  // Set when swiped away: the release speed, so it leaves at the finger's pace.
   swipeVelocity?: number;
 }
 
 const DEFAULT_DURATION = 6000;
-/** Older toasts past this many are kept in the list but not shown. */
+// Older toasts past this many are kept in the list but not shown.
 const MAX_VISIBLE = 3;
-/** How far each tucked toast peeks out, and the gap once fanned out (0.75rem). */
+// How far each tucked toast peeks out, and the gap once fanned out (0.75rem).
 const PEEK = 12;
 const GAP = 12;
-/** Past this, or flicked faster than SWIPE_SPEED, a swipe dismisses. */
+// Past this, or flicked faster than SWIPE_SPEED, a swipe dismisses.
 const SWIPE_DISTANCE = 80;
 const SWIPE_SPEED = 500;
-/** How far a dismissed toast is thrown before it's gone. */
+// How far a dismissed toast is thrown before it's gone.
 const THROW = 420;
 
-/** Rises from its edge, overshoots a touch, settles in about half a second. */
+// Rises from its edge, overshoots a touch, settles in about half a second.
 const SPRING = { type: 'spring', stiffness: 280, damping: 24 } as const;
-/** Leaving starts quick: it is being put away, not presented. */
+// Leaving starts quick: it is being put away, not presented.
 const EXIT = { duration: 0.2, ease: [0.33, 0.17, 0.67, 0.5] } as const;
 
 const ICONS: Record<ToastKind, LucideIcon> = {
@@ -74,7 +66,7 @@ const ICONS: Record<ToastKind, LucideIcon> = {
 
 const ToastContext = createContext<((toast: ToastInput) => number) | null>(null);
 
-/** Show a toast. Returns its id. */
+// Show a toast. Returns its id.
 export function useToast() {
   const show = useContext(ToastContext);
   if (!show) throw new Error('useToast must be used inside ToastProvider');
@@ -134,15 +126,12 @@ function Toaster({
   // Where focus was before it came into the stack, to hand it back to.
   const returnTo = useRef<HTMLElement | null>(null);
 
-  // Kept up to date while rendering, as React suggests for state that follows
-  // props: https://react.dev/learn/you-might-not-need-an-effect
+  // Derived during render: https://react.dev/learn/you-might-not-need-an-effect
   const [seen, setSeen] = useState(toasts);
   const [said, setSaid] = useState<ToastItem | null>(null);
   if (seen !== toasts) {
     setSeen(toasts);
-    // An emptied stack lets go of hover and focus: its last toast can leave
-    // from under the pointer, or take a focused button with it, without a
-    // leave or blur event, and the next toast must not arrive held.
+    // An emptied stack releases hover and focus, since its last toast can leave without a leave or blur event.
     if (toasts.length === 0) {
       setHovered(false);
       setFocused(false);
@@ -171,11 +160,7 @@ function Toaster({
     setHeights((prev) => (prev[id] === h ? prev : { ...prev, [id]: h }));
   }, []);
 
-  /**
-   * Closing from the keyboard moves focus to the next toast's close button, or
-   * back to where it was before the stack, rather than dropping it to the top
-   * of the page. A click just lets go of focus, so the stack stops holding.
-   */
+  // Keyboard close moves focus to the next toast or back to where it was; a click just releases it.
   const close = (id: number, viaKeyboard: boolean) => {
     const active = document.activeElement as HTMLElement | null;
     const inStack = !!active && !!viewport.current?.contains(active);
@@ -209,9 +194,7 @@ function Toaster({
 
   return createPortal(
     <section className="toast-region" aria-label="Notifications">
-      {/* Screen readers announce changes to a live region that is already on
-          the page, not one that arrives with its words in it, so these two
-          stay put and each new toast's words are written into them. */}
+      {/* Screen readers only announce changes to a live region already on the page, so these stay put. */}
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {said && said.kind !== 'error' ? <span key={said.id}>{announcement(said)}</span> : null}
       </div>
@@ -326,8 +309,7 @@ function ToastCard({
 
   function onDragEnd(_: PointerEvent | MouseEvent | TouchEvent, info: PanInfo) {
     if (info.offset.x > SWIPE_DISTANCE || info.velocity.x > SWIPE_SPEED) {
-      // Motion has already started springing it back to the constraint; stop
-      // that, so it leaves from where it was let go instead of rebounding.
+      // Stop Motion's spring-back so it leaves from where it was released.
       x.stop();
       onDismiss(id, Math.max(info.velocity.x, 1));
     }
@@ -379,8 +361,7 @@ function ToastCard({
             <X aria-hidden="true" />
           </button>
         </div>
-        {/* The timer: when this runs out, the toast goes. It stops while the
-            stack is held (hover, focus, or the tab in the background). */}
+        {/* Stops while the stack is held: hover, focus, or a background tab. */}
         <span
           className="toast-progress"
           data-testid="toast-progress"

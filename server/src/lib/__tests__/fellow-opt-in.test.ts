@@ -2,10 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { OPT_IN_REQUIRED, fellowOptInGate } from '../fellow-opt-in.ts';
 
-/**
- * The gate is what stands between a user who never saw the warning and a write
- * to their machine, so the failure worth catching is one that lets them through.
- */
+// The failure worth catching is one that lets an un-warned user through to their machine.
 function run(gate: ReturnType<typeof fellowOptInGate>, userId?: string) {
   let status: number | undefined;
   let body: unknown;

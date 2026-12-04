@@ -1,10 +1,6 @@
 import type { SVGProps } from 'react';
 
-/**
- * A generic espresso machine, drawn to sit beside lucide icons: 24px grid,
- * 2px round strokes, currentColor. Lucide has no espresso machine, and a
- * product photo would mean using Fellow's imagery.
- */
+// Lucide-style (24px grid, 2px round strokes); lucide has none, and a product photo would use Fellow's imagery.
 export function EspressoMachineIcon({
   size = 24,
   ...props

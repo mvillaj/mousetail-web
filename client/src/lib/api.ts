@@ -1,11 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
-/**
- * Clerk holds the session, and its `getToken()` is async — so instead of reading
- * a string out of localStorage, this module takes a getter that AuthProvider
- * registers once Clerk has loaded. Every call site already awaits `api()`, so
- * the extra await costs them nothing.
- */
+// Clerk's `getToken()` is async, so AuthProvider registers a getter once Clerk loads.
 type TokenGetter = () => Promise<string | null>;
 
 let tokenGetter: TokenGetter = async () => null;
@@ -18,18 +13,14 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
-    /** The parsed error body, for callers that want more than `error`. */
+    // The parsed error body, for callers that want more than `error`.
     public body: unknown = null,
   ) {
     super(message);
   }
 }
 
-/**
- * Something between us and the server (Cloudflare, Fly's proxy) can answer with
- * an HTML error page. Parsing that raw gave the user `Unexpected token '<'`, so
- * a body that is not JSON is kept as text and never thrown over.
- */
+// A proxy may answer with HTML; non-JSON is kept as text rather than thrown on.
 function parseBody(text: string): unknown {
   if (!text) return null;
   try {
@@ -39,12 +30,7 @@ function parseBody(text: string): unknown {
   }
 }
 
-/**
- * `RequestInit & { body?: any }` does not widen `body` \u2014 an intersection narrows,
- * so `body` stayed `BodyInit` and every caller passing a plain object failed to
- * typecheck. Omit it from RequestInit first, then re-add it as the JSON value
- * this helper actually wants (it does the JSON.stringify below).
- */
+// `RequestInit & { body?: any }` would narrow `body`, so omit it and re-add it as the JSON value.
 export async function api<T = unknown>(
   path: string,
   init: Omit<RequestInit, 'body'> & { body?: unknown } = {},
@@ -68,8 +54,7 @@ export async function api<T = unknown>(
       body: blob ?? (hasBody ? JSON.stringify(init.body) : undefined),
     });
   } finally {
-    // Anything that may have changed data, done or failed, voids every
-    // remembered answer, so a page can never draw something from before it.
+    // Any non-read voids every remembered answer so no page draws stale data.
     if (method !== 'GET' && method !== 'HEAD') forgetAnswers();
   }
   if (res.status === 204) return undefined as T;
@@ -91,21 +76,17 @@ export async function api<T = unknown>(
   return data as T;
 }
 
-/**
- * Requests started ahead of the page that will want them, so they run
- * alongside `/auth/me` instead of after it. In memory only, never persisted:
- * nothing here outlives the tab, and sign-out drops it.
- */
+// In memory only; sign-out drops it.
 interface Prefetched {
   at: number;
   promise: Promise<unknown>;
-  /** Filled in once the request settles, so a page can draw it on first render. */
+  // Filled in once the request settles, so a page can draw it on first render.
   settled?: { data: unknown } | { error: string };
 }
 
 const prefetched = new Map<string, Prefetched>();
 
-/** Older than this and a prefetch is not used: the page fetches fresh instead. */
+// Older than this and a prefetch is not used: the page fetches fresh instead.
 export const PREFETCH_TTL_MS = 10_000;
 
 export function prefetch(paths: readonly string[]) {
@@ -126,22 +107,10 @@ export function clearPrefetched() {
   prefetched.clear();
 }
 
-/**
- * The last answer each path gave a page this session, so a page you come back
- * to draws at once and refreshes in the background, rather than opening on a
- * loading state. In memory only, like prefetches.
- *
- * Any write through api() forgets every answer: writes are spread across the
- * app, and dropping the lot is the one rule that can't miss a page. Browsing
- * back and forth between writes is what this is for.
- */
+// Per-path last answers so a revisited page draws at once and refreshes. Any write clears them all: the one rule that can't miss a page.
 const answers = new Map<string, unknown>();
 
-/**
- * Bumped whenever answers are forgotten. A read remembers its answer only if
- * no write happened while it was out, so one that left before a write can't
- * bring the old data back after it.
- */
+// A read only remembers its answer if no write happened while it was out.
 let generation = 0;
 
 function forgetAnswers() {
@@ -156,7 +125,7 @@ function remember(path: string, data: unknown, since: number) {
 const recalled = (path: string | null) =>
   path && answers.has(path) ? { data: answers.get(path) } : undefined;
 
-/** Everything this module holds for the signed-in account. Sign-out calls it. */
+// Everything this module holds for the signed-in account. Sign-out calls it.
 export function clearCache() {
   forgetAnswers();
   clearPrefetched();
@@ -170,7 +139,7 @@ function peekPrefetched(path: string | null): Prefetched | undefined {
   return undefined;
 }
 
-/** One use per prefetch: after the first load, a reload asks the server again. */
+// One use per prefetch: after the first load, a reload asks the server again.
 function takePrefetched(path: string): Prefetched | undefined {
   const entry = peekPrefetched(path);
   prefetched.delete(path);
@@ -180,13 +149,7 @@ function takePrefetched(path: string): Prefetched | undefined {
 const settledData = (entry: Prefetched | undefined) =>
   entry?.settled && 'data' in entry.settled ? entry.settled.data : null;
 
-/**
- * Minimal data hook: fetch on mount, expose a manual refresh. A path this
- * session has already read is on screen from the first render and refreshed
- * in the background. Otherwise a prefetch of the same path is used for the
- * first load, and one that has already landed is on screen from the first
- * render too.
- */
+// Remembered or already-prefetched data is on screen from the first render.
 export function useApi<T>(path: string | null) {
   const [data, setData] = useState<T | null>(
     () => (recalled(path)?.data ?? settledData(peekPrefetched(path))) as T | null,
@@ -216,8 +179,7 @@ export function useApi<T>(path: string | null) {
       setLoading(false);
       return;
     }
-    // Seen before: show that while asking again, with no loading state. If
-    // asking fails (offline, say), what you saw last stays up.
+    // Seen before: show it while refreshing; on failure it stays up.
     const known = recalled(path);
     if (known) {
       setData(known.data as T);

@@ -38,9 +38,7 @@ function loadConnection(userId: string) {
   try {
     accessToken = decryptSecret(row.access_token);
   } catch (err) {
-    // An undecryptable credential is not recoverable — a missing key, a rotated
-    // key, or a row from before encryption. Report it as disconnected so the UI
-    // offers the one action that actually helps, rather than 500ing every read.
+    // Undecryptable means unrecoverable, so report disconnected and offer reconnecting instead of 500ing.
     console.error('Could not decrypt the stored Fellow token; treating as disconnected.', err);
     return null;
   }
@@ -56,19 +54,14 @@ function loadConnection(userId: string) {
   return {
     row,
     session,
-    // Expired for good only with nothing left to renew from. A row marked
-    // expired that still holds a refresh token gets one more try: it may have
-    // been marked by a failure that was not Fellow refusing that token.
+    // A row marked expired gets one more try while it holds a refresh token.
     expired: Boolean(row.expired_at) && !session.refreshToken,
     stored: { userId, session, connectedAt: row.connected_at } satisfies StoredSession,
     devices: jsonCol(row.devices, [] as any[]),
   };
 }
 
-/**
- * Fellow stopped taking the stored token. The row stays, so the page can ask
- * for the password alone; only the first 401 is timestamped.
- */
+// The row stays so the page can ask for the password alone; only the first 401 is timestamped.
 function markExpired(stored: StoredSession) {
   // Keyed on connected_at too, so a 401 on the old session never marks a fresh sign-in.
   db.prepare(
@@ -77,15 +70,10 @@ function markExpired(stored: StoredSession) {
   ).run(nowIso(), stored.userId, stored.connectedAt ?? null);
 }
 
-/**
- * Renews the 15-minute access token from the refresh token when Fellow answers
- * 401, and stores both. The log line it writes is how the refresh token's real
- * lifetime gets measured.
- */
+// Its log line is how the refresh token's real lifetime gets measured.
 const renewer = createSessionRenewer({
   refresh: (session) => getFellowClient().refresh(session),
-  // Both are keyed on connected_at as well: a sign-in that landed while the
-  // refresh ran owns the row now, and the old session's tokens must not touch it.
+  // Keyed on connected_at: a sign-in that landed during the refresh owns the row now.
   save(stored, session) {
     const { changes } = db
       .prepare(
@@ -114,11 +102,7 @@ function sendExpired(res: Response) {
     .json({ error: SESSION_EXPIRED_MESSAGE, code: FELLOW_SESSION_EXPIRED });
 }
 
-/**
- * The connection every Fellow-calling route needs. Answers for itself, and
- * returns null, when there is none or its token is already known to be dead:
- * no point sending Fellow a token it has refused.
- */
+// Answers for itself and returns null when there is no live connection.
 function requireConnection(userId: string, res: Response) {
   const conn = loadConnection(userId);
   if (!conn) {
@@ -132,7 +116,7 @@ function requireConnection(userId: string, res: Response) {
   return conn;
 }
 
-/** A Fellow call failed: a refused token ends the session, anything else is passed on. */
+// A Fellow call failed: a refused token ends the session, anything else is passed on.
 function sendFellowFailure(stored: StoredSession, res: Response, err: unknown) {
   if (isSessionExpired(err)) {
     markExpired(stored);
@@ -157,7 +141,7 @@ const WARNING =
   "Fellow's own factory profiles are read-only here: editing one saves a copy into your " +
   'custom folder rather than overwriting it. Flow limits are only sent for pre-infusion.';
 
-/** Ungated: the page needs it to know whether to show the opt-in at all. */
+// Ungated: the page needs it to know whether to show the opt-in at all.
 fellowRouter.get('/status', (req: AuthedRequest, res) => {
   if (!optedIn(req.userId!)) {
     const status: FellowConnectionStatus = { optedIn: false, connected: false, devices: [] };
@@ -178,10 +162,7 @@ fellowRouter.get('/status', (req: AuthedRequest, res) => {
   res.json(status);
 });
 
-/**
- * The user's acknowledgement that this is experimental, unofficial, and theirs
- * to answer for. The timestamp is the record of it; re-accepting refreshes it.
- */
+// The timestamp records the user's acknowledgement; re-accepting refreshes it.
 fellowRouter.post('/opt-in', (req: AuthedRequest, res) => {
   if (!fellowOptInSchema.safeParse(req.body).success) {
     res.status(400).json({ error: 'Tick the box to accept the warning first' });
@@ -191,14 +172,14 @@ fellowRouter.post('/opt-in', (req: AuthedRequest, res) => {
   res.status(204).end();
 });
 
-/** Turning it off also drops the stored token: off means nothing is held for Fellow. */
+// Turning it off also drops the stored token: off means nothing is held for Fellow.
 fellowRouter.post('/opt-out', (req: AuthedRequest, res) => {
   db.prepare('UPDATE users SET fellow_opt_in_at = NULL WHERE id = ?').run(req.userId!);
   disconnect(req.userId!);
   res.status(204).end();
 });
 
-/** Ungated too: removing a credential should never need permission. */
+// Ungated too: removing a credential should never need permission.
 fellowRouter.post('/disconnect', (req: AuthedRequest, res) => {
   disconnect(req.userId!);
   res.status(204).end();
@@ -213,9 +194,7 @@ fellowRouter.post('/connect', fellowConnectLimiter, async (req: AuthedRequest, r
     res.status(400).json({ error: 'A Fellow email and password are required' });
     return;
   }
-  // Check before the password goes to Fellow: signing in only to fail to store
-  // the token wastes a login and leaves the user nothing to act on. The setup
-  // detail is in the server's boot warning, not in this response.
+  // Check before the password goes to Fellow; the setup detail is in the boot warning.
   if (!encryptionConfigured()) {
     console.error('Fellow connect refused: BREWLAB_ENCRYPTION_KEY is missing or invalid.');
     res.status(503).json({
@@ -272,7 +251,7 @@ fellowRouter.post('/connect', fellowConnectLimiter, async (req: AuthedRequest, r
   }
 });
 
-/** Raw device dump — the fastest way to learn what fields the API really returns. */
+// Raw device dump — the fastest way to learn what fields the API really returns.
 fellowRouter.get('/devices/:deviceId/profiles', async (req: AuthedRequest, res) => {
   const conn = requireConnection(req.userId!, res);
   if (!conn) return;
@@ -287,11 +266,7 @@ fellowRouter.get('/devices/:deviceId/profiles', async (req: AuthedRequest, res) 
   }
 });
 
-/**
- * The same dump, mapped into something the UI can render: name, where it came
- * from, and whether it is ours to write. The raw variant above stays because it
- * is still the fastest way to see what the API actually returns.
- */
+// Mapped for the UI; the raw route above stays as the fastest view of what the API returns.
 fellowRouter.get('/devices/:deviceId/profiles/parsed', async (req: AuthedRequest, res) => {
   const conn = requireConnection(req.userId!, res);
   if (!conn) return;
@@ -318,7 +293,7 @@ fellowRouter.get('/devices/:deviceId/profiles/parsed', async (req: AuthedRequest
   }
 });
 
-/** Copy a profile off the machine onto the local shelf, origin intact. */
+// Copy a profile off the machine onto the local shelf, origin intact.
 fellowRouter.post('/import/:deviceId/:remoteId', async (req: AuthedRequest, res) => {
   const conn = requireConnection(req.userId!, res);
   if (!conn) return;
@@ -374,8 +349,7 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
     res.status(404).json({ error: 'Profile not found' });
     return;
   }
-  // No silent fallback to devices[0]: on a mixed account that is the Aiden, and
-  // aiming an espresso profile at a drip brewer is worse than refusing.
+  // No fallback to devices[0]: on a mixed account that is the Aiden.
   const target = req.body?.deviceId
     ? conn.devices.find((d: any) => d.id === req.body.deviceId)
     : conn.devices.find((d: any) => d.supportsEspressoProfiles);
@@ -400,9 +374,7 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
   const preserved = preservedFrom(sourceWire);
   const client = getFellowClient();
 
-  // The one decision that matters. Only a profile we created on the machine is
-  // updated in place; a factory or Drop import is always written as a new custom
-  // profile, leaving the original untouched.
+  // Only our own custom profile updates in place; factory and Drop imports become a new custom profile.
   const updatable = row.origin === 'custom' && row.fellow_profile_id;
   let result: Awaited<ReturnType<typeof client.pushProfile>>;
   try {
@@ -428,8 +400,7 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
   }
 
   if (result.ok) {
-    // A cloned factory profile is now ours: it points at the new remote copy and
-    // becomes editable from here on.
+    // A cloned factory profile is ours now and editable from here on.
     const nextOrigin = updatable ? row.origin : 'custom';
     db.prepare(
       `UPDATE brew_profiles
@@ -442,8 +413,7 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
     // The only place Fellow's reason is kept once the response has gone.
     console.warn(`Fellow push failed for ${record.id} on ${deviceId}:`, result.message, result.raw);
   }
-  // `error` is what the client's api() surfaces; the rest rides along on the
-  // ApiError so the modal can still show Fellow's raw answer and the warnings.
+  // `error` is what api() surfaces; the rest rides on ApiError for the modal.
   res.status(result.ok ? 200 : UPSTREAM_FAILED).json({
     ...result,
     ...(result.ok ? {} : { error: result.message }),

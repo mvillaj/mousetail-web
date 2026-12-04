@@ -5,9 +5,7 @@ test.beforeEach(async ({ page }) => {
   await setupClerkTestingToken({ page });
 });
 
-// The setup user already went through the "I have a machine" path, so this
-// replays the page from the nav and takes the other one: a beginner with no
-// machine yet. Nothing here writes to the bench.
+// The setup user took the machine path, so this replays the beginner path without writing to the bench.
 test('a beginner without a machine gets the basics, a shopping guide and the walkthrough', async ({
   page,
 }) => {
@@ -19,8 +17,7 @@ test('a beginner without a machine gets the basics, a shopping guide and the wal
   await expect(page.getByRole('heading', { name: 'Espresso in four ideas' })).toBeVisible();
   await page.getByRole('button', { name: /Got it/ }).click();
 
-  // The bench already has the ES1, so the gear step says so; the guide is
-  // still there for anyone thinking about an upgrade.
+  // The bench already has the ES1; the guide stays for anyone considering an upgrade.
   await expect(page.getByRole('heading', { name: "You're set up" })).toBeVisible();
   await page.getByRole('button', { name: 'Browse the buying guide' }).click();
 

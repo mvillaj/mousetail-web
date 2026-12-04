@@ -16,14 +16,7 @@ import {
 import { api } from './api';
 import { useAuth } from './auth';
 
-/**
- * What the bench can do, hoisted to the top of the app.
- *
- * The nav needs this before it renders a single link, and the shot form needs
- * the same list, so it is fetched once here rather than per page. Capabilities
- * come from the default machine — the one the shot form pre-selects — so what
- * you see in the sidebar always matches what you are about to log a shot on.
- */
+// Fetched once for nav and shot form; capabilities come from the default machine, which the shot form pre-selects.
 interface MachineState {
   machines: Machine[];
   active: Machine | null;
@@ -38,11 +31,7 @@ export function MachineProvider({ children }: { children: ReactNode }) {
   const { user, initialMachines } = useAuth();
   const userId = user?.id ?? null;
   const [machines, setMachines] = useState<Machine[]>([]);
-  // Whose bench `machines` is: null for signed out, undefined before any load.
-  // `ready` used to be a plain boolean that the signed-out pass set before the
-  // user had loaded, and nothing reset it when they arrived. For one render the
-  // app had a user but no capabilities, so a deep link to /fellow or /profiles
-  // matched no route and the catch-all sent it home.
+  // Whose bench this is: null signed out, undefined before any load. A plain boolean let a deep link render before the bench arrived.
   const [loadedFor, setLoadedFor] = useState<string | null | undefined>(undefined);
 
   const reload = async () => {
@@ -55,18 +44,13 @@ export function MachineProvider({ children }: { children: ReactNode }) {
     try {
       next = await api<Machine[]>('/machines');
     } catch {
-      // A bench we cannot read is a bench with nothing on it: the app degrades to
-      // the plain logbook rather than erroring out of the shell.
+      // Unreadable means empty: degrade to the plain logbook.
     }
     setMachines(next);
     setLoadedFor(userId);
   };
 
-  // The first load for a user comes with /auth/me, so a reload of the page
-  // costs one round trip rather than two in a row. Later reloads (after adding
-  // a machine, say) go to /machines as before. Keyed on the user, not on
-  // initialMachines, so an account update that swaps the user object leaves
-  // the bench alone.
+  // The first load reuses /auth/me's bench. Keyed on the user so an account update doesn't reload it.
   const load = useEffectEvent(() => {
     if (userId && initialMachines) {
       setMachines(initialMachines);

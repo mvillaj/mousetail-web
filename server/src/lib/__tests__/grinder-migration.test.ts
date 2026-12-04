@@ -7,11 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { GRINDERS_BY_ID } from '@brewlab/shared';
 import { runMigrations } from '../migrate.ts';
 
-/**
- * 006 hand-copies the corrected specs into SQL. The failure worth catching is
- * drift: the migration moving a bench onto numbers that no longer match what
- * a newly added grinder gets.
- */
+// 006 hand-copies specs into SQL; catch drift from what a newly added grinder gets.
 const here = dirname(fileURLToPath(import.meta.url));
 const MIGRATION = readFileSync(
   resolve(here, '../../../migrations/006_grinder_recalibration.sql'),
