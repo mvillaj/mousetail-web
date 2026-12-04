@@ -39,7 +39,7 @@ const saved = (over: Partial<Coffee> = {}): Coffee => ({
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-/** Answers coffee writes; photo uploads fail while `photoFails` is set. */
+// Answers coffee writes; photo uploads fail while `photoFails` is set.
 function serve({ photoFails = false } = {}) {
   const state = { photoFails };
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {

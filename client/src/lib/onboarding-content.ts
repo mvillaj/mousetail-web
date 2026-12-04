@@ -1,9 +1,4 @@
-/**
- * The words on the getting-started page, kept apart from its layout so the copy
- * can be edited (and tested) without touching a component. The numbers match
- * what the rest of the app assumes: an 18 g dose, a 1:2 ratio, and the dial-in
- * coach's 28 s target.
- */
+// Numbers match the app's assumptions: 18 g dose, 1:2 ratio, the coach's 28 s target.
 
 export const STARTER = { doseG: 18, yieldG: 36, timeS: 28 } as const;
 
@@ -11,7 +6,7 @@ export interface Lesson {
   id: string;
   title: string;
   body: string;
-  /** Short facts shown as tags under the body. */
+  // Short facts shown as tags under the body.
   facts?: string[];
 }
 

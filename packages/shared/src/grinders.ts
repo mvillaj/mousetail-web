@@ -1,35 +1,16 @@
-/**
- * Grinder registry + grind-size normalisation.
- *
- * Every grinder speaks its own dialect: clicks, numbers, dial marks, rotations.
- * To compare a shot ground on an Opus with one ground on a J-Ultra we translate
- * every native setting into an *approximate* particle size in microns, using an
- * affine model:
- *
- *     microns = interceptUm + setting * umPerUnit
- *
- * The published numbers below are community estimates, not lab measurements.
- * Manufacturer "µm per click" figures (1Zpresso, Kingrinder) describe burr
- * travel, not particle size, so they can't be used as the slope directly. Where
- * we have a community espresso window we fit the line so that window lands at
- * roughly 200-400 µm, which keeps every grinder on the same axis.
- * They are good enough to land you in the right neighbourhood when switching
- * grinders; they are not good enough to be treated as truth. Every user grinder
- * can carry a two-point calibration that overrides the defaults — see
- * `calibrateFromTwoPoints`.
- */
+// Native settings map to approximate microns (interceptUm + setting * umPerUnit): community estimates a user calibration overrides.
 
 export type BurrType = 'conical' | 'flat' | 'ghost' | 'unknown';
 export type CalibrationSource = 'measured' | 'community' | 'estimated';
 
 export interface GrinderScale {
-  /** How the dial behaves in the user's hands. */
+  // How the dial behaves in the user's hands.
   kind: 'clicks' | 'stepped' | 'stepless';
   min: number;
   max: number;
-  /** Smallest increment the user can actually select. */
+  // Smallest increment the user can actually select.
   step: number;
-  /** Shown next to the number in the UI: "clicks", "marks", "1.4" etc. */
+  // Shown next to the number in the UI: "clicks", "marks", "1.4" etc.
   unitLabel: string;
 }
 
@@ -48,7 +29,7 @@ export interface GrinderSpec {
   handPowered: boolean;
   scale: GrinderScale;
   calibration: GrinderCalibration;
-  /** Typical espresso window expressed in the grinder's own units. */
+  // Typical espresso window expressed in the grinder's own units.
   espressoRange?: [number, number];
   notes?: string;
 }
@@ -61,8 +42,7 @@ export const BUILT_IN_GRINDERS: GrinderSpec[] = [
     burrType: 'conical',
     burrSizeMm: 40,
     handPowered: false,
-    // The outer ring is labelled 1-11 with four clicks per number, so click n
-    // here is dial 1 + (n - 1) / 4. Click 5 is dial 2; click 41 is dial 11.
+    // Four clicks per printed number: click n is dial 1 + (n - 1) / 4.
     scale: { kind: 'clicks', min: 1, max: 41, step: 1, unitLabel: 'clicks' },
     calibration: { umPerUnit: 30, interceptUm: 170, source: 'community' },
     espressoRange: [1, 8],
@@ -77,8 +57,7 @@ export const BUILT_IN_GRINDERS: GrinderSpec[] = [
     burrSizeMm: 48,
     handPowered: false,
     scale: { kind: 'stepless', min: 0, max: 10, step: 0.1, unitLabel: 'dial' },
-    // Fitted so Fellow's espresso window (dial 0-2) maps to 200-400 µm. Stepless
-    // dials are rarely linear end to end, so filter conversions drift coarse.
+    // Fitted to Fellow's espresso window (dial 0-2 → 200-400 µm); filter conversions drift coarse.
     calibration: { umPerUnit: 100, interceptUm: 200, source: 'estimated' },
     espressoRange: [0, 2],
     notes:
@@ -254,7 +233,7 @@ export const GRINDERS_BY_ID: Record<string, GrinderSpec> = Object.fromEntries(
   BUILT_IN_GRINDERS.map((g) => [g.id, g]),
 );
 
-/** A grinder as it exists on a user's shelf: a spec plus optional personal calibration. */
+// A grinder as it exists on a user's shelf: a spec plus optional personal calibration.
 export interface UserGrinderLike {
   builtInId?: string | null;
   name: string;
@@ -294,16 +273,12 @@ export interface ConversionResult {
   microns: number;
   rawSetting: number;
   setting: number;
-  /** True when the equivalent setting falls outside the target grinder's dial. */
+  // True when the equivalent setting falls outside the target grinder's dial.
   outOfRange: boolean;
   confidence: CalibrationSource;
 }
 
-/**
- * Translate a setting on one grinder to the closest equivalent on another.
- * Confidence is the weaker of the two calibrations — a conversion is only as
- * trustworthy as its shakiest end.
- */
+// Confidence is the weaker of the two calibrations.
 export function convertSetting(
   from: UserGrinderLike,
   setting: number,
@@ -326,11 +301,7 @@ export function convertSetting(
   };
 }
 
-/**
- * Build a personal calibration from two known reference points, e.g. "click 12
- * gave me roughly 250 µm and click 30 gave me roughly 500 µm". This is how a
- * user turns our estimate into their own measurement.
- */
+// Personal calibration from two reference points, e.g. click 12 ≈ 250 µm and click 30 ≈ 500 µm.
 export function calibrateFromTwoPoints(
   a: { setting: number; microns: number },
   b: { setting: number; microns: number },
@@ -343,11 +314,7 @@ export function calibrateFromTwoPoints(
   return { umPerUnit, interceptUm, source: 'measured' };
 }
 
-/**
- * Why a setting can't be dialled on this grinder, or null if it can. Clicked
- * and stepped dials must land on a step; stepless dials only need to be in
- * range, since `step` there is just the UI's resolution.
- */
+// Why a setting can't be dialled, or null. Stepless dials only need to be in range.
 export function grindSettingError(g: UserGrinderLike, setting: number): string | null {
   const { kind, min, max, step } = g.scale;
   if (!Number.isFinite(setting)) return 'Grind setting must be a number';
@@ -361,7 +328,7 @@ export function grindSettingError(g: UserGrinderLike, setting: number): string |
   return null;
 }
 
-/** Human-readable bucket for a micron value, used for chips and filters. */
+// Human-readable bucket for a micron value, used for chips and filters.
 export function grindBucket(microns: number): string {
   if (microns < 200) return 'Turkish / ultra-fine';
   if (microns < 330) return 'Espresso';

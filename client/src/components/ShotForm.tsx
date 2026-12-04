@@ -21,9 +21,9 @@ interface Props {
   coffees: Coffee[];
   grinders: Grinder[];
   profiles: BrewProfileRecord[];
-  /** Pre-select this coffee and hide nothing else. */
+  // Pre-select this coffee and hide nothing else.
   defaultCoffeeId?: string;
-  /** Copy the numbers from a previous shot — the usual way you log the next one. */
+  // Copy the numbers from a previous shot — the usual way you log the next one.
   basedOn?: Shot | null;
   onSaved: (shot: Shot, suggestion: Suggestion) => void;
 }
@@ -305,12 +305,7 @@ function storedMode(): Mode {
   }
 }
 
-/**
- * The shot log has two faces. A machine that runs a profile (the ES1) already
- * knows its dose, yield, temperature and timing, so it gets a short, big-button
- * form by default; everything else, and anyone who prefers the numbers, gets the
- * full form.
- */
+// Profile-running machines get the short form by default; everyone else gets the full one.
 export default function ShotForm({ coffees, ...rest }: Props) {
   // A finished coffee stays only when the form was opened on it or one of its shots.
   const props = {

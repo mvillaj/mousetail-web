@@ -41,11 +41,7 @@ const coffee = (
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-/**
- * A server holding the shelf. Pin requests answer with the updated coffee, or
- * `fail`, and are held until the test lets them go: all at once (`answer`) or
- * one at a time in any order (`answerAt`).
- */
+// Pin requests are held until released: all at once (`answer`) or individually (`answerAt`).
 function serve(shelf: Coffee[], { fail = false } = {}) {
   const pending: Array<() => void> = [];
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {

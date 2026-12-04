@@ -36,7 +36,7 @@ const asOf = new Date(`${RECOMMENDATIONS_AS_OF}-01T12:00:00Z`).toLocaleDateStrin
   year: 'numeric',
 });
 
-/** Puts a catalogue grinder on the bench as the default. */
+// Puts a catalogue grinder on the bench as the default.
 async function addGrinder(builtInId: string) {
   const spec = GRINDERS_BY_ID[builtInId];
   await api('/grinders', {
@@ -50,15 +50,7 @@ async function addGrinder(builtInId: string) {
   });
 }
 
-/**
- * First run. Asks two questions -- have you made espresso, do you own a machine
- * -- and only shows what the answers call for: the basics for a beginner, a
- * price-sorted shopping guide for someone with no machine, then a walk through
- * the first shot that ends in the real shot form.
- *
- * The step lives in the URL so Back and refresh behave. Every step can be
- * skipped; finishing or skipping is what stops the first-run redirect.
- */
+// Shows only what the answers call for. The step is in the URL so Back and refresh work; finishing or skipping ends the redirect.
 export default function GettingStarted() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -287,8 +279,7 @@ function BenchForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: () =>
       const rec = RECOMMENDATIONS_BY_ID[machineId];
       const spec = MACHINES_BY_ID[rec?.builtInId ?? 'generic-espresso'];
       const base = specToUserMachine(spec);
-      // Only the ES1 has a spec of its own; anything else is the generic
-      // machine under the name the user knows it by.
+      // Only the ES1 has a spec; anything else is the generic machine under the user's name for it.
       const name = rec ? recName(rec) : otherName.trim() || 'My espresso machine';
       await api('/machines', {
         method: 'POST',

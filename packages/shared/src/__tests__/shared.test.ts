@@ -1,8 +1,3 @@
-/**
- * Dependency-free tests for the pure logic. Run with:
- *   pnpm test
- * which is `node --experimental-strip-types --test` — no test runner to install.
- */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -67,9 +62,7 @@ test('every built-in grinder has a unique id and a sane dial', () => {
 });
 
 test('every espresso range lands inside a plausible espresso particle window', () => {
-  // The whole point of the micron model is cross-grinder comparability. If a
-  // grinder's own espresso window maps somewhere absurd, the model is wrong for
-  // that grinder and conversions through it will be wrong too.
+  // A grinder whose own espresso window maps far off would break every conversion through it.
   for (const spec of BUILT_IN_GRINDERS) {
     if (!spec.espressoRange) continue;
     const [lo, hi] = spec.espressoRange;
@@ -103,13 +96,13 @@ test('conversion confidence is the weaker of the two calibrations', () => {
       { setting: 25, microns: 455 },
     ),
   };
-  const estimated = g('fellow-opus-2'); // estimated
+  const estimated = g('fellow-opus-2');
   assert.equal(convertSetting(measured, 30, estimated).confidence, 'estimated');
   assert.equal(convertSetting(estimated, 4, measured).confidence, 'estimated');
 });
 
 test('a setting off the end of the target dial is flagged, not silently clamped away', () => {
-  const ode = g('fellow-ode-2'); // coarse, brew-focused
+  const ode = g('fellow-ode-2');
   const jMax = g('1zpresso-j-max');
   const result = convertSetting(ode, 11, jMax); // very coarse -> past the end of the J-Max dial
   assert.equal(result.outOfRange, true);
@@ -279,9 +272,7 @@ test('capabilitiesOf treats an empty bench as the plain logbook', () => {
   assert.equal(capabilitiesOf(null).cloud, null);
 });
 
-// A suggested profile's numbers come from rules, not the model. These pin the
-// two properties that matter: the same coffee always gets the same curve, and
-// nothing the model sends can push it past what the machine accepts.
+// Suggestions must be deterministic and stay within machine limits whatever the model sends.
 const ROASTS = [null, 'light', 'medium-light', 'medium', 'medium-dark', 'dark'] as const;
 const PROCESSES = [
   null,
@@ -470,8 +461,7 @@ test('the extraction schema keeps unstated fields null rather than inventing the
 });
 
 test('anything filled from knowledge rather than the page must be declared', () => {
-  // The page that prompted this says "San Adolfo" and never names the country, so
-  // completing it is useful -- but the user has to be told it was completed.
+  // The page never names the country, so the completion must be reported as derived.
   const parsed = coffeeExtractionSchema.safeParse({
     name: 'Outpost Coffee',
     roaster: 'PERC COFFEE',
@@ -508,9 +498,7 @@ test('the extraction schema rejects a process the app cannot store', () => {
   assert.equal(bad.success, false);
 });
 
-// The machine's editor is narrower than the storage format: pre-infusion and
-// ramp-down are toggles, infusion is one-or-more flat steps, and a falling curve
-// is successive steps rather than a slope. These pin that shape.
+// The ES1 editor is narrower than storage: toggled pre-infusion and ramp, flat infusion steps.
 const SHOT = {
   preInfusion: { id: 'p1', durationS: 12, pressureBar: 3, flowLimitMlS: 4 },
   infusions: [
@@ -559,8 +547,7 @@ test('both optional phases can be off, leaving a bare infusion', () => {
 });
 
 test('a profile that arrives with no infusion is still editable', () => {
-  // Not reachable through the editor, but a hand-edited or imported profile
-  // could be shaped this way and must not produce an empty form.
+  // A hand-edited or imported profile may have no stages and must still produce a form.
   const shot = splitStages([]);
   assert.equal(shot.infusions.length, 1);
   assert.equal(shot.preInfusion, null);
@@ -644,7 +631,7 @@ test('a profile ratio runs 1:1 to 1:5, and older in-between ratios still save', 
         },
       ],
     }).success;
-  // Issue #56: a 1:5 profile from the machine could not be saved.
+  // The machine offers 1:5, so a 1:5 profile must save.
   assert.equal(at(5), true);
   assert.equal(at(1), true);
   assert.equal(at(2.7), true, 'saved before the 0.5 step');

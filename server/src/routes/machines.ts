@@ -6,14 +6,14 @@ import { required, toMachine } from '../lib/rows';
 
 export const machineRouter: Router = Router();
 
-/** The catalogue is public — you should be able to browse it before signing up. */
+// The catalogue is public — you should be able to browse it before signing up.
 machineRouter.get('/catalog', (_req, res) => {
   res.json(BUILT_IN_MACHINES);
 });
 
 machineRouter.use(requireAuth);
 
-/** Default machine first: the client reads capabilities off the head of this list. */
+// Default machine first: the client reads capabilities off the head of this list.
 export function machinesFor(userId: string) {
   const rows = db
     .prepare('SELECT * FROM machines WHERE user_id = ? ORDER BY is_default DESC, created_at ASC')

@@ -1,22 +1,12 @@
 import { request } from 'node:http';
 
-/** Where Fly exposes its Machines API inside every Machine. */
+// Where Fly exposes its Machines API inside every Machine.
 export const FLY_API_SOCKET = '/.fly/api';
 
-/**
- * The `aud` we ask Fly to stamp on the token. The federation rule in the Claude
- * Console matches on this exact value, so the two must change together.
- */
+// The Claude Console federation rule matches this exact value; change both together.
 export const FEDERATION_AUDIENCE = 'https://api.anthropic.com';
 
-/**
- * Mints a fresh Fly OIDC token proving this Machine belongs to our app.
- *
- * Fresh on every call is the point: Fly tokens live about ten minutes and
- * Anthropic accepts each one (by its `jti`) only once, so the SDK must never be
- * handed a token it has already exchanged. That rules out writing one to a file
- * at boot and pointing ANTHROPIC_IDENTITY_TOKEN_FILE at it.
- */
+// Fresh per call: Anthropic accepts each Fly token's `jti` only once, so a token file at boot won't work.
 export function flyIdentityToken(
   socketPath = FLY_API_SOCKET,
   audience = FEDERATION_AUDIENCE,
@@ -39,8 +29,7 @@ export function flyIdentityToken(
           if (res.statusCode !== 200) {
             reject(new Error(`Fly OIDC token request failed (${res.statusCode}): ${token}`));
           } else if (token.split('.').length !== 3) {
-            // Never echo the body here: if it is a token after all, it belongs
-            // nowhere near a log line.
+            // Never echo the body: it may be a token after all.
             reject(new Error('Fly OIDC token endpoint returned something other than a JWT'));
           } else {
             resolve(token);

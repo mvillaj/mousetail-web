@@ -1,13 +1,6 @@
 import { totalDurationS, type Es1Profile } from '@brewlab/shared';
 
-/**
- * A profile is written as straight lines with steps at the stage edges, but the
- * pump can't jump from 3 to 9 bar in no time, so a chart drawn that way shows a
- * shot no machine pulls. The curve is drawn as Fellow's app draws it: each step
- * becomes a short straight rise or fall, and every corner is rounded off by the
- * same radius on screen. A rounded corner stays between the two lines it joins,
- * so the curve never overshoots them: a 9 bar stage still peaks at 9 bar.
- */
+// Drawn as Fellow's app draws it: steps become short slopes with rounded corners, which never overshoot the lines they join.
 
 interface Segment {
   from: number;
@@ -16,14 +9,14 @@ interface Segment {
   b: number;
 }
 
-/** Half the time a smooth transition takes to move between stages, in seconds. */
+// Half the time a smooth transition takes to move between stages, in seconds.
 const EDGE_S = 1.2;
-/** The same under "Fast" transitions: the machine moves straight to the next pressure. */
+// The same under "Fast" transitions: the machine moves straight to the next pressure.
 const FAST_EDGE_S = 0.3;
-/** Time to rise from 0 bar at the start of the shot. */
+// Time to rise from 0 bar at the start of the shot.
 const START_S = 2;
 
-/** A stage's line, held at its end values outside it so a ramp never extrapolates past them. */
+// A stage's line, held at its end values outside it so a ramp never extrapolates past them.
 function lineAt(s: Segment, t: number) {
   const d = s.to - s.from;
   const u = d ? Math.min(1, Math.max(0, (t - s.from) / d)) : 0;
@@ -37,11 +30,7 @@ export interface CurvePoint {
   bar: number;
 }
 
-/**
- * The corners of the curve before rounding, in seconds and bar: from 0 bar,
- * up to the first stage, along each stage, and across each edge by a straight
- * line as long as the transition takes.
- */
+// Unrounded corners: from 0 bar, along each stage, and across each edge for the transition's length.
 export function pressureCorners(profile: CurveProfile): CurvePoint[] {
   const segs: Segment[] = [];
   let cursor = 0;
@@ -63,8 +52,7 @@ export function pressureCorners(profile: CurveProfile): CurvePoint[] {
   for (let i = 1; i < segs.length; i++) {
     const prev = segs[i - 1];
     const next = segs[i];
-    // A stage that starts where the last one ended (a ramp down off its
-    // step) needs no transition: one corner, rounded where they meet.
+    // A stage starting where the last ended needs no transition, just one rounded corner.
     if (prev.b === next.a) {
       pts.push({ t: next.from, bar: next.a });
       continue;
@@ -80,7 +68,7 @@ export function pressureCorners(profile: CurveProfile): CurvePoint[] {
   return pts;
 }
 
-/** Pressure in bar at any second of the shot, along the curve's straight lines. */
+// Pressure in bar at any second of the shot, along the curve's straight lines.
 export function pressureAt(profile: CurveProfile): (t: number) => number {
   const pts = pressureCorners(profile);
   if (!pts.length) return () => 0;
@@ -98,11 +86,7 @@ interface XY {
   y: number;
 }
 
-/**
- * A polyline with every inner corner rounded by `radius`, in the caller's
- * units. Each corner takes at most half of either line it joins, so two
- * corners never overlap on a short line.
- */
+// Each corner takes at most half of either line, so corners never overlap.
 export function roundedPath(points: XY[], radius: number) {
   if (!points.length) return '';
   const f = (n: number) => n.toFixed(2);
@@ -126,7 +110,7 @@ export function roundedPath(points: XY[], radius: number) {
   return `${d} L${f(end.x)},${f(end.y)}`;
 }
 
-/** SVG line and area paths for the curve, with the caller's scales and corner radius. */
+// SVG line and area paths for the curve, with the caller's scales and corner radius.
 export function smoothPressurePaths(
   profile: CurveProfile,
   x: (t: number) => number,

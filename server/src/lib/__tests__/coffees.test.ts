@@ -2,12 +2,6 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
-/**
- * How the coffee routes read with pins: the shelf keeps its newest-first order
- * (the shot forms' default coffee is the first one), only an owner can pin,
- * and nobody else ever sees a pin.
- */
-
 // rows.ts opens the app's database on import; keep that one in memory too.
 process.env.BREWLAB_DB = ':memory:';
 const { runMigrations } = await import('../migrate.ts');

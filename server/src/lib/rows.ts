@@ -20,16 +20,7 @@ import { photoUrl } from './photos.ts';
 
 type Row = Record<string, any>;
 
-/**
- * Read back a row we just wrote.
- *
- * `node:sqlite` types `.get()` as `Row | undefined`, and it is right to — a
- * mismatched id returns nothing. But at the call sites that use this, the row was
- * inserted or updated microseconds earlier on the same connection, so `undefined`
- * means a real bug (wrong id, failed write, rolled-back transaction), not a
- * missing record. Fail loudly and name the thing, rather than passing `undefined`
- * into a mapper that throws "cannot read properties of undefined" one line later.
- */
+// For rows just written on this connection: `undefined` is a real bug, so fail loudly and name it.
 export function required<T>(row: T | undefined, what: string): T {
   if (!row) throw new Error(`Expected ${what} to exist immediately after writing it`);
   return row;
@@ -129,11 +120,7 @@ export const toShot = (r: Row): Shot => ({
   createdAt: r.created_at,
 });
 
-/**
- * A profile imported before transitions and declining temperature were editable
- * has neither stored, yet a push replays the original's from `source_wire`. Read
- * those in, so the editor shows what the machine will get rather than the default.
- */
+// Older imports have neither setting stored, but a push replays them from `source_wire`, so show those.
 function withImportedSettings(profile: Es1Profile, sourceWire: unknown): Es1Profile {
   if (!profile) return profile;
   const original = jsonCol<{ transition?: unknown; decliningTemp?: unknown } | null>(
@@ -149,12 +136,7 @@ function withImportedSettings(profile: Es1Profile, sourceWire: unknown): Es1Prof
   };
 }
 
-/**
- * The editor saves the description to its own column, never into the profile
- * JSON, so the copy there is whatever an import or an older save left. A push
- * sends `profile.description` as Fellow's notes, so the column wins here: what
- * the user last saved is what the machine gets, and a cleared one clears it.
- */
+// The description column wins over the profile JSON: it is what the user last saved and what a push sends.
 function withSavedDescription(profile: Es1Profile, description: unknown): Es1Profile {
   if (!profile) return profile;
   const { description: _stale, ...rest } = profile;

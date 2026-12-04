@@ -1,10 +1,6 @@
 import type { RoastLevel } from '@brewlab/shared';
 
-/**
- * A coffee's bag photo, or a stand-in when it has none: a tile in the colour of
- * its roast, with the roaster's initial. Decorative either way (alt=""), since
- * the coffee's name is always written next to it.
- */
+// Decorative (alt="") since the coffee's name is always beside it.
 export default function CoffeePhoto({
   src,
   roaster,

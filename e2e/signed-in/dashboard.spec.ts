@@ -18,9 +18,7 @@ test('getting started put the chosen grinder and machine on the bench', async ({
   await expect(page.getByText(/ES1|Espresso Series 1/).first()).toBeVisible();
 });
 
-// A reload draws from one request: /auth/me carries the bench, so /machines
-// is not asked for on the way in. A slow one fills in the shell's frame
-// rather than putting up a status message.
+// /auth/me carries the bench, so /machines isn't requested; a slow load fills the shell's frame.
 test('a slow reload fills in the shell and asks for the bench only once', async ({ page }) => {
   const machineCalls: string[] = [];
   page.on('request', (r) => {
@@ -39,9 +37,7 @@ test('a slow reload fills in the shell and asks for the bench only once', async 
   expect(machineCalls).toEqual([]);
 });
 
-// On a phone the shell's grid once shared a short page's spare height with the
-// top bar, so while the dashboard loaded the bar sat mid-screen and the whole
-// page jumped up when the cards landed.
+// A short loading page must not split spare height with the top bar and jump when cards land.
 test('on a phone, the top bar and greeting hold still while the dashboard loads', async ({
   page,
 }) => {

@@ -3,8 +3,7 @@ export const fmt = (n: number | null | undefined, digits = 1) =>
 
 export const ratio = (dose: number, out: number) => `1:${(out / dose).toFixed(1)}`;
 
-// Storage stays Celsius and only the edges convert — see the note in
-// packages/shared/src/temp.ts. Re-exported so the server can convert too.
+// Storage stays Celsius; see packages/shared/src/temp.ts. Re-exported so the server can convert too.
 import { roundF } from '@brewlab/shared';
 
 export { cToF, fToC, roundF } from '@brewlab/shared';

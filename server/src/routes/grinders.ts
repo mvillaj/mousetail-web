@@ -12,7 +12,7 @@ import { required, toGrinder } from '../lib/rows';
 
 export const grinderRouter: Router = Router();
 
-/** The catalogue is public — you should be able to browse it before signing up. */
+// The catalogue is public — you should be able to browse it before signing up.
 grinderRouter.get('/catalog', (_req, res) => {
   res.json(BUILT_IN_GRINDERS);
 });
@@ -101,10 +101,7 @@ grinderRouter.delete('/:id', (req: AuthedRequest, res) => {
   res.status(204).end();
 });
 
-/**
- * Translate a setting from one of my grinders to another.
- * POST /api/grinders/convert { fromId, setting, toId }
- */
+// POST /api/grinders/convert { fromId, setting, toId }
 grinderRouter.post('/convert', (req: AuthedRequest, res) => {
   const { fromId, toId, setting } = req.body ?? {};
   if (typeof setting !== 'number') {

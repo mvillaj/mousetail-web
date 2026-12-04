@@ -17,18 +17,12 @@ import { ToastProvider } from './components/Toast';
 import './styles/fonts.css';
 import './styles/app.css';
 
-// Before render, not in an effect: React runs child effects before the parent's,
-// so a component reading the palette on mount would otherwise read whichever
-// theme the stylesheet defaults to. Also kills the flash of the wrong theme.
+// Before render: child effects run before the parent's, and this avoids a wrong-theme flash.
 applyTheme(storedPref());
 
 const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 
-/**
- * Fail loudly and legibly. Without a key ClerkProvider throws from deep inside
- * its own tree, which reads as a blank page and a stack trace about a context
- * that means nothing to whoever just cloned this.
- */
+// Otherwise ClerkProvider throws deep in its tree, leaving a blank page.
 if (!publishableKey) {
   document.getElementById('root')!.innerHTML =
     '<div style="font:14px system-ui;padding:40px;max-width:60ch;margin:0 auto">' +
@@ -38,11 +32,7 @@ if (!publishableKey) {
   throw new Error('VITE_CLERK_PUBLISHABLE_KEY is not set — see .env.example');
 }
 
-/**
- * Clerk inside the router, steering with it. Left to itself Clerk navigates by
- * setting `window.location`, so signing out reloaded the whole page on the way
- * back to the landing.
- */
+// Otherwise Clerk sets `window.location`, reloading the page on sign-out.
 function ClerkWithRouter({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   return (
@@ -60,10 +50,7 @@ function ClerkWithRouter({ children }: { children: ReactNode }) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {/* Motion's engine arrives after first paint, in a chunk of its own.
-        reducedMotion="user": every motion animation honours the OS setting.
-        strict: importing the full `motion` component (not `m`) throws, so it
-        can't quietly undo the lazy loading. */}
+    {/* reducedMotion="user" honours the OS; strict makes importing full `motion` throw, protecting the lazy load. */}
     <MotionConfig reducedMotion="user">
       <LazyMotion features={loadMotionFeatures} strict>
         <BrowserRouter>

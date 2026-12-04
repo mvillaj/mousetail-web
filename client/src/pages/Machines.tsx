@@ -11,7 +11,7 @@ import { useMachines } from '../lib/machines';
 import { Banner, Empty, Field, Modal } from '../components/ui';
 import { fToC, roundF } from '../lib/format';
 
-/** What each capability means in the sidebar, in words rather than flags. */
+// What each capability means in the sidebar, in words rather than flags.
 function CapabilityTags({ m }: { m: Machine }) {
   return (
     <div className="row-wrap small">
@@ -128,8 +128,7 @@ function AddMachine({ onSaved }: { onSaved: () => void }) {
           body: {
             builtInId: null,
             name: custom.name,
-            // A machine we know nothing about gets no cloud: there is no vendor
-            // API to talk to, and guessing one would only produce a dead page.
+            // Unknown machines get no cloud: there's no vendor API to talk to.
             capabilities: { profiling: custom.profiling, cloud: null },
             limits: {
               tempC: { min: fToC(Number(custom.tempMin)), max: fToC(Number(custom.tempMax)) },

@@ -113,8 +113,7 @@ export const es1StageSchema = z
     flowLimitMlS: z.number().min(L.flowMlS.min).max(L.flowMlS.max),
   })
   .strict()
-  // Pre-infusion and the other steps have their own bounds in ES1_LIMITS (both
-  // 1-120s today), so each kind is checked against its own.
+  // Pre-infusion and the other steps each check against their own ES1_LIMITS bound.
   .superRefine((stage, ctx) => {
     const bound = stage.kind === 'preinfusion' ? L.preInfusion.durationS : L.stageDurationS;
     if (stage.durationS < bound.min || stage.durationS > bound.max) {
@@ -144,9 +143,7 @@ export const es1ProfileSchema = z
     doseG: z.number().min(L.doseG.min).max(L.doseG.max),
     ratio: z.number().min(L.ratio.min).max(L.ratio.max),
     brewTempC: z.number().min(L.tempC.min).max(L.tempC.max),
-    // The machine's own scale, still unknown (see RANGE_NOTES.grindSize), so it is
-    // only kept, not bounded. Left off the schema, a save stripped it and the next
-    // push sent the default instead.
+    // Unbounded because the scale is unknown, but it MUST stay in the schema or a save strips it.
     grindSize: z.number().finite().optional(),
     transition: z.enum(TRANSITIONS).optional(),
     decliningTemp: z.boolean().optional(),
@@ -169,20 +166,12 @@ export const fellowConnectSchema = z.object({
   password: z.string().min(1),
 });
 
-/**
- * Turning on the Fellow integration. `accept` must be literally true: the
- * server records it as the user's acknowledgement of the warning, so anything
- * looser than an explicit yes is a no.
- */
+// `accept` MUST be literally true: the server records it as the user's acknowledgement.
 export const fellowOptInSchema = z.object({
   accept: z.literal(true),
 });
 
-/**
- * The Mousetail account fields a user edits in the app. Clerk is the source of
- * truth for both; the server writes them there and mirrors the result locally.
- * The limits are Clerk's own, so a value that passes here does not bounce there.
- */
+// Clerk owns these fields; the limits match Clerk's so a valid value is not rejected there.
 export const accountUpdateSchema = z.object({
   firstName: z.string().trim().min(1, 'Add a first name').max(256),
   lastName: z.string().trim().max(256),

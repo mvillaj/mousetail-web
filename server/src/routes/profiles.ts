@@ -8,7 +8,7 @@ export const profileRouter: Router = Router();
 
 const SELECT = `SELECT p.*, u.display_name AS owner_name FROM brew_profiles p JOIN users u ON u.id = p.user_id`;
 
-/** Fellow's factory profiles, as starting points for the editor. */
+// Fellow's factory profiles, as starting points for the editor.
 profileRouter.get('/stock', (_req, res) => {
   res.json(STOCK_PROFILES);
 });
@@ -114,7 +114,7 @@ profileRouter.delete('/:id', (req: AuthedRequest, res) => {
   res.status(204).end();
 });
 
-/** Copy a published profile — mine or someone else's — into my library. */
+// Copy a published profile — mine or someone else's — into my library.
 profileRouter.post('/:id/clone', (req: AuthedRequest, res) => {
   const src = db.prepare('SELECT * FROM brew_profiles WHERE id = ?').get(req.params.id) as any;
   if (!src || (!src.is_public && src.user_id !== req.userId)) {

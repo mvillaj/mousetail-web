@@ -6,8 +6,7 @@ test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 
 test.beforeEach(async ({ page }) => {
   await setupClerkTestingToken({ page });
-  // A first visit opens the menu; these start from the rail unless a test has left it
-  // open, or it's by touch, which is checked on a first visit.
+  // Start from the rail unless a test left it open; touch is checked on a first visit.
   await page.addInitScript(() => {
     if (matchMedia('(pointer: coarse)').matches) return;
     if (!localStorage.getItem('brewlab.sidebar')) localStorage.setItem('brewlab.sidebar', 'rail');
@@ -22,7 +21,7 @@ const expand = (page: Page) => page.getByRole('button', { name: 'Expand menu' })
 const collapse = (page: Page) => page.getByRole('button', { name: 'Collapse menu' });
 const icon = (page: Page) =>
   sidebar(page).getByRole('link', { name: 'Grinders' }).locator('.nav-icon');
-/** Whatever is moving has finished, so positions can be read. A skeleton's pulse never does. */
+// Whatever is moving has finished, so positions can be read. A skeleton's pulse never does.
 const settled = (page: Page) =>
   page.evaluate(async () => {
     const ending = document
@@ -400,9 +399,7 @@ test('a window made shorter keeps the current page in the menu', async ({ page }
   // Back from too narrow for a sidebar, it's in view again.
   await page.setViewportSize({ width: 600, height: 480 });
   await expect(sidebar(page)).toBeHidden();
-  // Let the narrow window paint. toBeHidden can pass before a frame does, and
-  // the nav's ResizeObserver only reports at a frame: widened again before one,
-  // the nav never left as far as the page can tell, and stays where it was.
+  // Let the narrow window paint: the nav's ResizeObserver only reports at a frame.
   await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );

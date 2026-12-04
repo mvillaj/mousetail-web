@@ -1,14 +1,9 @@
-/**
- * Getting a bag photo ready to upload. A phone photo is 3–12 MB at 4000px and
- * more; a card shows it at about 400px. Shrinking it here keeps uploads quick
- * and the database small, and drawing it through a canvas drops its EXIF,
- * which is where a phone writes the photo's location.
- */
+// Shrinking keeps uploads quick and the database small; the canvas also drops EXIF location.
 
-/** The longest side of an uploaded photo, in pixels. Enough for a 2× screen. */
+// The longest side of an uploaded photo, in pixels. Enough for a 2× screen.
 export const PHOTO_MAX_EDGE = 1200;
 
-/** Scales a size down to fit within `max` on its longest side. Never scales up. */
+// Scales a size down to fit within `max` on its longest side. Never scales up.
 export function fitWithin(width: number, height: number, max: number) {
   const scale = Math.min(1, max / Math.max(width, height));
   return {
@@ -29,12 +24,7 @@ interface OpenedImage {
   close: () => void;
 }
 
-/**
- * The photo, decoded and the right way up. createImageBitmap first; if it
- * refuses, an <img> instead. A 48 MP phone photo is ~190 MB decoded in one go,
- * which iOS Safari can turn down, while its <img> decoder copes with big JPEGs.
- * Both apply the photo's EXIF rotation.
- */
+// <img> fallback: iOS Safari can refuse createImageBitmap on a 48 MP photo. Both apply EXIF rotation.
 export async function openImage(file: Blob): Promise<OpenedImage> {
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -61,7 +51,7 @@ export async function openImage(file: Blob): Promise<OpenedImage> {
   }
 }
 
-/** A smaller WebP (or JPEG, where the browser can't write WebP) of `file`. */
+// A smaller WebP (or JPEG, where the browser can't write WebP) of `file`.
 export async function preparePhoto(file: Blob): Promise<Blob> {
   const image = await openImage(file);
   const { width, height } = fitWithin(image.width, image.height, PHOTO_MAX_EDGE);
@@ -73,8 +63,7 @@ export async function preparePhoto(file: Blob): Promise<Blob> {
     image.close();
     throw new PhotoError("This browser can't prepare photos.");
   }
-  // On white, not transparent: a JPEG has no alpha, so a cut-out PNG's clear
-  // background would otherwise come out black. Same on every browser, WebP too.
+  // White, not transparent: JPEG has no alpha, so a cut-out PNG would turn black.
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, width, height);
   ctx.drawImage(image.source, 0, 0, width, height);

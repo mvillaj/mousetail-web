@@ -5,11 +5,7 @@ import type { Coffee } from '@brewlab/shared';
 import { runMigrations } from '../migrate.ts';
 import { forViewer, setPinned } from '../pins.ts';
 
-/**
- * The failures worth catching: someone pinning a coffee that isn't theirs, and
- * a pin leaking onto another person's view. How the routes read coffees with
- * pins is in coffees.test.ts.
- */
+// Catch pinning someone else's coffee and a pin leaking onto another person's view.
 function shelf() {
   const db = new DatabaseSync(':memory:');
   runMigrations(db);

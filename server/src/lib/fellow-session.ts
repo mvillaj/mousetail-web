@@ -1,39 +1,33 @@
 import type { FellowSession } from '../fellow/types.ts';
 import { isSessionExpired, tokenLifetime } from '../fellow/live.ts';
 
-/** One user's stored connection, as far as renewing it goes. */
+// One user's stored connection, as far as renewing it goes.
 export interface StoredSession {
   userId: string;
   session: FellowSession;
-  /** When the user last signed in with their password: the age a refresh is measured from. */
+  // When the user last signed in with their password: the age a refresh is measured from.
   connectedAt?: string;
 }
 
 export interface SessionRenewerDeps {
   refresh(session: FellowSession): Promise<FellowSession>;
-  /**
-   * Persist the renewed tokens onto the connection they came from. False when
-   * that connection is gone or was replaced by a fresh sign-in meanwhile.
-   */
+  // False when that connection is gone or a fresh sign-in replaced it meanwhile.
   save(stored: StoredSession, session: FellowSession): boolean;
-  /** Drop a refresh token Fellow refused, so nothing tries it again. */
+  // Drop a refresh token Fellow refused, so nothing tries it again.
   forget(stored: StoredSession): void;
   log(message: string): void;
   now?(): Date;
 }
 
-/** What the user reads when a refresh fails for a reason other than Fellow refusing it. */
+// What the user reads when a refresh fails for a reason other than Fellow refusing it.
 export const RENEWAL_FAILED_MESSAGE =
   "Couldn't renew your Fellow sign-in just now. Try again in a moment.";
 
-/** What the user reads when their connection was replaced while a request renewed it. */
+// What the user reads when their connection was replaced while a request renewed it.
 export const CONNECTION_CHANGED_MESSAGE =
   'Your Fellow connection changed while this was running. Try again.';
 
-/**
- * Fellow said no to the refresh token itself, as opposed to not answering: a
- * 4xx other than a timeout or a rate limit. Only this ends the session.
- */
+// A 4xx other than timeout or rate limit: only Fellow refusing the token ends the session.
 function isRefused(err: unknown): boolean {
   const status = (err as { status?: unknown } | null)?.status;
   return (
@@ -41,25 +35,7 @@ function isRefused(err: unknown): boolean {
   );
 }
 
-/**
- * Keeps a Fellow connection alive past its 15-minute access token.
- *
- * A call that Fellow answers with 401 is retried once with a token from the
- * refresh call. If there is no refresh token, or Fellow refuses it, the
- * original 401 stands and the route ends the session as before; a refused
- * refresh token is also forgotten. If the refresh fails any other way (Fellow
- * down, a timeout), that error is thrown instead: the session is not ended
- * over a blip, and the refresh token stays for the next try.
- *
- * Two requests that expire together share one refresh: if Fellow rotates
- * refresh tokens, a second refresh with the old one would fail and sign the
- * user out for nothing.
- *
- * Each renewal and each refused refresh is logged with the session's age, so
- * the log shows how long a refresh token actually lasts. The tokens never are.
- *
- * The dependencies are passed in so this can be tested without a database.
- */
+// Retries a 401 once after a shared refresh; a blip throws without ending the session. Logs session age, never tokens.
 export function createSessionRenewer(deps: SessionRenewerDeps) {
   const now = deps.now ?? (() => new Date());
   const inFlight = new Map<string, Promise<FellowSession | null>>();
@@ -87,8 +63,7 @@ export function createSessionRenewer(deps: SessionRenewerDeps) {
       } finally {
         inFlight.delete(stored.userId);
       }
-      // A fresh sign-in landed meanwhile: these tokens belong to the one it
-      // replaced, so they are neither stored nor used.
+      // A fresh sign-in replaced this session, so its tokens are neither stored nor used.
       if (!deps.save(stored, next)) {
         deps.log('Fellow session renewed, but the connection was replaced meanwhile; discarded.');
         throw new Error(CONNECTION_CHANGED_MESSAGE);
@@ -100,11 +75,7 @@ export function createSessionRenewer(deps: SessionRenewerDeps) {
     return attempt;
   }
 
-  /**
-   * Run a Fellow call, renewing the session once if Fellow refuses its token.
-   * `refused` is for calls that report a 401 in their result rather than
-   * throwing it, as a push does.
-   */
+  // `refused` is for calls that report a 401 in their result rather than throwing, as a push does.
   async function withSession<T>(
     stored: StoredSession,
     call: (session: FellowSession) => Promise<T>,
@@ -127,11 +98,7 @@ export function createSessionRenewer(deps: SessionRenewerDeps) {
   return { withSession };
 }
 
-/**
- * What kind of failure, for the log: Fellow's status, or the error's type when
- * Fellow never answered. Never the message, which for a Fellow error carries
- * the sign-in endpoint's response body.
- */
+// Fellow's status or the error type, never the message: it can carry the sign-in response body.
 function failureKind(err: unknown): string {
   const status = (err as { status?: unknown } | null)?.status;
   if (typeof status === 'number') return String(status);
@@ -164,7 +131,7 @@ function until(life: { issuedAt: Date; expiresAt: Date }): string {
   return `${life.expiresAt.toISOString()} (${span})`;
 }
 
-/** 90061000 -> "1d 1h 1m". Down to the minute; under one reads "0m". */
+// 90061000 -> "1d 1h 1m". Down to the minute; under one reads "0m".
 export function formatSpan(ms: number): string {
   const minutes = Math.max(0, Math.floor(ms / 60_000));
   const d = Math.floor(minutes / 1440);

@@ -3,11 +3,7 @@ import { SignIn, SignUp } from '@clerk/clerk-react';
 import BrandLockup from '../components/BrandLockup';
 import { useClerkAppearance } from '../hooks/useClerkAppearance';
 
-/**
- * The form itself is Clerk's now — this page keeps the hero and the segmented
- * control so the front door still looks like the rest of the app. Each mode has
- * its own URL (/sign-in, /sign-up) so the landing page can link straight to it.
- */
+// Clerk's form inside our hero; separate URLs so the landing can link to each mode.
 export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const navigate = useNavigate();
   const setMode = (m: 'login' | 'signup') =>

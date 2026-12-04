@@ -3,36 +3,18 @@ import type { Request } from 'express';
 import type { AuthedRequest } from './auth';
 import { isCloudflareEdge } from './cloudflare.ts';
 
-/**
- * Limiters mounted inside the routers run after requireAuth, so they can key on
- * the user. The app-wide one runs before it and falls back to the address.
- *
- * ipKeyGenerator rather than req.ip directly: it normalises IPv6 to a /56
- * prefix, so a single client cannot walk through addresses in its own subnet to
- * get a fresh bucket each time.
- */
+// ipKeyGenerator normalises IPv6 to a /56 so a client can't walk its subnet for fresh buckets.
 export function keyByUserOrIp(req: Request): string {
   const userId = (req as AuthedRequest).userId;
   return userId ? `user:${userId}` : keyByIp(req);
 }
 
-/** The address alone, for routes that run before there is a user to key on. */
+// The address alone, for routes that run before there is a user to key on.
 export function keyByIp(req: Request): string {
   return ipKeyGenerator(clientAddress(req));
 }
 
-/**
- * req.ip was the wrong source: it reads the last X-Forwarded-For hop, which
- * behind Cloudflare is an edge address shared by every visitor, so one flood
- * locked everybody out.
- *
- * Fly's proxy sets Fly-Client-IP on every request, overwriting anything the
- * client sent, and machines are only reachable through that proxy — so it is
- * the address that actually connected. When that is a Cloudflare edge, the
- * visitor is in CF-Connecting-IP. That header is only believed when the
- * connection came from Cloudflare: anyone can send it straight to fly.dev.
- * Falls back to req.ip off Fly (local dev).
- */
+// Fly-Client-IP is set by Fly's proxy; CF-Connecting-IP is believed only from a Cloudflare edge. req.ip off Fly.
 export function clientAddress(req: Request): string {
   const connected = req.get('fly-client-ip')?.trim();
   if (!connected) return req.ip ?? '';
@@ -42,18 +24,13 @@ export function clientAddress(req: Request): string {
 
 const message = (error: string) => ({ error });
 
-/**
- * Requests per 15 minutes for globalLimiter: 600, unless
- * BREWLAB_GLOBAL_RATE_LIMIT sets a whole number above 0. The e2e suite raises
- * it: every test there is one address on one server, so the run as a whole
- * would spend a single visitor's budget.
- */
+// 600 per 15 minutes unless BREWLAB_GLOBAL_RATE_LIMIT overrides; e2e raises it, being one address.
 export function globalLimit(raw = process.env.BREWLAB_GLOBAL_RATE_LIMIT): number {
   const n = Number(raw);
   return raw?.trim() && Number.isInteger(n) && n > 0 ? n : 600;
 }
 
-/** Blunt protection against floods. Generous — the per-route limits do the work. */
+// Blunt flood protection; the per-route limits do the work.
 export const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: globalLimit(),
@@ -63,12 +40,7 @@ export const globalLimiter = rateLimit({
   message: message('Too many requests. Try again shortly.'),
 });
 
-/**
- * Bag photos. Explore can show 200 cards, each its own request, so these get
- * a bigger budget of their own instead of counting against globalLimiter.
- * Per address, never per user: /api/photos runs before Clerk, so there is no
- * user to key on, and everyone behind one NAT shares the budget.
- */
+// Own budget: Explore shows up to 200 photos. Per address only, since /api/photos runs before Clerk.
 export const photoLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 3000,
@@ -78,11 +50,7 @@ export const photoLimiter = rateLimit({
   message: message('Too many requests. Try again shortly.'),
 });
 
-/**
- * The sharp edge. This route forwards an arbitrary email and password to
- * Fellow's login endpoint from this server's IP, which unlimited is a
- * credential-stuffing relay pointed at Fellow and attributable to us.
- */
+// Unlimited, this route would be a credential-stuffing relay against Fellow from our IP.
 export const fellowConnectLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 5,
@@ -93,10 +61,7 @@ export const fellowConnectLimiter = rateLimit({
   message: message('Too many connection attempts. Wait a few minutes and try again.'),
 });
 
-/**
- * A backstop, not the real control — the spend ceiling in ai-budget.ts is what
- * bounds the bill. This just stops a loop burning the daily budget in seconds.
- */
+// A backstop against loops; ai-budget.ts is what bounds the bill.
 export const aiLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   limit: 30,

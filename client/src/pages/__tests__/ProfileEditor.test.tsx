@@ -35,7 +35,7 @@ const record = (id: string, stock: string): BrewProfileRecord => {
 const json = (status: number, body?: unknown) =>
   new Response(body === undefined ? null : JSON.stringify(body), { status });
 
-/** Each profile answers only when its test says so. */
+// Each profile answers only when its test says so.
 function stubProfiles() {
   const pending = new Map<string, (r: Response) => void>();
   vi.stubGlobal(
@@ -141,7 +141,7 @@ describe('Profile editor with a suggested draft', () => {
   });
 });
 
-/** Answers the confirmation that now comes before anything reaches Fellow. */
+// Answers the confirmation that comes before anything reaches Fellow.
 async function confirmSend(name = 'Send') {
   const confirm = await screen.findByRole('dialog', { name: /to Fellow\?$/ });
   await act(async () => within(confirm).getByRole('button', { name }).click());
@@ -467,8 +467,7 @@ describe('Profile editor unsaved changes', () => {
     await userEvent.click(save);
     expect(await screen.findByText('Saved.')).toBeInTheDocument();
     expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
-    // The stub answers the reload with the original record, so put Smooth back
-    // to match it and the form is clean again; Fast is then a fresh edit.
+    // The reload returns the original record, so Smooth makes the form clean; Fast is a fresh edit.
     await userEvent.click(within(group).getByRole('button', { name: 'Smooth' }));
     await userEvent.click(within(group).getByRole('button', { name: 'Fast' }));
     expect(screen.queryByText('Saved.')).not.toBeInTheDocument();
@@ -601,5 +600,67 @@ describe('Profile editor phase steps', () => {
     expect(row.querySelectorAll('.phase-num')).toHaveLength(before);
     await userEvent.click(toggle);
     expect(row.querySelectorAll('.phase-num')).toHaveLength(before);
+  });
+
+  it('brings back what pre-infusion was set to when it is turned off and on again', async () => {
+    lever();
+    const seconds = await screen.findByLabelText('Pre-infusion seconds');
+    await userEvent.clear(seconds);
+    await userEvent.type(seconds, '9');
+    await userEvent.tab();
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+
+    const toggle = screen.getByRole('checkbox', { name: /Pre-infusion/ });
+    await userEvent.click(toggle);
+    expect(screen.queryByLabelText('Pre-infusion seconds')).not.toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(screen.getByLabelText('Pre-infusion seconds')).toHaveValue(9);
+  });
+
+  it('counts turning a phase off and on again as no change', async () => {
+    lever();
+    const toggle = await screen.findByRole('checkbox', { name: /Ramp down/ });
+    await userEvent.click(toggle);
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('brings a parked ramp down to the steps without a toast when it comes back', async () => {
+    lever();
+    const toggle = await screen.findByRole('checkbox', { name: /Ramp down/ });
+    const end = screen.getByLabelText('Ramp-down end bar');
+    await userEvent.clear(end);
+    await userEvent.type(end, '5');
+    await userEvent.tab();
+    await userEvent.click(toggle);
+
+    const lastBar = screen.getAllByLabelText(/^(Infusion|Step \d+) bar$/).at(-1)!;
+    await userEvent.clear(lastBar);
+    await userEvent.type(lastBar, '3');
+    await userEvent.tab();
+    await userEvent.click(toggle);
+
+    expect(screen.getByLabelText('Ramp-down end bar')).toHaveValue(3);
+    expect(screen.queryByText(/Ramp-down end set to/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Profile editor curve notes', () => {
+  it('says the curve leaves out a declining temperature, only while it is on', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url === '/api/fellow/status'
+          ? json(200, { optedIn: false })
+          : json(200, record('prf_lever', 'Lever')),
+      ),
+    );
+    renderAt('/profiles/prf_lever');
+    const group = await screen.findByRole('group', { name: 'Declining temperature' });
+    expect(screen.queryByText(/cools through the shot/)).not.toBeInTheDocument();
+    await userEvent.click(within(group).getByRole('button', { name: 'On' }));
+    expect(screen.getByText(/cools through the shot/)).toBeInTheDocument();
   });
 });

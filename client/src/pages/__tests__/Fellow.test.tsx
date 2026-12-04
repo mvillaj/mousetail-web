@@ -8,7 +8,7 @@ import Fellow from '../Fellow';
 const json = (status: number, body?: unknown) =>
   new Response(body === undefined ? null : JSON.stringify(body), { status });
 
-/** A tiny fake of the three Fellow routes the page touches before connecting. */
+// A tiny fake of the three Fellow routes the page touches before connecting.
 function fakeServer(initial: FellowConnectionStatus, profiles: unknown[] = []) {
   let status = initial;
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
@@ -263,7 +263,7 @@ describe('Fellow page', () => {
       devices: [ES1],
     };
 
-    /** Fellow refuses the token on the next read; a password sign-in brings it back. */
+    // Fellow refuses the token on the next read; a password sign-in brings it back.
     function expiringServer(initial: FellowConnectionStatus) {
       let status = initial;
       const fetch = vi.fn(async (url: string, init?: RequestInit) => {

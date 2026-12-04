@@ -58,23 +58,24 @@ const TRANSITION_OPTIONS: readonly { value: Transition; label: string }[] = [
   { value: 'fast', label: 'Fast' },
 ];
 
-/** What /fellow/push answers, whether Fellow took the profile or not. */
+// What /fellow/push answers, whether Fellow took the profile or not.
 interface PushResult {
   ok: boolean;
   message: string;
   warnings?: string[];
-  /** FELLOW_SESSION_EXPIRED when Fellow refused the stored token. */
+  // FELLOW_SESSION_EXPIRED when Fellow refused the stored token.
   code?: string;
 }
 
-/** What Save writes, as one comparable string: what changed since the last save. */
+// Stages compared as the editor writes them, so a phase toggled off and on is no change.
 const snapshotOf = (profile: Es1Profile, description: string, isPublic: boolean) =>
-  JSON.stringify({ profile, description, isPublic });
+  JSON.stringify({
+    profile: { ...profile, stages: buildStages(splitStages(profile.stages)) },
+    description,
+    isPublic,
+  });
 
-/**
- * The shot with its ramp down ending no higher than the last step, and the
- * end it had, or null when it already does: a ramp down never climbs.
- */
+// A ramp down never climbs: returns the fitted shot and its old end, or null if already fine.
 function fitRampDown(shot: Es1Shot): { shot: Es1Shot; from: number; was: number } | null {
   const from = shot.infusions.at(-1)?.pressureBar;
   const ramp = shot.rampDown;
@@ -93,8 +94,7 @@ function newId(prefix: string) {
 export default function ProfileEditor() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  // A suggested profile arrives in router state rather than the database, so it
-  // is a real draft: close the tab and nothing was ever created.
+  // A suggestion arrives in router state, so it is a real draft until saved.
   const routeState = (useLocation().state ?? null) as
     { draft: Es1Profile; rationale: string; coffeeName: string } | { justSaved: true } | null;
   const draft = routeState && 'draft' in routeState ? routeState : null;
@@ -106,20 +106,17 @@ export default function ProfileEditor() {
   const [profile, setProfile] = useState<Es1Profile>(draft?.draft ?? BLANK);
   const [isPublic, setIsPublic] = useState(false);
   const [description, setDescription] = useState(draft?.draft.description ?? '');
-  // Creating a profile moves to its own address, and the shell remounts the page
-  // per address, so the new page is told it was just saved.
+  // The shell remounts per address, so a newly created profile's page is told it was saved.
   const [status, setStatus] = useState<{ kind: 'good' | 'bad' | 'info'; text: string } | null>(
     routeState && 'justSaved' in routeState ? { kind: 'good', text: 'Saved.' } : null,
   );
   const [pushResult, setPushResult] = useState<PushResult | null>(null);
   const [confirmingPush, setConfirmingPush] = useState(false);
   const [busy, setBusy] = useState(false);
-  // Which record the form holds. Until it is this page's, the form still has the
-  // blank template in it, and drawing that would flash a curve that isn't yours.
+  // Until loaded, the form holds the blank template; drawing it would flash the wrong curve.
   const [loadedId, setLoadedId] = useState<string | null>(null);
   const loadingPassed = useDelayPassed();
-  // What was last loaded or saved. A new profile or a suggestion starts from what
-  // it opened with, so only the person's own edits count as unsaved work.
+  // New profiles and suggestions start clean, so only the person's edits count as unsaved.
   const [savedSnapshot, setSavedSnapshot] = useState(() =>
     snapshotOf(draft?.draft ?? BLANK, draft?.draft.description ?? '', false),
   );
@@ -130,8 +127,7 @@ export default function ProfileEditor() {
   const edited = snapshot !== savedSnapshot;
   useLeaveGuard(edited, 'Leave without saving? Your changes to this profile will be lost.');
 
-  // Anything that did not originate in our own custom folder gets written as a
-  // new profile rather than over the original, so say so on the button.
+  // Anything not from our own custom folder is written as new, so the button says so.
   const origin = record.data?.origin ?? 'local';
   const clonesOnPush = origin === 'factory' || origin === 'drop';
   // Sending is opt-in per user. Until then the editor says nothing about Fellow.
@@ -156,20 +152,10 @@ export default function ProfileEditor() {
     setProfile((prev) => ({ ...prev, ...p }));
   }
 
-  /*
-   * The editor works in the machine's own terms — an optional pre-infusion, one
-   * or more flat infusion steps, an optional ramp-down — and writes back the flat
-   * ordered stage list that storage and the wire format use. Every edit goes
-   * through buildStages, so the array is always in run order and a ramp-down
-   * always starts where the last infusion ended.
-   */
+  // Edits go through buildStages, so stages stay in run order and the ramp starts where the last infusion ends.
   const shot = splitStages(profile.stages);
 
-  /**
-   * A ramp down falls from where the last step ends; it never climbs. Moving
-   * steps about brings its end down at once; typing the last step's pressure
-   * waits for the field to be left, so "6.5" isn't cut at the "6".
-   */
+  // Typing the last step's pressure waits for blur, so "6.5" isn't cut at "6".
   function setShot(next: Es1Shot, fitRamp = true) {
     const fit = fitRamp ? fitRampDown(next) : null;
     if (fit) sayRampFitted(fit);
@@ -187,11 +173,15 @@ export default function ProfileEditor() {
   const stagesLeft = ES1_LIMITS.stages.max - profile.stages.length;
   const fullNote = `The ES1 runs up to ${ES1_LIMITS.stages.max} phases in a shot.`;
 
+  // An off phase keeps its values, so toggling it back restores them and is no change.
+  const [parked, setParked] = useState<{ pre?: PreInfusionStep; ramp?: RampDownStep }>({});
+
   function togglePreInfusion(on: boolean) {
+    if (!on && shot.preInfusion) setParked((p) => ({ ...p, pre: shot.preInfusion! }));
     setShot({
       ...shot,
       preInfusion: on
-        ? { id: newId('pre'), durationS: 5, pressureBar: 3, flowLimitMlS: 4.5 }
+        ? (parked.pre ?? { id: newId('pre'), durationS: 5, pressureBar: 3, flowLimitMlS: 4.5 })
         : null,
     });
   }
@@ -202,10 +192,11 @@ export default function ProfileEditor() {
   }
 
   function toggleRampDown(on: boolean) {
-    setShot({
+    if (!on && shot.rampDown) setParked((p) => ({ ...p, ramp: shot.rampDown! }));
+    const next: Es1Shot = {
       ...shot,
       rampDown: on
-        ? {
+        ? (parked.ramp ?? {
             id: newId('rmp'),
             durationS: 5,
             // Somewhere below where the shot currently ends, so the default ramps.
@@ -213,9 +204,11 @@ export default function ProfileEditor() {
               ES1_LIMITS.pressureBar.min,
               Math.round(((shot.infusions.at(-1)?.pressureBar ?? 9) - 3) * 10) / 10,
             ),
-          }
+          })
         : null,
-    });
+    };
+    // Quietly: the toast would describe a phase that wasn't on screen.
+    setShot(fitRampDown(next)?.shot ?? next, false);
   }
 
   function patchRamp(changes: Partial<RampDownStep>) {
@@ -307,8 +300,7 @@ export default function ProfileEditor() {
     return () => io.disconnect();
   }, [loadedId]);
 
-  // Mirrors the server's one rule: only a profile Mousetail created on the
-  // machine is replaced in place; anything else lands as a new custom profile.
+  // Mirrors the server: only a profile Mousetail created is replaced in place.
   const replacesOnPush = origin === 'custom' && Boolean(record.data?.fellowProfileId);
   const pushTarget = clonesOnPush
     ? `Writes “${profile.name}” to your custom folder on Fellow as a new profile. Fellow’s original stays as it is.`
@@ -318,9 +310,7 @@ export default function ProfileEditor() {
 
   const fmtTotal = (seconds: number) => `${Math.round(seconds)}s`;
 
-  // A number typed past the machine's limits, or between its steps, is brought
-  // onto them on blur; say so, where it's seen wherever the page is scrolled,
-  // so a value never changes under someone without a word.
+  // Say so in a toast, visible wherever the page is scrolled, so a value never changes silently.
   const toast = useToast();
   const adjustNote =
     (label: string, fmt: (n: number) => string, notes: { range?: string; step?: string } = {}) =>
@@ -333,12 +323,11 @@ export default function ProfileEditor() {
             : (notes.step ?? `${fmt(typed)} falls between the steps the ES1 offers.`),
       });
 
-  /** Saves what is on screen; true when it was. */
+  // Saves what is on screen; true when it was.
   async function save(): Promise<boolean> {
     setBusy(true);
     setStatus(null);
-    // The ramp is brought down when the last step's field is left, but a tap on
-    // Save doesn't always leave it (iOS keeps the focus), so check it here too.
+    // iOS keeps focus in the field on Save, so the blur-time fit may not have run.
     const fit = fitRampDown(shot);
     const toSave = fit ? { ...profile, stages: buildStages(fit.shot) } : profile;
     if (fit) {
@@ -373,10 +362,7 @@ export default function ProfileEditor() {
     }
   }
 
-  /*
-   * Fellow is sent the saved record, never the form, so anything unsaved is
-   * saved first; otherwise "Sent" would describe a profile nobody can see.
-   */
+  // Fellow gets the saved record, never the form, so save first or "Sent" would be a lie.
   async function pushToFellow() {
     setConfirmingPush(false);
     if (isNew) {
@@ -574,7 +560,7 @@ export default function ProfileEditor() {
     </>
   );
 
-  /** Where each stage starts and ends, as a share of the shot, by stage id. */
+  // Where each stage starts and ends, as a share of the shot, by stage id.
   const spans = new Map<string, { from: number; to: number }>();
   {
     const T = Math.max(1, total);
@@ -626,8 +612,7 @@ export default function ProfileEditor() {
                 title={!pre && stagesLeft <= 0 ? fullNote : undefined}
                 onChange={(e) => togglePreInfusion(e.target.checked)}
               />
-              {/* The badge keeps its place when the phase is off, so the name
-                  never jumps sideways on toggling. */}
+              {/* The badge keeps its place when off, so the name never jumps. */}
               {pre ? (
                 <span className="phase-num" style={{ background: STAGE_COLOUR.preinfusion }}>
                   {++n}
@@ -764,8 +749,7 @@ export default function ProfileEditor() {
                       value={inf.pressureBar}
                       onChange={(v) => patchInfusion(i, { pressureBar: v }, false)}
                       onBlur={(e) => {
-                        // The field has just put what was typed onto its grid;
-                        // this render hasn't seen that yet, so work it out again.
+                        // This render hasn't seen the field's own fit yet, so recompute it.
                         const typed = e.currentTarget.value.trim();
                         const bar =
                           typed !== '' && Number.isFinite(Number(typed))
@@ -995,6 +979,14 @@ export default function ProfileEditor() {
               {RANGE_NOTES.pressureBar} {RANGE_NOTES.preInfusion} The dashed line is the fill-flow
               limit, which only pre-infusion sets.
             </p>
+            {/* Fellow doesn't say how fast the water cools, so the curve can't show it. */}
+            {profile.decliningTemp ? (
+              <p className="profile-foot">
+                Declining temperature is on: the water starts at {roundF(profile.brewTempC)} °F and
+                cools through the shot. Fellow doesn&rsquo;t publish how fast, so the curve
+                doesn&rsquo;t draw it.
+              </p>
+            ) : null}
             <span className="sr-only" aria-live="polite">
               {announcement}
             </span>

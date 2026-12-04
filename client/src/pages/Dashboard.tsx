@@ -45,9 +45,7 @@ export default function Dashboard() {
   const [logging, setLogging] = useState(false);
   const [justSaved, setJustSaved] = useState<{ shot: Shot; suggestion: Suggestion } | null>(null);
 
-  // The phone tab bar's Log shot button lands here with { log: true }, and
-  // getting started with { saved } after logging a first shot. Clear the state
-  // once read, so a reload or Back doesn't reopen anything.
+  // Read and clear { log } or { saved } state so a reload or Back doesn't reopen it.
   useEffect(() => {
     const state = location.state as {
       log?: boolean;
@@ -87,16 +85,12 @@ export default function Dashboard() {
 
   // First load only: a reload after logging keeps the old data on screen.
   const loadingShots = shots.data == null && !shots.error;
-  // A quick first load shows only the greeting until the shots and stats land,
-  // so the cards appear once at full size rather than as short placeholders
-  // that grow, or a stats strip that slots in between them, and push the page
-  // down. A slow one gets the placeholders.
+  // A quick first load waits for the data so cards don't grow and push the page; a slow one gets placeholders.
   const loadingStats = stats.data == null && !stats.error;
   const slow = useDelayPassed();
   const holding = (loadingShots || loadingStats) && !slow;
   const loadError = shots.error ?? stats.error;
-  // Hold the stats strip's place while it loads, unless the shots have already
-  // said there is nothing to total.
+  // Hold the strip's place unless the shots show there's nothing to total.
   const statsPending = loadingStats && (loadingShots || Boolean(shots.data?.length));
   const unavailable = <p className="faint small">Unavailable until your shots load.</p>;
 
@@ -116,8 +110,7 @@ export default function Dashboard() {
                 : 'Nothing logged yet. Pull a shot and write it down.'}
           </p>
         </div>
-        {/* With a coach card on screen its button is the one press; a second
-            primary up here would split the action. */}
+        {/* With a coach card showing, a second primary would split the action. */}
         {holding || (latest && suggestion) ? null : (
           <button className="btn btn-primary btn-lg head-log" onClick={() => setLogging(true)}>
             <Plus aria-hidden="true" />
@@ -249,8 +242,7 @@ export default function Dashboard() {
           </div>
 
           {statsPending ? (
-            // Stands in for the strip so it doesn't slot in above Recent shots
-            // and push it down. Same labels, so it wraps to the same height.
+            // Same labels so it wraps to the strip's height and nothing shifts.
             <p className="dash-summary is-pending" aria-hidden="true">
               <span>
                 <b>–</b>shots logged

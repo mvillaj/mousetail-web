@@ -7,7 +7,7 @@ const STAGE_COLOUR: Record<Es1Stage['kind'], string> = {
   rampdown: 'var(--stage-ramp)',
 };
 
-/** What each stage is called on screen; a stage's own label wins where it has one. */
+// What each stage is called on screen; a stage's own label wins where it has one.
 const STAGE_NAME: Record<Es1Stage['kind'], string> = {
   preinfusion: 'Pre-infusion',
   infusion: 'Infusion',
@@ -16,14 +16,11 @@ const STAGE_NAME: Record<Es1Stage['kind'], string> = {
 
 export { STAGE_COLOUR, STAGE_NAME };
 
-/** Room around the plot: axis labels sit outside it unless the chart is bare. */
+// Room around the plot: axis labels sit outside it unless the chart is bare.
 const CURVE_PAD = { top: 14, right: 46, bottom: 26, left: 34 };
 const BARE_PAD = { top: 14, right: 0, bottom: 2, left: 0 };
 
-/**
- * Where a pressure sits on a curve `height` units tall, as a fraction from the
- * top, so labels drawn outside a bare chart can line up with its grid.
- */
+// As a fraction from the top, so labels outside a bare chart line up with its grid.
 export function curveBarFraction(bar: number, height = 220) {
   const pad = BARE_PAD;
   return (
@@ -32,7 +29,7 @@ export function curveBarFraction(bar: number, height = 220) {
   );
 }
 
-/** Round seconds for the time axis: at most five intervals, never 41s or 83s. */
+// Round seconds for the time axis: at most five intervals, never 41s or 83s.
 export function timeTicks(total: number) {
   const step = [5, 10, 15, 20, 30, 60, 120, 240, 480].find((s) => total / s <= 5) ?? 600;
   const ticks: number[] = [];
@@ -40,12 +37,7 @@ export function timeTicks(total: number) {
   return ticks;
 }
 
-/**
- * The shot as the machine will run it: pressure against time, with each phase
- * shaded in its own colour. The dashed line is pre-infusion's fill-flow limit,
- * the only flow a profile sets, so it spans pre-infusion and nothing else. Joins
- * between phases follow the profile's transition: eased, or nearly straight.
- */
+// The dashed line is pre-infusion's fill-flow limit, the only flow a profile sets.
 export function ProfileCurve({
   profile,
   height = 220,
@@ -54,13 +46,9 @@ export function ProfileCurve({
 }: {
   profile: Es1Profile;
   height?: number;
-  /** Narrower boxes render the same 9-unit labels larger, for charts drawn small. */
+  // Narrower boxes render the same 9-unit labels larger, for charts drawn small.
   width?: number;
-  /**
-   * Plot edge to edge with no axis labels, so rows below can line up with its
-   * time axis. The caller draws the labels at the size it wants (see
-   * curveBarFraction and timeTicks); text inside a stretched chart would shrink.
-   */
+  // No axis labels; the caller draws them (curveBarFraction, timeTicks), since text in a stretched chart shrinks.
   bare?: boolean;
 }) {
   const W = width;
@@ -74,8 +62,7 @@ export function ProfileCurve({
   const y = (bar: number) => H - pad.bottom - (bar / maxBar) * (H - pad.top - pad.bottom);
   const yFlow = (f: number) => H - pad.bottom - (f / maxFlow) * (H - pad.top - pad.bottom);
 
-  // Pressure is drawn with rounded corners, as the pump runs it; the flow ceiling stays a step,
-  // because a limit is exactly what the profile says.
+  // Pressure is rounded as the pump runs it; the flow ceiling stays a step because a limit is exact.
   const { line, area } = smoothPressurePaths(profile, x, y);
   const pre = profile.stages[0]?.kind === 'preinfusion' ? profile.stages[0] : null;
 
@@ -188,7 +175,7 @@ export function ProfileCurve({
   );
 }
 
-/** The profile's shape and nothing else, small enough to sit beside its name. */
+// The profile's shape and nothing else, small enough to sit beside its name.
 export function ProfileShape({ profile }: { profile: Es1Profile }) {
   const W = 112;
   const H = 30;
@@ -209,7 +196,7 @@ export function ProfileShape({ profile }: { profile: Es1Profile }) {
   );
 }
 
-/** A tiny inline bar for a value inside a known range. */
+// A tiny inline bar for a value inside a known range.
 export function Meter({
   value,
   min,

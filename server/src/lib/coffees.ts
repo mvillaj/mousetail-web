@@ -4,11 +4,7 @@ import { finishBag, pastBags, reopenBag, startBag } from './bags.ts';
 import { forViewer, setPinned } from './pins.ts';
 import { required, toCoffee } from './rows.ts';
 
-/**
- * Reading coffees, for routes/coffees.ts. Who may see what, and what a pin
- * shows, is decided here rather than in the routes, so it can be tested
- * against an in-memory database. The database is passed in.
- */
+// Visibility and pin rules live here, not in the routes, so they can be tested in memory.
 
 const SELECT = `
   SELECT c.*, u.display_name AS owner_name,
@@ -20,18 +16,14 @@ const SELECT = `
   FROM coffees c JOIN users u ON u.id = c.owner_id
 `;
 
-/**
- * An owner's coffees, newest first. Not pinned first: the shot forms take the
- * first one as the coffee you're drinking now. My coffees groups the pins
- * itself (splitShelf in @brewlab/shared).
- */
+// Newest first, not pinned first: the shot forms take the first coffee as the current one.
 export function shelfOf(db: DatabaseSync, ownerId: string): Coffee[] {
   return (
     db.prepare(`${SELECT} WHERE c.owner_id = ? ORDER BY c.created_at DESC`).all(ownerId) as any[]
   ).map(toCoffee);
 }
 
-/** The shared library, for anyone, signed in or not. */
+// The shared library, for anyone, signed in or not.
 export function publicCoffees(
   db: DatabaseSync,
   viewerId: string | undefined,
@@ -55,7 +47,7 @@ export function publicCoffees(
   return rows.map((r) => forViewer(toCoffee(r), viewerId));
 }
 
-/** One coffee as `viewerId` may see it: their own, or a public one. Null otherwise. */
+// One coffee as `viewerId` may see it: their own, or a public one. Null otherwise.
 export function coffeeFor(
   db: DatabaseSync,
   coffeeId: string,
@@ -74,7 +66,7 @@ export function ownCoffee(db: DatabaseSync, coffeeId: string): Coffee {
   };
 }
 
-/** Pins or unpins the owner's own coffee. Null when it isn't theirs, or isn't there. */
+// Pins or unpins the owner's own coffee. Null when it isn't theirs, or isn't there.
 export function pinCoffee(
   db: DatabaseSync,
   coffeeId: string,

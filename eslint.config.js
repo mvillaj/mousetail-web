@@ -28,22 +28,18 @@ export default tseslint.config(
     languageOptions: { globals: globals.browser },
   },
   {
-    // The classic hooks rules plus the React Compiler's: a component that breaks
-    // the rules of React is skipped by the compiler, so these flag it.
+    // The compiler skips components that break the rules of React, so flag them.
     ...reactHooks.configs.flat.recommended,
     files: ['client/**/*.{ts,tsx}'],
     rules: {
       ...reactHooks.configs.flat.recommended.rules,
       'react-hooks/exhaustive-deps': 'error',
-      // Advice only, not something the compiler bails out on. Every effect it
-      // flags here loads data or syncs with the DOM, Clerk or the router.
+      // Advice only, not a compiler bail-out; every flagged effect loads data or syncs with the DOM, Clerk or the router.
       'react-hooks/set-state-in-effect': 'off',
     },
   },
   {
-    // SQLite rows come back untyped, and the routes and seed still read them as
-    // any. A warning here, not an error, until the row layer is typed; the lint
-    // script's --max-warnings caps the count so it can only go down.
+    // Untyped SQLite rows are still read as any; a warning until typed, capped by --max-warnings.
     files: ['server/src/**'],
     rules: { '@typescript-eslint/no-explicit-any': 'warn' },
   },

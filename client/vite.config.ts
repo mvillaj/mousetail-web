@@ -10,18 +10,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 const DESCRIPTION =
   'A shot log and dial-in coach for espresso at home, with pressure-profile editing for the Fellow Espresso Series 1.';
 
-/**
- * The exact clerk-js build the installed @clerk/clerk-react asks for. Left to
- * itself the provider loads `clerk-js@5`, which Clerk answers with an uncached
- * redirect to the exact version: a network round trip on every launch before
- * any of the app can draw. Naming the exact version
- * skips the redirect, and that URL is immutable, so the service worker keeps it.
- *
- * Read from the package rather than written down, so upgrading Clerk can never
- * leave the app loading an older clerk-js than the React SDK expects. If the
- * layout of the package changes and it can't be found, the build says so and
- * the provider falls back to its own default.
- */
+// Read from the installed SDK so the exact clerk-js URL skips Clerk's uncached redirect and stays in step with the SDK.
 function clerkJsVersion(): string {
   try {
     const require = createRequire(import.meta.url);
@@ -47,15 +36,7 @@ function createRequireFrom(dir: string) {
   return createRequire(join(dir, 'package.json'));
 }
 
-/**
- * Preload the latin face of each family. The fonts are only asked for once text
- * that uses them is on screen, and the first text waits on Clerk, so without
- * this the first frame draws in the fallback and swaps. Preloaded, they arrive
- * during that wait. latin-ext is left to load on demand.
- *
- * Build only: the hashed file names exist once Rollup has emitted them, and in
- * dev the fonts load straight from the source tree anyway.
- */
+// The first text waits on Clerk, so preloading the latin faces avoids a fallback swap. Build only: hashed names exist after emit.
 function preloadFonts(): Plugin {
   const FACES = /\/assets\/fonts\/(fraunces|figtree|red-hat-mono)-latin\.woff2$/;
   return {
@@ -86,16 +67,13 @@ function preloadFonts(): Plugin {
 export default defineConfig({
   define: { __CLERK_JS_VERSION__: JSON.stringify(clerkJsVersion()) },
   plugins: [
-    // The React Compiler memoizes components and hooks at build time, so the
-    // app writes no useMemo, useCallback or memo of its own.
+    // The React Compiler memoizes at build time, so the app writes no useMemo, useCallback or memo.
     react({ babel: { plugins: ['babel-plugin-react-compiler'] } }),
     preloadFonts(),
     VitePWA({
-      // Prompt, not auto: an update that reloads the page mid-way through a
-      // shot form throws the shot away. UpdatePrompt offers the reload instead.
+      // Prompt, not auto: a reload mid-form throws the shot away.
       registerType: 'prompt',
-      // Leave dev and Playwright (which runs Vite dev) without a worker, so a
-      // stale cached shell can never mask a change you just made.
+      // No worker in dev or Playwright, so a cached shell never masks a change.
       devOptions: { enabled: false },
       includeAssets: ['favicon.svg', 'favicon.ico', 'apple-touch-icon-180x180.png'],
       manifest: {
@@ -122,20 +100,15 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webp,woff2}'],
-        // The landing photo ships as WebP (every size, ~175 kB together) and a
-        // JPEG fallback (~670 kB) that only browsers without WebP fetch. Cache
-        // the WebP so the splash still has its photo offline; skip the rest.
+        // Cache the WebP so the splash works offline; the JPEG fallback is for browsers without WebP.
         globIgnores: ['**/pour-*.jpg'],
         navigateFallback: '/index.html',
-        // API responses are per-user and never cached: a signed-out phone must
-        // not be able to read back the last account's shots.
+        // API responses are per-user: a signed-out phone must not read the last account's shots.
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
-            // clerk-js and the chunks it loads, from the exact-version path only
-            // (see clerkJsVersion). Those files never change, so the cached copy
-            // is always right and a launch never waits on downloading them.
+            // Exact-version clerk-js files never change, so the cache is always right.
             urlPattern: ({ url }) => /^\/npm\/@clerk\/clerk-js@\d+\.\d+\.\d+\//.test(url.pathname),
             handler: 'CacheFirst',
             options: {
@@ -148,12 +121,9 @@ export default defineConfig({
       },
     }),
   ],
-  // The server already reads the repo-root .env (--env-file-if-exists=../.env).
-  // Point Vite at the same file so VITE_CLERK_PUBLISHABLE_KEY lives beside
-  // CLERK_SECRET_KEY instead of in a second env file nobody remembers.
+  // Share the repo-root .env with the server.
   envDir: '..',
-  // @brewlab/shared is a workspace package consumed as TypeScript source, so it
-  // must go through Vite's transform rather than the dependency pre-bundler.
+  // A TypeScript-source workspace package must go through Vite's transform, not pre-bundling.
   optimizeDeps: { exclude: ['@brewlab/shared'] },
   server: {
     port: 5173,
@@ -162,8 +132,7 @@ export default defineConfig({
     },
   },
   test: {
-    // The virtual module only exists inside a Vite build; tests get a stand-in
-    // that vi.mock can replace.
+    // The virtual module exists only in a Vite build; tests get a stand-in vi.mock can replace.
     alias: {
       'virtual:pwa-register/react': new URL('./src/test/pwa-register.ts', import.meta.url).pathname,
     },

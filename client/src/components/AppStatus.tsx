@@ -3,12 +3,7 @@ import { useRegisterSW } from 'virtual:pwa-register/react';
 import { useOnline } from '../hooks/useOnline';
 import { Banner } from './ui';
 
-/**
- * The two things the installed app needs to say outside any one page: that the
- * network has gone (the shell still loads from cache, but nothing can be read
- * or saved), and that a new version is waiting. Updates wait for a tap rather
- * than reloading on their own, so a half-logged shot is never thrown away.
- */
+// Offline and update notices. Updates wait for a tap so a half-logged shot is never thrown away.
 export default function AppStatus() {
   const online = useOnline();
   const {

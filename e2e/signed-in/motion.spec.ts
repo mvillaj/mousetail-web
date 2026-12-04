@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   await setupClerkTestingToken({ page });
 });
 
-/** One brew profile: the ES1's simple form asks for one before it shows the dial. */
+// One brew profile: the ES1's simple form asks for one before it shows the dial.
 const PROFILE = {
   id: 'prf_e2e_motion',
   userId: 'usr_e2e',
@@ -46,7 +46,7 @@ const PROFILE = {
   },
 };
 
-/** The simple shot form, which has the grind dial and the stars. */
+// The simple shot form, which has the grind dial and the stars.
 async function openShotForm(page: Page) {
   await page.route('**/api/profiles', (route) =>
     route.request().method() === 'GET' ? route.fulfill({ json: [PROFILE] }) : route.continue(),

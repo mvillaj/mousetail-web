@@ -1,42 +1,5 @@
 #!/usr/bin/env node
-/**
- * Fellow cloud API route discovery — zero dependencies, read-only (GET only).
- *
- *   FELLOW_EMAIL=… FELLOW_PASSWORD=… node scripts/fellow-discover.mjs
- *
- * WHY THIS EXISTS
- * ---------------
- * fellow-probe.mjs established that on the /v1 gateway:
- *
- *   GET /devices?dataType=real        -> 200, returns BOTH the Aiden and the ES1
- *   GET /devices/FB_…                 -> 200   (Aiden, with profiles + schedules embedded)
- *   GET /devices/FS_…                 -> 404   "Device could not be found"
- *   GET /devices/FS_…/profiles        -> 404   "Device could not be found"
- *   GET /devices/FS_…/schedules       -> 404   "Device could not be found"
- *
- * So the ES1 is enumerated by the list endpoint but is unknown to every
- * per-device route. Nothing about the profile payload is involved.
- *
- * THE ORACLE
- * ----------
- * The same run turned up a second, more useful signal. Paths the gateway does
- * not map fall through to an IAM-authorised default and reject the bearer token
- * with an API Gateway (not NestJS) error:
- *
- *   403 {"message":"Invalid key=value pair (missing equal-sign) in Authorization
- *        header (hashed with SHA-256 and encoded with Base64): '…'"}
- *
- * That is structurally different from the app's own 404. So:
- *
- *   403 + "Invalid key=value pair"  ->  route does NOT exist on this gateway
- *   200 / 401 / 404 / 4xx from Nest ->  route EXISTS, we just asked it something
- *                                       it could not answer
- *
- * That gives us a cheap way to map the API surface. This script sweeps
- * candidate routes and classifies each one with that oracle, then tries every
- * plausible spelling of the ES1's identifier against the routes we know are
- * mapped.
- */
+// Read-only route discovery: `FELLOW_EMAIL=… FELLOW_PASSWORD=… node scripts/fellow-discover.mjs`. A 403 "Invalid key=value pair" means the route isn't mapped.
 
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -61,7 +24,7 @@ const amber = (s) => `\x1b[33m${s}\x1b[0m`;
 
 let token = null;
 
-/** GET an absolute URL and classify it with the oracle above. */
+// GET an absolute URL and classify it with the oracle above.
 async function probe(url) {
   let res, body;
   try {
@@ -82,12 +45,7 @@ async function probe(url) {
     body = text;
   }
 
-  // Three distinct API Gateway rejections, and they mean different things:
-  //   403 "Invalid key=value pair … Authorization header"  -> route not mapped on this stage
-  //   403 "Missing Authentication Token"                    -> route not mapped (no auth attempted)
-  //   403 "Forbidden"                                       -> the STAGE itself does not exist
-  // The last one is why /v3, /beta and /espresso/v1 came back looking mapped on
-  // the first run. They are not stages; nothing is behind them.
+  // 403 "Invalid key=value pair" or "Missing Authentication Token": route not mapped. 403 "Forbidden": the stage doesn't exist.
   const gatewayReject =
     res.status === 403 &&
     typeof body?.message === 'string' &&
@@ -120,8 +78,6 @@ function report(rows) {
   }
 }
 
-// --- login -------------------------------------------------------------------
-
 const loginRes = await fetch(`${HOST}${STAGE}/auth/login`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json', 'User-Agent': USER_AGENT },
@@ -149,11 +105,7 @@ console.log(dim(`  Aiden ${aiden?.id ?? '(none)'}`));
 
 const output = { probedAt: new Date().toISOString(), host: HOST, stage: STAGE, sections: {} };
 
-// --- 1. does the ES1 answer to a different identifier? -----------------------
-//
-// Both routes below are known-mapped (they return 200 for the Aiden), so any
-// 200 here means we simply had the wrong id all along.
-
+// Both routes are known-mapped for the Aiden, so a 200 here means the ES1 id was wrong.
 const uuid = es1.id.replace(/^FS_/, '');
 const idVariants = [
   [es1.id, 'FS_ id as listed (baseline)'],
@@ -178,12 +130,7 @@ for (const [id, label] of idVariants) {
 report(section1);
 output.sections.identifierVariants = section1;
 
-// --- 2. other sub-resources under a device -----------------------------------
-//
-// Run against the Aiden, which we know the app can resolve — so a 404 here means
-// "no such sub-resource" rather than "no such device", and the oracle separates
-// both of those from "no such route".
-
+// Against the Aiden, so a 404 means no such sub-resource rather than no such device.
 console.log(`\n${bold('2. Device sub-resources')} ${dim('(probed on the Aiden, which resolves)')}`);
 const subResources = [
   'profiles',
@@ -214,8 +161,6 @@ for (const sub of subResources) {
 }
 report(section2);
 output.sections.subResources = section2;
-
-// --- 3. top-level collections ------------------------------------------------
 
 console.log(`\n${bold('3. Top-level collections')}`);
 const collections = [
@@ -248,10 +193,7 @@ for (const c of collections) {
 report(section3);
 output.sections.collections = section3;
 
-// --- 4. other stages on the same gateway -------------------------------------
-//
-// If the ES1 landed on a newer version of the API, this is where it shows up.
-
+// A newer API version is where the ES1 would show up.
 console.log(`\n${bold('4. Other API stages')} ${dim('(same gateway host)')}`);
 const section4 = [];
 for (const stage of ['/v2', '/v3', '/beta', '/espresso/v1']) {
@@ -266,13 +208,7 @@ for (const stage of ['/v2', '/v3', '/beta', '/espresso/v1']) {
 report(section4);
 output.sections.otherStages = section4;
 
-// --- 5. full sweep of any other live stage -----------------------------------
-//
-// /v2 answered `GET /devices` with the same payload as /v1, so it is a real
-// deployed stage — not an alias we can dismiss. It may well carry routes /v1
-// never got, which is exactly where a newer product line would land. Sweep it
-// the same way rather than assuming it mirrors /v1.
-
+// /v2 is a real stage that may carry routes /v1 never got; sweep it rather than assume it mirrors /v1.
 console.log(`\n${bold('5. Other live stages, full surface')}`);
 const section5 = [];
 for (const stage of ['/v2']) {

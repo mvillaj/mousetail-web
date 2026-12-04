@@ -6,8 +6,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('add a coffee, land on its page, and find it on the shelf', async ({ page }) => {
-  // Unique per run: the Clerk user persists between runs even though the
-  // database does not, and a fixed name would hide a stale-data bug.
+  // Unique per run: the Clerk user outlives the database, and a fixed name would hide stale data.
   const name = `E2E Guji ${Date.now()}`;
 
   await page.goto('/coffees');
@@ -22,8 +21,7 @@ test('add a coffee, land on its page, and find it on the shelf', async ({ page }
   await expect(page).toHaveURL(/\/coffees\/[^/]+$/);
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 
-  // Back on the shelf after a full load, so it reached the API and not just
-  // local state.
+  // After a full load, so it reached the API and not just local state.
   await page.goto('/coffees');
   await expect(page.getByRole('link', { name })).toBeVisible();
 });

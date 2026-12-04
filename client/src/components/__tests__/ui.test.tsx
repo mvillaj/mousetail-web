@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -178,14 +178,31 @@ describe('Modal', () => {
     await userEvent.click(screen.getByText('body'));
     expect(onClose).not.toHaveBeenCalled();
   });
-  it('closes when the scrim around it is pressed', async () => {
+  it('closes when the margin around it is pressed', async () => {
+    // The scroll layer sits over the scrim, so a press beside the dialog lands on it.
     const onClose = vi.fn();
     const { container } = render(
       <Modal title="Edit shot" onClose={onClose}>
         body
       </Modal>,
     );
-    await userEvent.click(container.querySelector('.overlay-scrim')!);
+    await userEvent.click(container.querySelector('.overlay-scroll')!);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+  it('stays open when its scrollbar is pressed', () => {
+    const onClose = vi.fn();
+    const { container } = render(
+      <Modal title="Edit shot" onClose={onClose}>
+        body
+      </Modal>,
+    );
+    // A 400px-wide scroller whose last 15px are its scrollbar.
+    const scroller = container.querySelector('.overlay-scroll') as HTMLElement;
+    Object.defineProperty(scroller, 'offsetWidth', { value: 400 });
+    Object.defineProperty(scroller, 'clientWidth', { value: 385 });
+    fireEvent.mouseDown(scroller, { clientX: 390 });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.mouseDown(scroller, { clientX: 20 });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

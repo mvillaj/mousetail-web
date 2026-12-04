@@ -2,13 +2,10 @@ import { useEffect, useState } from 'react';
 
 const KEY = 'brewlab.sidebar';
 
-/** The slide's length and the drop's fall after it, and then some: see `slide` below. */
+// The slide's length and the drop's fall after it, and then some: see `slide` below.
 export const SLIDE_OVER_MS = 900;
 
-/**
- * Whether the desktop sidebar starts open: as it was left on this device, and
- * until then open, with its labels, rather than a rail of icons to learn.
- */
+// As last left on this device; open by default so new users see labels.
 export function sidebarStartsOpen(): boolean {
   try {
     const left = localStorage.getItem(KEY);
@@ -20,13 +17,13 @@ export function sidebarStartsOpen(): boolean {
 }
 
 interface Slide {
-  /** How far through itself it starts: 0, unless it turns another one back. */
+  // How far through itself it starts: 0, unless it turns another one back.
   from: number;
-  /** Whether it runs on the reverse of the usual curve, to meet that one. */
+  // Whether it runs on the reverse of the usual curve, to meet that one.
   turned: boolean;
 }
 
-/** How far through its slide the sidebar is (0 to 1), or null when it's still. */
+// How far through its slide the sidebar is (0 to 1), or null when it's still.
 export function slideProgress(sidebar: HTMLElement | null): number | null {
   const slide = sidebar
     ?.getAnimations?.()
@@ -34,11 +31,7 @@ export function slideProgress(sidebar: HTMLElement | null): number | null {
   return slide?.effect?.getComputedTiming().progress ?? null;
 }
 
-/**
- * The desktop sidebar, open or a rail of icons, as it was left. `slide` is set
- * while it moves between the two, so the stylesheet animates a toggle and
- * nothing else: not the first paint, nor a link or a breakpoint arriving later.
- */
+// `slide` is set only during a toggle, so the stylesheet animates nothing else.
 export function useSidebar() {
   const [open, setOpen] = useState(sidebarStartsOpen);
   const [slide, setSlide] = useState<Slide | null>(null);
@@ -50,12 +43,11 @@ export function useSidebar() {
     return () => clearTimeout(over);
   }, [slide]);
 
-  /** `progress` is how far through a slide it already is (slideProgress). */
+  // `progress` is how far through a slide it already is (slideProgress).
   function toggle(progress: number | null) {
     const next = !open;
     setOpen(next);
-    // Mid-slide, it turns back from where it is: what's done is what's left,
-    // on the curve run backwards.
+    // Mid-slide, it reverses from where it is, on the curve run backwards.
     setSlide((was) =>
       progress === null ? { from: 0, turned: false } : { from: 1 - progress, turned: !was?.turned },
     );

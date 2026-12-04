@@ -34,7 +34,7 @@ import {
 
 export const aiRouter: Router = Router();
 
-/** Public: the client needs this before it renders either control. */
+// Public: the client needs this before it renders either control.
 aiRouter.get('/status', (_req, res) => {
   const status: AiStatus = { enabled: aiEnabled(), reason: aiUnavailableReason() };
   res.json(status);
@@ -44,18 +44,14 @@ aiRouter.use(requireAuth);
 // After requireAuth so the limiter keys on the user rather than the address.
 aiRouter.use(aiLimiter);
 
-/** Returns true when the request has already been answered. */
+// Returns true when the request has already been answered.
 function unavailable(res: Response): boolean {
   if (aiEnabled()) return false;
   res.status(503).json({ error: aiUnavailableReason() });
   return true;
 }
 
-/**
- * Both gates in one place: the key being absent, and the budget being spent.
- * Checked before the call rather than after, because a ceiling enforced on the
- * way out has already paid for the request it was meant to prevent.
- */
+// Both gates before the call: missing key and spent budget.
 function blocked(req: AuthedRequest, res: Response): boolean {
   if (unavailable(res)) return true;
   const refusal = budgetRefusal(req.userId!);
@@ -66,13 +62,7 @@ function blocked(req: AuthedRequest, res: Response): boolean {
   return false;
 }
 
-/*
- * The model is constrained by JSON Schema on the way out and re-validated by the
- * shared zod schema on the way in. The schemas below mirror `packages/shared/src/ai.ts`
- * -- structured outputs need every property listed in `required` and
- * `additionalProperties: false`, so a nullable field is expressed as a type union
- * rather than by omitting it.
- */
+// Structured outputs need every property `required` and `additionalProperties: false`, so nullables are type unions. Mirrors packages/shared/src/ai.ts.
 
 const COFFEE_SCHEMA = {
   type: 'object',
@@ -120,8 +110,6 @@ const PROFILE_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-/* ── Paste a bag ──────────────────────────────────────────────────────────── */
-
 const extractInput = z.object({ text: z.string().min(10).max(8000) });
 
 aiRouter.post('/extract-coffee', async (req: AuthedRequest, res) => {
@@ -132,8 +120,7 @@ aiRouter.post('/extract-coffee', async (req: AuthedRequest, res) => {
     return;
   }
 
-  // A link is the natural thing to paste, so read the page rather than making the
-  // model guess from a URL string.
+  // Read a pasted link's page rather than make the model guess from the URL.
   let source = parsed.data.text;
   const link = asUrl(source);
   if (link) {
@@ -192,8 +179,6 @@ aiRouter.post('/extract-coffee', async (req: AuthedRequest, res) => {
   }
 });
 
-/* ── Suggest a profile for a coffee ───────────────────────────────────────── */
-
 function describeCoffee(c: Coffee): string {
   return [
     `Name: ${c.name}`,
@@ -210,7 +195,7 @@ function describeCoffee(c: Coffee): string {
     .join('\n');
 }
 
-/** The baseline shot as the model reads it: numbers first, then why. */
+// The baseline shot as the model reads it: numbers first, then why.
 function describeBaseline(b: BaselineShot): string {
   const stages = b.stages.map((st) => {
     const bar =
@@ -288,8 +273,7 @@ aiRouter.post('/suggest-profile/:coffeeId', async (req: AuthedRequest, res) => {
     }
     const s = check.data;
 
-    // The rules and the nudge limits keep this inside the machine already; it is
-    // still held to the same standard as anything a user typed.
+    // Already within limits by construction, but held to the same standard as user input.
     const profile: Es1Profile = suggestionToProfile(
       base,
       s,
