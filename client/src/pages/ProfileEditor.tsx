@@ -67,9 +67,17 @@ interface PushResult {
   code?: string;
 }
 
-/** What Save writes, as one comparable string: what changed since the last save. */
+/**
+ * What Save writes, as one comparable string: what changed since the last save.
+ * Stages are compared as the editor writes them, so a phase turned off and on
+ * again, which rebuilds the list and its labels, is no change.
+ */
 const snapshotOf = (profile: Es1Profile, description: string, isPublic: boolean) =>
-  JSON.stringify({ profile, description, isPublic });
+  JSON.stringify({
+    profile: { ...profile, stages: buildStages(splitStages(profile.stages)) },
+    description,
+    isPublic,
+  });
 
 /**
  * The shot with its ramp down ending no higher than the last step, and the
@@ -187,11 +195,16 @@ export default function ProfileEditor() {
   const stagesLeft = ES1_LIMITS.stages.max - profile.stages.length;
   const fullNote = `The ES1 runs up to ${ES1_LIMITS.stages.max} phases in a shot.`;
 
+  // A phase turned off keeps its values here, so turning it back on returns what
+  // was set rather than the defaults; off and on again is no change at all.
+  const [parked, setParked] = useState<{ pre?: PreInfusionStep; ramp?: RampDownStep }>({});
+
   function togglePreInfusion(on: boolean) {
+    if (!on && shot.preInfusion) setParked((p) => ({ ...p, pre: shot.preInfusion! }));
     setShot({
       ...shot,
       preInfusion: on
-        ? { id: newId('pre'), durationS: 5, pressureBar: 3, flowLimitMlS: 4.5 }
+        ? (parked.pre ?? { id: newId('pre'), durationS: 5, pressureBar: 3, flowLimitMlS: 4.5 })
         : null,
     });
   }
@@ -202,10 +215,11 @@ export default function ProfileEditor() {
   }
 
   function toggleRampDown(on: boolean) {
-    setShot({
+    if (!on && shot.rampDown) setParked((p) => ({ ...p, ramp: shot.rampDown! }));
+    const next: Es1Shot = {
       ...shot,
       rampDown: on
-        ? {
+        ? (parked.ramp ?? {
             id: newId('rmp'),
             durationS: 5,
             // Somewhere below where the shot currently ends, so the default ramps.
@@ -213,9 +227,12 @@ export default function ProfileEditor() {
               ES1_LIMITS.pressureBar.min,
               Math.round(((shot.infusions.at(-1)?.pressureBar ?? 9) - 3) * 10) / 10,
             ),
-          }
+          })
         : null,
-    });
+    };
+    // A parked end above where the steps now finish comes down to meet them,
+    // quietly: the toast would describe a phase that wasn't on screen.
+    setShot(fitRampDown(next)?.shot ?? next, false);
   }
 
   function patchRamp(changes: Partial<RampDownStep>) {
@@ -995,6 +1012,14 @@ export default function ProfileEditor() {
               {RANGE_NOTES.pressureBar} {RANGE_NOTES.preInfusion} The dashed line is the fill-flow
               limit, which only pre-infusion sets.
             </p>
+            {/* Fellow doesn't say how fast the water cools, so the curve can't show it. */}
+            {profile.decliningTemp ? (
+              <p className="profile-foot">
+                Declining temperature is on: the water starts at {roundF(profile.brewTempC)} °F and
+                cools through the shot. Fellow doesn&rsquo;t publish how fast, so the curve
+                doesn&rsquo;t draw it.
+              </p>
+            ) : null}
             <span className="sr-only" aria-live="polite">
               {announcement}
             </span>
