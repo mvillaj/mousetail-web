@@ -84,9 +84,7 @@ test('the hero pull links each stage to its section', async ({ page }) => {
   ).toBeInViewport();
 });
 
-// The manifest itself is only emitted by a production build (the dev server,
-// which this suite runs, keeps no service worker); this guards the head tags
-// an installed app reads its colour and home-screen icon from.
+// The dev server emits no manifest, so this guards the head tags an installed app reads.
 test('the page carries what an installed app needs from it', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', /\S/);

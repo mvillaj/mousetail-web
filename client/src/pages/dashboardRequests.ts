@@ -1,7 +1,4 @@
-/**
- * What the dashboard loads, kept apart from the page so AuthProvider can start
- * these alongside `/auth/me` without importing the page itself.
- */
+// Separate from the page so AuthProvider can prefetch without importing it.
 export const DASHBOARD = {
   shots: '/shots?limit=200',
   stats: '/shots/meta/stats',

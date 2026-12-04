@@ -147,7 +147,7 @@ export default function Grinders() {
   );
 }
 
-/** The headline feature: "I know 4 on the Opus — what is that on the hand grinder?" */
+// The headline feature: "I know 4 on the Opus — what is that on the hand grinder?"
 function Converter({ grinders }: { grinders: Grinder[] }) {
   const [fromId, setFromId] = useState(grinders.find((g) => g.isDefault)?.id ?? grinders[0].id);
   const [toId, setToId] = useState(
@@ -400,11 +400,7 @@ function AddGrinder({ onSaved }: { onSaved: () => void }) {
   );
 }
 
-/**
- * Two-point calibration. You do not need a laser particle sizer: pick two
- * settings you know well and say what they behave like, and the line through
- * them beats our estimate every time.
- */
+// A line through two well-known settings beats our estimate.
 function Calibrate({ grinder, onSaved }: { grinder: Grinder; onSaved: () => void }) {
   const [a, setA] = useState({
     setting: String(grinder.scale.min + grinder.scale.step * 2),

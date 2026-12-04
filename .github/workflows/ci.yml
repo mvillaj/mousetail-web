@@ -1,7 +1,6 @@
 name: CI
 
-# Pushes to main deploy; every other branch is checked through its pull request.
-# Running on pushes to all branches as well ran each PR's jobs twice.
+# Pushes to main deploy; other branches run through their pull request, so jobs don't run twice.
 on:
   push:
     branches: [main]
@@ -9,14 +8,10 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # Superseded PR runs are worth cancelling; a run on main is not, because the
-  # deploy job lives in it. Workflow-level cancellation kills the whole run
-  # including an in-flight deploy, which the job's own concurrency group cannot
-  # prevent — merging two PRs in quick succession killed a release mid-flight.
+  # Cancel superseded PR runs, never main's: cancelling would kill an in-flight deploy.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
-# Every job only reads the repository. Deploys authenticate to Fly with their
-# own token, not GITHUB_TOKEN, so nothing here needs write access.
+# Read-only: deploys use their own Fly token, not GITHUB_TOKEN.
 permissions:
   contents: read
 
@@ -27,17 +22,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Installs the pnpm version pinned by packageManager in package.json. It
-      # has to come before setup-node, whose pnpm cache needs pnpm on the path.
+      # Before setup-node, whose pnpm cache needs pnpm on the path.
       - uses: pnpm/action-setup@v6
 
-      # v5 is the first major of each that runs on node24. v4 runs on node20,
-      # which GitHub is deprecating and which prints a warning on every job.
-      # setup-flyctl@master is deliberately left alone — it already runs on
-      # node24, and pinning it to the 1.5 tag would move it back to node20.
-      #
-      # node-version below is unrelated: that is the Node the build and tests
-      # run under, and must stay >=22.9 for node:sqlite (see engines).
+      # v5 runs on node24 (v4's node20 is deprecated). setup-flyctl@master already does; node-version below MUST stay >=22.9 for node:sqlite.
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -53,10 +41,7 @@ jobs:
 
       - run: pnpm test
 
-      # The client build is the only step that needs the Clerk key, because Vite
-      # substitutes it into the bundle rather than reading it at runtime. A dummy
-      # value is correct here: this job proves the bundle compiles, and nothing
-      # it produces is deployed.
+      # Vite inlines the Clerk key at build time; a dummy is fine because nothing here is deployed.
       - run: pnpm build
         env:
           VITE_CLERK_PUBLISHABLE_KEY: pk_test_ci_build_only
@@ -75,10 +60,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # Separate from the deploy secrets on purpose. The suite creates a test user
-      # and writes data as it, so it must point at a Clerk *development* instance;
-      # global.setup.ts refuses anything but an sk_test_ key. Checked here first so
-      # a missing secret reads as one line, not a Playwright stack trace.
+      # A Clerk development instance only (global.setup.ts refuses non-sk_test_ keys); checked here for a one-line failure.
       - name: Verify e2e secrets are set
         env:
           PK: ${{ secrets.E2E_CLERK_PUBLISHABLE_KEY }}
@@ -104,8 +86,7 @@ jobs:
           VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.E2E_CLERK_PUBLISHABLE_KEY }}
           CLERK_SECRET_KEY: ${{ secrets.E2E_CLERK_SECRET_KEY }}
 
-      # Traces and screenshots only exist for failures, and they are the whole
-      # story of what the browser saw. Open with `pnpm exec playwright show-report`.
+      # Failure-only traces and screenshots; open with `pnpm exec playwright show-report`.
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -117,25 +98,20 @@ jobs:
 
   deploy:
     name: deploy to fly
-    # Nothing ships unless the unit tests (check) and the browser tests (e2e)
-    # both passed on this exact commit.
+    # Ships only if check and e2e passed on this exact commit.
     needs: [check, e2e]
-    # Three 10-minute attempts plus the smoke test, with room to spare. Without
-    # this a stall would occupy a runner until GitHub's 6-hour default.
+    # Room for three 10-minute attempts plus the smoke test, instead of GitHub's 6-hour default.
     timeout-minutes: 45
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
-    # Never let two deploys race for the same volume. Queue instead of cancelling:
-    # a half-finished deploy that gets cancelled is worse than a slow one.
+    # Queue, never cancel: a half-finished deploy is worse than a slow one.
     concurrency:
       group: deploy-production
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
 
-      # Fail here with a readable message rather than 4 minutes later inside a
-      # docker build, or — worse — succeeding with an empty key and shipping a
-      # client that cannot sign anyone in.
+      # Fail readably here, not inside docker build or by shipping a client that can't sign in.
       - name: Verify required secrets are set
         env:
           CLERK_PK: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
@@ -152,33 +128,13 @@ jobs:
 
       - uses: superfly/flyctl-actions/setup-flyctl@master
 
-      # --remote-only builds on Fly's builder: no Docker needed in CI, and the
-      # image is built for amd64 rather than the runner's architecture.
-      #
-      # Depot (the default) is used deliberately, despite it having failed on a
-      # local deploy of this app with "authentication handshake failed: EOF".
-      # The legacy builder is not an option here: --depot=false provisions a
-      # fly-builder-* app in the org, and FLY_API_TOKEN is a deploy token scoped
-      # to this app alone, so it cannot touch one. That combination fails with
-      # "Failed to start remote builder heartbeat: unauthorized".
-      #
-      # If Depot proves flaky in CI too, the fix is a broader token
-      # (`fly tokens create org`) rather than re-adding --depot=false with a
-      # token that cannot use it. Prefer keeping the token app-scoped.
+      # --remote-only builds amd64 on Fly. Depot, because --depot=false needs an org-scoped token; keep the token app-scoped.
       - name: Deploy
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
           CLERK_PK: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
         run: |
-          # Depot stalls intermittently before the build even starts — the same
-          # failure seen locally, and here it has both finished in 36s and sat
-          # indefinitely on "Waiting for depot builder". `timeout` converts a
-          # stall into an ordinary failure so it can be retried; without it the
-          # job just sits there and there is nothing to retry.
-          #
-          # Retrying a deploy is safe: each attempt builds and releases from the
-          # same commit, and Fly rolls forward to a new release rather than
-          # leaving a half-applied one.
+          # Depot can stall before building; `timeout` turns that into a retryable failure. Retrying is safe: Fly rolls forward.
           for attempt in 1 2 3; do
             echo "::group::deploy attempt $attempt"
             set +e
@@ -208,23 +164,12 @@ jobs:
           echo "app-scoped token cannot use it."
           exit 1
 
-      # A green deploy step means the image shipped, not that the app came up.
-      # Health is behind no auth and ahead of clerkMiddleware precisely so it can
-      # answer this question.
+      # A green deploy means the image shipped, not that the app came up; /api/health needs no auth.
       - name: Smoke test
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
-          # Read the app name straight out of fly.toml. `flyctl status --json`
-          # would also work but its field names have moved between versions, and
-          # a smoke test that breaks on a flyctl upgrade is worse than no test.
-          #
-          # Quote-agnostic on purpose: this was originally written for the
-          # double-quoted form, then `fly launch` rewrote fly.toml with single
-          # quotes and the whole line fell through, producing
-          # https://app = 'es1-brew-lab'.fly.dev and 20 rounds of curl error 3.
-          # Take everything after the first '=' and drop spaces and quotes; an
-          # app name can contain none of them.
+          # Read the app name from fly.toml, quote-agnostically: flyctl's JSON fields move between versions.
           APP=$(grep -m1 -E '^app[[:space:]]*=' fly.toml | cut -d= -f2- | tr -d " '\"")
           if [ -z "$APP" ]; then
             echo "Could not read the app name from fly.toml — refusing to probe a malformed URL."

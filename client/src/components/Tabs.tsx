@@ -6,19 +6,12 @@ import { useHeight } from '../hooks/useHeight';
 export interface Tab<T extends string> {
   value: T;
   label: string;
-  /** A count beside the label, for tabs that hold a list. */
+  // A count beside the label, for tabs that hold a list.
   count?: number;
   content: ReactNode;
 }
 
-/**
- * Tabs after animate-ui's: one pill slides to the chosen tab, and the panel
- * hands over with a short slide through a blur, outgoing first, toward the
- * side the new tab sits on, while the box eases to the new panel's height.
- *
- * With reduced motion the pill and the height jump (MotionConfig's
- * reducedMotion="user" sees to the layout and height), and panels only fade.
- */
+// After animate-ui's tabs. With reduced motion, pill and height jump and panels only fade.
 const PILL: Transition = { type: 'spring', stiffness: 300, damping: 30 };
 const HEIGHT: Transition = { duration: 0.45, ease: [0.4, 0, 0.1, 1] };
 
@@ -44,7 +37,7 @@ export function Tabs<T extends string>({
   tabs,
   defaultValue,
 }: {
-  /** What the tabs choose between, for screen readers. */
+  // What the tabs choose between, for screen readers.
   label: string;
   tabs: readonly Tab<T>[];
   defaultValue?: T;

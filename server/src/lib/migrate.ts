@@ -6,20 +6,7 @@ import type { DatabaseSync } from 'node:sqlite';
 const here = dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = process.env.BREWLAB_MIGRATIONS ?? resolve(here, '../../migrations');
 
-/**
- * Applies pending .sql files in filename order, one transaction each, recording
- * what ran in schema_migrations.
- *
- * This replaces the CREATE TABLE IF NOT EXISTS block that used to sit inline in
- * db.ts. That was fine while the schema never changed, but it had no notion of
- * version: there was no way to add a column to a database that already held
- * data, which is exactly the problem you get the first time you want to change
- * anything after going live.
- *
- * Deliberately not clever. No down-migrations (restore from a backup instead),
- * no checksums, no locking — a single writer owns this file, which is the same
- * assumption SQLite on one machine already makes.
- */
+// Applies pending .sql files in order, one transaction each. No down-migrations or locking: a single writer owns the file.
 export function runMigrations(db: DatabaseSync) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -54,8 +41,7 @@ export function runMigrations(db: DatabaseSync) {
       console.log(`  migrated ${file}`);
     } catch (err) {
       db.exec('ROLLBACK');
-      // Refuse to serve a half-migrated database — the alternative is routes
-      // failing one query at a time against a schema nobody can describe.
+      // Refuse to serve a half-migrated database.
       throw new Error(`Migration ${file} failed, rolled back: ${(err as Error).message}`);
     }
   }

@@ -5,8 +5,7 @@ test.beforeEach(async ({ page }) => {
   await setupClerkTestingToken({ page });
 });
 
-// The suite runs with no model key, so this checks the coffee start is offered
-// and explains itself, without spending a real suggestion.
+// No model key in the suite, so check the coffee start is offered without spending a suggestion.
 test('the new-profile picker offers a coffee start next to the factory ones', async ({ page }) => {
   await page.goto('/profiles');
   await page.getByRole('button', { name: 'New profile' }).click();
@@ -17,8 +16,7 @@ test('the new-profile picker offers a coffee start next to the factory ones', as
   await expect(dialog.getByRole('button', { name: /Blank profile/ })).toBeVisible();
 });
 
-// Issue #56: a 1:5 profile from the machine could not be saved, because the
-// ratio stopped at 4. The Fellow app runs 1:1 to 1:5 in half steps.
+// The Fellow app runs 1:1 to 1:5 in half steps, so 1:5 must save.
 test('a profile saves at a 1:5 ratio, and the ratio moves in half steps', async ({ page }) => {
   await page.goto('/profiles/new');
   const ratio = page.getByLabel('Ratio (1:x)');
@@ -40,7 +38,6 @@ test('a profile saves at a 1:5 ratio, and the ratio moves in half steps', async 
   await expect(page.getByLabel('Ratio (1:x)')).toHaveValue('5');
 });
 
-// Clearing a number field used to snap it to 0 and fight the next keystrokes.
 test('the dose can be cleared and typed in again', async ({ page }) => {
   await page.goto('/profiles/new');
   const dose = page.getByLabel('Dose (g)');
@@ -90,9 +87,7 @@ test('a ratio between the half steps is rounded, and says so', async ({ page }) 
   await expect(toast).toContainText('1:2.3 falls between the steps the ES1 offers.');
 });
 
-// The Fellow app runs infusion and ramp-down steps to 120 s, and sets the
-// transition between phases (smooth by default) and declining temperature (off
-// by default) on the profile itself.
+// The Fellow app runs steps to 120 s and sets transition (default smooth) and declining temperature (default off) per profile.
 test('a profile saves a long ramp-down, fast transitions and declining temperature', async ({
   page,
 }) => {
@@ -133,8 +128,6 @@ test('a profile saves a long ramp-down, fast transitions and declining temperatu
   ).toHaveAttribute('aria-pressed', 'true');
 });
 
-// "Saved." used to stay up through later edits, and leaving dropped them
-// without a word.
 test('an edit after saving is marked unsaved, and leaving asks first', async ({ page }) => {
   await page.goto('/profiles/new');
   await page.getByLabel('Name').fill('Unsaved e2e');

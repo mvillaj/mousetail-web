@@ -5,10 +5,7 @@ import { test } from 'node:test';
 process.env.BREWLAB_DB = ':memory:';
 const { costOf } = await import('../ai-budget.ts');
 
-/**
- * The daily caps are only as good as this arithmetic. The prices are per model,
- * so a model change that forgets the table shows up here as a wrong total.
- */
+// Prices are per model, so a model change that misses the table shows up as a wrong total.
 const close = (actual: number, expected: number) =>
   assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} != ${expected}`);
 

@@ -1,16 +1,4 @@
-/**
- * The getting-started shopping guide.
- *
- * A short, hand-picked list for someone who has no machine yet, not a catalogue
- * of everything worth buying. Prices are rounded US street prices, checked by
- * hand on RECOMMENDATIONS_AS_OF; they drift, so the UI always shows them as
- * approximate and dated. The `why` lines state what a thing is, not how good it
- * is -- no ratings, no endorsements, no links to a shop.
- *
- * Grinders point at their BUILT_IN_GRINDERS entry, so "I have this" can put the
- * real spec on the bench. Machines other than the ES1 have no spec of their own
- * and go on the bench as the generic machine under their own name.
- */
+// Prices are approximate and dated (RECOMMENDATIONS_AS_OF); `why` states facts, never endorsements.
 
 export type RecommendationKind = 'machine' | 'grinder';
 export type PriceTier = '$' | '$$' | '$$$';
@@ -20,17 +8,17 @@ export interface Recommendation {
   kind: RecommendationKind;
   brand: string;
   model: string;
-  /** Approximate US street price, rounded. */
+  // Approximate US street price, rounded.
   priceUsd: number;
-  /** One factual line: what it is and what it does. */
+  // One factual line: what it is and what it does.
   why: string;
-  /** The built-in machine or grinder spec this maps onto, if there is one. */
+  // The built-in machine or grinder spec this maps onto, if there is one.
   builtInId?: string;
-  /** Grinder ids from this list that suit a machine at a similar spend. */
+  // Grinder ids from this list that suit a machine at a similar spend.
   pairsWith?: string[];
 }
 
-/** Month the prices below were last checked. */
+// Month the prices below were last checked.
 export const RECOMMENDATIONS_AS_OF = '2026-10';
 
 export const RECOMMENDED_MACHINES: Recommendation[] = [
@@ -175,11 +163,7 @@ export const RECOMMENDATIONS_BY_ID: Record<string, Recommendation> = Object.from
   [...RECOMMENDED_MACHINES, ...RECOMMENDED_GRINDERS].map((r) => [r.id, r]),
 );
 
-/**
- * A rough spend band. Machines and grinders cost different amounts, so each has
- * its own thresholds: a $400 grinder is not entry-level just because a $400
- * machine would be.
- */
+// Machines and grinders have separate thresholds: a $400 grinder is not entry-level.
 export function priceTier(r: Pick<Recommendation, 'kind' | 'priceUsd'>): PriceTier {
   const [mid, high] = r.kind === 'machine' ? [600, 1200] : [150, 400];
   if (r.priceUsd < mid) return '$';
@@ -187,7 +171,7 @@ export function priceTier(r: Pick<Recommendation, 'kind' | 'priceUsd'>): PriceTi
   return '$$$';
 }
 
-/** A sorted copy. Ties keep their original order, so the list never shuffles. */
+// A sorted copy. Ties keep their original order, so the list never shuffles.
 export function sortByPrice<T extends { priceUsd: number }>(
   list: readonly T[],
   dir: 'asc' | 'desc',

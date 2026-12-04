@@ -21,32 +21,19 @@ const publicUser = (r: any): PublicUser => ({
 const readUser = (userId: string) =>
   publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(userId));
 
-/**
- * Clerk runs signup and sign-in on its own hosted pages, so there is nothing
- * here to post credentials to; the client calls this on load both to read the
- * local profile and to force the first-sight provisioning in requireAuth to
- * happen before anything else asks for the user's row. The bench comes along
- * so the shell can draw after one request instead of two in a row.
- */
+// Called on load to force first-sight provisioning before anything else needs the row; the bench rides along.
 authRouter.get('/me', requireAuth, (req: AuthedRequest, res) => {
   const me: Me = { ...readUser(req.userId!), machines: machinesFor(req.userId!) };
   res.json(me);
 });
 
-/**
- * Getting started calls this when it is finished or skipped. Safe to repeat:
- * the first date stands.
- */
+// Safe to repeat: the first date stands.
 authRouter.post('/me/onboarded', requireAuth, (req: AuthedRequest, res) => {
   markOnboarded(db, req.userId!, nowIso());
   res.json(readUser(req.userId!));
 });
 
-/**
- * The account page's name form. Clerk is written first and is the source of
- * truth: if it refuses, nothing local changes, and what gets mirrored is what
- * Clerk saved rather than what was sent.
- */
+// Clerk is written first: if it refuses, nothing local changes, and we mirror what Clerk saved.
 authRouter.patch('/me', requireAuth, async (req: AuthedRequest, res, next) => {
   const parsed = accountUpdateSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -72,12 +59,7 @@ authRouter.patch('/me', requireAuth, async (req: AuthedRequest, res, next) => {
   res.json(readUser(req.userId!));
 });
 
-/**
- * Email, password and connected accounts are changed in Clerk's own profile
- * dialog, which never touches this server. The account page calls this when
- * Clerk reports a change, so the local copy (and the admin check that reads
- * it) catches up.
- */
+// Clerk's own dialog changes email and password; this lets the local copy and admin check catch up.
 authRouter.post('/me/sync', requireAuth, async (req: AuthedRequest, res, next) => {
   try {
     const subject = getAuth(req).userId!;

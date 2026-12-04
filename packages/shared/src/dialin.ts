@@ -1,11 +1,4 @@
-/**
- * Dial-in heuristics.
- *
- * This is not science. It is the mental checklist a barista runs after tasting
- * a shot, written down: judge the flow rate against the target window, then let
- * taste break the tie. Its only job is to suggest the next single change, since
- * changing two things at once teaches you nothing.
- */
+// Suggests one change at a time: changing two things at once teaches nothing.
 
 export interface ShotLike {
   doseG: number;
@@ -20,14 +13,14 @@ export type SuggestionDirection = 'finer' | 'coarser' | 'hold' | 'more-yield' | 
 
 export interface Suggestion {
   direction: SuggestionDirection;
-  /** Suggested move in native grinder units, when the direction is a grind change. */
+  // Suggested move in native grinder units, when the direction is a grind change.
   steps: number;
   headline: string;
   reason: string;
   confidence: 'low' | 'medium' | 'high';
 }
 
-/** A coffee counts as dialed in once this many shots have each rated at least this well. */
+// A coffee counts as dialed in once this many shots have each rated at least this well.
 export const DIALED_IN_MIN_SHOTS = 3;
 export const DIALED_IN_MIN_RATING = 4;
 
@@ -35,7 +28,7 @@ export const isDialedIn = (wellRatedShots: number | null | undefined) =>
   (wellRatedShots ?? 0) >= DIALED_IN_MIN_SHOTS;
 
 export const ratioOf = (s: ShotLike) => s.yieldG / s.doseG;
-/** Grams of liquid per second, excluding pre-infusion. */
+// Grams of liquid per second, excluding pre-infusion.
 export const flowRate = (s: ShotLike) =>
   s.yieldG / Math.max(1, s.shotTimeS - (s.preInfusionS ?? 0));
 

@@ -14,8 +14,7 @@ export default function Explore() {
   // Shared profiles are only browsable if you own something that could run one.
   const canProfile = capabilities.profiling !== 'none';
   const [tab, setTab] = useState<'coffees' | 'profiles'>('coffees');
-  // Losing the capability while parked on the profiles tab should land you
-  // back on coffees, not on an empty panel.
+  // Losing the capability on the profiles tab falls back to coffees.
   const activeTab = canProfile ? tab : 'coffees';
   const [q, setQ] = useState('');
   const [roast, setRoast] = useState('');

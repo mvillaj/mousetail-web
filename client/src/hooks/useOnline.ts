@@ -9,11 +9,7 @@ function subscribe(onChange: () => void) {
   };
 }
 
-/**
- * Whether the browser believes it has a network. `navigator.onLine` can say
- * true on a dead captive-portal Wi-Fi, but a false is reliable, and false is
- * the case worth telling someone about.
- */
+// `navigator.onLine` can be wrongly true, but false is reliable, and false is what matters.
 export function useOnline(): boolean {
   return useSyncExternalStore(
     subscribe,

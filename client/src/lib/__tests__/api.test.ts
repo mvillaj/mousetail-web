@@ -96,10 +96,9 @@ describe('api', () => {
   });
 });
 
-// Requests started alongside /auth/me, so the dashboard isn't one round trip
-// behind the shell.
+// Started alongside /auth/me so the dashboard isn't a round trip behind the shell.
 describe('prefetch', () => {
-  /** A fresh Response per call: a body can only be read once. */
+  // A fresh Response per call: a body can only be read once.
   function serve(initial: unknown) {
     const state = { body: initial };
     const fn = vi.fn(async () => respond(200, state.body));
@@ -176,7 +175,7 @@ describe('prefetch', () => {
 
 // A page you come back to draws what it showed last, then refreshes.
 describe('remembered answers', () => {
-  /** Answers per path; a fresh Response per call. Writes answer 204. */
+  // Answers per path; a fresh Response per call. Writes answer 204.
   function server(routes: Record<string, unknown>) {
     const state = { routes, failing: false, holding: false, held: [] as (() => void)[] };
     const fn = vi.fn(async (url: string, init?: RequestInit) => {
@@ -191,7 +190,7 @@ describe('remembered answers', () => {
     return Object.assign(fn, {
       answer: (path: string, body: unknown) => (state.routes[path] = body),
       fail: () => (state.failing = true),
-      /** Holds later reads until the returned function lets them all go. */
+      // Holds later reads until the returned function lets them all go.
       hold: () => {
         state.holding = true;
         return () => {

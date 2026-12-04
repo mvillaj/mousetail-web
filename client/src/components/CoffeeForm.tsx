@@ -7,7 +7,7 @@ import { Banner, Field, Working } from './ui';
 import CoffeePhoto from './CoffeePhoto';
 import { PROCESSES, ROAST_LEVELS } from '../lib/format';
 
-/** What saving does to the photo: leave it, put this one up, or take it down. */
+// What saving does to the photo: leave it, put this one up, or take it down.
 type PhotoChange =
   { kind: 'keep' } | { kind: 'set'; blob: Blob; preview: string } | { kind: 'remove' };
 
@@ -41,8 +41,7 @@ export default function CoffeeForm({
   const [preparing, setPreparing] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  // A new coffee whose photo then failed to upload. Saving again updates it
-  // rather than adding the same bag twice.
+  // Set when the photo upload failed, so saving again updates rather than duplicates.
   const [created, setCreated] = useState<Coffee | null>(null);
 
   const preview = photo.kind === 'set' ? photo.preview : null;
@@ -53,7 +52,7 @@ export default function CoffeeForm({
 
   async function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    // Cleared, so picking the same file again still fires a change.
+    // Cleared so picking the same file again still fires a change.
     e.target.value = '';
     if (!file) return;
     setPreparing(true);
@@ -73,8 +72,7 @@ export default function CoffeeForm({
   const [reading, setReading] = useState(false);
   const [read, setRead] = useState<CoffeeExtraction | null>(null);
 
-  // Fills the form rather than saving: everything stays reviewable, and the
-  // fields the text did not cover are named instead of silently left blank.
+  // Fills the form rather than saving, so everything stays reviewable and gaps are named.
   async function readBag() {
     setReading(true);
     setError(null);
@@ -95,8 +93,7 @@ export default function CoffeeForm({
         roastLevel: x.roastLevel ?? f.roastLevel,
         altitudeMasl: x.altitudeMasl ?? f.altitudeMasl,
         tastingNotes: x.tastingNotes.length ? x.tastingNotes.join(', ') : f.tastingNotes,
-        // If a link was what got pasted, it is the coffee's link — no need to
-        // make anyone paste the same URL into two boxes.
+        // A pasted link doubles as the coffee's link.
         url: asUrl(paste) ?? f.url,
       }));
       setRead(x);

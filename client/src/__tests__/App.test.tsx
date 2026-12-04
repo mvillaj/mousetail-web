@@ -169,8 +169,7 @@ describe('first-run redirect', () => {
   });
 });
 
-// The view transition itself needs a real browser: e2e/signed-in/navigation.spec.ts.
-// jsdom has none, so React just swaps pages here, which is what this checks.
+// jsdom has no view transitions; the real one is in e2e/signed-in/navigation.spec.ts.
 describe('page transitions', () => {
   function Back() {
     const navigate = useNavigate();
@@ -232,8 +231,7 @@ describe('page transitions', () => {
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
-  // Saving a new profile swaps /profiles/new for /profiles/<id> with a replace.
-  // That is the same page, so it must not remount and lose "Saved.".
+  // A replace from /profiles/new to /profiles/<id> is the same page and must not lose "Saved.".
   it('keeps the page through a replace, and swaps it on a push to another path', async () => {
     authUser = { displayName: 'Old', onboardedAt: '2026-10-01T00:00:00.000Z' };
     render(
@@ -255,7 +253,7 @@ describe('page transitions', () => {
 
 describe('the sidebar', () => {
   afterEach(() => localStorage.clear());
-  /** `left` is how it was last left on this device; null is a first visit. */
+  // `left` is how it was last left on this device; null is a first visit.
   const renderShell = (left: 'open' | 'rail' | null = 'rail') => {
     authUser = { displayName: 'Ada', onboardedAt: '2026-10-01T00:00:00.000Z' };
     if (left) localStorage.setItem('brewlab.sidebar', left);

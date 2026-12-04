@@ -7,17 +7,12 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { markOnboarded } from '../onboarding.ts';
 
-/**
- * Two failures worth catching: an existing user being sent through getting
- * started after the upgrade, and a replay of the page moving the date a user
- * first finished it.
- */
+// Catch existing users being sent through onboarding, and a replay moving the first-finished date.
 const here = dirname(fileURLToPath(import.meta.url));
 const SOURCE = resolve(here, '../../../migrations');
 const ONBOARDING = '007_onboarding.sql';
 
-// migrate.ts reads its directory once at import, so point it at a scratch copy
-// first. Everything before 007 goes in now; 007 is added once there is a user.
+// migrate.ts reads its directory once at import, so point it at a scratch copy first.
 const dir = mkdtempSync(join(tmpdir(), 'brewlab-migrations-'));
 for (const f of readdirSync(SOURCE).filter((f) => f.endsWith('.sql') && f < ONBOARDING)) {
   copyFileSync(join(SOURCE, f), join(dir, f));

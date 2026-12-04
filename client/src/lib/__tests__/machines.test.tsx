@@ -30,8 +30,7 @@ afterEach(() => {
 });
 
 describe('MachineProvider', () => {
-  // The /fellow deep-link bug: ready from the signed-out pass carried over to
-  // the signed-in render before the bench loaded, so the route was not mounted.
+  // A ready state from the signed-out pass must not carry over before the bench loads.
   it('is not ready for a newly signed-in user until their bench has loaded', async () => {
     let resolve: ((r: Response) => void) | undefined;
     vi.stubGlobal(
@@ -60,8 +59,7 @@ describe('MachineProvider', () => {
     expect(screen.getByTestId('probe')).toHaveTextContent('ready:fellow');
   });
 
-  // /auth/me already carries the bench, so a page reload should not wait on a
-  // second request before the shell can draw.
+  // /auth/me already carries the bench, so no second request.
   it('starts from the bench /auth/me sent instead of fetching it again', () => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);

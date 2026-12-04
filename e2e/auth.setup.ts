@@ -9,9 +9,7 @@ setup('sign in', async ({ page }) => {
   await clerk.signIn({ page, emailAddress: E2E_EMAIL });
   await page.goto('/');
 
-  // A fresh database makes this a brand-new user: empty bench, sent to getting
-  // started. Go through it with the gear the other specs rely on (the ES1's
-  // profile studio and Fellow page, a grinder for the shot form).
+  // A fresh database means a brand-new user: onboard with the gear other specs rely on (ES1, a grinder).
   await expect(page).toHaveURL(/\/getting-started/);
   await page.getByRole('button', { name: /I've pulled shots/ }).click();
   await page.getByRole('button', { name: /Yes, I have one/ }).click();

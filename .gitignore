@@ -16,6 +16,8 @@ scripts/*.har
 DEPLOYING.md
 # Local working notes, same reasoning as DEPLOYING.md.
 TODO.md
+# Long-form comments kept from the comment cleanup.
+NOTES.md
 # Impeccable design skill: a local install (~32 MB with its binaries), not part of
 # the app. Only its outputs are tracked: PRODUCT.md, DESIGN.md and
 # .impeccable/design.json.
@@ -34,6 +36,8 @@ TODO.md
 **/.impeccable/build/
 **/.impeccable/mocks/
 **/.impeccable/hook.cache.json
+**/.impeccable/hook.pending.json
+**/.impeccable/critique/
 # Per-user Claude Code settings.
 .claude/settings.local.json
 # Playwright: saved sign-in session (a live Clerk session token) and run output.

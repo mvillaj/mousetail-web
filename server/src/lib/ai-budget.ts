@@ -1,19 +1,9 @@
 import { db, id, nowIso } from './db.ts';
 
-/**
- * USD per million tokens for claude-sonnet-5-5, the model in ai.ts.
- *
- * These are not interchangeable across the family — the input:output ratio
- * differs by model — so changing AI_MODEL means revisiting this table. Cached
- * reads bill at a twentieth of input on this model.
- *
- * A request rescued by a refusal fallback is billed by Anthropic at the
- * fallback model's rates but metered here at these; the model column in
- * ai_usage records which one answered.
- */
+// USD per million tokens for AI_MODEL; rates differ by model, so revisit when it changes.
 const USD_PER_MTOK = { input: 2, output: 10, cached: 0.1 } as const;
 
-/** The subset of Anthropic's usage object we bill on. */
+// The subset of Anthropic's usage object we bill on.
 export interface ModelUsage {
   input_tokens?: number | null;
   output_tokens?: number | null;
@@ -35,7 +25,7 @@ const num = (raw: string | undefined, fallback: number) => {
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 };
 
-/** Deliberately low defaults. An unset ceiling is the failure mode being fixed. */
+// Deliberately low defaults: an unset ceiling is the failure being guarded against.
 const userDailyCapUsd = () => num(process.env.AI_USER_DAILY_USD, 1);
 const globalDailyCapUsd = () => num(process.env.AI_GLOBAL_DAILY_USD, 5);
 
@@ -54,22 +44,14 @@ function spend(day: string, userId?: string): number {
   return row.total ?? 0;
 }
 
-/** `false` disables both model routes. Flip it without a redeploy; see the migration. */
+// `false` disables both model routes without a redeploy.
 export function aiDisabledByFlag(): boolean {
   const row = db.prepare("SELECT value FROM app_flags WHERE key = 'ai_enabled'").get() as
     { value: string } | undefined;
   return row?.value === 'false';
 }
 
-/**
- * Checked before the call, not after: the point is to not spend the money, and
- * a ceiling enforced on the way out has already lost.
- *
- * The last call of a day can overshoot the cap, because its cost is unknown
- * until it returns. That is bounded by one call — roughly eight cents at the
- * larger route's ceiling — and is the price of not pre-counting tokens on every
- * request.
- */
+// Checked before the call so money isn't spent; the day's last call may overshoot by one call's cost.
 export function budgetRefusal(userId: string): string | null {
   if (aiDisabledByFlag()) {
     return 'The model-backed features are switched off right now.';
@@ -84,7 +66,7 @@ export function budgetRefusal(userId: string): string | null {
   return null;
 }
 
-/** Never throws: a metering failure must not turn a good response into an error. */
+// Never throws: a metering failure must not turn a good response into an error.
 export function recordUsage(
   userId: string,
   route: string,

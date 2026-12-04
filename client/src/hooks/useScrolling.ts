@@ -1,12 +1,9 @@
 import { useEffect, useState, type RefObject } from 'react';
 
-/** How long after the last movement a scroller still counts as scrolling. */
+// How long after the last movement a scroller still counts as scrolling.
 export const SCROLLING_MS = 800;
 
-/**
- * Whether someone is scrolling a scroller, or was a moment ago. A scroll that
- * ends where the page itself just put it (`placedAt`) isn't anyone's.
- */
+// A scroll that ends where the page itself put it (`placedAt`) doesn't count.
 export function useScrolling(
   ref: RefObject<HTMLElement | null>,
   placedAt: RefObject<number | null>,

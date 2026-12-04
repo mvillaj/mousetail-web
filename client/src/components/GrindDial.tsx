@@ -12,7 +12,7 @@ interface Props {
   describedBy: string;
 }
 
-/** Fixed spots for the "grounds", so the picture holds still while the size changes. */
+// Fixed spots so the picture holds still while the size changes.
 const SPOTS: [number, number][] = [
   [14, 18],
   [38, 10],
@@ -28,17 +28,13 @@ const SPOTS: [number, number][] = [
   [92, 60],
 ];
 
-/** A repeatable stand-in for random, so each ground keeps its own shape between renders. */
+// Deterministic, so each ground keeps its shape between renders.
 function noise(i: number, k: number): number {
   const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
   return x - Math.floor(x);
 }
 
-/**
- * Each ground is a small, lumpy shard: five to seven corners at uneven angles
- * and distances, turned a different way, rather than a neat dot. Drawn at unit
- * size and scaled, so growing the grind is a transform the browser can animate.
- */
+// Drawn at unit size and scaled, so growing the grind is an animatable transform.
 const GROUNDS = SPOTS.map(([x, y], i) => {
   const corners = 5 + (i % 3);
   const points = Array.from({ length: corners }, (_, c) => {
@@ -49,18 +45,14 @@ const GROUNDS = SPOTS.map(([x, y], i) => {
   return { x, y, points, turn: Math.round(noise(i, 40) * 360) };
 });
 
-/** 150 µm of powder to 1 mm of rubble, mapped onto a shard's size. */
+// 150 µm of powder to 1 mm of rubble, mapped onto a shard's size.
 function sizeFor(microns: number | null): number {
   if (microns == null) return 4;
   const t = Math.min(1, Math.max(0, (microns - 150) / 850));
   return 2.5 + t * 5.5;
 }
 
-/**
- * The grind setting as a thing you can play with: a big number you can type
- * into, nudge, or slide, and a pile of grounds that gets coarser as you go.
- * Still just a number underneath, so the form needs nothing new from it.
- */
+// Still just a number underneath, so the form needs nothing new.
 export default function GrindDial({
   grinder,
   value,
@@ -81,7 +73,7 @@ export default function GrindDial({
     onChange(String(snapToScale(grinder, next)));
   }
 
-  // Which way is finer depends on the grinder: most count up to coarser, some don't.
+  // Most grinders count up to coarser, some don't.
   const finerAtMin = (grinder?.calibration.umPerUnit ?? 1) >= 0;
   const ends = finerAtMin ? (['Finer', 'Coarser'] as const) : (['Coarser', 'Finer'] as const);
 
@@ -98,9 +90,7 @@ export default function GrindDial({
             <Minus aria-hidden="true" />
           </button>
         ) : null}
-        {/* The input is what you type into and what assistive tech reads. Over
-            it, while it isn't focused, the same number as rolling digits, so
-            a nudge or a slide turns the dial. Typing gets the plain input. */}
+        {/* The input is what assistive tech reads; rolling digits cover it only while unfocused. */}
         <div className={`grind-dial-field${value === '' ? '' : ' has-value'}`}>
           <input
             className="simple-number grind-dial-number"

@@ -14,7 +14,7 @@ import { Banner, Empty, Field, Modal } from '../components/ui';
 const KIND_LABEL: Record<ChangeKind, string> = { new: 'New', improved: 'Improved', fixed: 'Fixed' };
 const KIND_TAG: Record<ChangeKind, string> = { new: 'accent', improved: 'cool', fixed: 'good' };
 
-/** Filed under a calendar date, so format it as one — no timezone shift. */
+// Filed under a calendar date, so format it as one — no timezone shift.
 function longDate(ymd: string) {
   const [y, m, d] = ymd.split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString([], {

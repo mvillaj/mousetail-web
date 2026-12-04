@@ -3,14 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import type { Es1Profile } from '@brewlab/shared';
 import { api } from '../lib/api';
 
-/**
- * Ask the model for a starting profile for one coffee, then open it in the
- * editor. Shared by the coffee page and the profile picker so both open the
- * draft the same way.
- *
- * The suggestion opens unsaved: you review the curve before anything joins
- * your library, let alone reaches the machine.
- */
+// Shared by the coffee page and profile picker. The draft opens unsaved, for review first.
 export function useSuggestProfile() {
   const navigate = useNavigate();
   // The coffee being designed for, so a list can mark the one in flight.

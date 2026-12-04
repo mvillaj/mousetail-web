@@ -6,20 +6,11 @@ import { isIP, type LookupFunction } from 'node:net';
 import type { Readable, Transform } from 'node:stream';
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 
-/**
- * Turning a roaster's product page into something worth reading.
- *
- * The hard part is not stripping tags, it is that a shop page is mostly *other
- * coffees*. Perc's Outpost page mentions Colombia 205 times, every one of them in
- * a nav link to a different bag -- so a naive strip hands the model a page that
- * actively argues for the wrong origin. Navigation, headers and footers come out
- * first, and the product's own structured data goes in front, because that block
- * is scoped to this product and cannot be contaminated by the menu.
- */
+// A shop page is mostly other coffees' nav links, so strip regions first and lead with the product's own JSON-LD.
 
 const STRIP_ELEMENTS =
   /<(script|style|svg|noscript|head|nav|header|footer|form|iframe|template)\b[^>]*>.*?<\/\1>/gis;
-/** Shopify and most themes label these regions even when the tag is a plain div. */
+// Shopify and most themes label these regions even when the tag is a plain div.
 const STRIP_REGIONS =
   /<[^>]+(?:role="(?:navigation|banner|contentinfo|search)"|class="[^"]*(?:site-nav|header__|footer__|breadcrumb|menu-drawer|cart-drawer|announcement)[^"]*")[^>]*>.*?<\/[a-z]+>/gis;
 
@@ -35,10 +26,7 @@ const NAMED_ENTITIES: Record<string, string> = {
   ndash: '-',
 };
 
-/**
- * A numeric reference as text, or null for one that names no printable
- * character: NUL and other controls, lone surrogates, or past U+10FFFF.
- */
+// Null for NUL and other controls, lone surrogates, or past U+10FFFF.
 function codePoint(n: number): string | null {
   if (!Number.isFinite(n) || n > 0x10ffff) return null;
   if (n >= 0xd800 && n <= 0xdfff) return null;
@@ -49,10 +37,7 @@ function codePoint(n: number): string | null {
   return String.fromCodePoint(n);
 }
 
-/**
- * One pass, so the output of one entity is never read as the start of another:
- * `&amp;lt;` is the text "&lt;", not "<".
- */
+// One pass, so `&amp;lt;` is the text "&lt;", not "<".
 function decode(s: string): string {
   return s.replace(
     /&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi,
@@ -64,7 +49,7 @@ function decode(s: string): string {
   );
 }
 
-/** Product name, brand and description, straight from the page's own JSON-LD. */
+// Product name, brand and description, straight from the page's own JSON-LD.
 function productFacts(html: string): string[] {
   const out: string[] = [];
   const blocks = html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi);
@@ -106,9 +91,7 @@ export function extractReadable(html: string, limit = 7000): string {
     .map((l) => l.replace(/\s+/g, ' ').trim())
     .filter((l) => l.length > 1);
 
-  // Runs of one- or two-word lines are almost always a surviving menu; a spec
-  // block reads the same way though ("ORIGIN" / "San Adolfo"), so keep short lines
-  // and only drop exact repeats, which is what duplicated nav looks like.
+  // Spec blocks are short lines too, so keep them and drop only exact repeats, which is what duplicated nav looks like.
   const seen = new Set<string>();
   const kept: string[] = [];
   for (const l of lines) {
@@ -123,12 +106,7 @@ export function extractReadable(html: string, limit = 7000): string {
     .slice(0, limit);
 }
 
-/**
- * Shops end a product page with a rack of other bags. On the page that prompted
- * this, that rack is eleven coffees, most of them Colombian, for a product whose
- * own origin never says Colombia -- so it is the single most misleading thing on
- * the page. Cut from the heading that introduces it.
- */
+// The trailing rack of other bags is the most misleading part of the page; cut from its heading.
 const RECOMMENDATION_HEADING =
   /^(more stuff|you (?:may|might) also like|related products?|customers also|recently viewed|recommended|shop all|more from)/i;
 
@@ -139,11 +117,7 @@ function trimRecommendations(lines: string[]): string[] {
 
 const PRIVATE_ADDRESS = 'That link points at a private address.';
 
-/**
- * Anything that is not a public http(s) address is refused. A host that is an
- * address already is checked here, because the socket never calls a resolver
- * for one; a name is checked by `publicOnlyLookup` as the socket resolves it.
- */
+// A literal address is checked here, since the socket never resolves one; names go through `publicOnlyLookup`.
 function assertPublicUrl(raw: string): URL {
   const url = new URL(raw);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
@@ -154,7 +128,7 @@ function assertPublicUrl(raw: string): URL {
   return url;
 }
 
-/** An IPv4 address as a number, or null if it is not one. */
+// An IPv4 address as a number, or null if it is not one.
 function ipv4ToInt(ip: string): number | null {
   if (isIP(ip) !== 4) return null;
   return ip.split('.').reduce((n, part) => n * 256 + Number(part), 0);
@@ -180,7 +154,7 @@ function isPrivateV4(n: number): boolean {
   });
 }
 
-/** The 128-bit address as eight 16-bit groups. Assumes `isIP(ip) === 6`. */
+// The 128-bit address as eight 16-bit groups. Assumes `isIP(ip) === 6`.
 function ipv6Groups(ip: string): number[] {
   let s = ip.toLowerCase().split('%')[0];
   // A trailing dotted quad ("::ffff:127.0.0.1") is the last two groups.
@@ -198,7 +172,7 @@ function ipv6Groups(ip: string): number[] {
   return [...h, ...fill, ...t];
 }
 
-/** True for loopback, private, link-local, reserved and IPv4-in-IPv6 forms of them. */
+// True for loopback, private, link-local, reserved and IPv4-in-IPv6 forms of them.
 export function isPrivate(ip: string): boolean {
   const v4 = ipv4ToInt(ip);
   if (v4 !== null) return isPrivateV4(v4);
@@ -232,12 +206,7 @@ export function isPrivate(ip: string): boolean {
   return false;
 }
 
-/**
- * The resolver the socket itself uses. Checking the name up front and then
- * letting the connection resolve it again would leave a window for a DNS answer
- * that changes in between; checking here means the address that gets refused
- * is the address that would have been dialled.
- */
+// Vets the address the socket actually dials, closing the DNS-rebinding window.
 export const publicOnlyLookup: LookupFunction = (hostname, options, callback) => {
   const host = hostname.replace(/^\[|\]$/g, '');
   const done = (addresses: LookupAddress[]) => {
@@ -260,15 +229,15 @@ export const publicOnlyLookup: LookupFunction = (hostname, options, callback) =>
   dnsLookup(host, { all: true }).then(done, (err: Error) => callback(err, ''));
 };
 
-/** The page is read only this far; the readable part of a product page is near the top. */
+// The page is read only this far; the readable part of a product page is near the top.
 const MAX_BYTES = 2_000_000;
-/** For each hop, from dialling to the last byte, not just between bytes. */
+// For each hop, from dialling to the last byte, not just between bytes.
 const DEADLINE_MS = 12_000;
 
 export interface FetchOptions {
-  /** Refuses a URL before it is requested. */
+  // Refuses a URL before it is requested.
   checkUrl: (raw: string) => URL;
-  /** Resolves (and vets) the address the socket dials. */
+  // Resolves (and vets) the address the socket dials.
   lookup: LookupFunction;
   deadlineMs: number;
   maxBytes: number;
@@ -304,11 +273,7 @@ function decompressor(encoding: string): Transform | null | undefined {
   }
 }
 
-/**
- * One request, no redirects followed. A redirect resolves with its location;
- * an error status or a body that is not a page is refused from the headers,
- * before any of it is read.
- */
+// No redirects followed; an error status or non-page body is refused from the headers alone.
 function get(url: URL, options: FetchOptions): Promise<Fetched> {
   const request = url.protocol === 'https:' ? httpsRequest : httpRequest;
   return new Promise((resolve, reject) => {
@@ -364,8 +329,7 @@ function get(url: URL, options: FetchOptions): Promise<Fetched> {
           return;
         }
 
-        // A connection that drops before the last byte is a failed read, not a
-        // short page: half a product page reads as a different product.
+        // A dropped connection is a failed read: half a product page reads as a different product.
         const cutOff = () => fail(new Error('That page stopped loading part way through.'));
         res.on('close', () => {
           if (!res.complete) cutOff();
@@ -401,12 +365,12 @@ function get(url: URL, options: FetchOptions): Promise<Fetched> {
   });
 }
 
-/** Follows redirects by hand so every hop is checked, not just the first. */
+// Follows redirects by hand so every hop is checked, not just the first.
 export async function fetchPageText(rawUrl: string): Promise<string> {
   return fetchPageTextWith(rawUrl, PUBLIC_ONLY);
 }
 
-/** `fetchPageText` with its guards and limits supplied; tests swap the guards to reach a local server. */
+// `fetchPageText` with its guards and limits supplied; tests swap the guards to reach a local server.
 export async function fetchPageTextWith(rawUrl: string, options: FetchOptions): Promise<string> {
   let target = options.checkUrl(rawUrl);
 
@@ -428,6 +392,5 @@ export async function fetchPageTextWith(rawUrl: string, options: FetchOptions): 
   throw new Error('That link redirected too many times.');
 }
 
-/** The pasted box accepts either a link or the copy itself. Lives in the shared
- *  package because the form asks the same question to fill in the Link field. */
+// Shared because the form asks the same question to fill in the Link field.
 export { asUrl } from '@brewlab/shared';

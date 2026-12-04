@@ -120,10 +120,7 @@ export function navFor(caps: MachineCapabilities) {
     .filter((g) => g.links.length > 0);
 }
 
-/**
- * A sidebar link whose icon plays its move while the link is pointed at or
- * tabbed to: the whole row is the target, not just the 19px icon.
- */
+// The whole row, not just the 19px icon, triggers the icon's move.
 function NavItem({ link, rail }: { link: NavLinkDef; rail: boolean }) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -134,8 +131,7 @@ function NavItem({ link, rail }: { link: NavLinkDef; rail: boolean }) {
       title={rail ? link.label : undefined}
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
-      // Keyboard focus only: a click focuses the link too, and the move
-      // shouldn't play again on every click.
+      // Keyboard focus only, so a click doesn't replay the move.
       onFocus={(e) => setFocused(e.currentTarget.matches(':focus-visible'))}
       onBlur={() => setFocused(false)}
     >
@@ -145,7 +141,7 @@ function NavItem({ link, rail }: { link: NavLinkDef; rail: boolean }) {
   );
 }
 
-/** How far in from an edge the sidebar's nav fades; .nav-frame in app.css. */
+// How far in from an edge the sidebar's nav fades; .nav-frame in app.css.
 const NAV_FADE = 52;
 
 function Nav({
@@ -154,7 +150,7 @@ function Nav({
   ref,
 }: {
   groups: ReturnType<typeof navFor>;
-  /** Icons only: the names go in tooltips, and stay in the page unseen. */
+  // Icons only: the names go in tooltips, and stay in the page unseen.
   rail?: boolean;
   ref?: RefObject<HTMLElement | null>;
 }) {
@@ -172,12 +168,7 @@ function Nav({
   );
 }
 
-/**
- * The sidebar's nav. On a short window it scrolls, and says so: it fades where
- * there's more, with a chevron below that scrolls on. The chevron is for the
- * pointer alone; tabbing through the links already brings each into view. Its
- * scrollbar shows only while someone scrolls it.
- */
+// Scrolls on a short window, with edge fades and a pointer-only chevron; the scrollbar shows only while scrolling.
 function SidebarNav({ groups, rail }: { groups: ReturnType<typeof navFor>; rail: boolean }) {
   const nav = useRef<HTMLElement>(null);
   const { above, below } = useScrollEdges(nav);
@@ -185,8 +176,7 @@ function SidebarNav({ groups, rail }: { groups: ReturnType<typeof navFor>; rail:
   const scrolling = useScrolling(nav, placedAt);
   const { pathname } = useLocation();
 
-  // On a short window the nav scrolls; keep where you are in view.
-  // Only the nav's own scroll area moves: scrollIntoView would scroll the page too.
+  // Scroll only the nav's own area: scrollIntoView would scroll the page too.
   useEffect(() => {
     const el = nav.current;
     if (!el) return;
@@ -194,7 +184,7 @@ function SidebarNav({ groups, rail }: { groups: ReturnType<typeof navFor>; rail:
     const place = () => {
       const active = el.querySelector<HTMLElement>('a.active');
       if (!active) return;
-      // Measured on screen, and clear of the fade at either edge (NAV_FADE).
+      // Measured on screen, clear of the fade at either edge (NAV_FADE).
       const view = el.getBoundingClientRect();
       const row = active.getBoundingClientRect();
       const was = el.scrollTop;
@@ -247,17 +237,12 @@ function SidebarNav({ groups, rail }: { groups: ReturnType<typeof navFor>; rail:
   );
 }
 
-/**
- * Account row. On desktop, theme and finish live in a popover off this row, so
- * the footer stays one line and never crowds the nav on a short window. In the
- * rail there's room for the initial alone, so it opens the lot: name, theme,
- * finish and sign out. The phone sheet has the room, so it shows them inline.
- */
+// Desktop puts theme and finish in a popover so the footer stays one line; the rail opens everything; the phone sheet shows it inline.
 function Settings({ inline = false, rail = false }: { inline?: boolean; rail?: boolean }) {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const toggle = () => setOpen(!open);
-  // Toggling the sidebar shuts it, for good.
+  // The first toggle shuts it for good.
   const [openedIn, setOpenedIn] = useState(rail);
   if (openedIn !== rail) {
     setOpenedIn(rail);
@@ -354,7 +339,7 @@ function Settings({ inline = false, rail = false }: { inline?: boolean; rail?: b
   );
 }
 
-/** Phone navigation: four destinations and Log shot, raised, under the thumb. */
+// Phone navigation: four destinations and Log shot, raised, under the thumb.
 function TabBar({ onMore }: { onMore: () => void }) {
   const tab = ({ isActive }: { isActive: boolean }) => `tab${isActive ? ' active' : ''}`;
   return (
@@ -386,10 +371,10 @@ function TabBar({ onMore }: { onMore: () => void }) {
   );
 }
 
-/** Destinations the tab bar already carries, so the sheet doesn't repeat them. */
+// Destinations the tab bar already carries, so the sheet doesn't repeat them.
 const IN_TAB_BAR = new Set(['/', '/shots', '/coffees']);
 
-/** How long the sheet takes to leave; keep with .sheet-overlay[data-closing]. */
+// How long the sheet takes to leave; keep with .sheet-overlay[data-closing].
 const SHEET_OUT_MS = 180;
 
 export function MoreSheet({
@@ -404,12 +389,10 @@ export function MoreSheet({
     .map((g) => ({ ...g, links: g.links.filter((l) => !IN_TAB_BAR.has(l.to)) }))
     .filter((g) => g.links.length > 0);
   const [opened] = useState(location.key);
-  // Closing plays the sheet out before it unmounts. Without it the sheet hung
-  // over the next page for the whole page transition, then vanished in a frame.
+  // Play the sheet out before unmounting, or it hangs over the next page during the transition.
   const [closeTapped, setCloseTapped] = useState(false);
   const close = () => setCloseTapped(true);
-  // Any navigation from inside the sheet closes it: at the tap (below), so it
-  // leaves while the page changes, and here for any that didn't come from it.
+  // Close on any navigation: at the tap below, and here for any other.
   const closing = closeTapped || location.key !== opened;
   useEffect(() => {
     if (!closing) return;
@@ -422,7 +405,7 @@ export function MoreSheet({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  // Hold the page still underneath, so a drag on the sheet never scrolls it.
+  // Hold the page still so a drag on the sheet never scrolls it.
   useEffect(() => {
     const root = document.documentElement;
     const prev = root.style.overflow;
@@ -431,8 +414,7 @@ export function MoreSheet({
       root.style.overflow = prev;
     };
   }, []);
-  // Close on click, not mousedown: iOS Safari doesn't fire mouse events for a
-  // tap on a plain div, but React gives onClick targets the hook Safari needs.
+  // onClick, not mousedown: iOS Safari sends no mouse events for a tap on a plain div.
   return (
     <div
       className="sheet-overlay"
@@ -466,11 +448,7 @@ export function MoreSheet({
   );
 }
 
-/**
- * The brand slot. The rail shows the ring; open, the ring's drop leaves it and
- * runs along as the word is written behind it, to end as the drop on the tail.
- * All of it is in the stylesheet.
- */
+// The rail shows the ring; open, its drop runs along as the word is written. All in the stylesheet.
 function SidebarBrand() {
   return (
     <div className="brand">
@@ -490,20 +468,14 @@ function Shell({ children }: { children: React.ReactNode }) {
   const { pathname, key } = useLocation();
   const navigationType = useNavigationType();
 
-  // Which page is showing, for the transition key below. A replace keeps the
-  // page and corrects its URL: saving a new profile swaps /profiles/new for
-  // /profiles/<id>, and a new key there would remount the editor and lose what
-  // it just said ("Saved."). Push and back to another path make a new page.
+  // A replace keeps the page key, so swapping /profiles/new for /profiles/<id> doesn't remount the editor.
   const [seen, setSeen] = useState({ pathname, page: 0 });
   if (seen.pathname !== pathname) {
     setSeen({ pathname, page: navigationType === 'REPLACE' ? seen.page : seen.page + 1 });
   }
   const page = seen.page;
 
-  // Says how each page arrived, for the page transition's CSS: back and
-  // forward (popstate) stay still, as native back does. React usually renders
-  // those at once anyway, but not always, so this makes it certain. A layout
-  // effect, so it's in place before the transition's animations start.
+  // Back and forward (popstate) stay still, as native back does. Layout effect so it's set before animations start.
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.navigation = navigationType.toLowerCase();
@@ -512,10 +484,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     };
   }, [navigationType, key]);
 
-  // A new page starts at the top. The document is what scrolls on a phone, so
-  // without this the next page opens part-way down, or jumps once it's shorter
-  // than the old offset. Back and forward are left to the browser. A layout
-  // effect, so it lands before the transition captures the new page.
+  // The document scrolls on a phone, so reset to the top; back and forward are left to the browser.
   useLayoutEffect(() => {
     if (navigationType !== 'POP') window.scrollTo?.({ top: 0, left: 0, behavior: 'instant' });
   }, [pathname, navigationType]);
@@ -553,11 +522,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="main">
-        {/* A new key per page makes following a link a view transition, since
-            BrowserRouter updates inside startTransition; the first paint
-            isn't one. default="none" leaves updates that keep the page alone.
-            The div gives the transition one element to capture, whatever the
-            page renders. */}
+        {/* A key per page makes navigation a view transition (BrowserRouter uses startTransition); the div gives it one element to capture. */}
         <ViewTransition key={page} enter="route-enter" exit="route-exit" default="none">
           <div>{children}</div>
         </ViewTransition>
@@ -569,21 +534,12 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-/**
- * What shows while Clerk and the bench load. For the first moment, just the
- * page's ground. After that, a signed-in user gets the shell's frame with soft
- * bars where the nav and page will land, so the app fills in rather than a
- * status message giving way to it. Before Clerk says who you are there is no
- * telling the landing page from the app, so that stays plain ground.
- *
- * App keeps returning this same element across both waits, so the delay runs
- * from page load, not from each step.
- */
+// The page's ground, then for a signed-in user the shell with placeholder bars. One element across both waits, so the delay runs from load.
 export function Loading({ shell }: { shell: boolean }) {
   const late = useDelayPassed();
   if (!late || !shell) return <div className="boot" aria-busy="true" />;
 
-  // The smallest nav there is, so a richer bench only adds rows when it lands.
+  // The smallest nav, so a richer bench only adds rows when it lands.
   const groups = navFor(NO_MACHINE_CAPABILITIES);
   return (
     <div

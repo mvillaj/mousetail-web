@@ -1,11 +1,6 @@
 import { BlockList, isIP } from 'node:net';
 
-/**
- * Cloudflare's edge ranges, from https://www.cloudflare.com/ips-v4 and /ips-v6
- * (fetched 2026-10-11). They change rarely and with notice; if Cloudflare adds a
- * range, requests from it fall back to being keyed on the edge address — rate
- * limits get stricter, nothing gets spoofable.
- */
+// From cloudflare.com/ips-v4 and /ips-v6 (2026-10-11). A missing range only makes limits stricter, never spoofable.
 const RANGES = [
   '173.245.48.0/20',
   '103.21.244.0/22',
@@ -37,7 +32,7 @@ for (const range of RANGES) {
   edges.addSubnet(net, Number(prefix), isIP(net) === 6 ? 'ipv6' : 'ipv4');
 }
 
-/** True when the address belongs to Cloudflare's edge network. */
+// True when the address belongs to Cloudflare's edge network.
 export function isCloudflareEdge(address: string): boolean {
   const family = isIP(address);
   if (!family) return false;

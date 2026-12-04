@@ -64,8 +64,7 @@ describe('Toast', () => {
     act(() => void show({ title: 'Saved', duration: 2500 }));
     const timer = screen.getByTestId('toast-progress');
     expect(timer).toHaveStyle({ animationDuration: '2500ms' });
-    // jsdom has no AnimationEvent, so React listens for the prefixed name there;
-    // browsers send plain animationend.
+    // jsdom has no AnimationEvent, so React listens for the prefixed name.
     fireEvent(timer, new Event('webkitAnimationEnd', { bubbles: true }));
     await waitFor(() =>
       expect(within(screen.getByRole('list')).queryByText('Saved')).not.toBeInTheDocument(),
