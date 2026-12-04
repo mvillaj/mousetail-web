@@ -112,6 +112,16 @@ export default function Changelog() {
         </Empty>
       )}
 
+      <p className="changelog-build small faint">
+        Mousetail <span className="mono">{__APP_VERSION__}</span>
+        {__APP_COMMIT__ ? (
+          <>
+            {' · '}
+            <span className="mono">{__APP_COMMIT__}</span>
+          </>
+        ) : null}
+      </p>
+
       <AnimatePresence>
         {editing ? (
           <Modal
@@ -137,7 +147,8 @@ export default function Changelog() {
 function EntryForm({ entry, onSaved }: { entry: ChangelogEntry | null; onSaved: () => void }) {
   const [form, setForm] = useState<ChangelogEntryInput>(() => ({
     title: entry?.title ?? '',
-    version: entry?.version ?? '',
+    // A new entry is written after its release deploys, so the running version is its version.
+    version: entry ? (entry.version ?? '') : __APP_VERSION__,
     publishedOn: entry?.publishedOn ?? today(),
     changes: entry?.changes.length ? entry.changes : [{ kind: 'new', text: '' }],
     body: entry?.body ?? '',

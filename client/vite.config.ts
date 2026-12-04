@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react';
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -30,6 +31,26 @@ function clerkJsVersion(): string {
   }
   console.warn('[mousetail] Could not find the clerk-js version; Clerk will pick its own.');
   return '';
+}
+
+// The app's release version lives in the root package.json; see README "Releasing".
+function appVersion(): string {
+  const root = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  return typeof root.version === 'string' ? root.version : '';
+}
+
+// Fly builds without .git, so CI passes GIT_SHA; local builds ask git.
+function appCommit(): string {
+  const sha = process.env.GIT_SHA || gitHead();
+  return sha.slice(0, 7);
+}
+
+function gitHead(): string {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  } catch {
+    return '';
+  }
 }
 
 function createRequireFrom(dir: string) {
@@ -65,7 +86,11 @@ function preloadFonts(): Plugin {
 }
 
 export default defineConfig({
-  define: { __CLERK_JS_VERSION__: JSON.stringify(clerkJsVersion()) },
+  define: {
+    __CLERK_JS_VERSION__: JSON.stringify(clerkJsVersion()),
+    __APP_VERSION__: JSON.stringify(appVersion()),
+    __APP_COMMIT__: JSON.stringify(appCommit()),
+  },
   plugins: [
     // The React Compiler memoizes at build time, so the app writes no useMemo, useCallback or memo.
     react({ babel: { plugins: ['babel-plugin-react-compiler'] } }),

@@ -1785,6 +1785,9 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
 .changelog-entry h2 {
   margin-top: 6px;
 }
+.changelog-build {
+  margin: 24px 0 0;
+}
 .changelog-changes {
   list-style: none;
   margin: 0;
