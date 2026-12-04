@@ -63,6 +63,23 @@ export const coffeeInputSchema = z.object({
   isPublic: z.boolean().default(false),
 });
 
+export const newBagSchema = z.object({
+  roastDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Roast date must be a date like 2026-12-01')
+    .refine((s) => {
+      // Month 13 is no date at all; Feb 31 rolls over into March.
+      const d = new Date(`${s}T00:00:00Z`);
+      return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+    }, 'Roast date must be a real date')
+    // Today somewhere on Earth can be tomorrow in UTC, so allow one day ahead.
+    .refine(
+      (s) => s <= new Date(Date.now() + 86400_000).toISOString().slice(0, 10),
+      "Roast date can't be in the future",
+    )
+    .nullish(),
+});
+
 export const shotInputSchema = z.object({
   coffeeId: z.string().nullish(),
   grinderId: z.string().nullish(),

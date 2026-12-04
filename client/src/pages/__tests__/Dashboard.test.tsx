@@ -129,3 +129,51 @@ describe('Dashboard first load', () => {
     expect(document.querySelector('.dash-summary.is-pending')).toBeNull();
   });
 });
+
+describe('Dashboard coach and finished bags', () => {
+  const pull = (id: string, coffeeId: string, coffeeName: string, hoursAgo: number) => ({
+    id,
+    coffeeId,
+    coffeeName,
+    brewedAt: new Date(Date.now() - hoursAgo * 3600_000).toISOString(),
+    doseG: 18,
+    yieldG: 36,
+    shotTimeS: 28,
+    grindSetting: 12,
+    rating: 4,
+    tasteBalance: 0,
+    flavourNotes: [],
+  });
+  const stats = { ...loaded['/shots/meta/stats'], total: 2 };
+
+  it('coaches the latest shot of a bag still open, not one just finished', () => {
+    answers = {
+      ...loaded,
+      '/shots/meta/stats': stats,
+      '/shots?limit=200': [
+        pull('s_done', 'cof_done', 'Done Bag', 1),
+        pull('s_open', 'cof_open', 'Open Bag', 5),
+      ],
+      '/coffees': [
+        { id: 'cof_done', finishedAt: new Date().toISOString() },
+        { id: 'cof_open', finishedAt: null },
+      ],
+    };
+    renderPage();
+    expect(screen.getByText(/^Last pull .*: Done Bag\.$/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Dialing in Open Bag' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Log the next shot/ })).toBeTruthy();
+  });
+
+  it('says the bag is finished when every shot is of a finished bag', () => {
+    answers = {
+      ...loaded,
+      '/shots/meta/stats': stats,
+      '/shots?limit=200': [pull('s_done', 'cof_done', 'Done Bag', 1)],
+      '/coffees': [{ id: 'cof_done', finishedAt: new Date().toISOString() }],
+    };
+    renderPage();
+    expect(screen.getByRole('heading', { name: 'That bag is finished' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Log the next shot/ })).toBeNull();
+  });
+});

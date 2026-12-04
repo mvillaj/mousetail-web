@@ -37,6 +37,7 @@ import {
   es1ProfileSchema,
   es1StageSchema,
   fellowOptInSchema,
+  newBagSchema,
   shotInputSchema,
 } from '../schemas.ts';
 import { flowRate, isDialedIn, ratioOf, suggestNextShot } from '../dialin.ts';
@@ -834,4 +835,21 @@ test('a profile declining temperature is on or off, and may be absent on older p
   assert.equal(at(false).data?.decliningTemp, false);
   assert.equal(at().success, true, 'saved before it was editable');
   assert.equal(at('on').success, false, 'the wire spelling stays on the wire');
+});
+
+test('a new bag takes a roast date as a plain date, or none', () => {
+  assert.equal(newBagSchema.safeParse({ roastDate: '2026-12-01' }).success, true);
+  assert.equal(newBagSchema.safeParse({ roastDate: null }).success, true);
+  assert.equal(newBagSchema.safeParse({}).success, true, 'the bag may not say');
+  assert.equal(newBagSchema.safeParse({ roastDate: 'last Tuesday' }).success, false);
+  assert.equal(newBagSchema.safeParse({ roastDate: '2026-12-01T00:00:00Z' }).success, false);
+});
+
+test('a new bag refuses a date that does not exist, or has not happened yet', () => {
+  assert.equal(newBagSchema.safeParse({ roastDate: '2026-02-31' }).success, false);
+  assert.equal(newBagSchema.safeParse({ roastDate: '2026-13-01' }).success, false);
+  const inAWeek = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
+  assert.equal(newBagSchema.safeParse({ roastDate: inAWeek }).success, false);
+  const today = new Date().toISOString().slice(0, 10);
+  assert.equal(newBagSchema.safeParse({ roastDate: today }).success, true);
 });

@@ -70,12 +70,24 @@ export interface Coffee {
   pinnedAt: string | null;
   // Changed only via PUT/DELETE /coffees/:id/photo. A new photo gets a new URL, so it is cacheable.
   photoUrl: string | null;
+  // Owner-only, like the pin. A null bagOpenedAt means the first bag, opened at createdAt.
+  finishedAt: string | null;
+  bagOpenedAt: string | null;
+  // Only on the owner's detail read.
+  pastBags?: CoffeeBag[];
   // Aggregates, present on list/detail reads.
   shotCount?: number;
   avgRating?: number | null;
   // Shots rated DIALED_IN_MIN_RATING or higher; see isDialedIn.
   wellRatedShotCount?: number;
   cloneCount?: number;
+}
+
+export interface CoffeeBag {
+  id: string;
+  roastDate: string | null;
+  openedAt: string;
+  finishedAt: string;
 }
 
 export interface Shot {

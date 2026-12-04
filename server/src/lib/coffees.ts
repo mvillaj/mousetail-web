@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { DIALED_IN_MIN_RATING, type Coffee } from '@brewlab/shared';
+import { finishBag, pastBags, reopenBag, startBag } from './bags.ts';
 import { forViewer, setPinned } from './pins.ts';
 import { required, toCoffee } from './rows.ts';
 
@@ -54,12 +55,15 @@ export function coffeeFor(
 ): Coffee | null {
   const row = db.prepare(`${SELECT} WHERE c.id = ?`).get(coffeeId) as any;
   if (!row || (!row.is_public && row.owner_id !== viewerId)) return null;
+  if (row.owner_id === viewerId) return { ...toCoffee(row), pastBags: pastBags(db, coffeeId) };
   return forViewer(toCoffee(row), viewerId);
 }
 
-// A coffee just written by its owner, read back whole.
 export function ownCoffee(db: DatabaseSync, coffeeId: string): Coffee {
-  return toCoffee(required(db.prepare(`${SELECT} WHERE c.id = ?`).get(coffeeId), 'coffee'));
+  return {
+    ...toCoffee(required(db.prepare(`${SELECT} WHERE c.id = ?`).get(coffeeId), 'coffee')),
+    pastBags: pastBags(db, coffeeId),
+  };
 }
 
 // Pins or unpins the owner's own coffee. Null when it isn't theirs, or isn't there.
@@ -71,4 +75,24 @@ export function pinCoffee(
   now: string,
 ): Coffee | null {
   return setPinned(db, coffeeId, ownerId, pinned, now) ? ownCoffee(db, coffeeId) : null;
+}
+
+export type BagAction =
+  { kind: 'finish' } | { kind: 'reopen' } | { kind: 'start'; roastDate: string | null };
+
+// Null when the coffee is missing or not the owner's.
+export function changeBag(
+  db: DatabaseSync,
+  coffeeId: string,
+  ownerId: string,
+  action: BagAction,
+  now: string,
+): Coffee | null {
+  const done =
+    action.kind === 'finish'
+      ? finishBag(db, coffeeId, ownerId, now)
+      : action.kind === 'reopen'
+        ? reopenBag(db, coffeeId, ownerId)
+        : startBag(db, coffeeId, ownerId, action.roastDate, now);
+  return done ? ownCoffee(db, coffeeId) : null;
 }

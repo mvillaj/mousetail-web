@@ -17,7 +17,8 @@ import { useDelayPassed } from '../hooks/useDelayPassed';
 import { baristaLine } from '../lib/coach';
 import { Banner, Confidence, Empty, Modal, Stars } from '../components/ui';
 import ShotForm from '../components/ShotForm';
-import ShotGlass, { QualityLegend, tasteLabel } from '../components/ShotGlass';
+import ShotGlass, { tasteLabel } from '../components/ShotGlass';
+import DialInStrip from '../components/DialInStrip';
 import { fmt, relativeDate } from '../lib/format';
 
 interface Stats {
@@ -29,31 +30,7 @@ interface Stats {
   activeDaysLast30: number;
 }
 
-const TARGET_S = 28;
 const STRIP_MAX = 8;
-
-// What changed since the pull before: a signed figure in mono, its unit in prose.
-function Delta({ shot, prev }: { shot: Shot; prev: Shot | undefined }) {
-  if (!prev) return <>first</>;
-  const n = (d: number) => (
-    <span className="mono">{`${d > 0 ? '+' : '−'}${fmt(Math.abs(d))}`}</span>
-  );
-  if (
-    shot.grindSetting != null &&
-    prev.grindSetting != null &&
-    shot.grindSetting !== prev.grindSetting
-  ) {
-    const d = shot.grindSetting - prev.grindSetting;
-    return (
-      <>
-        {n(d)} step{Math.abs(d) === 1 ? '' : 's'}
-      </>
-    );
-  }
-  if (shot.yieldG !== prev.yieldG) return <>{n(shot.yieldG - prev.yieldG)} g</>;
-  if (shot.doseG !== prev.doseG) return <>{n(shot.doseG - prev.doseG)} g dose</>;
-  return <>same</>;
-}
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -79,7 +56,14 @@ export default function Dashboard() {
     if (state?.log || state?.saved) navigate(location.pathname, { replace: true, state: null });
   }, [location.state, location.pathname, navigate]);
 
-  const latest = shots.data?.[0] ?? null;
+  const lastPull = shots.data?.[0] ?? null;
+  // A finished bag has nothing left to dial in, so coach the latest open one.
+  const finishedIds = new Set(
+    (coffees.data ?? []).filter((c) => c.finishedAt != null).map((c) => c.id),
+  );
+  const latest =
+    shots.data?.find((s) => s.coffeeId == null || !finishedIds.has(s.coffeeId)) ?? null;
+  const onlyFinished = lastPull != null && latest == null;
   const suggestion = latest ? suggestNextShot(latest) : null;
 
   const activeCoffeeShots =
@@ -121,8 +105,8 @@ export default function Dashboard() {
           <p>
             {loadingShots || shots.error
               ? ' '
-              : latest
-                ? `Last pull ${relativeDate(latest.brewedAt)}: ${latest.coffeeName ?? 'unnamed coffee'}.`
+              : lastPull
+                ? `Last pull ${relativeDate(lastPull.brewedAt)}: ${lastPull.coffeeName ?? 'unnamed coffee'}.`
                 : 'Nothing logged yet. Pull a shot and write it down.'}
           </p>
         </div>
@@ -199,6 +183,23 @@ export default function Dashboard() {
                 <ShotGlass yieldG={0} width={100} className="coach-glass" saucer />
                 <p className="coach-reason">The coach needs your shots, and they didn't load.</p>
               </section>
+            ) : onlyFinished ? (
+              <section className="coach is-empty" aria-label="What to change next">
+                <ShotGlass yieldG={0} width={108} className="coach-glass" saucer />
+                <div>
+                  <h2 className="coach-headline">That bag is finished</h2>
+                  <p className="coach-reason">
+                    Start a new bag from its coffee page, or pull a shot of another coffee, and the
+                    coach picks up from there.
+                  </p>
+                </div>
+                <div className="coach-actions">
+                  <button className="btn btn-primary" onClick={() => setLogging(true)}>
+                    <Plus aria-hidden="true" />
+                    Log a shot
+                  </button>
+                </div>
+              </section>
             ) : (
               <section className="coach is-empty" aria-label="What to change next">
                 <ShotGlass yieldG={0} width={108} className="coach-glass" saucer />
@@ -229,37 +230,7 @@ export default function Dashboard() {
               {loadingShots ? (
                 <p className="faint small">Loading…</p>
               ) : activeCoffeeShots.length >= 2 ? (
-                <>
-                  <div className="dialin-strip">
-                    {activeCoffeeShots.map((s, i) => {
-                      const onTarget = Math.abs(s.shotTimeS - TARGET_S) <= 4;
-                      return (
-                        <div
-                          key={s.id}
-                          className={`dialin-shot${i === activeCoffeeShots.length - 1 ? ' latest' : ''}`}
-                          title={`${relativeDate(s.brewedAt)} · ${fmt(s.doseG)} → ${fmt(s.yieldG)} g · ${tasteLabel(s.tasteBalance)}`}
-                        >
-                          <ShotGlass
-                            yieldG={s.yieldG}
-                            taste={s.tasteBalance}
-                            width={44}
-                            label={`${fmt(s.yieldG)} g, ${fmt(s.shotTimeS)} s, ${tasteLabel(s.tasteBalance).toLowerCase()}`}
-                          />
-                          <span className={`dialin-time${onTarget ? ' on-target' : ''}`}>
-                            {fmt(s.shotTimeS)}s
-                          </span>
-                          <span className="dialin-delta">
-                            <Delta shot={s} prev={activeCoffeeShots[i - 1]} />
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <div className="dialin-legend" aria-hidden="true">
-                    <QualityLegend />
-                    <span>Green time is on target ({TARGET_S} ± 4 s)</span>
-                  </div>
-                </>
+                <DialInStrip shots={activeCoffeeShots} />
               ) : shots.error ? (
                 unavailable
               ) : (

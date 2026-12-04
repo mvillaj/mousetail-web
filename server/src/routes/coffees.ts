@@ -1,9 +1,9 @@
 import { Router, type Response } from 'express';
-import { coffeeInputSchema } from '@brewlab/shared';
+import { coffeeInputSchema, newBagSchema, type Coffee } from '@brewlab/shared';
 import { bool, db, id, nowIso } from '../lib/db';
 import { optionalAuth, requireAuth, type AuthedRequest } from '../lib/auth';
 import { toCoffee } from '../lib/rows';
-import { coffeeFor, ownCoffee, pinCoffee, publicCoffees, shelfOf } from '../lib/coffees';
+import { changeBag, coffeeFor, ownCoffee, pinCoffee, publicCoffees, shelfOf } from '../lib/coffees';
 import { copyPhoto, readPhotoBody, removePhoto, retirePhotoUrl, setPhoto } from '../lib/photos';
 
 export const coffeeRouter: Router = Router();
@@ -136,6 +136,31 @@ function pin(pinned: boolean) {
 }
 coffeeRouter.put('/:id/pin', pin(true));
 coffeeRouter.delete('/:id/pin', pin(false));
+
+function bagResult(res: Response, coffee: Coffee | null) {
+  if (!coffee) {
+    res.status(404).json({ error: 'Coffee not found' });
+    return;
+  }
+  res.json(coffee);
+}
+
+coffeeRouter.put('/:id/finish', (req: AuthedRequest, res) =>
+  bagResult(res, changeBag(db, String(req.params.id), req.userId!, { kind: 'finish' }, nowIso())),
+);
+coffeeRouter.delete('/:id/finish', (req: AuthedRequest, res) =>
+  bagResult(res, changeBag(db, String(req.params.id), req.userId!, { kind: 'reopen' }, nowIso())),
+);
+
+coffeeRouter.post('/:id/bags', (req: AuthedRequest, res) => {
+  const parsed = newBagSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid bag' });
+    return;
+  }
+  const action = { kind: 'start', roastDate: parsed.data.roastDate ?? null } as const;
+  bagResult(res, changeBag(db, String(req.params.id), req.userId!, action, nowIso()));
+});
 
 // The bag's photo, as the raw image bytes (see readPhotoBody).
 coffeeRouter.put('/:id/photo', ...readPhotoBody, (req: AuthedRequest, res) => {

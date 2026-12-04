@@ -20,9 +20,29 @@ export function relativeDate(iso: string): string {
   return then.toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
-export function daysOffRoast(roastDate: string | null): number | null {
+// `new Date('2026-11-20')` is midnight UTC, the evening before west of Greenwich.
+function localDate(iso: string): Date {
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00`) : new Date(iso);
+}
+
+// Local calendar days, so roasted yesterday is 1 whatever the hour.
+export function daysOffRoast(roastDate: string | null, at: number = Date.now()): number | null {
   if (!roastDate) return null;
-  return Math.floor((Date.now() - new Date(roastDate).getTime()) / 86400_000);
+  const roasted = localDate(roastDate);
+  roasted.setHours(0, 0, 0, 0);
+  const day = new Date(at);
+  day.setHours(0, 0, 0, 0);
+  // Rounded, not floored: a day across a clock change is 23 or 25 hours.
+  return Math.round((day.getTime() - roasted.getTime()) / 86400_000);
+}
+
+export function shortDate(iso: string): string {
+  const d = localDate(iso);
+  return d.toLocaleDateString([], {
+    month: 'short',
+    day: 'numeric',
+    year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+  });
 }
 
 export const TASTE_LABELS: Record<number, string> = {
