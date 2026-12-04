@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -376,6 +377,14 @@ function uprightIsNone(
     : generated;
 }
 
+/** Whether a press on a scroller landed on its own vertical scrollbar. */
+function onScrollbar(e: ReactMouseEvent<HTMLElement>) {
+  const el = e.currentTarget;
+  if (el.offsetWidth === el.clientWidth) return false;
+  const x = e.clientX - el.getBoundingClientRect().left - el.clientLeft;
+  return x < 0 || x >= el.clientWidth;
+}
+
 /**
  * A dialog over the page. Render it inside an AnimatePresence to let it play
  * its way out; without one it still plays its way in and simply goes on close.
@@ -393,7 +402,6 @@ export function Modal({
 }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  const scrim = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion() ?? false;
   // On its way out it is still drawn, but no longer there to talk to.
   const present = useIsPresent();
@@ -415,16 +423,8 @@ export function Modal({
   }, [onClose, present]);
 
   return (
-    <div
-      className="overlay"
-      style={present ? undefined : { pointerEvents: 'none' }}
-      // Only a press on the scrim or the overlay's own edge closes it. A
-      // containment test would also close on anything React-portaled out of
-      // the dialog, since React bubbles events through portals.
-      onMouseDown={(e) => (e.target === e.currentTarget || e.target === scrim.current) && onClose()}
-    >
+    <div className="overlay" style={present ? undefined : { pointerEvents: 'none' }}>
       <m.div
-        ref={scrim}
         className="overlay-scrim"
         aria-hidden="true"
         variants={SCRIM}
@@ -432,30 +432,43 @@ export function Modal({
         animate="open"
         exit="closed"
       />
-      <m.div
-        ref={box}
-        className={`modal${wide ? ' wide' : ''}`}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        variants={popup(reduce)}
-        initial="closed"
-        animate="open"
-        exit="closed"
-        style={{ transformPerspective: perspective }}
-        transformTemplate={uprightIsNone}
+      {/* The dialog scrolls in its own layer, beside the scrim rather than
+          around it: with the blurred scrim inside the scroller, a scroll could
+          flash the dialog's photo across the whole screen for a frame. */}
+      <div
+        className="overlay-scroll"
+        // Only a press on the margin around the dialog closes it, and not one on
+        // the scrollbar, which is this element's too. The layer covers the
+        // scrim, so the scrim is never pressed. A containment test would also
+        // close on anything React-portaled out of the dialog, since React
+        // bubbles events through portals.
+        onMouseDown={(e) => e.target === e.currentTarget && !onScrollbar(e) && onClose()}
       >
-        <div className="spread mb-4">
-          <h2>{title}</h2>
-          <div className="modal-actions">
-            <div className="modal-slot" ref={setSlot} />
-            <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close">
-              <X aria-hidden="true" />
-            </button>
+        <m.div
+          ref={box}
+          className={`modal${wide ? ' wide' : ''}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          variants={popup(reduce)}
+          initial="closed"
+          animate="open"
+          exit="closed"
+          style={{ transformPerspective: perspective }}
+          transformTemplate={uprightIsNone}
+        >
+          <div className="spread mb-4">
+            <h2>{title}</h2>
+            <div className="modal-actions">
+              <div className="modal-slot" ref={setSlot} />
+              <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close">
+                <X aria-hidden="true" />
+              </button>
+            </div>
           </div>
-        </div>
-        <ModalSlot.Provider value={slot}>{children}</ModalSlot.Provider>
-      </m.div>
+          <ModalSlot.Provider value={slot}>{children}</ModalSlot.Provider>
+        </m.div>
+      </div>
     </div>
   );
 }

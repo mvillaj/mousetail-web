@@ -2780,20 +2780,26 @@ button.list-item[aria-busy='true'] .working-bars {
 /* Modal */
 /* The scrim fades and blurs in on its own layer, behind the modal, so the
    modal's own fade (Modal in ui.tsx) is not multiplied by it. */
+/* The scrim stays out of the scroller: a blurred (backdrop-filter) layer inside
+   a scrolling box can flash what scrolls over it across the screen. */
 .overlay {
   position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+.overlay-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+}
+.overlay-scroll {
+  position: absolute;
   inset: 0;
   display: flex;
   align-items: flex-start;
   justify-content: center;
   padding: 48px 16px;
   overflow-y: auto;
-  z-index: 50;
-}
-.overlay-scrim {
-  position: fixed;
-  inset: 0;
-  background: var(--scrim);
 }
 .modal {
   position: relative;
@@ -3733,7 +3739,7 @@ button.list-item[aria-busy='true'] .working-bars {
     padding: 18px;
     border-radius: 20px;
   }
-  .overlay {
+  .overlay-scroll {
     padding: 14px 8px;
   }
 
