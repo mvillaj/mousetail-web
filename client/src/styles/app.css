@@ -1813,12 +1813,32 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
   color: var(--text-dim);
   line-height: 1.65;
 }
-.changelog-body p {
+.changelog-body p,
+.changelog-body ul {
   margin: 0 0 0.9em;
+}
+.changelog-body p {
   white-space: pre-line;
 }
-.changelog-body p:last-child {
+.changelog-body ul {
+  padding-left: 1.3em;
+}
+.changelog-body li + li {
+  margin-top: 0.25em;
+}
+.changelog-body > :last-child {
   margin-bottom: 0;
+}
+.changelog-entry strong {
+  font-weight: 600;
+  color: var(--text);
+}
+.changelog-entry code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  padding: 0.05em 0.35em;
+  border-radius: 6px;
+  background: var(--wash);
 }
 .changelog-change-input select {
   flex: 0 0 auto;
