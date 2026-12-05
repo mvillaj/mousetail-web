@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useClerk, useUser } from '@clerk/clerk-react';
-import type { PublicUser } from '@brewlab/shared';
+import { publicName, usernameProblem, type PublicUser } from '@brewlab/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useClerkAppearance } from '../hooks/useClerkAppearance';
@@ -139,6 +139,8 @@ export default function Account() {
         </form>
       </section>
 
+      {user ? <PublicIdentityCard user={user} onSaved={setUser} /> : null}
+
       <section className="card">
         <div className="card-head">
           <h2>Sign-in and security</h2>
@@ -178,5 +180,105 @@ export default function Account() {
         </div>
       </section>
     </div>
+  );
+}
+
+// Local to Mousetail, unlike the profile above: Clerk never sees these.
+function PublicIdentityCard({
+  user,
+  onSaved,
+}: {
+  user: PublicUser;
+  onSaved: (user: PublicUser) => void;
+}) {
+  const [username, setUsername] = useState(user.username ?? '');
+  const [showRealName, setShowRealName] = useState(user.showRealName);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  const trimmed = username.trim();
+  const problem = trimmed === '' ? null : usernameProblem(trimmed);
+  const valid = problem === null;
+  const dirty = trimmed !== (user.username ?? '') || showRealName !== user.showRealName;
+  const shownAs = publicName({
+    displayName: user.displayName,
+    username: valid ? trimmed || null : user.username,
+    showRealName,
+  });
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setSaved(false);
+    try {
+      const next = await api<PublicUser>('/auth/me/public-identity', {
+        method: 'PATCH',
+        body: { username: trimmed || null, showRealName },
+      });
+      onSaved(next);
+      setUsername(next.username ?? '');
+      setShowRealName(next.showRealName);
+      setSaved(true);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>Public identity</h2>
+      </div>
+      <form onSubmit={save} className="stack account-form">
+        <p className="small dim">
+          How you appear on coffees and profiles you share. Without a username, others see your
+          initials.
+        </p>
+        <Field
+          label="Username"
+          hint={
+            problem ??
+            '3 to 30 letters, numbers, underscores or periods. Leave empty to show initials.'
+          }
+        >
+          <input
+            value={username}
+            onChange={(e) => {
+              setUsername(e.target.value);
+              setSaved(false);
+            }}
+            autoComplete="username"
+            maxLength={30}
+            aria-invalid={!valid}
+          />
+        </Field>
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={showRealName}
+            onChange={(e) => {
+              setShowRealName(e.target.checked);
+              setSaved(false);
+            }}
+          />
+          {/* Names the value: without a Clerk name it is a username or email prefix. */}
+          Show my profile name, {user.displayName}, instead
+        </label>
+        <p className="small">
+          Others see you as <strong>{shownAs}</strong>
+        </p>
+        {error ? <Banner kind="bad">{error}</Banner> : null}
+        {saved ? <Banner kind="good">Saved.</Banner> : null}
+        <div>
+          <button className="btn btn-primary" type="submit" disabled={busy || !dirty || !valid}>
+            {busy ? 'Saving…' : 'Save public identity'}
+          </button>
+        </div>
+      </form>
+    </section>
   );
 }

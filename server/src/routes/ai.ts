@@ -21,7 +21,7 @@ import { requireAuth, type AuthedRequest } from '../lib/auth';
 import { UPSTREAM_FAILED } from '../lib/http';
 import { aiLimiter } from '../lib/limits';
 import { budgetRefusal, recordUsage } from '../lib/ai-budget';
-import { toCoffee } from '../lib/rows';
+import { OWNER_COLUMNS, toCoffee } from '../lib/rows';
 import {
   AI_EFFORT,
   AI_FALLBACK,
@@ -218,7 +218,7 @@ aiRouter.post('/suggest-profile/:coffeeId', async (req: AuthedRequest, res) => {
   if (blocked(req, res)) return;
   const row = db
     .prepare(
-      `SELECT c.*, u.display_name AS owner_name FROM coffees c
+      `SELECT c.*, ${OWNER_COLUMNS} FROM coffees c
        JOIN users u ON u.id = c.owner_id
        WHERE c.id = ? AND (c.owner_id = ? OR c.is_public = 1)`,
     )

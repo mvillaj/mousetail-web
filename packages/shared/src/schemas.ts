@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ES1_LIMITS, TRANSITIONS } from './es1.ts';
+import { usernameProblem } from './identity.ts';
 
 const L = ES1_LIMITS;
 
@@ -175,6 +176,25 @@ export const fellowOptInSchema = z.object({
 export const accountUpdateSchema = z.object({
   firstName: z.string().trim().min(1, 'Add a first name').max(256),
   lastName: z.string().trim().max(256),
+});
+
+// Empty clears the username, so the byline falls back to initials.
+export const publicIdentitySchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .transform((v) => v || null)
+    .pipe(
+      z
+        .string()
+        .superRefine((v, ctx) => {
+          const problem = usernameProblem(v);
+          if (problem) ctx.addIssue({ code: 'custom', message: problem });
+        })
+        .nullable(),
+    )
+    .nullable(),
+  showRealName: z.boolean(),
 });
 
 export const changeKinds = ['new', 'improved', 'fixed'] as const;

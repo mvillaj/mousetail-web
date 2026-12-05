@@ -6,6 +6,10 @@ export interface PublicUser {
   id: string;
   email: string;
   displayName: string;
+  // Shown on shared items instead of the real name. Null falls back to initials.
+  username: string | null;
+  // Opt-in: shared items show displayName.
+  showRealName: boolean;
   createdAt: string;
   // May write changelog entries. Set by BREWLAB_ADMIN_EMAILS on the server.
   isAdmin: boolean;

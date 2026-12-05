@@ -5,6 +5,7 @@ import { db, nowIso } from '../lib/db';
 import { isAdmin, mirrorClerkProfile, requireAuth, type AuthedRequest } from '../lib/auth';
 import { clerkErrorMessage, profileFromClerk } from '../lib/clerk-profile';
 import { markOnboarded } from '../lib/onboarding';
+import { savePublicIdentity } from '../lib/public-identity';
 import { machinesFor } from './machines';
 
 export const authRouter: Router = Router();
@@ -13,6 +14,8 @@ const publicUser = (r: any): PublicUser => ({
   id: r.id,
   email: r.email,
   displayName: r.display_name,
+  username: r.username ?? null,
+  showRealName: Boolean(r.show_real_name),
   createdAt: r.created_at,
   isAdmin: isAdmin(r.id),
   onboardedAt: r.onboarded_at ?? null,
@@ -56,6 +59,16 @@ authRouter.patch('/me', requireAuth, async (req: AuthedRequest, res, next) => {
     return;
   }
   mirrorClerkProfile(req.userId!, profileFromClerk(subject, updated));
+  res.json(readUser(req.userId!));
+});
+
+// Local only: Clerk never sees the username or the real-name choice.
+authRouter.patch('/me/public-identity', requireAuth, (req: AuthedRequest, res) => {
+  const result = savePublicIdentity(db, req.userId!, req.body);
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
+    return;
+  }
   res.json(readUser(req.userId!));
 });
 

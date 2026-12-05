@@ -9,3 +9,4 @@ export * from './ai.ts';
 export * from './baseline.ts';
 export * from './recommendations.ts';
 export * from './shelf.ts';
+export * from './identity.ts';

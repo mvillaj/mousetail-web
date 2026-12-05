@@ -32,3 +32,33 @@ test('renaming on the account page reaches Clerk and the sidebar', async ({ page
     }
   }
 });
+
+// Shared Clerk user: always put the username and real-name choice back.
+test('a username set on the account page is kept and previewed as the public name', async ({
+  page,
+}) => {
+  await page.goto('/account');
+  const username = page.getByLabel('Username');
+  const realName = page.getByLabel(/^Show my profile name/);
+  const save = page.getByRole('button', { name: 'Save public identity' });
+  const original = { username: await username.inputValue(), realName: await realName.isChecked() };
+  const handle = `e2e_${Date.now().toString(36)}`;
+
+  try {
+    await username.fill(handle);
+    await realName.setChecked(false);
+    await save.click();
+    await expect(page.getByText('Saved.')).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByLabel('Username')).toHaveValue(handle);
+    await expect(page.getByText(`Others see you as ${handle}`)).toBeVisible();
+  } finally {
+    await page.getByLabel('Username').fill(original.username);
+    await page.getByLabel(/^Show my profile name/).setChecked(original.realName);
+    if (await save.isEnabled()) {
+      await save.click();
+      await expect(page.getByText('Saved.')).toBeVisible();
+    }
+  }
+});
