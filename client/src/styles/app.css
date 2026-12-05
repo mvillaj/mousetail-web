@@ -1803,7 +1803,13 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
   gap: 10px;
 }
 .changelog-changes .tag {
-  justify-self: start;
+  justify-content: center;
+}
+.changelog-changes .tag.good {
+  box-shadow: inset 0 0 0 1px var(--tint-good-border);
+}
+.changelog-changes .tag.cool {
+  box-shadow: inset 0 0 0 1px var(--tint-cool-border);
 }
 .changelog-body {
   margin-top: 16px;
