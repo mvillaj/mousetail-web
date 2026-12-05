@@ -2,11 +2,11 @@ import { Router } from 'express';
 import { STOCK_PROFILES, brewProfileInputSchema } from '@brewlab/shared';
 import { bool, db, id, nowIso } from '../lib/db';
 import { optionalAuth, requireAuth, type AuthedRequest } from '../lib/auth';
-import { required, toProfile } from '../lib/rows';
+import { OWNER_COLUMNS, required, toProfile } from '../lib/rows';
 
 export const profileRouter: Router = Router();
 
-const SELECT = `SELECT p.*, u.display_name AS owner_name FROM brew_profiles p JOIN users u ON u.id = p.user_id`;
+const SELECT = `SELECT p.*, ${OWNER_COLUMNS} FROM brew_profiles p JOIN users u ON u.id = p.user_id`;
 
 // Fellow's factory profiles, as starting points for the editor.
 profileRouter.get('/stock', (_req, res) => {

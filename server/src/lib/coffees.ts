@@ -2,12 +2,12 @@ import type { DatabaseSync } from 'node:sqlite';
 import { DIALED_IN_MIN_RATING, type Coffee } from '@brewlab/shared';
 import { finishBag, pastBags, reopenBag, startBag } from './bags.ts';
 import { forViewer, setPinned } from './pins.ts';
-import { required, toCoffee } from './rows.ts';
+import { OWNER_COLUMNS, required, toCoffee } from './rows.ts';
 
 // Visibility and pin rules live here, not in the routes, so they can be tested in memory.
 
 const SELECT = `
-  SELECT c.*, u.display_name AS owner_name,
+  SELECT c.*, ${OWNER_COLUMNS},
          (SELECT COUNT(*) FROM shots s WHERE s.coffee_id = c.id) AS shot_count,
          (SELECT ROUND(AVG(s.rating), 2) FROM shots s WHERE s.coffee_id = c.id AND s.rating IS NOT NULL) AS avg_rating,
          (SELECT COUNT(*) FROM shots s WHERE s.coffee_id = c.id AND s.rating >= ${DIALED_IN_MIN_RATING}) AS well_rated_count,

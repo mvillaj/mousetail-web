@@ -9,6 +9,8 @@ const local: PublicUser = {
   id: 'usr_1',
   email: 'ada@example.com',
   displayName: 'Ada Lovelace',
+  username: null,
+  showRealName: false,
   createdAt: '2026-01-02T00:00:00.000Z',
   isAdmin: false,
   onboardedAt: '2026-01-02T00:00:00.000Z',
@@ -79,7 +81,7 @@ describe('Account page', () => {
     expect(screen.getByLabelText('Last name')).toHaveValue('Lovelace');
     // Shown, not editable: there is no email textbox to type into.
     expect(screen.getByRole('group', { name: 'Email' })).toHaveTextContent('ada@example.com');
-    expect(screen.getAllByRole('textbox')).toHaveLength(2);
+    expect(screen.queryByRole('textbox', { name: 'Email' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   });
 
@@ -144,5 +146,60 @@ describe('Account page', () => {
     renderPage();
     await new Promise((r) => setTimeout(r, 0));
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  describe('public identity', () => {
+    it('previews initials by default and the username or real name as they change', () => {
+      stubFetch(() => json(404));
+      renderPage();
+      expect(screen.getByText('A.L.')).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'countess' } });
+      expect(screen.getByText('countess', { selector: 'strong' })).toBeInTheDocument();
+      fireEvent.click(screen.getByLabelText('Show my profile name, Ada Lovelace, instead'));
+      expect(screen.getByText('Ada Lovelace', { selector: 'strong' })).toBeInTheDocument();
+    });
+
+    it.each([
+      ['a b', 'Use 3 to 30 letters, numbers, underscores or periods'],
+      ['A.L.', "A username can't look like initials"],
+      ['Mousetail', 'That username is reserved'],
+    ])('will not save %j and says why', (value, why) => {
+      stubFetch(() => json(404));
+      renderPage();
+      fireEvent.change(screen.getByLabelText('Username'), { target: { value } });
+      expect(screen.getByLabelText('Username')).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByLabelText('Username')).toHaveAccessibleDescription(why);
+      expect(screen.getByRole('button', { name: 'Save public identity' })).toBeDisabled();
+    });
+
+    it('saves the trimmed username and takes the account it returns', async () => {
+      const named = { ...local, username: 'countess' };
+      const fetch = stubFetch((url, init) =>
+        url === '/api/auth/me/public-identity' && init?.method === 'PATCH'
+          ? json(200, named)
+          : json(404),
+      );
+      renderPage();
+      fireEvent.change(screen.getByLabelText('Username'), { target: { value: ' countess ' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save public identity' }));
+
+      expect(await screen.findByText('Saved.')).toBeInTheDocument();
+      const patch = fetch.mock.calls.find(([url]) => url === '/api/auth/me/public-identity');
+      expect(JSON.parse(String(patch?.[1]?.body))).toEqual({
+        username: 'countess',
+        showRealName: false,
+      });
+      expect(setUser).toHaveBeenCalledWith(named);
+    });
+
+    it('shows a taken username and leaves the account alone', async () => {
+      stubFetch(() => json(409, { error: 'That username is taken' }));
+      renderPage();
+      fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'countess' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save public identity' }));
+
+      expect(await screen.findByText('That username is taken')).toBeInTheDocument();
+      expect(setUser).not.toHaveBeenCalled();
+    });
   });
 });
