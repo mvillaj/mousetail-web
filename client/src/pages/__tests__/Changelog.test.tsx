@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChangelogEntry } from '@brewlab/shared';
 import Changelog from '../Changelog';
 
@@ -20,10 +20,21 @@ const entry: ChangelogEntry = {
   updatedAt: '2026-10-04T10:00:00Z',
 };
 
+// What the server says is deployed; null until it answers.
+let live: string | null = null;
 vi.mock('../../lib/api', () => ({
   api: vi.fn(),
-  useApi: () => ({ data: [entry], error: null, loading: false, reload: vi.fn() }),
+  useApi: (path: string | null) => ({
+    data: path === '/changelog/version' ? { version: live } : [entry],
+    error: null,
+    loading: false,
+    reload: vi.fn(),
+  }),
 }));
+
+beforeEach(() => {
+  live = null;
+});
 
 describe('Changelog', () => {
   it('says which version of the app is running', () => {
@@ -32,13 +43,33 @@ describe('Changelog', () => {
     expect(__APP_VERSION__).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  it('files a new entry under the running version, and leaves an old one as it was', async () => {
+  it('files a new entry under the live version, and leaves an old one as it was', async () => {
+    live = __APP_VERSION__;
     render(<Changelog />);
     await userEvent.click(screen.getByRole('button', { name: 'New entry' }));
     expect(screen.getByDisplayValue(__APP_VERSION__)).toBeTruthy();
+    expect(screen.queryByText(/Reload to update it/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(screen.queryByDisplayValue(__APP_VERSION__)).toBeNull();
+  });
+
+  it('uses the version the server runs when this page is an older bundle, and says so', async () => {
+    live = '9.9.9';
+    render(<Changelog />);
+    await userEvent.click(screen.getByRole('button', { name: 'New entry' }));
+    expect(screen.getByDisplayValue('9.9.9')).toBeTruthy();
+    expect(
+      screen.getByText(
+        `9.9.9 is live, but this page is still ${__APP_VERSION__}. Reload to update it.`,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('falls back to its own version when the server does not say', async () => {
+    render(<Changelog />);
+    await userEvent.click(screen.getByRole('button', { name: 'New entry' }));
+    expect(screen.getByDisplayValue(__APP_VERSION__)).toBeTruthy();
   });
 });

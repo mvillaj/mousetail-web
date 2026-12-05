@@ -39,15 +39,22 @@ function appVersion(): string {
   return typeof root.version === 'string' ? root.version : '';
 }
 
-// Fly builds without .git, so CI passes GIT_SHA; local builds ask git.
+// Fly builds without .git, so CI passes GIT_SHA; local builds ask git. Read once, so a dev server keeps its start commit.
 function appCommit(): string {
-  const sha = process.env.GIT_SHA || gitHead();
-  return sha.slice(0, 7);
+  if (process.env.GIT_SHA) return process.env.GIT_SHA.slice(0, 7);
+  const head = git('rev-parse', 'HEAD').slice(0, 7);
+  if (!head) return '';
+  // Edits not yet committed: the build is not exactly that commit.
+  return git('status', '--porcelain', '--untracked-files=no') ? `${head}-dirty` : head;
 }
 
-function gitHead(): string {
+// Empty when git or the repo is missing; its stderr would read like a build failure.
+function git(...args: string[]): string {
   try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    return execFileSync('git', args, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
   } catch {
     return '';
   }

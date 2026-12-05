@@ -32,6 +32,7 @@ function today() {
 export default function Changelog() {
   const { user } = useAuth();
   const { data: entries, error, loading, reload } = useApi<ChangelogEntry[]>('/changelog');
+  const live = useApi<{ version: string | null }>(user?.isAdmin ? '/changelog/version' : null);
   const [editing, setEditing] = useState<ChangelogEntry | 'new' | null>(null);
 
   async function remove(e: ChangelogEntry) {
@@ -132,6 +133,7 @@ export default function Changelog() {
           >
             <EntryForm
               entry={editing === 'new' ? null : editing}
+              liveVersion={live.data?.version ?? null}
               onSaved={() => {
                 setEditing(null);
                 void reload();
@@ -144,11 +146,20 @@ export default function Changelog() {
   );
 }
 
-function EntryForm({ entry, onSaved }: { entry: ChangelogEntry | null; onSaved: () => void }) {
+function EntryForm({
+  entry,
+  liveVersion,
+  onSaved,
+}: {
+  entry: ChangelogEntry | null;
+  liveVersion: string | null;
+  onSaved: () => void;
+}) {
+  // An installed app keeps its old bundle until its update prompt is accepted.
+  const behind = liveVersion != null && liveVersion !== __APP_VERSION__;
   const [form, setForm] = useState<ChangelogEntryInput>(() => ({
     title: entry?.title ?? '',
-    // A new entry is written after its release deploys, so the running version is its version.
-    version: entry ? (entry.version ?? '') : __APP_VERSION__,
+    version: entry ? (entry.version ?? '') : (liveVersion ?? __APP_VERSION__),
     publishedOn: entry?.publishedOn ?? today(),
     changes: entry?.changes.length ? entry.changes : [{ kind: 'new', text: '' }],
     body: entry?.body ?? '',
@@ -183,6 +194,11 @@ function EntryForm({ entry, onSaved }: { entry: ChangelogEntry | null; onSaved: 
   return (
     <div className="stack">
       {error ? <Banner kind="bad">{error}</Banner> : null}
+      {behind ? (
+        <Banner kind="warn">
+          {liveVersion} is live, but this page is still {__APP_VERSION__}. Reload to update it.
+        </Banner>
+      ) : null}
       <Field label="Title">
         <input
           value={form.title}
@@ -198,7 +214,14 @@ function EntryForm({ entry, onSaved }: { entry: ChangelogEntry | null; onSaved: 
             onChange={(e) => setForm({ ...form, publishedOn: e.target.value })}
           />
         </Field>
-        <Field label="Version" hint="Optional, e.g. v0.4">
+        <Field
+          label="Version"
+          hint={
+            entry
+              ? 'Optional, e.g. 0.4.0'
+              : 'The version that is live now. Change it if this deploy did not bump it.'
+          }
+        >
           <input
             value={form.version ?? ''}
             onChange={(e) => setForm({ ...form, version: e.target.value })}
