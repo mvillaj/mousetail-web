@@ -10,6 +10,7 @@ import {
 import { api, useApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { Banner, Empty, Field, Modal } from '../components/ui';
+import Markdown, { MarkdownInline } from '../components/Markdown';
 
 const KIND_LABEL: Record<ChangeKind, string> = { new: 'New', improved: 'Improved', fixed: 'Fixed' };
 const KIND_TAG: Record<ChangeKind, string> = { new: 'accent', improved: 'cool', fixed: 'good' };
@@ -87,7 +88,9 @@ export default function Changelog() {
                   {e.changes.map((c, i) => (
                     <li key={i}>
                       <span className={`tag ${KIND_TAG[c.kind]}`}>{KIND_LABEL[c.kind]}</span>
-                      <span>{c.text}</span>
+                      <span>
+                        <MarkdownInline text={c.text} />
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -95,12 +98,7 @@ export default function Changelog() {
 
               {e.body.trim() ? (
                 <div className="changelog-body">
-                  {e.body
-                    .trim()
-                    .split(/\n\s*\n/)
-                    .map((para, i) => (
-                      <p key={i}>{para}</p>
-                    ))}
+                  <Markdown text={e.body} />
                 </div>
               ) : null}
             </article>
@@ -242,7 +240,7 @@ function EntryForm({ entry, onSaved }: { entry: ChangelogEntry | null; onSaved: 
 
       <Field
         label="Notes"
-        hint="Dev notes, context, what's next. Leave a blank line between paragraphs."
+        hint="Dev notes, context, what's next. Blank line between paragraphs. Works here and in changes: **bold**, *italic*, `code`, [link](https://…), and “- ” lists."
       >
         <textarea
           rows={8}
