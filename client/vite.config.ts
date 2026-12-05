@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react';
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -30,6 +31,33 @@ function clerkJsVersion(): string {
   }
   console.warn('[mousetail] Could not find the clerk-js version; Clerk will pick its own.');
   return '';
+}
+
+// The app's release version lives in the root package.json; see README "Releasing".
+function appVersion(): string {
+  const root = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  return typeof root.version === 'string' ? root.version : '';
+}
+
+// Fly builds without .git, so CI passes GIT_SHA; local builds ask git. Read once, so a dev server keeps its start commit.
+function appCommit(): string {
+  if (process.env.GIT_SHA) return process.env.GIT_SHA.slice(0, 7);
+  const head = git('rev-parse', 'HEAD').slice(0, 7);
+  if (!head) return '';
+  // Edits not yet committed: the build is not exactly that commit.
+  return git('status', '--porcelain', '--untracked-files=no') ? `${head}-dirty` : head;
+}
+
+// Empty when git or the repo is missing; its stderr would read like a build failure.
+function git(...args: string[]): string {
+  try {
+    return execFileSync('git', args, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return '';
+  }
 }
 
 function createRequireFrom(dir: string) {
@@ -65,7 +93,11 @@ function preloadFonts(): Plugin {
 }
 
 export default defineConfig({
-  define: { __CLERK_JS_VERSION__: JSON.stringify(clerkJsVersion()) },
+  define: {
+    __CLERK_JS_VERSION__: JSON.stringify(clerkJsVersion()),
+    __APP_VERSION__: JSON.stringify(appVersion()),
+    __APP_COMMIT__: JSON.stringify(appCommit()),
+  },
   plugins: [
     // The React Compiler memoizes at build time, so the app writes no useMemo, useCallback or memo.
     react({ babel: { plugins: ['babel-plugin-react-compiler'] } }),

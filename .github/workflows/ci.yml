@@ -139,7 +139,8 @@ jobs:
             echo "::group::deploy attempt $attempt"
             set +e
             timeout 600 flyctl deploy --remote-only \
-              --build-arg VITE_CLERK_PUBLISHABLE_KEY="$CLERK_PK"
+              --build-arg VITE_CLERK_PUBLISHABLE_KEY="$CLERK_PK" \
+              --build-arg GIT_SHA="$GITHUB_SHA"
             status=$?
             set -e
             echo "::endgroup::"
