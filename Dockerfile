@@ -25,6 +25,9 @@ RUN test -n "$VITE_CLERK_PUBLISHABLE_KEY" || { \
       exit 1; \
     }
 ENV VITE_CLERK_PUBLISHABLE_KEY=$VITE_CLERK_PUBLISHABLE_KEY
+# .git is not in the build context, so the commit comes in as a build arg; empty is allowed.
+ARG GIT_SHA=""
+ENV GIT_SHA=$GIT_SHA
 RUN pnpm build
 
 FROM node:22-slim AS runtime

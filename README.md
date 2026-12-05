@@ -201,6 +201,25 @@ the wrong one anywhere with data you care about.
 
 ---
 
+## Releasing
+
+Every push to `main` deploys, so a deploy is not a release. A release is
+something worth a changelog entry, and it gets a version: `0.MINOR.PATCH`,
+kept in the root `package.json` (the workspace packages stay at `0.1.0`).
+
+1. In the PR that ships it, bump the root `version`: the minor for anything new,
+   the patch for fixes only.
+2. Once it is merged, tag that commit and push the tag:
+   `git tag v0.2.0 <sha> && git push origin v0.2.0`.
+3. When it is live, write the changelog entry. A new entry's version is filled
+   in from the running app.
+
+The build bakes in the version and the short commit; the Changelog page shows
+both at the bottom. Fly builds without `.git`, so CI passes the commit as the
+`GIT_SHA` build arg.
+
+---
+
 ## Environment
 
 Read from a gitignored `.env` at the repo root, or from the environment. See

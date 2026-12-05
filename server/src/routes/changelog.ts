@@ -3,6 +3,7 @@ import { changelogEntryInputSchema } from '@brewlab/shared';
 import { db, id, nowIso } from '../lib/db';
 import { requireAdmin, requireAuth, type AuthedRequest } from '../lib/auth';
 import { required, toChangelogEntry } from '../lib/rows';
+import { liveVersion } from '../lib/version';
 
 export const changelogRouter: Router = Router();
 
@@ -24,6 +25,11 @@ changelogRouter.get('/', (_req, res) => {
 });
 
 changelogRouter.use(requireAuth, requireAdmin);
+
+// What is deployed now, which a cached PWA bundle may not be.
+changelogRouter.get('/version', (_req, res) => {
+  res.json({ version: liveVersion() });
+});
 
 changelogRouter.post('/', (req: AuthedRequest, res) => {
   const parsed = changelogEntryInputSchema.safeParse(req.body);
