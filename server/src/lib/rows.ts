@@ -1,5 +1,6 @@
 import {
   isTransition,
+  publicName,
   type BrewProfileRecord,
   type ChangelogEntry,
   type Coffee,
@@ -19,6 +20,20 @@ import { jsonCol } from './db.ts';
 import { photoUrl } from './photos.ts';
 
 type Row = Record<string, any>;
+
+// Join `users u` and select this; toCoffee and toProfile turn it into the owner's public name.
+export const OWNER_COLUMNS =
+  'u.display_name AS owner_name, u.username AS owner_username, u.show_real_name AS owner_show_real_name';
+
+// Rows read without the owner join have no owner_name, and get no name.
+const ownerPublicName = (r: Row): string | undefined =>
+  r.owner_name == null
+    ? undefined
+    : publicName({
+        displayName: r.owner_name,
+        username: r.owner_username ?? null,
+        showRealName: Boolean(r.owner_show_real_name),
+      });
 
 // For rows just written on this connection: `undefined` is a real bug, so fail loudly and name it.
 export function required<T>(row: T | undefined, what: string): T {
@@ -64,7 +79,7 @@ export const toMachine = (r: Row): Machine => ({
 export const toCoffee = (r: Row): Coffee => ({
   id: r.id,
   ownerId: r.owner_id,
-  ownerName: r.owner_name ?? '',
+  ownerName: ownerPublicName(r) ?? '',
   name: r.name,
   roaster: r.roaster,
   origin: r.origin ?? null,
@@ -163,7 +178,7 @@ export const toProfile = (r: Row): BrewProfileRecord => ({
   lastPushedAt: r.last_pushed_at ?? null,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
-  ownerName: r.owner_name ?? undefined,
+  ownerName: ownerPublicName(r),
 });
 
 export const toChangelogEntry = (r: Row): ChangelogEntry => ({
