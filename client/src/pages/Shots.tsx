@@ -1,21 +1,17 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import { RotateCcw } from 'lucide-react';
 import ShotGlass from '../components/ShotGlass';
-import type { BrewProfileRecord, Coffee, Grinder, Shot } from '@brewlab/shared';
+import type { Coffee, Shot } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
 import { Empty, Modal, Stars } from '../components/ui';
-import ShotForm from '../components/ShotForm';
 import { TASTE_LABELS, fmt, relativeDate, tempF } from '../lib/format';
 
 export default function Shots() {
   const [coffeeFilter, setCoffeeFilter] = useState('');
   const shots = useApi<Shot[]>(`/shots${coffeeFilter ? `?coffeeId=${coffeeFilter}` : ''}`);
   const coffees = useApi<Coffee[]>('/coffees');
-  const grinders = useApi<Grinder[]>('/grinders');
-  const profiles = useApi<BrewProfileRecord[]>('/profiles');
-  const [logging, setLogging] = useState(false);
-  const [repeat, setRepeat] = useState<Shot | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
 
   async function remove(id: string) {
@@ -30,15 +26,9 @@ export default function Shots() {
           <h1>Shot log</h1>
           <p>Every pull, with the setting that produced it. Click a row for the full detail.</p>
         </div>
-        <button
-          className="btn btn-primary"
-          onClick={() => {
-            setRepeat(null);
-            setLogging(true);
-          }}
-        >
+        <Link className="btn btn-primary" to="/log" state={{ back: '/shots' }}>
           Log a shot
-        </button>
+        </Link>
       </div>
 
       <div className="row mb-4">
@@ -108,18 +98,16 @@ export default function Shots() {
                     <Stars value={s.rating} />
                   </td>
                   <td>
-                    <button
+                    <Link
                       className="btn btn-ghost btn-sm"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setRepeat(s);
-                        setLogging(true);
-                      }}
+                      to={`/log?from=${s.id}`}
+                      state={{ back: '/shots' }}
+                      onClick={(e) => e.stopPropagation()}
                       title="Log another with these numbers"
                       aria-label="Log another with these numbers"
                     >
                       <RotateCcw aria-hidden="true" />
-                    </button>
+                    </Link>
                   </td>
                 </tr>
               ))}
@@ -187,16 +175,9 @@ export default function Shots() {
                     ) : null}
                     {s.notes ? <p className="dim m-0">{s.notes}</p> : null}
                     <div className="row">
-                      <button
-                        className="btn"
-                        onClick={() => {
-                          setRepeat(s);
-                          setExpanded(null);
-                          setLogging(true);
-                        }}
-                      >
+                      <Link className="btn" to={`/log?from=${s.id}`} state={{ back: '/shots' }}>
                         Log another like this
-                      </button>
+                      </Link>
                       <button
                         className="btn btn-danger"
                         onClick={async () => {
@@ -212,28 +193,6 @@ export default function Shots() {
               );
             })()
           : null}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {logging ? (
-          <Modal
-            key="log"
-            title={repeat ? 'Log another like that one' : 'Log a shot'}
-            onClose={() => setLogging(false)}
-            wide
-          >
-            <ShotForm
-              coffees={coffees.data ?? []}
-              grinders={grinders.data ?? []}
-              profiles={profiles.data ?? []}
-              basedOn={repeat}
-              onSaved={() => {
-                setLogging(false);
-                void shots.reload();
-              }}
-            />
-          </Modal>
-        ) : null}
       </AnimatePresence>
     </>
   );

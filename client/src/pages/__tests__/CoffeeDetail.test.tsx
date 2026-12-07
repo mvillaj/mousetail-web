@@ -166,7 +166,7 @@ describe('Coffee page', () => {
   it('marks the bag finished without a new one, and stops logging shots to it', async () => {
     const fetch = serve(coffee(), [shot('s_1', daysAgo(2))], coffee({ finishedAt: daysAgo(0) }));
     renderPage();
-    expect(await screen.findByRole('button', { name: /Log a shot/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Log a shot/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Finished the bag' }));
     await userEvent.click(screen.getByRole('button', { name: 'No new bag yet' }));
 
@@ -175,7 +175,7 @@ describe('Coffee page', () => {
       expect.objectContaining({ method: 'PUT' }),
     );
     expect(await screen.findByRole('img', { name: /^Bag finished/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Log a shot/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Log a shot/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Start a new bag' }));
     const dialog = screen.getByRole('dialog', { name: 'Start a new bag' });
     expect(
@@ -213,7 +213,7 @@ describe('Coffee page', () => {
     await screen.findByRole('heading', { name: 'Kenya Kiambu' });
     expect(screen.queryByRole('button', { name: 'Finished the bag' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Log a shot/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Log a shot/ })).toBeNull();
     expect(screen.getByRole('link', { name: /Explore/ })).toHaveAttribute('href', '/explore');
   });
 });

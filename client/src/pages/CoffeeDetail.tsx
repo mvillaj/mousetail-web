@@ -2,13 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ExternalLink, PackageCheck, PackageOpen, Pencil, Plus } from 'lucide-react';
-import {
-  suggestNextShot,
-  type BrewProfileRecord,
-  type Coffee,
-  type Grinder,
-  type Shot,
-} from '@brewlab/shared';
+import { suggestNextShot, type Coffee, type Shot } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useAi } from '../lib/ai';
@@ -21,7 +15,6 @@ import CoffeePhoto from '../components/CoffeePhoto';
 import DialInStrip from '../components/DialInStrip';
 import FreshnessDial from '../components/FreshnessDial';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
-import ShotForm from '../components/ShotForm';
 import { FRESHNESS_LABEL, bagsOf, freshness, shotDay, shotsByBag, type Bag } from '../lib/bags';
 import { daysOffRoast, fmt, ratio, relativeDate, shortDate } from '../lib/format';
 import { baristaLine } from '../lib/coach';
@@ -213,9 +206,6 @@ export default function CoffeeDetail() {
   const coffee = useApi<Coffee>(`/coffees/${id}`);
   const shots = useApi<Shot[]>(`/shots?coffeeId=${id}`);
   const coffees = useApi<Coffee[]>('/coffees');
-  const grinders = useApi<Grinder[]>('/grinders');
-  const profiles = useApi<BrewProfileRecord[]>('/profiles');
-  const [logging, setLogging] = useState(false);
   const [editing, setEditing] = useState(false);
   const [bagging, setBagging] = useState(false);
 
@@ -346,10 +336,10 @@ export default function CoffeeDetail() {
               </p>
             ) : (
               <div className="bag-dialin-actions">
-                <button className="btn btn-primary" onClick={() => setLogging(true)}>
+                <Link className="btn btn-primary" to={`/log?coffee=${c.id}`}>
                   <Plus aria-hidden="true" />
                   Log a shot
-                </button>
+                </Link>
                 {profiling ? (
                   <button
                     className="btn"
@@ -438,27 +428,6 @@ export default function CoffeeDetail() {
       </div>
 
       <AnimatePresence>
-        {logging ? (
-          <Modal
-            key="logging"
-            title={`Log a shot — ${c.name}`}
-            onClose={() => setLogging(false)}
-            wide
-          >
-            <ShotForm
-              coffees={coffees.data ?? []}
-              grinders={grinders.data ?? []}
-              profiles={profiles.data ?? []}
-              defaultCoffeeId={c.id}
-              basedOn={latest}
-              onSaved={() => {
-                setLogging(false);
-                void shots.reload();
-                void coffee.reload();
-              }}
-            />
-          </Modal>
-        ) : null}
         {editing ? (
           <Modal key="editing" title="Edit coffee" onClose={() => setEditing(false)} wide>
             <CoffeeForm

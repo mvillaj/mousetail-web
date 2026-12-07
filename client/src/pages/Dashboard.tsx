@@ -2,21 +2,13 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Coffee as CoffeeIcon, Plus } from 'lucide-react';
-import {
-  suggestNextShot,
-  type BrewProfileRecord,
-  type Coffee,
-  type Grinder,
-  type Shot,
-  type Suggestion,
-} from '@brewlab/shared';
+import { suggestNextShot, type Coffee, type Shot, type Suggestion } from '@brewlab/shared';
 import { useApi } from '../lib/api';
 import { DASHBOARD } from './dashboardRequests';
 import { useAuth } from '../lib/auth';
 import { useDelayPassed } from '../hooks/useDelayPassed';
 import { baristaLine } from '../lib/coach';
 import { Banner, Confidence, Empty, Modal, Stars } from '../components/ui';
-import ShotForm from '../components/ShotForm';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
 import DialInStrip from '../components/DialInStrip';
 import { fmt, relativeDate } from '../lib/format';
@@ -39,21 +31,16 @@ export default function Dashboard() {
   const shots = useApi<Shot[]>(DASHBOARD.shots);
   const stats = useApi<Stats>(DASHBOARD.stats);
   const coffees = useApi<Coffee[]>(DASHBOARD.coffees);
-  const grinders = useApi<Grinder[]>(DASHBOARD.grinders);
-  const profiles = useApi<BrewProfileRecord[]>(DASHBOARD.profiles);
 
-  const [logging, setLogging] = useState(false);
   const [justSaved, setJustSaved] = useState<{ shot: Shot; suggestion: Suggestion } | null>(null);
 
-  // Read and clear { log } or { saved } state so a reload or Back doesn't reopen it.
+  // Read and clear { saved } state so a reload or Back doesn't reopen it.
   useEffect(() => {
-    const state = location.state as {
-      log?: boolean;
-      saved?: { shot: Shot; suggestion: Suggestion };
-    } | null;
-    if (state?.log) setLogging(true);
-    if (state?.saved) setJustSaved(state.saved);
-    if (state?.log || state?.saved) navigate(location.pathname, { replace: true, state: null });
+    const state = location.state as { saved?: { shot: Shot; suggestion: Suggestion } } | null;
+    if (state?.saved) {
+      setJustSaved(state.saved);
+      navigate(location.pathname, { replace: true, state: null });
+    }
   }, [location.state, location.pathname, navigate]);
 
   const lastPull = shots.data?.[0] ?? null;
@@ -73,11 +60,6 @@ export default function Dashboard() {
           .slice(0, STRIP_MAX)
           .reverse()
       : [];
-
-  function refreshAll() {
-    void shots.reload();
-    void stats.reload();
-  }
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening';
@@ -112,10 +94,10 @@ export default function Dashboard() {
         </div>
         {/* With a coach card showing, a second primary would split the action. */}
         {holding || (latest && suggestion) ? null : (
-          <button className="btn btn-primary btn-lg head-log" onClick={() => setLogging(true)}>
+          <Link className="btn btn-primary btn-lg head-log" to="/log">
             <Plus aria-hidden="true" />
             Log a shot
-          </button>
+          </Link>
         )}
       </div>
 
@@ -165,10 +147,10 @@ export default function Dashboard() {
                   </div>
                 </div>
                 <div className="coach-actions">
-                  <button className="btn btn-primary" onClick={() => setLogging(true)}>
+                  <Link className="btn btn-primary" to="/log">
                     <Plus aria-hidden="true" />
                     Log the next shot
-                  </button>
+                  </Link>
                   {latest.coffeeId ? (
                     <Link className="btn btn-ghost" to={`/coffees/${latest.coffeeId}`}>
                       <CoffeeIcon aria-hidden="true" />
@@ -194,10 +176,10 @@ export default function Dashboard() {
                   </p>
                 </div>
                 <div className="coach-actions">
-                  <button className="btn btn-primary" onClick={() => setLogging(true)}>
+                  <Link className="btn btn-primary" to="/log">
                     <Plus aria-hidden="true" />
                     Log a shot
-                  </button>
+                  </Link>
                 </div>
               </section>
             ) : (
@@ -214,10 +196,10 @@ export default function Dashboard() {
                   </p>
                 </div>
                 <div className="coach-actions">
-                  <button className="btn btn-primary" onClick={() => setLogging(true)}>
+                  <Link className="btn btn-primary" to="/log">
                     <Plus aria-hidden="true" />
                     Log a shot
-                  </button>
+                  </Link>
                 </div>
               </section>
             )}
@@ -351,24 +333,6 @@ export default function Dashboard() {
           </section>
         </>
       )}
-
-      <AnimatePresence>
-        {logging ? (
-          <Modal key="log" title="Log a shot" onClose={() => setLogging(false)} wide>
-            <ShotForm
-              coffees={coffees.data ?? []}
-              grinders={grinders.data ?? []}
-              profiles={profiles.data ?? []}
-              basedOn={latest}
-              onSaved={(shot, s) => {
-                setLogging(false);
-                setJustSaved({ shot, suggestion: s });
-                refreshAll();
-              }}
-            />
-          </Modal>
-        ) : null}
-      </AnimatePresence>
 
       <AnimatePresence>
         {justSaved ? (

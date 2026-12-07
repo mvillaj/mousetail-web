@@ -65,7 +65,7 @@ test('finish a bag, start the next one, then put the coffee away', async ({ page
     .getByRole('button', { name: 'No new bag yet' })
     .click();
   await expect(page.getByRole('img', { name: /^Bag finished/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Log a shot/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Log a shot/ })).toHaveCount(0);
 
   // A full load, so the grouping comes from the server.
   await page.goto('/coffees');

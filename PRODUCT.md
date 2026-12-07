@@ -33,7 +33,7 @@ Used across three scenes, all real:
 - **Tablet propped on the counter** near the machine.
 - **Desktop/laptop:** building profiles, comparing grinders, reviewing shot history.
 
-Core workflow: pick a coffee → pull a shot → log dose, yield, time, pre-infusion, temperature, grind setting, rating, and a sour↔bitter taste slider → read the coach's next change → pull again.
+Core workflow: pick a coffee → pull a shot → log it on its own page as a change from the last one: grind setting, time (pre-infusion included), yield, taste on a sour-to-bitter row of five cups, and rating, with dose, temperature and profile copied from the last shot → read the coach's next change → pull again. Pre-infusion comes from the profile; it is not asked for.
 
 Adjacent workflows: reading a bag (paste a roaster URL or bag copy to prefill the coffee form, which the user still checks and saves); asking the model for a starting profile for a coffee (opens unsaved in the editor); importing profiles from the Fellow account; publishing or cloning coffees in the shared library.
 
