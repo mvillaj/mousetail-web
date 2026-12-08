@@ -39,23 +39,24 @@ const FOLDERS: { value: Folder; label: string; origins: ProfileOrigin[]; empty: 
   },
 ];
 
-// Holds the id of the user who dismissed it, so another account on this browser still sees it.
-const NOTE_DISMISSED_KEY = 'brewlab.fellowNoteDismissed';
+// One key per user, so each account on this browser keeps its own choice.
+const noteDismissedKey = (userId: string) => `brewlab.fellowNoteDismissed.${userId}`;
 
 function noteDismissedBy(userId: string | undefined): boolean {
   if (!userId) return false;
   try {
-    return localStorage.getItem(NOTE_DISMISSED_KEY) === userId;
+    return localStorage.getItem(noteDismissedKey(userId)) != null;
   } catch {
     // Private mode: the note shows every visit.
     return false;
   }
 }
 
-function rememberNoteDismissed(userId: string | null) {
+function rememberNoteDismissed(userId: string | undefined, dismissed: boolean) {
+  if (!userId) return;
   try {
-    if (userId) localStorage.setItem(NOTE_DISMISSED_KEY, userId);
-    else localStorage.removeItem(NOTE_DISMISSED_KEY);
+    if (dismissed) localStorage.setItem(noteDismissedKey(userId), '1');
+    else localStorage.removeItem(noteDismissedKey(userId));
   } catch {
     // Private mode: the choice lasts until the page reloads.
   }
@@ -293,7 +294,7 @@ export default function Fellow() {
 
   function dismissNote() {
     setNoteHidden(true);
-    rememberNoteDismissed(user?.id ?? null);
+    rememberNoteDismissed(user?.id, true);
     // The focused button unmounts; without this, focus falls back to the top of the document.
     heading.current?.focus();
   }
@@ -301,7 +302,7 @@ export default function Fellow() {
   // A fresh opt-in means the user is reading the terms again, so the note comes back.
   function optedIn() {
     setNoteHidden(false);
-    rememberNoteDismissed(null);
+    rememberNoteDismissed(user?.id, false);
     void status.reload();
   }
 
@@ -379,8 +380,9 @@ export default function Fellow() {
         <p>
           Connect the account your ES1 is paired with if you'd like to import profiles from it, or
           push profiles to it from the editor. Your password is passed through to Fellow but is{' '}
-          <em>never</em> stored — only the sign-in tokens Fellow returns are, encrypted. They let
-          Mousetail act on your Fellow account until they expire. Disconnect deletes them.
+          <em>never</em> stored — only the sign-in tokens Fellow returns are, encrypted. Mousetail
+          renews them as needed, so it can act on your Fellow account until you disconnect, which
+          deletes them.
         </p>
         {s && !note ? (
           <p className="small faint">

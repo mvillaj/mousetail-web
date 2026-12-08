@@ -1,7 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AiStatus, Coffee } from '@brewlab/shared';
+import {
+  STOCK_PROFILES,
+  type AiStatus,
+  type BrewProfileRecord,
+  type Coffee,
+} from '@brewlab/shared';
 import Profiles from '../Profiles';
 
 let ai: AiStatus;
@@ -59,6 +64,7 @@ const renderPage = () =>
       <Routes>
         <Route path="/profiles" element={<Profiles />} />
         <Route path="/profiles/new" element={<EditorStub />} />
+        <Route path="/profiles/:id" element={<p>opened profile</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -172,5 +178,59 @@ describe('Profiles picker, starting from a coffee', () => {
       'href',
       '/coffees',
     );
+  });
+});
+
+describe('Profiles picker, starting from a factory profile', () => {
+  const stock = STOCK_PROFILES.find((p) => p.name === 'Lever')!;
+  const lever = {
+    id: 'prf_lever',
+    userId: 'usr_1',
+    name: 'Lever',
+    description: null,
+    isPublic: false,
+    profile: { ...stock, id: 'prf_lever' },
+    syncState: 'local',
+    fellowProfileId: null,
+    lastPushedAt: null,
+    origin: 'local',
+    sourceDeviceId: null,
+    createdAt: '2026-10-01T00:00:00.000Z',
+    updatedAt: '2026-10-01T00:00:00.000Z',
+  } satisfies BrewProfileRecord;
+
+  it('takes the next free name when that stock profile is already on the shelf', async () => {
+    const posted: { name: string; profile: { name: string } }[] = [];
+    stubFetch((url, init) => {
+      if (url === '/api/profiles' && init?.method === 'POST') {
+        posted.push(JSON.parse(String(init.body)));
+        return json(201, { id: 'prf_new' });
+      }
+      if (url === '/api/profiles') return json(200, [lever]);
+      return json(200, []);
+    });
+    renderPage();
+    await screen.findByText('Lever');
+    openPicker();
+    fireEvent.click(await screen.findByRole('button', { name: /^Lever/ }));
+
+    expect(await screen.findByText('opened profile')).toBeInTheDocument();
+    expect(posted[0]).toMatchObject({ name: 'Lever copy', profile: { name: 'Lever copy' } });
+  });
+
+  it('says why when the profile could not be created', async () => {
+    stubFetch((url, init) => {
+      if (url === '/api/profiles' && init?.method === 'POST')
+        return json(409, { error: 'You already have a profile named “Lever”.' });
+      if (url === '/api/profiles') return json(200, []);
+      return json(200, []);
+    });
+    renderPage();
+    openPicker();
+    fireEvent.click(await screen.findByRole('button', { name: /^Lever/ }));
+
+    expect(
+      await screen.findByText('You already have a profile named “Lever”.'),
+    ).toBeInTheDocument();
   });
 });

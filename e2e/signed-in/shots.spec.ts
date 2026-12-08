@@ -29,6 +29,7 @@ test('a shot is logged on its own page, then the coach answers in place', async 
   await expect(page.getByLabel(/pre-infusion/i)).toHaveCount(0);
 
   await page.getByLabel('Time (s)').fill('22');
+  await page.getByLabel('Yield (g)').fill('36');
   await page.getByRole('radio', { name: 'Sour', exact: true }).click();
   await page.getByRole('button', { name: 'Log shot' }).click();
 
@@ -36,9 +37,11 @@ test('a shot is logged on its own page, then the coach answers in place', async 
   const coach = page.getByRole('region', { name: 'What to change next' });
   await expect(coach.getByRole('heading', { name: /finer/ })).toBeVisible();
 
-  // The next shot follows this one: the recipe carries over, the time is measured again.
+  // The next shot follows this one: the recipe carries over, time and yield are measured again.
   await coach.getByRole('button', { name: 'Log the next shot' }).click();
   await expect(page.getByLabel('Time (s)')).toHaveValue('');
+  await expect(page.getByLabel('Yield (g)')).toHaveValue('');
+  await expect(page.getByText(/What landed in the cup · last 36/)).toBeVisible();
   await expect(page.getByText(/Pre-infusion included · last 22/)).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Your last shot' })).toContainText(
     /The coach said grind \d+ steps? finer/,

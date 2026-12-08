@@ -164,7 +164,7 @@ describe('ShotLogForm', () => {
     });
   });
 
-  it('asks for the time on every shot instead of copying the last one', async () => {
+  it('asks for the time and yield on every shot instead of copying the last one', async () => {
     const last = {
       id: 'sht_0',
       profileId: 'p1',
@@ -180,10 +180,12 @@ describe('ShotLogForm', () => {
     renderForm({ basedOn: last });
 
     expect(grindInput()).toHaveValue(4);
-    expect(screen.getByLabelText('Yield (g)')).toHaveValue(38);
+    expect(screen.getByLabelText('Yield (g)')).toHaveValue(null);
+    expect(screen.getByText(/What landed in the cup/)).toHaveTextContent('last 38');
     expect(screen.getByLabelText('Time (s)')).toHaveValue(null);
     expect(screen.getByText(/last shot/)).toHaveTextContent('last shot 4');
 
+    await userEvent.type(screen.getByLabelText('Yield (g)'), '37');
     await userEvent.click(logButton());
     expect(apiMock).not.toHaveBeenCalled();
     expect(screen.getByText('Type the time off your timer.')).toBeInTheDocument();

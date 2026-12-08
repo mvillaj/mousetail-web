@@ -126,7 +126,9 @@ export default function LogShot() {
         <h1>{saved ? 'Shot logged' : 'Log a shot'}</h1>
         <p>
           {saved
-            ? 'Here is the one thing to change.'
+            ? saved.suggestion.direction === 'hold'
+              ? 'Nothing to change this time.'
+              : 'Here is the one thing to change.'
             : basedOn
               ? `Following your last shot${coffee ? ` of ${coffee.name}` : ''}. Change only what you changed.`
               : 'Pull it, then write down what happened.'}
@@ -204,6 +206,8 @@ export default function LogShot() {
                 // The link's coffee picks the first shot only; after that the followed shot's coffee leads.
                 defaultCoffeeId={following ? undefined : (coffeeParam ?? undefined)}
                 basedOn={basedOn}
+                // "Log another with these numbers" repeats the yield; the next shot weighs it again.
+                copyYield={Boolean(fromParam) && !following}
                 onSaved={(shot, suggestion) => {
                   setSaved({ shot, suggestion });
                   void shots.reload();

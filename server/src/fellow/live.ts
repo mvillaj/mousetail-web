@@ -1,6 +1,7 @@
 import {
   isTransition,
   PROFILE_NAME_MAX,
+  sameProfileName,
   type Es1Profile,
   type FellowDevice,
 } from '@brewlab/shared';
@@ -192,6 +193,26 @@ export function toMachineText(text: string): string {
 function machineTitle(name: string): string {
   if (!NOT_MACHINE_TEXT.test(name)) return name;
   return toMachineText(name).slice(0, PROFILE_NAME_MAX).trimEnd() || 'Profile';
+}
+
+// A profile on the machine already shown under the name this one would be sent as, other than the one it replaces.
+export function machineNameClash(
+  name: string,
+  onMachine: unknown[],
+  replacingId?: string | null,
+): Es1WireProfileRead | null {
+  const title = machineTitle(name);
+  return (
+    (onMachine as Es1WireProfileRead[]).find(
+      (w) =>
+        w &&
+        typeof w === 'object' &&
+        !w.deletedAt &&
+        String(w.id) !== replacingId &&
+        typeof w.title === 'string' &&
+        sameProfileName(w.title, title),
+    ) ?? null
+  );
 }
 
 export function toEs1Payload(

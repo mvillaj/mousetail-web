@@ -54,6 +54,8 @@ import { FinishPicker, ThemeToggle } from './components/Appearance';
 interface NavLinkDef {
   to: string;
   label: string;
+  // For the phone sheet's half-width tiles, where the full label wraps.
+  shortLabel?: string;
   icon: NavIcons.NavIcon;
   end?: boolean;
   show: boolean;
@@ -95,6 +97,7 @@ export function navFor(caps: MachineCapabilities) {
         {
           to: '/fellow',
           label: 'Fellow integration',
+          shortLabel: 'Fellow',
           icon: NavIcons.FellowMark,
           show: caps.cloud === 'fellow',
         },
@@ -114,7 +117,7 @@ export function navFor(caps: MachineCapabilities) {
 }
 
 // The whole row, not just the 19px icon, triggers the icon's move.
-function NavItem({ link, rail }: { link: NavLinkDef; rail: boolean }) {
+function NavItem({ link, rail, short }: { link: NavLinkDef; rail: boolean; short: boolean }) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   return (
@@ -129,7 +132,7 @@ function NavItem({ link, rail }: { link: NavLinkDef; rail: boolean }) {
       onBlur={() => setFocused(false)}
     >
       <link.icon className="nav-icon" animate={hovered || focused} />
-      <span className="nav-text">{link.label}</span>
+      <span className="nav-text">{short ? (link.shortLabel ?? link.label) : link.label}</span>
     </NavLink>
   );
 }
@@ -140,11 +143,13 @@ const NAV_FADE = 52;
 function Nav({
   groups,
   rail = false,
+  short = false,
   ref,
 }: {
   groups: ReturnType<typeof navFor>;
   // Icons only: the names go in tooltips, and stay in the page unseen.
   rail?: boolean;
+  short?: boolean;
   ref?: RefObject<HTMLElement | null>;
 }) {
   return (
@@ -153,7 +158,7 @@ function Nav({
         <div className="nav-group" key={group.section}>
           <div className="nav-label">{group.section}</div>
           {group.links.map((l) => (
-            <NavItem key={l.to} link={l} rail={rail} />
+            <NavItem key={l.to} link={l} rail={rail} short={short} />
           ))}
         </div>
       ))}
@@ -434,7 +439,7 @@ export function MoreSheet({
             if ((e.target as Element).closest('.nav a')) close();
           }}
         >
-          <Nav groups={rest} />
+          <Nav groups={rest} short />
           <Settings inline />
         </div>
       </div>

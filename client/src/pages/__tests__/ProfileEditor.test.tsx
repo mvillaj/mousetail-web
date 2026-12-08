@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  FELLOW_NAME_TAKEN,
   FELLOW_SESSION_EXPIRED,
   STOCK_PROFILES,
   roundF,
@@ -314,6 +315,39 @@ describe('Sending to Fellow', () => {
     );
   });
 
+  const serveRecord = (over: Partial<BrewProfileRecord>) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/fellow/status') return json(200, { optedIn: true, connected: true });
+        return json(200, { ...record('prf_lever', 'Lever'), ...over });
+      }),
+    );
+
+  it('hides Send for an untouched factory import, until it is edited', async () => {
+    serveRecord({ origin: 'factory', syncState: 'pushed', fellowProfileId: 'fp_1' });
+    renderAt('/profiles/prf_lever');
+
+    const group = await screen.findByRole('group', { name: 'Transitions' });
+    expect(screen.queryByRole('button', { name: /to Fellow/ })).not.toBeInTheDocument();
+    await userEvent.click(within(group).getByRole('button', { name: 'Fast' }));
+    expect(screen.getByRole('button', { name: 'Save to Fellow as a copy' })).toBeInTheDocument();
+  });
+
+  it('offers a saved but unsent edit of a factory import as a copy', async () => {
+    serveRecord({ origin: 'factory', syncState: 'stale', fellowProfileId: 'fp_1' });
+    renderAt('/profiles/prf_lever');
+    expect(
+      await screen.findByRole('button', { name: 'Save to Fellow as a copy' }),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps Send for a custom profile already on the machine', async () => {
+    serveRecord({ origin: 'custom', syncState: 'pushed', fellowProfileId: 'fp_1' });
+    renderAt('/profiles/prf_lever');
+    expect(await screen.findByRole('button', { name: 'Send to Fellow' })).toBeInTheDocument();
+  });
+
   it('saves unsaved edits before sending, so Fellow gets what is on screen', async () => {
     const calls: string[] = [];
     vi.stubGlobal(
@@ -373,6 +407,33 @@ describe('Sending to Fellow', () => {
     expect(within(dialog).queryByText(/raw response/i)).not.toBeInTheDocument();
   });
 
+  it('says not sent, not that Fellow refused, when the machine already has the name', async () => {
+    const message = 'Your Kitchen ES1 already has a profile named “Lever” — rename this one first.';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/fellow/status') return json(200, { optedIn: true });
+        if (url === '/api/fellow/push/prf_lever')
+          return json(409, {
+            ok: false,
+            message,
+            error: message,
+            code: FELLOW_NAME_TAKEN,
+            warnings: [],
+          });
+        return json(200, record('prf_lever', 'Lever'));
+      }),
+    );
+    renderAt('/profiles/prf_lever');
+
+    const send = await screen.findByRole('button', { name: 'Send to Fellow' });
+    await act(async () => send.click());
+    await confirmSend();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Not sent' });
+    expect(within(dialog).getByText(message)).toBeInTheDocument();
+  });
+
   it('offers the way back to the Fellow page when the sign-in has expired', async () => {
     const expired = {
       ok: false,
@@ -401,6 +462,31 @@ describe('Sending to Fellow', () => {
       'href',
       '/fellow',
     );
+  });
+});
+
+describe('Profile editor names', () => {
+  it('keeps the edits and says why when the name is already taken', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === 'PATCH')
+          return json(409, { error: 'You already have a profile named “Classic 9 Bar”.' });
+        if (url === '/api/fellow/status') return json(200, { optedIn: false });
+        return json(200, record('prf_lever', 'Lever'));
+      }),
+    );
+    renderAt('/profiles/prf_lever');
+
+    const name = await screen.findByLabelText('Name');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Classic 9 Bar');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText('Not saved: You already have a profile named “Classic 9 Bar”.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
   });
 });
 

@@ -145,7 +145,7 @@ describe('Fellow page', () => {
   });
 
   it('still shows the note to another user on the same browser', async () => {
-    localStorage.setItem('brewlab.fellowNoteDismissed', 'usr_other');
+    localStorage.setItem('brewlab.fellowNoteDismissed.usr_other', '1');
     fakeServer({
       optedIn: true,
       connected: false,
@@ -158,7 +158,7 @@ describe('Fellow page', () => {
   });
 
   it('brings a dismissed note back when the user opts in again', async () => {
-    localStorage.setItem('brewlab.fellowNoteDismissed', authUser.id);
+    localStorage.setItem(`brewlab.fellowNoteDismissed.${authUser.id}`, '1');
     fakeServer({
       optedIn: false,
       connected: false,

@@ -289,3 +289,19 @@ test('the phone tab bar asks before Log shot leaves unsaved changes', async ({ p
   await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
   await expect(page.getByLabel('Pre-infusion seconds')).toHaveValue('7');
 });
+
+test('a second profile with the same name is refused, and the edits stay', async ({ page }) => {
+  await page.goto('/profiles/new');
+  await page.getByLabel('Name').fill('Twin e2e');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+
+  await page.goto('/profiles/new');
+  await page.getByLabel('Name').fill('Twin e2e');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(
+    page.getByText('Not saved: You already have a profile named “Twin e2e”.'),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/profiles\/new$/);
+  await expect(page.getByLabel('Name')).toHaveValue('Twin e2e');
+});

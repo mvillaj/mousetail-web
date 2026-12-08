@@ -7,6 +7,7 @@ import {
   isEditable,
   isSessionExpired,
   liveFellowClient,
+  machineNameClash,
   preservedFrom,
   profileOrigin,
   SESSION_EXPIRED_MESSAGE,
@@ -455,4 +456,16 @@ test("a token's lifetime is read from its claims, and anything else is null", ()
   assert.equal(tokenLifetime('opaque-token'), null);
   assert.equal(tokenLifetime(jwt({ sub: 'x' })), null);
   assert.equal(tokenLifetime(undefined), null);
+});
+
+test('a name already on the machine clashes, except the profile being replaced', () => {
+  const onMachine = [
+    { id: 'f1', title: 'Medium roast' },
+    { id: 'f2', title: 'Gone', deletedAt: '2026-01-01' },
+  ];
+  assert.equal(machineNameClash('Medium roast', onMachine)?.id, 'f1');
+  assert.equal(machineNameClash('Medium roast', onMachine, 'f1'), null);
+  // Fellow keeps names apart by case, and a deleted profile frees its name.
+  assert.equal(machineNameClash('Medium Roast', onMachine), null);
+  assert.equal(machineNameClash('Gone', onMachine), null);
 });
