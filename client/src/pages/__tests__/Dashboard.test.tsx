@@ -162,7 +162,7 @@ describe('Dashboard coach and finished bags', () => {
     renderPage();
     expect(screen.getByText(/^Last pull .*: Done Bag\.$/)).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Dialing in Open Bag' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Log the next shot/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Log the next shot/ })).toBeTruthy();
   });
 
   it('says the bag is finished when every shot is of a finished bag', () => {
@@ -174,6 +174,6 @@ describe('Dashboard coach and finished bags', () => {
     };
     renderPage();
     expect(screen.getByRole('heading', { name: 'That bag is finished' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Log the next shot/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Log the next shot/ })).toBeNull();
   });
 });

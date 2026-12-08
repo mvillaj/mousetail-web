@@ -1,0 +1,173 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BUILT_IN_MACHINES, suggestNextShot, type Coffee, type Shot } from '@brewlab/shared';
+import { clearCache } from '../../lib/api';
+import LogShot from '../LogShot';
+
+const spec = BUILT_IN_MACHINES.find((m) => m.id === 'generic-espresso')!;
+const machine = {
+  id: 'mch_1',
+  userId: 'usr_1',
+  builtInId: spec.id,
+  name: 'Espresso machine',
+  capabilities: spec.capabilities,
+  limits: spec.limits,
+  isDefault: true,
+  notes: null,
+  createdAt: '2026-10-11T00:00:00Z',
+};
+vi.mock('../../lib/machines', () => ({
+  useMachines: () => ({ machines: [machine], active: machine }),
+}));
+
+const coffee = (id: string, name: string, finishedAt: string | null = null) =>
+  ({ id, name, roaster: 'Sey', finishedAt }) as Coffee;
+const COFFEES = [coffee('cof_a', 'Alpha'), coffee('cof_b', 'Beta'), coffee('cof_x', 'Done', 'x')];
+
+const shot = (id: string, over: Partial<Shot> = {}) =>
+  ({
+    id,
+    userId: 'usr_1',
+    coffeeId: 'cof_a',
+    grinderId: null,
+    machineId: machine.id,
+    profileId: null,
+    brewedAt: '2026-12-01T08:00:00Z',
+    grindSetting: 10,
+    doseG: 18,
+    yieldG: 36,
+    shotTimeS: 28,
+    preInfusionS: null,
+    brewTempC: 93,
+    rating: null,
+    tasteBalance: 0,
+    flavourNotes: [],
+    notes: null,
+    ...over,
+  }) as Shot;
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+// One server for the page: the shot list, single shots, a coffee's latest, and saving.
+function serve({ list = [] as Shot[], byId = {} as Record<string, Shot> } = {}) {
+  const posted: Record<string, unknown>[] = [];
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const { pathname, searchParams } = new URL(url, 'http://test');
+    if (init?.method === 'POST' && pathname === '/api/shots') {
+      const body = JSON.parse(String(init.body)) as Partial<Shot>;
+      posted.push(body);
+      const saved = shot(`sht_saved_${posted.length}`, body);
+      return json(201, { shot: saved, suggestion: suggestNextShot(saved) });
+    }
+    if (pathname === '/api/coffees') return json(200, COFFEES);
+    if (pathname.startsWith('/api/shots/')) {
+      const found = byId[pathname.slice('/api/shots/'.length)];
+      return found ? json(200, found) : json(404, { error: 'Shot not found' });
+    }
+    if (pathname === '/api/shots') {
+      const coffeeId = searchParams.get('coffeeId');
+      const all = [...list, ...Object.values(byId)];
+      return json(200, coffeeId ? all.filter((s) => s.coffeeId === coffeeId).slice(0, 1) : list);
+    }
+    return json(200, []);
+  });
+  vi.stubGlobal('fetch', fetch);
+  return { fetch, posted };
+}
+
+const renderAt = (entry: string | { pathname: string; search?: string; state?: unknown }) =>
+  render(
+    <MemoryRouter initialEntries={[entry]}>
+      <Link to="/log">Log shot tab</Link>
+      <Routes>
+        <Route path="/log" element={<LogShot />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+
+const lastShot = () => screen.findByRole('complementary', { name: 'Your last shot' });
+
+async function logIt() {
+  await userEvent.type(screen.getByLabelText('Time (s)'), '27');
+  await userEvent.click(screen.getByRole('button', { name: 'Log shot' }));
+  await screen.findByRole('heading', { level: 1, name: 'Shot logged' });
+}
+
+beforeEach(() => {
+  clearCache();
+  vi.stubGlobal('scrollTo', vi.fn());
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Log a shot page', () => {
+  it('follows the latest shot of a bag that is still open', async () => {
+    serve({
+      list: [
+        shot('sht_done', { coffeeId: 'cof_x', grindSetting: 3 }),
+        shot('sht_open', { coffeeId: 'cof_b', grindSetting: 7 }),
+      ],
+    });
+    renderAt('/log');
+    expect(await lastShot()).toHaveTextContent('grind 7');
+    expect(screen.getByText(/Following your last shot of Beta/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+  });
+
+  it('repeats a shot that is older than the shot list', async () => {
+    const { fetch } = serve({ list: [], byId: { sht_old: shot('sht_old', { grindSetting: 12 }) } });
+    renderAt('/log?from=sht_old');
+    expect(await lastShot()).toHaveTextContent('grind 12');
+    expect(fetch).toHaveBeenCalledWith('/api/shots/sht_old', expect.anything());
+  });
+
+  it('says so when the shot to repeat is gone, and starts fresh', async () => {
+    serve();
+    renderAt('/log?from=sht_gone');
+    expect(await screen.findByText(/Couldn't open the shot to repeat/)).toHaveTextContent(
+      'Shot not found',
+    );
+    expect(screen.queryByRole('complementary', { name: 'Your last shot' })).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Log a shot' })).toBeInTheDocument();
+  });
+
+  it("follows a coffee's latest shot even past the shot list, and goes back to it", async () => {
+    serve({ list: [], byId: { sht_a: shot('sht_a', { grindSetting: 9 }) } });
+    renderAt('/log?coffee=cof_a');
+    expect(await lastShot()).toHaveTextContent('grind 9');
+    expect(screen.getByRole('link', { name: 'Alpha' })).toHaveAttribute('href', '/coffees/cof_a');
+  });
+
+  it('goes back to the shot log when it was opened from there', async () => {
+    serve();
+    renderAt({ pathname: '/log', state: { back: '/shots' } });
+    expect(await screen.findByRole('link', { name: 'Shot log' })).toHaveAttribute('href', '/shots');
+  });
+
+  it('keeps the next shot on the coffee that was actually brewed', async () => {
+    const { posted } = serve({ list: [], byId: { sht_a: shot('sht_a') } });
+    renderAt('/log?coffee=cof_a');
+    await lastShot();
+    fireEvent.change(screen.getByLabelText('Coffee'), { target: { value: 'cof_b' } });
+    await logIt();
+    expect(posted[0]).toMatchObject({ coffeeId: 'cof_b' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Log the next shot' }));
+    expect(screen.getByLabelText('Coffee')).toHaveValue('cof_b');
+    expect(screen.getByText(/Following your last shot of Beta/)).toBeInTheDocument();
+  });
+
+  it('opens the next shot when the Log shot tab is tapped after a save', async () => {
+    serve({ list: [shot('sht_a', { grindSetting: 9 })] });
+    renderAt('/log');
+    await lastShot();
+    await logIt();
+
+    await userEvent.click(screen.getByRole('link', { name: 'Log shot tab' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Log a shot' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Time (s)')).toHaveValue(null);
+    expect(await lastShot()).toHaveTextContent('27 s');
+  });
+});

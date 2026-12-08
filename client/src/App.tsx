@@ -7,15 +7,7 @@ import {
   type CSSProperties,
   type RefObject,
 } from 'react';
-import {
-  Link,
-  NavLink,
-  Navigate,
-  Route,
-  Routes,
-  useLocation,
-  useNavigationType,
-} from 'react-router-dom';
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import {
   Bean,
   ChevronDown,
@@ -41,6 +33,7 @@ import AuthPage from './pages/Auth';
 import Landing from './pages/Landing';
 import Dashboard from './pages/Dashboard';
 import Shots from './pages/Shots';
+import LogShot from './pages/LogShot';
 import Coffees from './pages/Coffees';
 import CoffeeDetail from './pages/CoffeeDetail';
 import Explore from './pages/Explore';
@@ -353,12 +346,13 @@ function TabBar({ onMore }: { onMore: () => void }) {
         Shots
       </NavLink>
       {/* A link, not a button, so a page guarding unsaved work can ask first. */}
-      <Link to="/" state={{ log: true }} className="tab tab-log">
+      {/* On /log the form's own Log shot is the one press, so the disc goes quiet. */}
+      <NavLink to="/log" className={({ isActive }) => `tab tab-log${isActive ? ' active' : ''}`}>
         <span className="tab-log-disc">
           <Plus aria-hidden="true" />
         </span>
         Log shot
-      </Link>
+      </NavLink>
       <NavLink to="/coffees" className={tab}>
         <Bean aria-hidden="true" />
         Coffees
@@ -622,6 +616,7 @@ export default function App() {
         <Route path="/" element={<Dashboard />} />
         <Route path="/getting-started" element={<GettingStarted />} />
         <Route path="/shots" element={<Shots />} />
+        <Route path="/log" element={<LogShot />} />
         <Route path="/coffees" element={<Coffees />} />
         <Route path="/coffees/:id" element={<CoffeeDetail />} />
         <Route path="/explore" element={<Explore />} />

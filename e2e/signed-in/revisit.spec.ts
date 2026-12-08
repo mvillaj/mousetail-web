@@ -26,5 +26,6 @@ test('a page you come back to arrives with what it showed, while it refreshes', 
 
   // Well inside the slowed answer: this can only be the remembered one.
   await expect(page.getByText('Opus 2').first()).toBeVisible({ timeout: 1000 });
-  expect(slowed).toBeGreaterThan(0);
+  // The refresh is asked for after the remembered list is drawn, so wait for it to go out.
+  await expect.poll(() => slowed, { timeout: 2000 }).toBeGreaterThan(0);
 });

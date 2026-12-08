@@ -933,7 +933,7 @@
       },
       {
         "name": "The One Press Rule",
-        "body": "One primary press per viewport. The header's \"Log a shot\" button disappears when the coach card is showing (the coach carries the press), and on phones the header button is hidden entirely because the tab bar carries Log shot.",
+        "body": "One primary press per viewport. The header's \"Log a shot\" button disappears when the coach card is showing (the coach carries the press), and on phones the header button is hidden entirely because the tab bar carries Log shot. On `/log` the form carries the press, so the tab bar's Log shot disc goes quiet: surface-2 fill, dim icon, the surface ring kept and the pop shadow dropped.",
         "section": "layout"
       },
       {

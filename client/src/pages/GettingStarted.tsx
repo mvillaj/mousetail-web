@@ -23,7 +23,7 @@ import { useAuth } from '../lib/auth';
 import { useMachines } from '../lib/machines';
 import { BASICS, FIRST_SHOT, NO_GRINDER_NOTE, STARTER } from '../lib/onboarding-content';
 import { Banner, Field, Segmented } from '../components/ui';
-import ShotForm from '../components/ShotForm';
+import ShotLogForm from '../components/ShotLogForm';
 import ShotGlass from '../components/ShotGlass';
 
 type Step = 'welcome' | 'basics' | 'gear' | 'shop' | 'shot';
@@ -530,7 +530,7 @@ function FirstShot({
           <div className="card-head">
             <h2>Log it</h2>
           </div>
-          <ShotForm
+          <ShotLogForm
             coffees={coffees.data ?? []}
             grinders={grinders.data ?? []}
             profiles={profiles.data ?? []}

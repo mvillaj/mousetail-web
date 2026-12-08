@@ -1185,6 +1185,15 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
   font-size: 1rem;
 }
 /* The ← back link above a detail page's title. */
+.page-head .back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.page-head .back svg {
+  width: 16px;
+  height: 16px;
+}
 .page-head .back + h1 {
   margin-top: 6px;
 }
@@ -1293,6 +1302,14 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
   }
   .tab-log:active span.tab-log-disc {
     transform: scale(0.92) translateY(1px);
+  }
+  .tab-log.active span.tab-log-disc {
+    background: var(--surface-2);
+    color: var(--text-dim);
+    box-shadow: 0 0 0 5px var(--surface);
+  }
+  .tab-log.active svg {
+    color: var(--text-dim) !important;
   }
   .tab-log svg {
     width: 26px;
@@ -4130,127 +4147,309 @@ button.list-item[aria-busy='true'] .working-bars {
   }
 }
 
-/* Simple shot form (ES1): few questions, big targets. */
-.simple-shot {
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
+/* Shot log page: what you measured leads, the repeated recipe folds into one line. */
+.log-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 18px;
+  align-items: start;
+  max-width: 980px;
 }
-.simple-step {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.log-form {
+  grid-column: 1;
+  grid-row: 1;
 }
-.simple-step h3 {
+.log-missing {
+  max-width: 980px;
+  margin-bottom: 18px;
+}
+/* The last shot and what the coach said about it: the instruction you are acting on. */
+.log-last {
+  grid-column: 2;
+  position: sticky;
+  top: 24px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  padding: 18px;
+  border-radius: var(--radius);
+  /* A wash takes the page's coffee tint; --surface-2 is a fixed beige that clashes with it. */
+  background: var(--wash);
+}
+.log-last-body h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.05rem;
+  font-weight: 500;
+  line-height: 1.3;
+  font-variation-settings: 'opsz' 14;
 }
-.simple-step h3 .simple-num {
-  color: var(--action-ink);
-}
-.simple-select,
-.simple-number {
-  font-size: 1.15rem;
-  min-height: 3.4rem;
-}
-.simple-number {
-  max-width: 12rem;
-  font-size: 1.6rem;
-  font-weight: 600;
-}
-.simple-note {
-  font-size: 0.95rem;
+.log-last-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 6px;
+  font-size: 0.85rem;
   color: var(--text-dim);
 }
-.simple-choices {
-  display: grid;
+.log-last-figures .mono {
+  color: var(--text);
+}
+.log-last-advice {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-strong);
+  font-size: 0.95rem;
+  color: var(--text-dim);
+  text-wrap: pretty;
+}
+.log-last-advice strong {
+  font-weight: 600;
+  color: var(--text);
+}
+.shot-log .nowrap {
+  white-space: nowrap;
+}
+.shot-log-missing {
+  color: var(--bad);
+  font-weight: 600;
+}
+.log-coach {
+  max-width: 760px;
+}
+
+.shot-log {
+  display: flex;
+  flex-direction: column;
+}
+.shot-log-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px 0;
+  border-top: 1px solid var(--border);
+}
+.shot-log-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.shot-log-section h2,
+.shot-log-head h2 {
+  margin: 0;
+  font-size: 1.3rem;
+  font-variation-settings: 'opsz' 24;
+}
+.shot-log-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 }
-.simple-choices.three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.shot-log-section:first-child .field + .shot-log-head {
+  margin-top: 14px;
 }
-.simple-choice {
+.shot-log-grinder {
+  width: auto;
+  max-width: 60%;
+}
+.shot-log-hint {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-dim);
+}
+.shot-log-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.shot-log-figure {
+  height: 3.75rem;
+  font-size: 1.6rem;
+  letter-spacing: -0.02em;
+}
+
+/* Taste as the cups it would pour, mirrored about "just right" so the scale reads left to right. */
+.taste-cups {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.taste-cup {
   font: inherit;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: 6px;
-  padding: 16px;
-  text-align: left;
-  color: var(--text);
+  padding: 12px 4px 10px;
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
   background: var(--field);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition:
     border-color 0.15s,
     background 0.15s,
+    color 0.15s,
     opacity 0.15s,
     transform 0.22s var(--spring);
 }
-.simple-choices:has(.on) .simple-choice:not(.on) {
-  opacity: 0.6;
+.taste-cup:nth-child(n + 4) svg {
+  transform: scaleX(-1);
 }
-.simple-choices:has(.on) .simple-choice:not(.on):hover,
-.simple-choices:has(.on) .simple-choice:not(.on):focus-visible {
+.taste-cup:hover {
+  border-color: var(--action-line);
+  color: var(--text);
+}
+.taste-cup:active {
+  transform: scale(0.95) translateY(1px);
+  transition-duration: 0.08s;
+}
+.taste-cup.on {
+  color: var(--text);
+  background: var(--action-soft);
+  border-color: var(--action);
+}
+.taste-cups:has(.on) .taste-cup:not(.on) {
+  opacity: 0.55;
+}
+.taste-cups:has(.on) .taste-cup:not(.on):hover,
+.taste-cups:has(.on) .taste-cup:not(.on):focus-visible {
   opacity: 1;
 }
-.simple-choice:active {
-  transform: scale(0.98);
-}
-.simple-choice.center {
+.shot-log-rating {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  text-align: center;
+  gap: 8px 16px;
+  margin-top: 4px;
 }
-.simple-choice svg {
-  width: 36px;
-  height: 36px;
-  color: var(--action);
+.shot-log-rating .rating-input button svg {
+  width: 34px;
+  height: 34px;
 }
-.simple-choice:hover {
-  border-color: var(--action-line);
+
+/* Recipe and notes: one line each until opened. */
+.shot-log-more {
+  border-top: 1px solid var(--border);
 }
-.simple-choice.on {
-  border-color: var(--action);
-  background: var(--action-soft);
+.shot-log-more summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 6px 0;
+  list-style: none;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
 }
-.simple-choice-name {
-  font-size: 1.2rem;
-  font-weight: 700;
+.shot-log-more summary::-webkit-details-marker {
+  display: none;
 }
-.simple-choice-hint {
-  font-size: 0.88rem;
+.shot-log-more summary:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+.shot-log-more-title {
+  font-weight: 600;
+}
+.shot-log-more-summary {
+  overflow: hidden;
+  font-size: 0.9rem;
   color: var(--text-dim);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.simple-rating .rating-input {
-  gap: 10px;
+.shot-log-more summary svg {
+  width: 18px;
+  height: 18px;
+  color: var(--text-faint);
+  transition: transform 0.2s var(--ease-out);
 }
-.simple-rating .rating-input button svg {
-  width: 44px;
-  height: 44px;
+.shot-log-more summary:hover svg {
+  color: var(--text);
 }
-.simple-submit {
-  align-self: stretch;
+.shot-log-more[open] summary svg {
+  transform: rotate(180deg);
 }
-@media (max-width: 600px) {
-  .simple-choices.three {
-    grid-template-columns: 1fr;
+.shot-log-more-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 4px 0 22px;
+}
+.shot-log .banner {
+  margin-top: 8px;
+}
+.shot-log-submit {
+  align-self: flex-start;
+  margin-top: 18px;
+  min-width: 12rem;
+}
+/* The grind dial's typed number. */
+.simple-number {
+  min-height: 3.4rem;
+  max-width: 12rem;
+  font-size: 1.6rem;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .taste-cup,
+  .shot-log-more summary svg {
+    transition: none;
   }
-  .simple-choices.three .simple-choice {
-    flex-direction: row;
-    align-items: center;
-    text-align: left;
-    gap: 12px;
-  }
-  .simple-choices.three .simple-choice-hint {
-    display: none;
+  .taste-cup:active {
+    transform: none;
   }
 }
 
-.shot-mode {
-  display: flex;
-  justify-content: flex-end;
+@media (max-width: 860px) {
+  .log-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .log-last {
+    grid-column: 1;
+    grid-row: 1;
+    position: static;
+    padding: 14px 16px;
+  }
+  .log-form {
+    grid-row: 2;
+  }
+  .log-last-advice {
+    margin-top: 10px;
+    padding-top: 10px;
+  }
+}
+
+@media (max-width: 600px) {
+  .taste-cups {
+    gap: 4px;
+  }
+  .taste-cup {
+    padding: 10px 2px 8px;
+    font-size: 0.76rem;
+  }
+  .taste-cup svg {
+    width: 40px;
+    height: auto;
+  }
+  .shot-log-submit {
+    align-self: stretch;
+  }
+  /* Phones give the summary two lines rather than cut it off; long notes still end in an ellipsis. */
+  .shot-log-more-summary {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+  }
 }
 
 /* Grind dial: a number to type or nudge, a slider, and grounds that grow with it. */
@@ -4269,7 +4468,13 @@ button.list-item[aria-busy='true'] .working-bars {
 .grind-dial-top {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
+}
+.grind-dial-stepper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
 }
 .grind-dial-number {
   max-width: 7.5rem;
@@ -4351,27 +4556,171 @@ button.list-item[aria-busy='true'] .working-bars {
   width: 22px;
   height: 22px;
 }
+/* A tray of grounds in fixed coffee colours: fine is many small grains, coarse a few big chunks. */
 .grind-dial-grounds {
-  margin-left: auto;
-  width: 112px;
+  flex: 1;
+  min-width: 0;
   height: 76px;
-  flex: none;
-  fill: var(--action);
-  opacity: 0.85;
+  margin-left: auto;
+  max-width: 220px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  box-shadow: inset 0 1px 3px rgba(60, 40, 25, 0.12);
+  --ground-0: #5a341b;
+  --ground-1: #74431f;
+  --ground-2: #8e5a2c;
+  --ground-chaff: #cfae86;
+}
+:root[data-theme='dark'] .grind-dial-grounds {
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+  --ground-0: #8a5a35;
+  --ground-1: #a46d40;
+  --ground-2: #bd8550;
+  --ground-chaff: #e0c49e;
 }
 .grind-dial-grounds polygon {
-  stroke: var(--action);
-  stroke-width: 0.12px;
-  stroke-linejoin: miter;
-  transition: transform 0.25s var(--ease-out);
+  transition:
+    transform 0.5s var(--spring) calc(var(--i) * 14ms),
+    opacity 0.3s var(--ease-out) calc(var(--i) * 14ms);
 }
-.grind-dial-slider {
+.grind-dial-grounds .t0 {
+  fill: var(--ground-0);
+}
+.grind-dial-grounds .t1 {
+  fill: var(--ground-1);
+}
+.grind-dial-grounds .t2 {
+  fill: var(--ground-2);
+}
+.grind-dial-grounds .chaff {
+  fill: var(--ground-chaff);
+}
+/* No setting yet: a quiet mid-size sample rather than a claim. */
+.grind-dial-grounds.resting polygon {
+  fill-opacity: 0.35;
+}
+
+/* The ruler: a native range over drawn marks. Thumb and marks share one geometry. */
+.grind-dial-ruler {
+  --thumb: 22px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
-.grind-dial-slider input.idle {
+.grind-dial-track {
+  position: relative;
+  padding-top: 16px;
+}
+.grind-dial-track input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  height: var(--thumb);
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  --filled: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--fill));
+}
+.grind-dial-track input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--action) var(--filled),
+    var(--border-strong) var(--filled)
+  );
+}
+.grind-dial-track input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+.grind-dial-track input[type='range']::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--action);
+}
+.grind-dial-track input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc((6px - var(--thumb)) / 2);
+  border-radius: 50%;
+  background: var(--action);
+  border: 3px solid var(--surface);
+  box-shadow: 0 1px 4px rgba(40, 28, 20, 0.3);
+  transition: transform 0.2s var(--spring);
+}
+.grind-dial-track input[type='range']::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--action);
+  border: 3px solid var(--surface);
+  box-shadow: 0 1px 4px rgba(40, 28, 20, 0.3);
+}
+.grind-dial-track input[type='range']:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+.grind-dial-track input[type='range']:focus-visible {
+  outline: none;
+}
+.grind-dial-track input[type='range']:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+.grind-dial-track input.idle {
   opacity: 0.5;
+}
+/* Where the last shot sat: a caret and a word above the track. */
+.grind-dial-last {
+  position: absolute;
+  top: 0;
+  left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--p));
+  transform: translateX(-50%);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-faint);
+  pointer-events: none;
+}
+.grind-dial-last::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 2px);
+  width: 2px;
+  height: 14px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--text-faint);
+}
+.grind-dial-marks {
+  position: relative;
+  height: 26px;
+}
+.grind-dial-marks span {
+  position: absolute;
+  top: 0;
+  left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--p));
+  width: 1px;
+  height: 5px;
+  background: var(--border-strong);
+}
+.grind-dial-marks span.major {
+  height: 9px;
+  background: var(--text-faint);
+}
+.grind-dial-marks em {
+  position: absolute;
+  top: 11px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--mono);
+  font-style: normal;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
 }
 .grind-dial-ends {
   display: flex;
@@ -4380,9 +4729,20 @@ button.list-item[aria-busy='true'] .working-bars {
   font-weight: 600;
   color: var(--text-dim);
 }
+@media (prefers-reduced-motion: reduce) {
+  .grind-dial-grounds polygon,
+  .grind-dial-track input[type='range']::-webkit-slider-thumb {
+    transition: none;
+  }
+}
 @media (max-width: 600px) {
+  .grind-dial-top {
+    flex-wrap: wrap;
+  }
   .grind-dial-grounds {
-    display: none;
+    flex-basis: 100%;
+    max-width: none;
+    height: 56px;
   }
 }
 
@@ -4648,15 +5008,6 @@ button.list-item[aria-busy='true'] .working-bars {
   color: var(--bad);
 }
 
-.bag-head .back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.bag-head .back svg {
-  width: 16px;
-  height: 16px;
-}
 .bag-head-row {
   display: flex;
   flex-wrap: wrap;
