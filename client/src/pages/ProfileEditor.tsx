@@ -482,18 +482,18 @@ export default function ProfileEditor() {
       {draft ? (
         <section className="suggestion-note mb-4" aria-labelledby="suggestion-title">
           <div className="suggestion-body">
-            <div className="suggestion-head">
-              <span className="suggestion-mark" aria-hidden="true">
+            <div className="note-head">
+              <span className="note-mark" aria-hidden="true">
                 <Sparkles size={16} strokeWidth={2.25} />
               </span>
               <div>
-                <p className="suggestion-eyebrow">Suggested starting point</p>
+                <p className="note-eyebrow">Suggested starting point</p>
                 <h2 id="suggestion-title">For {draft.coffeeName}</h2>
               </div>
             </div>
-            <p className="suggestion-reason">{draft.rationale}</p>
+            <p className="note-reason">{draft.rationale}</p>
             <div className="suggestion-changes">
-              <p className="suggestion-eyebrow" id="suggestion-changes">
+              <p className="note-eyebrow" id="suggestion-changes">
                 Changed from the starting rules
               </p>
               {draft.changes.length ? (
@@ -509,7 +509,7 @@ export default function ProfileEditor() {
           </div>
           {/* What was suggested, which stays put while the form below changes. */}
           <div className="suggestion-numbers">
-            <p className="suggestion-eyebrow" id="suggestion-numbers">
+            <p className="note-eyebrow" id="suggestion-numbers">
               As suggested
             </p>
             <dl aria-labelledby="suggestion-numbers">
@@ -537,7 +537,7 @@ export default function ProfileEditor() {
             </dl>
           </div>
           <fieldset className="suggestion-goal" disabled={redesigning != null}>
-            <legend className="suggestion-eyebrow">Aiming for</legend>
+            <legend className="note-eyebrow">Aiming for</legend>
             <Segmented
               options={GOAL_OPTIONS}
               value={redesigning ?? draft.flavorGoal}

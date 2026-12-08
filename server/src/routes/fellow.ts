@@ -137,9 +137,10 @@ function disconnect(userId: string) {
 }
 
 const WARNING =
-  'Writes reach your real machine. ' +
-  "Fellow's own factory profiles are read-only here: editing one saves a copy into your " +
-  'custom folder rather than overwriting it. Flow limits are only sent for pre-infusion.';
+  'Changes synced to your Fellow account can affect profiles on your ES1. ' +
+  'Mousetail checks profile inputs against the known limits of the Fellow app and tells you ' +
+  "about anything it can't send as-is. " +
+  'Factory profiles and Drops are read-only, with any edits saved as custom copies.';
 
 // Ungated: the page needs it to know whether to show the opt-in at all.
 fellowRouter.get('/status', (req: AuthedRequest, res) => {

@@ -13,7 +13,7 @@ const PAGES: [prefix: string, title: string][] = [
   ['/grinders', 'Grinders'],
   ['/machines', 'Machines'],
   ['/profiles', 'Profiles'],
-  ['/fellow', 'Fellow account'],
+  ['/fellow', 'Fellow integration'],
   ['/account', 'My account'],
   ['/changelog', 'Changelog'],
 ];

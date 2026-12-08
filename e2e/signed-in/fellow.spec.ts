@@ -19,7 +19,16 @@ test('the Fellow integration stays off until the warning is accepted', async ({ 
   await enable.click();
 
   await expect(page.getByLabel('Fellow email')).toBeVisible();
-  await expect(page.getByText('Experimental', { exact: true })).toBeVisible();
+  const note = page.getByRole('heading', { name: 'A note on Fellow integration' });
+  await expect(note).toBeVisible();
+
+  // Dismissed stays dismissed across a reload; opting in again on the next run brings it back.
+  await page.getByRole('button', { name: 'Dismiss note' }).click();
+  await expect(note).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByLabel('Fellow email')).toBeVisible();
+  await expect(note).toHaveCount(0);
+  await expect(page.getByText(/not affiliated with or endorsed by Fellow/)).toBeVisible();
 
   // Off again, so the next run starts from the same place.
   await page.getByRole('button', { name: 'Turn off', exact: true }).click();

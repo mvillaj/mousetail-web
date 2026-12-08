@@ -94,7 +94,7 @@ export function navFor(caps: MachineCapabilities) {
         { to: '/account', label: 'My account', icon: NavIcons.UserRound, show: true },
         {
           to: '/fellow',
-          label: 'Fellow account',
+          label: 'Fellow integration',
           icon: NavIcons.FellowMark,
           show: caps.cloud === 'fellow',
         },
