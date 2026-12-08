@@ -20,6 +20,7 @@
     "format:check": "prettier --check .",
     "test": "pnpm test:shared && pnpm test:server && pnpm test:client",
     "seed": "pnpm --filter @brewlab/server seed",
+    "eval:suggest": "pnpm --filter @brewlab/server eval:suggest",
     "probe": "node scripts/fellow-probe.mjs",
     "reset": "rm -f server/data/brewlab.db server/data/brewlab.db-wal server/data/brewlab.db-shm && pnpm seed",
     "discover": "node scripts/fellow-discover.mjs",

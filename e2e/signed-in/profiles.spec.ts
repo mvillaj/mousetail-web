@@ -16,6 +16,94 @@ test('the new-profile picker offers a coffee start next to the factory ones', as
   await expect(dialog.getByRole('button', { name: /Blank profile/ })).toBeVisible();
 });
 
+// The model is stubbed, so the flow runs without a key and spends nothing.
+test('a suggested profile lists its changes and designs again for another goal', async ({
+  page,
+}) => {
+  const coffee = {
+    id: 'cof_e2e_suggest',
+    name: 'Suggest e2e',
+    roaster: 'E2E Roasters',
+    roastLevel: 'light',
+    process: 'washed',
+    origin: 'Ethiopia',
+  };
+  const suggestion = (goal: string, rationale: string, changes: string[]) => ({
+    profile: {
+      id: 'suggested',
+      name: `Suggest e2e · ${goal}`,
+      description: `For ${goal}.`,
+      doseG: 18,
+      ratio: 2.5,
+      brewTempC: 93.88,
+      transition: 'smooth',
+      decliningTemp: false,
+      stages: [
+        {
+          id: 's0',
+          kind: 'preinfusion',
+          label: 'Pre-infusion',
+          durationS: 10,
+          pressureBar: 3,
+          endPressureBar: 3,
+          flowLimitMlS: 4.5,
+        },
+        {
+          id: 's1',
+          kind: 'infusion',
+          label: 'Infusion',
+          durationS: 16,
+          pressureBar: 9,
+          endPressureBar: 9,
+          flowLimitMlS: 4.5,
+        },
+      ],
+    },
+    rationale,
+    coffeeName: coffee.name,
+    flavorGoal: goal,
+    changes,
+  });
+  const goalsAsked: unknown[] = [];
+  await page.route('**/api/ai/status', (route) => route.fulfill({ json: { enabled: true } }));
+  await page.route('**/api/coffees', (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: [coffee] }) : route.continue(),
+  );
+  await page.route('**/api/ai/suggest-profile/*', (route) => {
+    const goal = route.request().postDataJSON()?.goal;
+    goalsAsked.push(goal);
+    return route.fulfill({
+      json:
+        goal === 'body'
+          ? suggestion('body', 'Shorter ratio for weight.', ['Ratio 1:2.5 → 1:2.0'])
+          : suggestion('clarity', 'Lower pressure for a cleaner cup.', ['Infusion 9 → 8.5 bar']),
+    });
+  });
+
+  await page.goto('/profiles');
+  await page.getByRole('button', { name: 'New profile' }).click();
+  await page
+    .getByRole('dialog', { name: 'Start from' })
+    .getByRole('button', { name: /Suggest e2e/ })
+    .click();
+
+  const note = page.getByRole('region', { name: 'For Suggest e2e' });
+  await expect(note).toContainText('Lower pressure for a cleaner cup.');
+  await expect(note.getByRole('list', { name: 'Changed from the starting rules' })).toHaveText(
+    'Infusion 9 → 8.5 bar',
+  );
+  await expect(note.getByRole('button', { name: 'Clarity' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
+  await note.getByRole('button', { name: 'Body' }).click();
+  await expect(note).toContainText('Shorter ratio for weight.');
+  await expect(page.getByLabel('Name')).toHaveValue('Suggest e2e · body');
+  await expect(note.getByRole('button', { name: 'Body' })).toHaveAttribute('aria-pressed', 'true');
+  expect(goalsAsked).toEqual([undefined, 'body']);
+});
+
 // The Fellow app runs 1:1 to 1:5 in half steps, so 1:5 must save.
 test('a profile saves at a 1:5 ratio, and the ratio moves in half steps', async ({ page }) => {
   await page.goto('/profiles/new');

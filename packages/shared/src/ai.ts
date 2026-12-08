@@ -1,8 +1,8 @@
 // Generation uses these simplified schemas; output MUST still pass the storage schemas before use.
 
 import { z } from 'zod';
-import type { Es1Profile } from './es1.ts';
-import { applyNudge, type BaselineShot } from './baseline.ts';
+import { TRANSITIONS, type Es1Profile } from './es1.ts';
+import type { BaselineShot } from './baseline.ts';
 import { fToC } from './temp.ts';
 
 export const PROCESS_VALUES = [
@@ -36,17 +36,46 @@ export const coffeeExtractionSchema = z.object({
 
 export type CoffeeExtraction = z.infer<typeof coffeeExtractionSchema>;
 
-// The model only nudges and explains; `baselineFor` designs the shot so it stays deterministic.
+// What a suggestion aims to bring out. The model picks one unless the person asks for one.
+export const FLAVOR_GOALS = ['clarity', 'sweetness', 'body'] as const;
+export type FlavorGoal = (typeof FLAVOR_GOALS)[number];
+
+export const shotTargetsSchema = z.object({
+  brewTempF: z.number(),
+  ratio: z.number(),
+  preInfusionS: z.number().nullable(),
+  preInfusionBar: z.number().nullable(),
+  fillFlowMlS: z.number().nullable(),
+  infusion: z.array(z.object({ durationS: z.number(), pressureBar: z.number() })),
+  rampDown: z.boolean(),
+  rampEndBar: z.number().nullable(),
+  transition: z.enum(TRANSITIONS),
+  decliningTemp: z.boolean(),
+});
+
+// The model returns the baseline with its changes; `applyTargets` clamps so the shot stays near it.
 export const profileSuggestionSchema = z.object({
+  flavorGoal: z.enum(FLAVOR_GOALS),
   description: z.string(),
-  // Whole degrees Fahrenheit added to the baseline, the way the machine shows them.
-  tempNudgeF: z.number(),
-  ratioNudge: z.number(),
+  shot: shotTargetsSchema,
   // Why this shape, in the user's terms. Shown above the curve.
   rationale: z.string(),
 });
 
 export type ProfileSuggestion = z.infer<typeof profileSuggestionSchema>;
+
+export const suggestProfileRequestSchema = z.object({
+  goal: z.enum(FLAVOR_GOALS).optional(),
+});
+
+export interface SuggestedProfile {
+  profile: Es1Profile;
+  rationale: string;
+  coffeeName: string;
+  flavorGoal: FlavorGoal;
+  // What changed from the rules' baseline, in plain words.
+  changes: string[];
+}
 
 export interface AiStatus {
   enabled: boolean;
@@ -55,21 +84,22 @@ export interface AiStatus {
 }
 
 // Pure so determinism and machine limits are testable without a model.
-export function suggestionToProfile(
-  base: BaselineShot,
-  s: ProfileSuggestion,
+export function shotToProfile(
+  shot: BaselineShot,
+  description: string,
   coffeeName: string,
   stageId: (i: number) => string,
 ): Es1Profile {
-  const shot = applyNudge(base, { tempF: s.tempNudgeF, ratio: s.ratioNudge });
   return {
     id: 'suggested',
-    name: profileNameFor(coffeeName, base.shape),
-    description: s.description,
+    name: profileNameFor(coffeeName, shot.shape),
+    description,
     doseG: shot.doseG,
     ratio: shot.ratio,
     // A whole °F rarely lands on a clean °C; real profiles read 93.88, not 94.
     brewTempC: fToC(shot.brewTempF),
+    transition: shot.transition,
+    decliningTemp: shot.decliningTemp,
     stages: shot.stages.map((st, i) => ({ ...st, id: stageId(i) })),
   };
 }

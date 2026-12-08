@@ -14,6 +14,7 @@ import {
   yieldG,
   type BrewProfileRecord,
   type Es1Profile,
+  type FlavorGoal,
   type Es1Shot,
   type FellowConnectionStatus,
   type InfusionStep,
@@ -24,7 +25,9 @@ import {
 import { api, ApiError, useApi } from '../lib/api';
 import { useDelayPassed } from '../hooks/useDelayPassed';
 import { useLeaveGuard } from '../hooks/useLeaveGuard';
-import { Banner, Field, fitNumber, Modal, NumberInput, Segmented } from '../components/ui';
+import { useElapsed } from '../hooks/useElapsed';
+import { isSuggestionState, requestSuggestion } from '../hooks/useSuggestProfile';
+import { Banner, Field, fitNumber, Modal, NumberInput, Segmented, Working } from '../components/ui';
 import { useToast } from '../components/Toast';
 import {
   ProfileCurve,
@@ -52,6 +55,12 @@ const DECLINING_TEMP_OPTIONS = [
   { value: 'off', label: 'Off' },
   { value: 'on', label: 'On' },
 ] as const;
+
+const GOAL_OPTIONS: readonly { value: FlavorGoal; label: string }[] = [
+  { value: 'clarity', label: 'Clarity' },
+  { value: 'sweetness', label: 'Sweetness' },
+  { value: 'body', label: 'Body' },
+];
 
 const TRANSITION_OPTIONS: readonly { value: Transition; label: string }[] = [
   { value: 'smooth', label: 'Smooth' },
@@ -95,9 +104,8 @@ export default function ProfileEditor() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   // A suggestion arrives in router state, so it is a real draft until saved.
-  const routeState = (useLocation().state ?? null) as
-    { draft: Es1Profile; rationale: string; coffeeName: string } | { justSaved: true } | null;
-  const draft = routeState && 'draft' in routeState ? routeState : null;
+  const routeState: unknown = useLocation().state;
+  const draft = isSuggestionState(routeState) ? routeState : null;
   const isNew = !id;
 
   const record = useApi<BrewProfileRecord>(id ? `/profiles/${id}` : null);
@@ -108,11 +116,15 @@ export default function ProfileEditor() {
   const [description, setDescription] = useState(draft?.draft.description ?? '');
   // The shell remounts per address, so a newly created profile's page is told it was saved.
   const [status, setStatus] = useState<{ kind: 'good' | 'bad' | 'info'; text: string } | null>(
-    routeState && 'justSaved' in routeState ? { kind: 'good', text: 'Saved.' } : null,
+    typeof routeState === 'object' && routeState !== null && 'justSaved' in routeState
+      ? { kind: 'good', text: 'Saved.' }
+      : null,
   );
   const [pushResult, setPushResult] = useState<PushResult | null>(null);
   const [confirmingPush, setConfirmingPush] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [redesigning, setRedesigning] = useState<FlavorGoal | null>(null);
+  const redesigningFor = useElapsed(redesigning != null);
   // Until loaded, the form holds the blank template; drawing it would flash the wrong curve.
   const [loadedId, setLoadedId] = useState<string | null>(null);
   const loadingPassed = useDelayPassed();
@@ -125,6 +137,14 @@ export default function ProfileEditor() {
     [profile, description, isPublic],
   );
   const edited = snapshot !== savedSnapshot;
+  // Read after a redesign's wait, to see whether the person edited meanwhile.
+  const latestSnapshot = useRef(snapshot);
+  useEffect(() => {
+    latestSnapshot.current = snapshot;
+  }, [snapshot]);
+  // Leaving mid-redesign drops the answer, so it can't navigate from wherever the person went.
+  const redesignRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => redesignRequest.current?.abort(), []);
   useLeaveGuard(edited, 'Leave without saving? Your changes to this profile will be lost.');
 
   // Anything not from our own custom folder is written as new, so the button says so.
@@ -323,6 +343,36 @@ export default function ProfileEditor() {
             : (notes.step ?? `${fmt(typed)} falls between the steps the ES1 offers.`),
       });
 
+  // Asks for the same coffee with another goal. Same address, so the new draft replaces the form in place.
+  async function redesign(goal: FlavorGoal) {
+    if (!draft || redesigning || goal === draft.flavorGoal) return;
+    if (edited && !window.confirm('Replace your changes with a new suggestion?')) return;
+    const controller = new AbortController();
+    redesignRequest.current = controller;
+    const before = latestSnapshot.current;
+    setRedesigning(goal);
+    setStatus(null);
+    try {
+      const next = await requestSuggestion(draft.coffeeId, goal, controller.signal);
+      if (controller.signal.aborted) return;
+      if (
+        latestSnapshot.current !== before &&
+        !window.confirm('You changed the profile while it was designing. Replace your changes?')
+      ) {
+        return;
+      }
+      const nextDescription = next.draft.description ?? '';
+      setProfile(next.draft);
+      setDescription(nextDescription);
+      setSavedSnapshot(snapshotOf(next.draft, nextDescription, isPublic));
+      navigate('/profiles/new', { replace: true, state: next });
+    } catch (err) {
+      if (!controller.signal.aborted) setStatus({ kind: 'bad', text: (err as Error).message });
+    } finally {
+      setRedesigning(null);
+    }
+  }
+
   // Saves what is on screen; true when it was.
   async function save(): Promise<boolean> {
     setBusy(true);
@@ -442,6 +492,20 @@ export default function ProfileEditor() {
               </div>
             </div>
             <p className="suggestion-reason">{draft.rationale}</p>
+            <div className="suggestion-changes">
+              <p className="suggestion-eyebrow" id="suggestion-changes">
+                Changed from the starting rules
+              </p>
+              {draft.changes.length ? (
+                <ul aria-labelledby="suggestion-changes">
+                  {draft.changes.map((change) => (
+                    <li key={change}>{change}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p>Nothing. The rules' curve already suits this coffee.</p>
+              )}
+            </div>
           </div>
           {/* What was suggested, which stays put while the form below changes. */}
           <div className="suggestion-numbers">
@@ -472,8 +536,18 @@ export default function ProfileEditor() {
               </div>
             </dl>
           </div>
+          <fieldset className="suggestion-goal" disabled={redesigning != null}>
+            <legend className="suggestion-eyebrow">Aiming for</legend>
+            <Segmented
+              options={GOAL_OPTIONS}
+              value={redesigning ?? draft.flavorGoal}
+              onChange={(goal) => void redesign(goal)}
+            />
+            {redesigning ? <Working label="Designing" seconds={redesigningFor} /> : null}
+          </fieldset>
           <p className="suggestion-foot">
-            Nothing is saved yet. Change anything you disagree with, then Save.
+            Nothing is saved yet. Change anything you disagree with, then Save. Pick another goal to
+            design it again.
           </p>
         </section>
       ) : null}

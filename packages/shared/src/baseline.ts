@@ -1,6 +1,12 @@
 // Rules, not the model, set the baseline so a coffee always gets the same curve. Anchored on Fellow's roast profiles.
 
-import { ES1_LIMITS, snapRatio, type Es1Stage } from './es1.ts';
+import {
+  DEFAULT_TRANSITION,
+  ES1_LIMITS,
+  snapRatio,
+  type Es1Stage,
+  type Transition,
+} from './es1.ts';
 import type { Process, RoastLevel } from './types.ts';
 
 export interface CoffeeTraits {
@@ -16,6 +22,8 @@ export interface BaselineShot {
   doseG: number;
   ratio: number;
   stages: BaselineStage[];
+  transition: Transition;
+  decliningTemp: boolean;
   // A few words for the curve, which the profile's name carries after the coffee's.
   shape: string;
   // What each rule did, in plain words. Handed to the model to explain from.
@@ -52,7 +60,8 @@ const ROAST: Record<RoastLevel, RoastRule> = {
     ratio: 2.5,
     preS: 10,
     preBar: 3,
-    steps: [[20, 9]],
+    // The ramp down starts at 26 s, near Fellow's Light Roast's 25 s, so it runs before the yield.
+    steps: [[16, 9]],
     ramp: [6, 6],
   },
   'medium-light': {
@@ -61,16 +70,18 @@ const ROAST: Record<RoastLevel, RoastRule> = {
     ratio: 2.5,
     preS: 8,
     preBar: 3,
-    steps: [[22, 9]],
+    // The ramp down starts at 28 s, before most shots reach their yield.
+    steps: [[20, 9]],
     ramp: [5, 6],
   },
   medium: {
     shape: 'Classic 9 bar',
     tempF: 198,
     ratio: 2.0,
-    preS: 6,
+    // Fellow's own Medium Roast split: 5 s pre-infusion, then 25 s at 9 bar.
+    preS: 5,
     preBar: 3,
-    steps: [[24, 9]],
+    steps: [[25, 9]],
     ramp: null,
   },
   'medium-dark': {
@@ -155,7 +166,15 @@ export function baselineFor(c: CoffeeTraits): BaselineShot {
       flowLimitMlS: fillFlow,
     });
   }
-  rule.steps.forEach(([durationS, bar], i) => {
+  // Added pre-infusion comes out of the first step, so later phases start when the rule says.
+  const added = preS - rule.preS;
+  if (added > 0) {
+    reasons.push(
+      `The extra ${added} s of pre-infusion comes out of the first infusion step, so the shot's timing holds.`,
+    );
+  }
+  rule.steps.forEach(([ruleS, bar], i) => {
+    const durationS = i === 0 ? ruleS - added : ruleS;
     stages.push({
       kind: 'infusion',
       label: i === 0 ? 'Infusion' : 'Step down',
@@ -182,27 +201,270 @@ export function baselineFor(c: CoffeeTraits): BaselineShot {
     doseG: DOSE_G,
     ratio: rule.ratio,
     stages,
+    transition: DEFAULT_TRANSITION,
+    decliningTemp: false,
     shape: rule.shape,
     reasons,
   };
 }
 
-// How far the model may move the baseline, either way.
-export const NUDGE_LIMITS = { tempF: 2, ratio: ES1_LIMITS.ratio.step } as const;
+// How far the model may move the baseline, either way. The phases stay the rules' own, bar the ramp down.
+export const EDIT_LIMITS = {
+  tempF: 3,
+  ratio: ES1_LIMITS.ratio.step,
+  preInfusionS: 4,
+  preInfusionBar: 1,
+  fillFlowMlS: { min: 3, max: 5 },
+  stageS: 4,
+  stageBar: 1,
+  rampEndBar: { min: 5, max: 7 },
+  // Of the whole shot, against the baseline's.
+  totalS: 6,
+  // A shot ends at its target yield, so a phase that starts later often never runs.
+  lateStartS: 30,
+} as const;
 
-export interface Nudge {
-  tempF: number;
+const DEFAULT_RAMP = { durationS: 5, endBar: 6 } as const;
+
+// The shot as the model sends it back: the baseline's values with its changes applied.
+// Code takes each change from the baseline and clamps it.
+export interface ShotTargets {
+  brewTempF: number;
   ratio: number;
+  // Null when the baseline has no pre-infusion; one is never added.
+  preInfusionS: number | null;
+  preInfusionBar: number | null;
+  fillFlowMlS: number | null;
+  // One entry per infusion step, in order.
+  infusion: { durationS: number; pressureBar: number }[];
+  rampDown: boolean;
+  // Null when there is no ramp down.
+  rampEndBar: number | null;
+  transition: Transition;
+  decliningTemp: boolean;
 }
 
-const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
+// The baseline in the shape of the model's answer, so leaving a value alone means copying it.
+export function targetsOf(base: BaselineShot): ShotTargets {
+  const pre = base.stages[0]?.kind === 'preinfusion' ? base.stages[0] : null;
+  const ramp = base.stages.find((st) => st.kind === 'rampdown');
+  return {
+    brewTempF: base.brewTempF,
+    ratio: base.ratio,
+    preInfusionS: pre?.durationS ?? null,
+    preInfusionBar: pre?.pressureBar ?? null,
+    fillFlowMlS: pre?.flowLimitMlS ?? null,
+    infusion: base.stages
+      .filter((st) => st.kind === 'infusion')
+      .map((st) => ({ durationS: st.durationS, pressureBar: st.pressureBar })),
+    rampDown: ramp !== undefined,
+    rampEndBar: ramp?.endPressureBar ?? null,
+    transition: base.transition,
+    decliningTemp: base.decliningTemp,
+  };
+}
 
-// Clamp the model's nudge and round to what the machine shows: whole °F, half ratio steps.
-export function applyNudge(base: BaselineShot, nudge: Nudge): BaselineShot {
-  const tempF = Math.round(base.brewTempF + clamp(nudge.tempF || 0, NUDGE_LIMITS.tempF));
-  // Symmetric rounding so a nudge never vanishes in one direction only.
-  const r = clamp(nudge.ratio || 0, NUDGE_LIMITS.ratio);
-  const steps = Math.sign(r) * Math.round(Math.abs(r) / ES1_LIMITS.ratio.step);
-  const ratio = snapRatio(base.ratio + steps * ES1_LIMITS.ratio.step);
-  return { ...base, brewTempF: Math.min(MAX_TEMP_F, tempF), ratio };
+// Twice a limit is a misread answer, such as a change sent where a value belongs, not a bold edit.
+// Returns what is wrong, or nothing when the answer is usable.
+export function implausibleTargets(base: BaselineShot, t: ShotTargets): string[] {
+  const L = EDIT_LIMITS;
+  const want = targetsOf(base);
+  const problems: string[] = [];
+  const check = (name: string, value: number | null, from: number | null, limit: number) => {
+    if (value == null || from == null) return;
+    if (Math.abs(value - from) > 2 * limit)
+      problems.push(`${name} ${value} is far from the baseline's ${from}`);
+  };
+  check('brewTempF', t.brewTempF, want.brewTempF, L.tempF);
+  check('ratio', t.ratio, want.ratio, L.ratio);
+  check('preInfusionS', t.preInfusionS, want.preInfusionS, L.preInfusionS);
+  check('preInfusionBar', t.preInfusionBar, want.preInfusionBar, L.preInfusionBar);
+  if (t.infusion.length !== want.infusion.length) {
+    problems.push(
+      `infusion has ${t.infusion.length} steps, not the baseline's ${want.infusion.length}`,
+    );
+  }
+  t.infusion.forEach((st, i) => {
+    check(`infusion[${i}].durationS`, st.durationS, want.infusion[i]?.durationS ?? null, L.stageS);
+    check(
+      `infusion[${i}].pressureBar`,
+      st.pressureBar,
+      want.infusion[i]?.pressureBar ?? null,
+      L.stageBar,
+    );
+  });
+  return problems;
+}
+
+const within = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+
+// Symmetric, so a change never vanishes in one direction only.
+function stepped(v: number, limit: number, step: number): number {
+  const clamped = within(v || 0, -limit, limit);
+  return Math.sign(clamped) * Math.round(Math.abs(clamped) / step) * step;
+}
+
+// Null keeps the baseline's value.
+const changeFrom = (from: number, target: number | null) => (target == null ? 0 : target - from);
+
+const sumS = (stages: BaselineStage[], end = stages.length) =>
+  stages.slice(0, end).reduce((sum, st) => sum + st.durationS, 0);
+
+// Lengthening that pushed a step-down or ramp down past the yield point is undone, latest first.
+function keepLatePhasesEarly(stages: BaselineStage[], base: BaselineStage[]) {
+  const firstInfusion = stages.findIndex((st) => st.kind === 'infusion');
+  for (let i = firstInfusion + 1; i < stages.length; i++) {
+    const limit = Math.max(EDIT_LIMITS.lateStartS, sumS(base, i));
+    let over = sumS(stages, i) - limit;
+    for (let j = i - 1; j >= 0 && over > 0; j--) {
+      const give = Math.min(over, stages[j].durationS - base[j].durationS);
+      if (give > 0) {
+        stages[j].durationS -= give;
+        over -= give;
+      }
+    }
+  }
+}
+
+// Trimming only undoes lengthening; a short shot grows at the end, which moves no phase later.
+function keepTotalNearBaseline(stages: BaselineStage[], base: BaselineStage[]) {
+  const baseTotal = sumS(base);
+  let over = sumS(stages) - (baseTotal + EDIT_LIMITS.totalS);
+  for (let j = stages.length - 1; j >= 0 && over > 0; j--) {
+    const floor = base[j]?.kind === stages[j].kind ? base[j].durationS : stages[j].durationS;
+    const give = Math.min(over, stages[j].durationS - floor);
+    if (give > 0) {
+      stages[j].durationS -= give;
+      over -= give;
+    }
+  }
+  const short = baseTotal - EDIT_LIMITS.totalS - sumS(stages);
+  if (short > 0) stages[stages.length - 1].durationS += short;
+}
+
+// Pure and deterministic: the same baseline and targets always give the same shot.
+export function applyTargets(base: BaselineShot, t: ShotTargets): BaselineShot {
+  const L = EDIT_LIMITS;
+  const brewTempF = Math.min(
+    MAX_TEMP_F,
+    base.brewTempF + stepped(t.brewTempF - base.brewTempF, L.tempF, 1),
+  );
+  const ratio = snapRatio(
+    base.ratio + stepped(t.ratio - base.ratio, L.ratio, ES1_LIMITS.ratio.step),
+  );
+
+  const stages = base.stages.filter((st) => st.kind !== 'rampdown').map((st) => ({ ...st }));
+  const pre = stages[0]?.kind === 'preinfusion' ? stages[0] : null;
+  if (pre) {
+    const { durationS, holdPressureBar, fillFlowMlS } = ES1_LIMITS.preInfusion;
+    pre.durationS = within(
+      pre.durationS + stepped(changeFrom(pre.durationS, t.preInfusionS), L.preInfusionS, 1),
+      durationS.min,
+      durationS.max,
+    );
+    pre.pressureBar = pre.endPressureBar = within(
+      pre.pressureBar + stepped(changeFrom(pre.pressureBar, t.preInfusionBar), L.preInfusionBar, 1),
+      holdPressureBar.min,
+      holdPressureBar.max,
+    );
+    if (t.fillFlowMlS != null) {
+      pre.flowLimitMlS = within(
+        Math.round(t.fillFlowMlS * 10) / 10,
+        Math.max(L.fillFlowMlS.min, fillFlowMlS.min),
+        Math.min(L.fillFlowMlS.max, fillFlowMlS.max),
+      );
+    }
+  }
+
+  const infusion = stages.filter((st) => st.kind === 'infusion');
+  let previousBar: number = ES1_LIMITS.pressureBar.max;
+  infusion.forEach((st, i) => {
+    const target = t.infusion[i];
+    if (target) {
+      st.durationS = within(
+        st.durationS + stepped(target.durationS - st.durationS, L.stageS, 1),
+        ES1_LIMITS.stageDurationS.min,
+        ES1_LIMITS.stageDurationS.max,
+      );
+      st.pressureBar = st.endPressureBar = within(
+        st.pressureBar + stepped(target.pressureBar - st.pressureBar, L.stageBar, 0.5),
+        ES1_LIMITS.pressureBar.min,
+        ES1_LIMITS.pressureBar.max,
+      );
+    }
+    // A step-down stays a step down.
+    if (st.pressureBar > previousBar) st.pressureBar = st.endPressureBar = previousBar;
+    previousBar = st.pressureBar;
+  });
+
+  const lastBar = infusion.at(-1)?.endPressureBar;
+  if (t.rampDown && lastBar !== undefined) {
+    const baseRamp = base.stages.find((st) => st.kind === 'rampdown');
+    const wanted = t.rampEndBar ?? baseRamp?.endPressureBar ?? DEFAULT_RAMP.endBar;
+    const endBar = Math.min(
+      within(Math.round(wanted * 2) / 2, L.rampEndBar.min, L.rampEndBar.max),
+      lastBar - 0.5,
+    );
+    stages.push({
+      kind: 'rampdown',
+      label: 'Ramp down',
+      durationS: baseRamp?.durationS ?? DEFAULT_RAMP.durationS,
+      pressureBar: lastBar,
+      endPressureBar: Math.max(ES1_LIMITS.pressureBar.min, endBar),
+      flowLimitMlS: FILL_FLOW,
+    });
+  }
+
+  keepLatePhasesEarly(stages, base.stages);
+  keepTotalNearBaseline(stages, base.stages);
+
+  return {
+    ...base,
+    brewTempF,
+    ratio,
+    stages,
+    transition: t.transition,
+    decliningTemp: t.decliningTemp,
+  };
+}
+
+// What the edits changed, in plain words. Written by code so it always matches the curve.
+export function describeEdits(base: BaselineShot, shot: BaselineShot): string[] {
+  const changes: string[] = [];
+  if (shot.brewTempF !== base.brewTempF)
+    changes.push(`Temperature ${base.brewTempF} → ${shot.brewTempF} °F`);
+  if (shot.ratio !== base.ratio)
+    changes.push(`Ratio 1:${base.ratio.toFixed(1)} → 1:${shot.ratio.toFixed(1)}`);
+
+  const baseRamp = base.stages.find((st) => st.kind === 'rampdown');
+  const ramp = shot.stages.find((st) => st.kind === 'rampdown');
+  shot.stages.forEach((st, i) => {
+    const was = base.stages[i];
+    if (st.kind === 'rampdown' || was?.kind !== st.kind) return;
+    const label = st.label ?? st.kind;
+    if (st.durationS !== was.durationS)
+      changes.push(`${label} ${was.durationS} → ${st.durationS} s`);
+    if (st.pressureBar !== was.pressureBar)
+      changes.push(`${label} ${was.pressureBar} → ${st.pressureBar} bar`);
+    if (st.kind === 'preinfusion' && st.flowLimitMlS !== was.flowLimitMlS)
+      changes.push(`${label} fill ${was.flowLimitMlS} → ${st.flowLimitMlS} ml/s`);
+  });
+
+  if (ramp && !baseRamp) {
+    changes.push(
+      `Ramp down added: ${ramp.pressureBar} to ${ramp.endPressureBar} bar over ${ramp.durationS} s`,
+    );
+  } else if (!ramp && baseRamp) {
+    changes.push('Ramp down removed');
+  } else if (ramp && baseRamp) {
+    if (ramp.endPressureBar !== baseRamp.endPressureBar)
+      changes.push(`Ramp down ends at ${baseRamp.endPressureBar} → ${ramp.endPressureBar} bar`);
+    if (ramp.durationS !== baseRamp.durationS)
+      changes.push(`Ramp down ${baseRamp.durationS} → ${ramp.durationS} s`);
+  }
+
+  if (shot.transition !== base.transition) changes.push(`Transitions ${shot.transition}`);
+  if (shot.decliningTemp !== base.decliningTemp)
+    changes.push(`Declining temperature ${shot.decliningTemp ? 'on' : 'off'}`);
+  return changes;
 }

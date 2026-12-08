@@ -28,8 +28,22 @@ import {
   capabilitiesOf,
   specToUserMachine,
 } from '../machines.ts';
-import { coffeeExtractionSchema, profileNameFor, suggestionToProfile } from '../ai.ts';
-import { NUDGE_LIMITS, baselineFor } from '../baseline.ts';
+import {
+  coffeeExtractionSchema,
+  profileNameFor,
+  shotToProfile,
+  suggestProfileRequestSchema,
+} from '../ai.ts';
+import {
+  EDIT_LIMITS,
+  applyTargets,
+  baselineFor,
+  describeEdits,
+  implausibleTargets,
+  targetsOf,
+  type BaselineShot,
+  type ShotTargets,
+} from '../baseline.ts';
 import { DEFAULT_TRANSITION, buildStages, snapRatio, splitStages, type StageKind } from '../es1.ts';
 import { roundF } from '../temp.ts';
 import {
@@ -285,38 +299,150 @@ const PROCESSES = [
 ] as const;
 const ALTITUDES = [null, 900, 1500, 2200];
 const HI_FI = { roastLevel: 'medium-dark', process: 'natural', altitudeMasl: 1000 } as const;
-const NO_NUDGE = {
-  description: 'For a soft natural.',
-  tempNudgeF: 0,
-  ratioNudge: 0,
-  rationale: '',
+const LIGHT = { roastLevel: 'light', process: null, altitudeMasl: null } as const;
+const DARK = { roastLevel: 'dark', process: 'washed', altitudeMasl: null } as const;
+
+// The model's answer: the baseline with some values replaced.
+const edit = (base: BaselineShot, changes: Partial<ShotTargets>) =>
+  applyTargets(base, { ...targetsOf(base), ...changes });
+const durations = (shot: BaselineShot) => shot.stages.map((st) => st.durationS);
+const total = (shot: BaselineShot) => durations(shot).reduce((a, b) => a + b, 0);
+const startOf = (shot: BaselineShot, i: number) =>
+  shot.stages.slice(0, i).reduce((sum, st) => sum + st.durationS, 0);
+
+const MOST: ShotTargets = {
+  brewTempF: 999,
+  ratio: 99,
+  preInfusionS: 99,
+  preInfusionBar: 99,
+  fillFlowMlS: 99,
+  infusion: [
+    { durationS: 999, pressureBar: 99 },
+    { durationS: 999, pressureBar: 99 },
+  ],
+  rampDown: true,
+  rampEndBar: 99,
+  transition: 'fast',
+  decliningTemp: true,
+};
+const LEAST: ShotTargets = {
+  brewTempF: 0,
+  ratio: 0,
+  preInfusionS: 0,
+  preInfusionBar: 0,
+  fillFlowMlS: 0,
+  infusion: [
+    { durationS: 0, pressureBar: 0 },
+    { durationS: 0, pressureBar: 0 },
+  ],
+  rampDown: false,
+  rampEndBar: 0,
+  transition: 'smooth',
+  decliningTemp: false,
 };
 
 test('the same coffee always gets the same baseline', () => {
   assert.deepEqual(baselineFor(HI_FI), baselineFor({ ...HI_FI }));
 });
 
-test('every coffee the app can describe gets a profile the machine accepts', () => {
+test('every coffee gets a profile the machine accepts, whatever the model sends', () => {
   for (const roastLevel of ROASTS)
     for (const process of PROCESSES)
       for (const altitudeMasl of ALTITUDES) {
         const base = baselineFor({ roastLevel, process, altitudeMasl });
-        // The extremes of what the model may nudge, and then some.
-        for (const tempNudgeF of [-9, 0, 9])
-          for (const ratioNudge of [-1, 0, 1]) {
-            const p = suggestionToProfile(
-              base,
-              { ...NO_NUDGE, tempNudgeF, ratioNudge },
-              'Any coffee',
-              (i) => `s${i}`,
-            );
-            const check = es1ProfileSchema.safeParse(p);
-            assert.ok(
-              check.success,
-              `${roastLevel}/${process}/${altitudeMasl} ${tempNudgeF}/${ratioNudge}: ${check.error?.issues[0]?.message}`,
-            );
+        const baseInfusions = base.stages.filter((st) => st.kind !== 'rampdown').length;
+        const cases: [string, ShotTargets][] = [
+          ['none', targetsOf(base)],
+          ['most', MOST],
+          ['least', LEAST],
+          ['mixed', { ...MOST, preInfusionS: 0, infusion: [{ durationS: 999, pressureBar: 0 }] }],
+          [
+            'nulls',
+            { ...MOST, preInfusionS: null, preInfusionBar: null, fillFlowMlS: null, infusion: [] },
+          ],
+        ];
+        for (const [name, targets] of cases) {
+          const where = `${roastLevel}/${process}/${altitudeMasl} ${name}`;
+          const shot = applyTargets(base, targets);
+          const check = es1ProfileSchema.safeParse(
+            shotToProfile(shot, 'Any', 'Any coffee', (i) => `s${i}`),
+          );
+          assert.ok(check.success, `${where}: ${check.error?.issues[0]?.message}`);
+          assert.equal(
+            shot.stages.filter((st) => st.kind !== 'rampdown').length,
+            baseInfusions,
+            `${where}: phases stay the rules' own`,
+          );
+          assert.ok(
+            Math.abs(total(shot) - total(base)) <= EDIT_LIMITS.totalS,
+            `${where}: ${total(shot)} s against ${total(base)} s`,
+          );
+          const firstInfusion = shot.stages.findIndex((st) => st.kind === 'infusion');
+          for (let i = firstInfusion + 1; i < shot.stages.length; i++) {
+            const limit = Math.max(EDIT_LIMITS.lateStartS, startOf(base, i));
+            assert.ok(startOf(shot, i) <= limit, `${where}: phase ${i} starts by ${limit} s`);
           }
+        }
       }
+});
+
+test('the baseline sent back unchanged gives the baseline exactly as the rules made it', () => {
+  for (const roastLevel of ROASTS)
+    for (const process of PROCESSES) {
+      const base = baselineFor({ roastLevel, process, altitudeMasl: null });
+      assert.deepEqual(applyTargets(base, targetsOf(base)), base, `${roastLevel}/${process}`);
+    }
+});
+
+test('the baseline reaches the model in the shape of its answer', () => {
+  assert.deepEqual(targetsOf(baselineFor(LIGHT)), {
+    brewTempF: 201,
+    ratio: 2.5,
+    preInfusionS: 10,
+    preInfusionBar: 3,
+    fillFlowMlS: 4.5,
+    infusion: [{ durationS: 16, pressureBar: 9 }],
+    rampDown: true,
+    rampEndBar: 6,
+    transition: 'smooth',
+    decliningTemp: false,
+  });
+  const dark = targetsOf(baselineFor(DARK));
+  assert.equal(dark.preInfusionS, null, 'no pre-infusion to edit');
+  assert.equal(dark.rampEndBar, null, 'no ramp down to edit');
+});
+
+test('an answer far outside the limits is a misread, not an edit to clamp', () => {
+  const base = baselineFor(HI_FI);
+  assert.deepEqual(implausibleTargets(base, targetsOf(base)), []);
+  // At twice a limit the answer still counts; the clamp brings it in.
+  const bold = edit(base, { brewTempF: 194 + 2 * EDIT_LIMITS.tempF });
+  assert.equal(bold.brewTempF, 194 + EDIT_LIMITS.tempF);
+  assert.deepEqual(
+    implausibleTargets(base, { ...targetsOf(base), brewTempF: 194 + 2 * EDIT_LIMITS.tempF }),
+    [],
+  );
+  // Changes sent where values belong: "−1 °F" read as 1 °F, a 4 s change as a 4 s step.
+  const asChanges: ShotTargets = {
+    ...targetsOf(base),
+    brewTempF: -1,
+    ratio: 0,
+    preInfusionS: 4,
+    infusion: [
+      { durationS: 0, pressureBar: 0 },
+      { durationS: 4, pressureBar: -1 },
+    ],
+  };
+  assert.deepEqual(implausibleTargets(base, asChanges), [
+    "brewTempF -1 is far from the baseline's 194",
+    "ratio 0 is far from the baseline's 2",
+    "infusion[0].durationS 0 is far from the baseline's 10",
+    "infusion[0].pressureBar 0 is far from the baseline's 8.5",
+    "infusion[1].pressureBar -1 is far from the baseline's 7",
+  ]);
+  assert.deepEqual(implausibleTargets(base, { ...targetsOf(base), infusion: [] }), [
+    "infusion has 0 steps, not the baseline's 2",
+  ]);
 });
 
 test('lighter roasts run hotter, longer and at no shorter a ratio than darker ones', () => {
@@ -335,6 +461,17 @@ test('lighter roasts run hotter, longer and at no shorter a ratio than darker on
   assert.deepEqual(unknown, medium, 'an unknown roast starts from medium');
 });
 
+test("a medium roast starts from Fellow's own Medium Roast split", () => {
+  const fellow = STOCK_PROFILES.find((p) => p.name === 'Medium Roast');
+  assert.ok(fellow, "Fellow's Medium Roast is among the stock profiles");
+  const base = baselineFor({ roastLevel: 'medium', process: null, altitudeMasl: null });
+  assert.deepEqual(
+    base.stages.map((st) => [st.kind, st.durationS, st.pressureBar]),
+    fellow.stages.map((st) => [st.kind, st.durationS, st.pressureBar]),
+  );
+  assert.equal(base.brewTempF, roundF(fellow.brewTempC));
+});
+
 test('a fragile process gets a slower, longer pre-infusion, even on a dark roast', () => {
   const dark = baselineFor({ roastLevel: 'dark', process: 'washed', altitudeMasl: null });
   const darkNatural = baselineFor({ roastLevel: 'dark', process: 'natural', altitudeMasl: null });
@@ -342,6 +479,21 @@ test('a fragile process gets a slower, longer pre-infusion, even on a dark roast
   assert.equal(darkNatural.stages[0].kind, 'preinfusion');
   assert.ok(darkNatural.stages[0].flowLimitMlS < 4.5);
   assert.equal(darkNatural.brewTempF, dark.brewTempF - 1);
+});
+
+test('a longer pre-infusion leaves the later phases where the roast puts them', () => {
+  // Where the first infusion step ends: the next phase starts there, or the shot's phases end.
+  const firstStepEnd = (shot: BaselineShot) =>
+    startOf(shot, shot.stages.findIndex((st) => st.kind === 'infusion') + 1);
+  for (const roastLevel of ROASTS) {
+    const plain = baselineFor({ roastLevel, process: null, altitudeMasl: null });
+    const longest = baselineFor({ roastLevel, process: 'natural', altitudeMasl: 2200 });
+    assert.equal(firstStepEnd(longest), firstStepEnd(plain), `${roastLevel}`);
+    assert.ok(
+      firstStepEnd(plain) <= EDIT_LIMITS.lateStartS,
+      `${roastLevel}: ${firstStepEnd(plain)} s`,
+    );
+  }
 });
 
 test('altitude moves the temperature, and never past 201 °F', () => {
@@ -355,40 +507,139 @@ test('altitude moves the temperature, and never past 201 °F', () => {
   );
 });
 
-test('the model can only nudge temperature and ratio, and only so far', () => {
+test('the model can move each setting only so far', () => {
   const base = baselineFor(HI_FI);
-  const p = suggestionToProfile(
-    base,
-    { ...NO_NUDGE, tempNudgeF: 7, ratioNudge: -0.9 },
-    'Hi-Fi Espresso',
-    (i) => `s${i}`,
-  );
-  assert.equal(roundF(p.brewTempC), base.brewTempF + NUDGE_LIMITS.tempF);
-  assert.equal(p.ratio, base.ratio - NUDGE_LIMITS.ratio);
-  assert.deepEqual(
-    p.stages.map(({ id: _id, ...st }) => st),
-    base.stages,
-    'the curve is the baseline, whatever the model sends',
+  const shot = edit(base, {
+    brewTempF: 201,
+    ratio: 1.1,
+    preInfusionBar: 7,
+    fillFlowMlS: 9,
+    infusion: [{ durationS: 12, pressureBar: 3.5 }],
+  });
+  assert.equal(shot.brewTempF, base.brewTempF + EDIT_LIMITS.tempF);
+  assert.equal(shot.ratio, base.ratio - EDIT_LIMITS.ratio);
+  assert.equal(shot.stages[0].pressureBar, base.stages[0].pressureBar + 1);
+  assert.equal(shot.stages[0].flowLimitMlS, EDIT_LIMITS.fillFlowMlS.max);
+  assert.equal(shot.stages[1].pressureBar, base.stages[1].pressureBar - EDIT_LIMITS.stageBar);
+  assert.deepEqual(shot.stages[2], base.stages[2], 'an infusion step left out is left alone');
+});
+
+test('a change lands on whole degrees and the half steps the Fellow app offers', () => {
+  const base = baselineFor(HI_FI);
+  assert.equal(edit(base, { brewTempF: 195.4 }).brewTempF, base.brewTempF + 1);
+  assert.equal(edit(base, { ratio: 2.13 }).ratio, base.ratio, 'too small to reach the next step');
+  assert.equal(edit(base, { ratio: 2.3 }).ratio, base.ratio + 0.5);
+  assert.equal(edit(base, { ratio: 1.6 }).ratio, base.ratio - 0.5);
+  // Halfway rounds away from the baseline both ways, so a change never moves one way only.
+  assert.equal(edit(base, { ratio: 2.25 }).ratio, base.ratio + 0.5);
+  assert.equal(edit(base, { ratio: 1.75 }).ratio, base.ratio - 0.5);
+  assert.equal(edit(base, { ratio: 1.8 }).ratio, base.ratio);
+  const bars = edit(base, {
+    infusion: [
+      { durationS: 12, pressureBar: 8.2 },
+      { durationS: 10, pressureBar: 7 },
+    ],
+  });
+  assert.equal(bars.stages[1].pressureBar, base.stages[1].pressureBar - 0.5);
+  const hold = edit(base, { preInfusionBar: 2.4 });
+  assert.equal(
+    hold.stages[0].pressureBar,
+    base.stages[0].pressureBar,
+    'pre-infusion holds whole bar',
   );
 });
 
-test('a nudge lands on whole degrees and the half steps the Fellow app offers', () => {
+test('a step-down stays a step down', () => {
   const base = baselineFor(HI_FI);
-  const nudged = (tempNudgeF: number, ratioNudge: number) =>
-    suggestionToProfile(
-      base,
-      { ...NO_NUDGE, tempNudgeF, ratioNudge },
-      'Hi-Fi Espresso',
-      (i) => `s${i}`,
-    );
-  assert.equal(roundF(nudged(1.4, 0).brewTempC), base.brewTempF + 1);
-  assert.equal(nudged(0, 0.13).ratio, base.ratio, 'too small to reach the next step');
-  assert.equal(nudged(0, 0.3).ratio, base.ratio + 0.5);
-  assert.equal(nudged(0, -0.4).ratio, base.ratio - 0.5);
-  // Halfway rounds away from zero both ways, so a nudge never moves one way only.
-  assert.equal(nudged(0, 0.25).ratio, base.ratio + 0.5);
-  assert.equal(nudged(0, -0.25).ratio, base.ratio - 0.5);
-  assert.equal(nudged(0, -0.2).ratio, base.ratio);
+  const shot = edit(base, {
+    infusion: [
+      { durationS: 12, pressureBar: 7.5 },
+      { durationS: 10, pressureBar: 8 },
+    ],
+  });
+  assert.equal(shot.stages[1].pressureBar, 7.5);
+  assert.equal(shot.stages[2].pressureBar, 7.5, 'raised no higher than the step before it');
+});
+
+test('lengthening never pushes a late phase past where a shot ends', () => {
+  const base = baselineFor(LIGHT);
+  assert.deepEqual(durations(base), [10, 16, 6]);
+  // The ramp down would start at 34 s; the shot is usually over by 30.
+  const longer = edit(base, { preInfusionS: 14, infusion: [{ durationS: 20, pressureBar: 9 }] });
+  assert.equal(startOf(longer, 2), 30);
+  // Shortening one phase makes room to lengthen another.
+  const traded = edit(base, { preInfusionS: 6, infusion: [{ durationS: 20, pressureBar: 9 }] });
+  assert.deepEqual(durations(traded), [6, 20, 6]);
+});
+
+test('a shot stays within 6 s of the baseline, trimmed or grown at the end', () => {
+  const base = baselineFor(HI_FI);
+  assert.deepEqual(durations(base), [8, 10, 10]);
+  const longer = edit(base, {
+    preInfusionS: 12,
+    infusion: [
+      { durationS: 14, pressureBar: 8.5 },
+      { durationS: 14, pressureBar: 7 },
+    ],
+  });
+  assert.deepEqual(durations(longer), [12, 12, 10]);
+  const shorter = edit(base, {
+    preInfusionS: 4,
+    infusion: [
+      { durationS: 6, pressureBar: 8.5 },
+      { durationS: 6, pressureBar: 7 },
+    ],
+  });
+  assert.deepEqual(durations(shorter), [4, 6, 12]);
+});
+
+test('the model can add or remove the ramp down, ending below the pressure before it', () => {
+  const dark = baselineFor(DARK);
+  const added = edit(dark, { rampDown: true, rampEndBar: 7 });
+  const ramp = added.stages.at(-1);
+  assert.equal(ramp?.kind, 'rampdown');
+  assert.equal(ramp?.pressureBar, 6.5);
+  assert.equal(ramp?.endPressureBar, 6, 'half a bar under the 6.5 bar it starts from');
+  const light = baselineFor(LIGHT);
+  const removed = edit(light, { rampDown: false });
+  assert.ok(removed.stages.every((st) => st.kind !== 'rampdown'));
+  assert.equal(edit(light, { rampEndBar: 2 }).stages.at(-1)?.endPressureBar, 5);
+});
+
+test('edits never add a pre-infusion the rules left out', () => {
+  const dark = baselineFor(DARK);
+  const shot = edit(dark, { preInfusionS: 6, preInfusionBar: 2, fillFlowMlS: 3 });
+  assert.deepEqual(shot.stages, dark.stages);
+});
+
+test('transitions and declining temperature reach the profile', () => {
+  const base = baselineFor(HI_FI);
+  const plain = shotToProfile(base, '', 'Hi-Fi', (i) => `s${i}`);
+  assert.equal(plain.transition, 'smooth');
+  assert.equal(plain.decliningTemp, false);
+  const shot = edit(base, { transition: 'fast', decliningTemp: true });
+  const p = shotToProfile(shot, '', 'Hi-Fi', (i) => `s${i}`);
+  assert.equal(p.transition, 'fast');
+  assert.equal(p.decliningTemp, true);
+});
+
+test('the changes are listed in plain words, and none when nothing moved', () => {
+  const base = baselineFor(LIGHT);
+  assert.deepEqual(describeEdits(base, applyTargets(base, targetsOf(base))), []);
+  const shot = edit(base, {
+    brewTempF: 199,
+    preInfusionS: 8,
+    rampDown: false,
+    decliningTemp: true,
+  });
+  assert.deepEqual(describeEdits(base, shot), [
+    'Temperature 201 → 199 °F',
+    'Pre-infusion 10 → 8 s',
+    // Without the ramp the shot fell more than 6 s short, so its last phase grew by 2.
+    'Infusion 16 → 18 s',
+    'Ramp down removed',
+    'Declining temperature on',
+  ]);
 });
 
 test('every baseline ratio is one the Fellow app can show', () => {
@@ -408,19 +659,14 @@ test('ratios snap to half steps within 1:1 to 1:5', () => {
 
 test('the profile stores Celsius for the Fahrenheit it was worked out in', () => {
   const base = baselineFor({ roastLevel: 'light', process: 'washed', altitudeMasl: null });
-  const p = suggestionToProfile(base, NO_NUDGE, 'Guji Hambela', (i) => `s${i}`);
+  const p = shotToProfile(base, '', 'Guji Hambela', (i) => `s${i}`);
   assert.equal(roundF(p.brewTempC), 201);
   assert.ok(Math.abs(p.brewTempC - 93.888) < 0.01, `got ${p.brewTempC}`);
   assert.equal(p.stages[0].id, 's0', 'every stage gets an id the editor can key on');
 });
 
 test('a suggested profile is named for its coffee and its curve, not by the model', () => {
-  const p = suggestionToProfile(
-    baselineFor(HI_FI),
-    NO_NUDGE,
-    '  Hi-Fi   Espresso ',
-    (i) => `s${i}`,
-  );
+  const p = shotToProfile(baselineFor(HI_FI), '', '  Hi-Fi   Espresso ', (i) => `s${i}`);
   assert.equal(p.name, 'Hi-Fi Espresso · Stepped down');
 });
 
@@ -436,8 +682,14 @@ test('a long coffee name is cut to fit, and the curve keeps its place', () => {
   const name = profileNameFor(long, 'Stepped down');
   assert.equal(name.length, 50);
   assert.ok(name.endsWith('… · Stepped down'), name);
-  const p = suggestionToProfile(baselineFor(HI_FI), NO_NUDGE, long, (i) => `s${i}`);
+  const p = shotToProfile(baselineFor(HI_FI), '', long, (i) => `s${i}`);
   assert.equal(es1ProfileSchema.safeParse(p).success, true, 'still a valid profile');
+});
+
+test('a suggestion request may name a flavor goal, and only a known one', () => {
+  assert.equal(suggestProfileRequestSchema.safeParse({}).success, true);
+  assert.equal(suggestProfileRequestSchema.safeParse({ goal: 'body' }).success, true);
+  assert.equal(suggestProfileRequestSchema.safeParse({ goal: 'crema' }).success, false);
 });
 
 test('the extraction schema keeps unstated fields null rather than inventing them', () => {
