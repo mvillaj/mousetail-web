@@ -2,18 +2,11 @@ import { Router, type Response } from 'express';
 import { z } from 'zod';
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
 import {
-  NUDGE_LIMITS,
   PROCESS_VALUES,
   ROAST_VALUES,
-  baselineFor,
   coffeeExtractionSchema,
-  es1ProfileSchema,
-  profileSuggestionSchema,
-  suggestionToProfile,
+  suggestProfileRequestSchema,
   type AiStatus,
-  type BaselineShot,
-  type Coffee,
-  type Es1Profile,
 } from '@brewlab/shared';
 import { db, id } from '../lib/db';
 import { asUrl, fetchPageText } from '../lib/page-text';
@@ -22,6 +15,7 @@ import { UPSTREAM_FAILED } from '../lib/http';
 import { aiLimiter } from '../lib/limits';
 import { budgetRefusal, recordUsage } from '../lib/ai-budget';
 import { OWNER_COLUMNS, toCoffee } from '../lib/rows';
+import { suggestProfile } from '../lib/suggest';
 import {
   AI_EFFORT,
   AI_FALLBACK,
@@ -97,19 +91,6 @@ const COFFEE_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-const PROFILE_SCHEMA = {
-  type: 'object',
-  properties: {
-    description: { type: 'string' },
-    tempNudgeF: { type: 'integer' },
-    // The machine's ratio moves in half steps, so a nudge is one step or none.
-    ratioNudge: { type: 'number', enum: [-NUDGE_LIMITS.ratio, 0, NUDGE_LIMITS.ratio] },
-    rationale: { type: 'string' },
-  },
-  required: ['description', 'tempNudgeF', 'ratioNudge', 'rationale'],
-  additionalProperties: false,
-} as const;
-
 const extractInput = z.object({ text: z.string().min(10).max(8000) });
 
 aiRouter.post('/extract-coffee', async (req: AuthedRequest, res) => {
@@ -179,42 +160,12 @@ aiRouter.post('/extract-coffee', async (req: AuthedRequest, res) => {
   }
 });
 
-function describeCoffee(c: Coffee): string {
-  return [
-    `Name: ${c.name}`,
-    `Roaster: ${c.roaster}`,
-    c.origin && `Origin: ${c.origin}${c.region ? `, ${c.region}` : ''}`,
-    c.varietal && `Varietal: ${c.varietal}`,
-    c.process && `Process: ${c.process}`,
-    c.roastLevel && `Roast level: ${c.roastLevel}`,
-    c.altitudeMasl && `Altitude: ${c.altitudeMasl} masl`,
-    c.tastingNotes.length ? `Tasting notes: ${c.tastingNotes.join(', ')}` : '',
-    c.notes && `Roaster notes: ${c.notes}`,
-  ]
-    .filter(Boolean)
-    .join('\n');
-}
-
-// The baseline shot as the model reads it: numbers first, then why.
-function describeBaseline(b: BaselineShot): string {
-  const stages = b.stages.map((st) => {
-    const bar =
-      st.pressureBar === st.endPressureBar
-        ? `${st.pressureBar} bar`
-        : `${st.pressureBar} to ${st.endPressureBar} bar`;
-    const fill = st.kind === 'preinfusion' ? `, filling at ${st.flowLimitMlS} ml/s` : '';
-    return `- ${st.label}: ${st.durationS} s at ${bar}${fill}`;
-  });
-  return [
-    `${b.brewTempF} °F, ${b.doseG} g at 1:${b.ratio.toFixed(1)}.`,
-    ...stages,
-    '',
-    'Why:',
-    ...b.reasons.map((r) => `- ${r}`),
-  ].join('\n');
-}
-
 aiRouter.post('/suggest-profile/:coffeeId', async (req: AuthedRequest, res) => {
+  const body = suggestProfileRequestSchema.safeParse(req.body ?? {});
+  if (!body.success) {
+    res.status(400).json({ error: body.error.issues[0]?.message ?? 'Invalid request' });
+    return;
+  }
   if (blocked(req, res)) return;
   const row = db
     .prepare(
@@ -228,70 +179,16 @@ aiRouter.post('/suggest-profile/:coffeeId', async (req: AuthedRequest, res) => {
     return;
   }
   const coffee = toCoffee(row);
-  const base = baselineFor(coffee);
 
   try {
-    const response = await aiClient().beta.messages.parse({
-      ...AI_FALLBACK,
-      model: AI_MODEL,
-      max_tokens: 8000,
-      thinking: { type: 'adaptive' },
-      system:
-        'You explain a starting espresso profile for the Fellow Espresso Series 1, which ' +
-        'runs a shot as ordered timed phases, each holding a pressure.\n\n' +
-        'The shot has already been worked out from the coffee by fixed rules, so the same ' +
-        'coffee always starts from the same curve. Do not redesign it. You may nudge two ' +
-        `things: brew temperature by up to ${NUDGE_LIMITS.tempF} °F either way, in whole ` +
-        `degrees, and the ratio by exactly -${NUDGE_LIMITS.ratio}, 0 or ${NUDGE_LIMITS.ratio}, ` +
-        'the only steps the machine offers. Nudge only when ' +
-        'something the rules do not read -- tasting notes, varietal, roaster notes -- gives ' +
-        'a clear reason. Otherwise return 0 for both; when in doubt, 0.\n\n' +
-        'Work in Fahrenheit throughout and do not mention Celsius.\n\n' +
-        'description: one sentence, under 120 characters, saying what the profile is for.\n' +
-        'rationale: at most three short sentences, under 70 words, on what the shot does and ' +
-        'why it suits this coffee, in terms a person dialling in would recognise. The ' +
-        'temperature, ratio and shot time are shown beside it, so name a number only when ' +
-        'it carries the reason. If you nudged, say why in one clause; if you did not, say ' +
-        'nothing about nudging.',
-      messages: [
-        {
-          role: 'user',
-          content:
-            `The coffee:\n${describeCoffee(coffee)}\n\n` +
-            `The baseline shot:\n${describeBaseline(base)}`,
-        },
-      ],
-      output_config: { effort: AI_EFFORT, format: jsonSchemaOutputFormat(PROFILE_SCHEMA) },
-    });
-
-    recordUsage(req.userId!, 'suggest-profile', response.model, response.usage);
-
-    const check = profileSuggestionSchema.safeParse(response.parsed_output);
-    if (!check.success) {
-      res.status(UPSTREAM_FAILED).json({ error: 'Could not design a profile for that coffee.' });
+    const outcome = await suggestProfile(coffee, body.data.goal, (i) => `sug${i}_${id('stg')}`);
+    recordUsage(req.userId!, 'suggest-profile', outcome.model, outcome.usage);
+    if (!outcome.ok) {
+      if (outcome.detail) console.warn('Suggested profile rejected:', outcome.detail);
+      res.status(UPSTREAM_FAILED).json({ error: outcome.error });
       return;
     }
-    const s = check.data;
-
-    // Already within limits by construction, but held to the same standard as user input.
-    const profile: Es1Profile = suggestionToProfile(
-      base,
-      s,
-      coffee.name,
-      (i) => `sug${i}_${id('stg')}`,
-    );
-
-    const valid = es1ProfileSchema.safeParse(profile);
-    if (!valid.success) {
-      res.status(UPSTREAM_FAILED).json({
-        error: `The suggestion fell outside the machine's limits: ${
-          valid.error.issues[0]?.message ?? 'invalid profile'
-        }`,
-      });
-      return;
-    }
-
-    res.json({ profile, rationale: s.rationale, coffeeName: coffee.name });
+    res.json(outcome.suggestion);
   } catch (err) {
     if (isOutOfCredit(err)) {
       console.error('Anthropic credit exhausted:', (err as Error).message);

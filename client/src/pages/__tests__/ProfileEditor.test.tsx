@@ -12,6 +12,7 @@ import {
   type BrewProfileRecord,
 } from '@brewlab/shared';
 import ProfileEditor from '../ProfileEditor';
+import type { SuggestionState } from '../../hooks/useSuggestProfile';
 import { ToastProvider } from '../../components/Toast';
 
 const record = (id: string, stock: string): BrewProfileRecord => {
@@ -102,31 +103,57 @@ describe('Profile editor loading', () => {
 });
 
 describe('Profile editor with a suggested draft', () => {
-  it('shows the draft under its name and explains it above the curve', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => json(200, { optedIn: false })),
-    );
-    const lever = STOCK_PROFILES.find((p) => p.name === 'Lever')!;
+  const lever = STOCK_PROFILES.find((p) => p.name === 'Lever')!;
+  const classic = STOCK_PROFILES.find((p) => p.name === 'Classic 9 Bar')!;
+  const suggested: SuggestionState = {
+    draft: { ...lever, id: 'suggested', name: 'Hi-Fi Espresso · Stepped down' },
+    rationale: 'Soft and dark, so cooler and shorter.',
+    coffeeName: 'Hi-Fi Espresso',
+    coffeeId: 'cof_1',
+    flavorGoal: 'sweetness',
+    changes: ['Temperature 196 → 195 °F', 'Ramp down added: 7 to 6 bar over 5 s'],
+  };
+
+  // Router state is whatever history kept, so it is typed as unknown here too.
+  const renderDraft = (state: unknown = suggested) =>
     render(
-      <MemoryRouter
-        initialEntries={[
-          {
-            pathname: '/profiles/new',
-            state: {
-              draft: { ...lever, id: 'suggested', name: 'Hi-Fi Espresso · Stepped down' },
-              rationale: 'Soft and dark, so cooler and shorter.',
-              coffeeName: 'Hi-Fi Espresso',
-            },
-          },
-        ]}
-      >
+      <MemoryRouter initialEntries={[{ pathname: '/profiles/new', state }]}>
         <Routes>
           <Route path="/profiles/new" element={<ProfileEditor />} />
+          <Route path="/profiles" element={<p>Your profiles</p>} />
         </Routes>
       </MemoryRouter>,
       { wrapper: ToastProvider },
     );
+  const bodyAnswer = () =>
+    json(200, {
+      profile: { ...classic, id: 'suggested', name: 'Hi-Fi Espresso · Classic 9 bar' },
+      rationale: 'Full pressure and a short ratio for weight.',
+      coffeeName: 'Hi-Fi Espresso',
+      flavorGoal: 'body',
+      changes: ['Ratio 1:2.0 → 1:1.5'],
+    });
+  // Holds the model's answer until the test releases it.
+  const stubPendingSuggest = () => {
+    let release: () => void = () => {};
+    stubSuggest(() => new Promise<Response>((r) => (release = () => r(bodyAnswer()))));
+    return () => act(async () => release());
+  };
+
+  // Answers the suggestion route with `answer`, and everything else as a quiet Fellow status.
+  const stubSuggest = (answer: () => Response | Promise<Response>) => {
+    const fetch = vi.fn(async (url: string, _init?: RequestInit) =>
+      url.startsWith('/api/ai/') ? answer() : json(200, { optedIn: false }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    return fetch;
+  };
+  const aiCalls = (fetch: ReturnType<typeof stubSuggest>) =>
+    fetch.mock.calls.filter(([url]) => String(url).startsWith('/api/ai/'));
+
+  it('shows the draft under its name and explains it above the curve', async () => {
+    stubSuggest(() => json(404));
+    renderDraft();
 
     const note = await screen.findByRole('region', { name: 'For Hi-Fi Espresso' });
     expect(note).toHaveTextContent('Soft and dark, so cooler and shorter.');
@@ -138,6 +165,124 @@ describe('Profile editor with a suggested draft', () => {
     expect(numbers).toHaveTextContent(`${roundF(lever.brewTempC)}°F`);
     expect(numbers).toHaveTextContent(`1:${lever.ratio.toFixed(1)}${yieldG(lever)} g out`);
     expect(numbers).toHaveTextContent(`${totalDurationS(lever)}s`);
+  });
+
+  it('lists what changed from the starting rules, and the goal it aimed for', async () => {
+    stubSuggest(() => json(404));
+    renderDraft();
+
+    const note = await screen.findByRole('region', { name: 'For Hi-Fi Espresso' });
+    const changes = within(note).getByRole('list', { name: 'Changed from the starting rules' });
+    expect(
+      within(changes)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(suggested.changes);
+    expect(within(note).getByRole('button', { name: 'Sweetness' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('says so when the rules needed no changes', async () => {
+    stubSuggest(() => json(404));
+    renderDraft({ ...suggested, changes: [] });
+
+    const note = await screen.findByRole('region', { name: 'For Hi-Fi Espresso' });
+    expect(note).toHaveTextContent("Nothing. The rules' curve already suits this coffee.");
+    expect(within(note).queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it('designs again for another goal and replaces the draft in place', async () => {
+    const fetch = stubSuggest(bodyAnswer);
+    renderDraft();
+
+    const note = await screen.findByRole('region', { name: 'For Hi-Fi Espresso' });
+    await userEvent.click(within(note).getByRole('button', { name: 'Body' }));
+
+    expect(
+      await within(note).findByText('Full pressure and a short ratio for weight.'),
+    ).toBeVisible();
+    const [call] = aiCalls(fetch);
+    expect(call[0]).toBe('/api/ai/suggest-profile/cof_1');
+    expect(JSON.parse(String(call[1]?.body))).toEqual({ goal: 'body' });
+    expect(screen.getByLabelText('Name')).toHaveValue('Hi-Fi Espresso · Classic 9 bar');
+    expect(within(note).getByRole('button', { name: 'Body' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(note).getByRole('listitem')).toHaveTextContent('Ratio 1:2.0 → 1:1.5');
+  });
+
+  it('asks before replacing edits, and asks the model nothing if you keep them', async () => {
+    const fetch = stubSuggest(() => json(404));
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    renderDraft();
+
+    const name = await screen.findByLabelText('Name');
+    await userEvent.type(name, ' v2');
+    await userEvent.click(screen.getByRole('button', { name: 'Clarity' }));
+
+    expect(confirm).toHaveBeenCalledWith('Replace your changes with a new suggestion?');
+    expect(aiCalls(fetch)).toHaveLength(0);
+    expect(name).toHaveValue('Hi-Fi Espresso · Stepped down v2');
+  });
+
+  it('stays where the person went if they left while it was designing', async () => {
+    const arrive = stubPendingSuggest();
+    renderDraft();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Body' }));
+    await userEvent.click(screen.getAllByRole('link', { name: '← profiles' })[0]);
+    await arrive();
+
+    expect(screen.getByText('Your profiles')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Name')).not.toBeInTheDocument();
+  });
+
+  it('asks again before replacing edits made while it was designing', async () => {
+    const arrive = stubPendingSuggest();
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    renderDraft();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Body' }));
+    const name = screen.getByLabelText('Name');
+    await userEvent.type(name, ' v2');
+    await arrive();
+
+    expect(confirm).toHaveBeenCalledWith(
+      'You changed the profile while it was designing. Replace your changes?',
+    );
+    expect(name).toHaveValue('Hi-Fi Espresso · Stepped down v2');
+    expect(screen.getByRole('button', { name: 'Sweetness' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('opens a suggestion from before goals existed as a new profile instead of failing', async () => {
+    stubSuggest(() => json(404));
+    const { draft, rationale, coffeeName } = suggested;
+    renderDraft({ draft, rationale, coffeeName });
+
+    expect(await screen.findByRole('heading', { name: 'New profile' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'For Hi-Fi Espresso' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the draft and says why when designing again fails', async () => {
+    stubSuggest(() => json(429, { error: 'You have used today’s AI budget.' }));
+    renderDraft();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Body' }));
+
+    expect(await screen.findByText('You have used today’s AI budget.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toHaveValue('Hi-Fi Espresso · Stepped down');
+    expect(screen.getByRole('button', { name: 'Sweetness' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 });
 

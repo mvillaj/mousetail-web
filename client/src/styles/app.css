@@ -1557,6 +1557,36 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
   color: var(--text-dim);
   margin-left: 4px;
 }
+.suggestion-changes {
+  margin-top: 16px;
+}
+.suggestion-changes ul {
+  margin: 6px 0 0;
+  padding-left: 1.2em;
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+.suggestion-changes p:not(.suggestion-eyebrow) {
+  margin: 6px 0 0;
+  font-size: 0.92rem;
+  color: var(--text-dim);
+}
+.suggestion-goal {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.suggestion-goal legend {
+  float: left;
+  margin: 0;
+  padding: 0;
+}
 .suggestion-foot {
   grid-column: 1 / -1;
   margin: 0;
