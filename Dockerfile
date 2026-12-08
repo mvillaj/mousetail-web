@@ -35,11 +35,13 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 # Without Litestream, the Fly volume is the only copy of the brew log.
-ARG LITESTREAM_VERSION=0.3.13
+ARG LITESTREAM_VERSION=0.5.19
 ARG TARGETARCH
+# 0.5 release assets name amd64 as x86_64.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates wget \
- && wget -q "https://github.com/benbjohnson/litestream/releases/download/v${LITESTREAM_VERSION}/litestream-v${LITESTREAM_VERSION}-linux-${TARGETARCH}.deb" -O /tmp/litestream.deb \
+ && ARCH="$( [ "$TARGETARCH" = amd64 ] && echo x86_64 || echo "$TARGETARCH" )" \
+ && wget -q "https://github.com/benbjohnson/litestream/releases/download/v${LITESTREAM_VERSION}/litestream-${LITESTREAM_VERSION}-linux-${ARCH}.deb" -O /tmp/litestream.deb \
  && dpkg -i /tmp/litestream.deb \
  && rm /tmp/litestream.deb \
  && apt-get purge -y wget \
