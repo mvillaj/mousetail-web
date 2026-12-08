@@ -11,6 +11,7 @@ import {
   profileOrigin,
   SESSION_EXPIRED_MESSAGE,
   toEs1Payload,
+  toMachineText,
   tokenLifetime,
 } from '../live.ts';
 import type { Es1WireProfileRead } from '../live.ts';
@@ -144,6 +145,38 @@ test('pre-infusion outside the machine limits is reported', () => {
   const p = fromEs1Wire(LEVER);
   p.stages[0] = { ...p.stages[0], durationS: 240 };
   assert.ok(describePayloadLoss(p).some((m) => m.includes('1-120s')));
+});
+
+test('names and notes reach the ES1 as plain ASCII, and the change is said', () => {
+  const p = {
+    ...fromEs1Wire(LEVER),
+    name: 'Finca El Paraíso · Stepped down…',
+    description: 'Cooler — 199 °F, for Cecilia’s ½ bag.',
+  };
+  const out = toEs1Payload(p);
+  assert.equal(out.title, 'Finca El Paraiso - Stepped down...');
+  assert.equal(out.notes, "Cooler - 199 F, for Cecilia's 1/2 bag.");
+  const loss = describePayloadLoss(p);
+  assert.ok(loss.some((m) => m.includes('"Finca El Paraiso - Stepped down..."')));
+  assert.ok(loss.some((m) => m.includes('notes')));
+});
+
+test('plain ASCII names and notes are sent exactly as written, with nothing said', () => {
+  const p = {
+    ...fromEs1Wire(LEVER),
+    name: 'Kenya  light ',
+    description: '  Two  spaces\tand a tab ',
+  };
+  const out = toEs1Payload(p);
+  assert.equal(out.title, p.name);
+  assert.equal(out.notes, p.description);
+  assert.ok(!describePayloadLoss(p).some((m) => m.includes('plain letters')));
+});
+
+test('a stand-in that lengthens a name is cut back to the limit, and a name with nothing left still has one', () => {
+  assert.equal(toEs1Payload({ ...fromEs1Wire(LEVER), name: '…'.repeat(20) }).title.length, 50);
+  assert.equal(toEs1Payload({ ...fromEs1Wire(LEVER), name: '☕' }).title, 'Profile');
+  assert.equal(toMachineText('Straße Øl Œuvre'), 'Strasse Ol OEuvre');
 });
 
 test('a fractional pre-infusion hold is sent as whole bar, and the loss is said', () => {

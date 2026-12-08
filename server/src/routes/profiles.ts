@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { STOCK_PROFILES, brewProfileInputSchema } from '@brewlab/shared';
+import { STOCK_PROFILES, brewProfileInputSchema, fitProfileName } from '@brewlab/shared';
 import { bool, db, id, nowIso } from '../lib/db';
 import { optionalAuth, requireAuth, type AuthedRequest } from '../lib/auth';
 import { OWNER_COLUMNS, required, toProfile } from '../lib/rows';
@@ -122,6 +122,7 @@ profileRouter.post('/:id/clone', (req: AuthedRequest, res) => {
     return;
   }
   const source = toProfile(src);
+  const name = fitProfileName(source.name, ' (copy)');
   const pid = id('prf');
   const now = nowIso();
   db.prepare(
@@ -130,9 +131,9 @@ profileRouter.post('/:id/clone', (req: AuthedRequest, res) => {
   ).run(
     pid,
     req.userId!,
-    `${source.name} (copy)`,
+    name,
     source.description,
-    JSON.stringify({ ...source.profile, id: pid, name: `${source.name} (copy)` }),
+    JSON.stringify({ ...source.profile, id: pid, name }),
     now,
     now,
   );

@@ -7,7 +7,9 @@ test.beforeEach(async ({ page }) => {
 
 test('visitors get the landing page with a way in', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Find the mouse tail');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(
+    'Better espresso, shot by shot',
+  );
   await expect(page.getByRole('link', { name: 'Sign in' }).first()).toBeVisible();
 });
 

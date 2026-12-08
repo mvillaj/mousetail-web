@@ -140,8 +140,11 @@ the machine. The app shell is cached, so it opens without a network and says
 so; your data is never cached on the device, so logging a shot still needs a
 connection. New versions wait for you to tap _Reload_ rather than restarting
 mid-shot. The service worker is only built by `pnpm build`, never in `pnpm dev`.
-Regenerate the home-screen icons from `client/public/favicon.svg` with
-`pnpm --filter @brewlab/client icons`.
+Regenerate the icons with `pnpm --filter @brewlab/client icons`: the home-screen
+PNGs come from `client/public/icon.svg`, and `favicon.ico` from the simpler,
+tab-sized `client/public/favicon-ico.svg`. Keep both full-bleed squares: phones
+round the corners themselves. `client/public/favicon.svg`, the browser-tab
+icon, has no tile and follows the light or dark theme; edit it by hand.
 
 ---
 

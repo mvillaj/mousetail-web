@@ -10,7 +10,7 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
-    "icons": "pwa-assets-generator"
+    "icons": "pwa-assets-generator && pwa-assets-generator --config pwa-assets.favicon.config.ts"
   },
   "dependencies": {
     "@brewlab/shared": "workspace:*",

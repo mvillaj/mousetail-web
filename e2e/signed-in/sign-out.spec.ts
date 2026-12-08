@@ -23,7 +23,9 @@ test('signing out returns to the landing page without reloading', async ({ page 
   await signOut.click();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Find the mouse tail');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(
+    'Better espresso, shot by shot',
+  );
   // The guarded-against reload came a few hundred ms after the landing showed.
   await page.waitForTimeout(1500);
   expect(loads).toBe(0);

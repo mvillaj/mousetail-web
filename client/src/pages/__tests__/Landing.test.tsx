@@ -58,10 +58,14 @@ describe('Landing', () => {
     const webp = photo.closest('picture')!.querySelector('source[type="image/webp"]');
     expect(webp).toHaveAttribute('srcset', expect.stringContaining('.webp 2000w'));
     expect(within(splash).getByRole('heading', { level: 1 })).toHaveTextContent(
-      'Bitter one day, sour the next? Find the mouse tail.',
+      'Better espresso, shot by shot.',
     );
-    // The splash says what the app is for, and names the machine.
-    expect(splash).toHaveTextContent(/profile studio for the Fellow Espresso Series\s1/);
+    // The splash says what the app is for.
+    expect(splash).toHaveTextContent(
+      'Track your shots, manage your recipes, and build custom extraction profiles.',
+    );
+    // The page still says which machine it is for, below the splash.
+    expect(splash.closest('main')).toHaveTextContent(/builds only what the ES1 runs/);
     // The headline and its press belong to the main landmark, not before it.
     expect(splash.closest('main')).not.toBeNull();
     // The one press shows the pull; the account ask waits until the coach has earned it.

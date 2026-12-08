@@ -30,6 +30,7 @@ import {
 } from '../machines.ts';
 import {
   coffeeExtractionSchema,
+  fitProfileName,
   profileNameFor,
   shotToProfile,
   suggestProfileRequestSchema,
@@ -667,7 +668,7 @@ test('the profile stores Celsius for the Fahrenheit it was worked out in', () =>
 
 test('a suggested profile is named for its coffee and its curve, not by the model', () => {
   const p = shotToProfile(baselineFor(HI_FI), '', '  Hi-Fi   Espresso ', (i) => `s${i}`);
-  assert.equal(p.name, 'Hi-Fi Espresso · Stepped down');
+  assert.equal(p.name, 'Hi-Fi Espresso - Stepped down');
 });
 
 test('every roast names its curve differently', () => {
@@ -680,10 +681,20 @@ test('every roast names its curve differently', () => {
 test('a long coffee name is cut to fit, and the curve keeps its place', () => {
   const long = 'Finca El Paraíso Lychee Thermal Shock Double Anaerobic Castillo Microlot';
   const name = profileNameFor(long, 'Stepped down');
-  assert.equal(name.length, 50);
-  assert.ok(name.endsWith('… · Stepped down'), name);
+  // A space left at the cut is trimmed before the dots, so it can land a character short.
+  assert.ok(name.length <= 50 && name.length >= 48, `${name.length}: ${name}`);
+  assert.ok(name.endsWith('... - Stepped down'), name);
   const p = shotToProfile(baselineFor(HI_FI), '', long, (i) => `s${i}`);
   assert.equal(es1ProfileSchema.safeParse(p).success, true, 'still a valid profile');
+});
+
+test('a copy keeps its suffix and still fits the profile limit', () => {
+  const name = 'Finca El Paraiso Lychee Thermal Shock Double Anaer';
+  assert.equal(name.length, 50);
+  const copy = fitProfileName(name, ' (copy)');
+  assert.ok(copy.length <= 50, `${copy.length}: ${copy}`);
+  assert.ok(copy.endsWith('... (copy)'), copy);
+  assert.equal(fitProfileName('Lever', ' (copy)'), 'Lever (copy)');
 });
 
 test('a suggestion request may name a flavor goal, and only a known one', () => {

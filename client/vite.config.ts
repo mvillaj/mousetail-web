@@ -133,7 +133,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webp,woff2}'],
         // Cache the WebP so the splash works offline; the JPEG fallback is for browsers without WebP.
-        globIgnores: ['**/pour-*.jpg'],
+        // Sources the icon PNGs and favicon.ico are drawn from; no page loads them.
+        globIgnores: ['**/pour-*.jpg', 'icon.svg', 'favicon-ico.svg'],
         navigateFallback: '/index.html',
         // API responses are per-user: a signed-out phone must not read the last account's shots.
         navigateFallbackDenylist: [/^\/api\//],

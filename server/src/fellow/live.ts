@@ -1,4 +1,9 @@
-import { isTransition, type Es1Profile, type FellowDevice } from '@brewlab/shared';
+import {
+  isTransition,
+  PROFILE_NAME_MAX,
+  type Es1Profile,
+  type FellowDevice,
+} from '@brewlab/shared';
 import type { FellowClient, FellowSession, PushResult } from './types';
 
 // Reverse-engineered Fellow API: the User-Agent is load-bearing (so server-side only), and espresso lives under /v2/solo, not /devices.
@@ -152,6 +157,43 @@ export function preservedFrom(
   };
 }
 
+// The ES1 draws any character it lacks as a box, so names and notes go as plain ASCII.
+// Accents come off their letters; anything with no ASCII stand-in is dropped.
+const ASCII_STAND_INS: [RegExp, string][] = [
+  [/[\u00b7\u2022\u2013\u2014\u2212]/g, '-'],
+  [/\u2026/g, '...'],
+  [/\u2044/g, '/'],
+  [/[\u2018\u2019]/g, "'"],
+  [/[\u201c\u201d]/g, '"'],
+  [/\u00df/g, 'ss'],
+  [/\u00e6/g, 'ae'],
+  [/\u00c6/g, 'AE'],
+  [/\u0153/g, 'oe'],
+  [/\u0152/g, 'OE'],
+  [/\u00f8/g, 'o'],
+  [/\u00d8/g, 'O'],
+];
+
+const NOT_MACHINE_TEXT = /[^\x20-\x7e\n\t]/;
+
+// Plain ASCII passes untouched, so a profile that sent fine before sends the same.
+export function toMachineText(text: string): string {
+  if (!NOT_MACHINE_TEXT.test(text)) return text;
+  let out = text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+  for (const [from, to] of ASCII_STAND_INS) out = out.replace(from, to);
+  return out
+    .replace(/\t/g, ' ')
+    .replace(/[^\x20-\x7e\n]/g, '')
+    .replace(/ {2,}/g, ' ')
+    .trim();
+}
+
+// Cut back to the limit if a stand-in made it longer; a name of nothing but dropped characters still needs one.
+function machineTitle(name: string): string {
+  if (!NOT_MACHINE_TEXT.test(name)) return name;
+  return toMachineText(name).slice(0, PROFILE_NAME_MAX).trimEnd() || 'Profile';
+}
+
 export function toEs1Payload(
   profile: Es1Profile,
   preserved?: PreservedWireFields | null,
@@ -163,8 +205,8 @@ export function toEs1Payload(
     .map((s) => ({ duration: s.durationS, pressure: s.pressureBar }));
 
   return {
-    title: profile.name,
-    notes: profile.description ?? '',
+    title: machineTitle(profile.name),
+    notes: toMachineText(profile.description ?? ''),
     grindSize: profile.grindSize ?? DEFAULT_GRIND_SIZE,
     dose: profile.doseG,
     ratio: profile.ratio,
@@ -273,6 +315,17 @@ export function isEditable(wire: Es1WireProfileRead): boolean {
 // What the machine won't receive. Infusion flowLimitMlS is a placeholder the editor never shows, so it is not reported.
 export function describePayloadLoss(profile: Es1Profile): string[] {
   const loss: string[] = [];
+
+  if (NOT_MACHINE_TEXT.test(profile.name)) {
+    loss.push(
+      `The ES1 shows only plain letters and punctuation, so the name is sent as "${machineTitle(profile.name)}".`,
+    );
+  }
+  if (NOT_MACHINE_TEXT.test(profile.description ?? '')) {
+    loss.push(
+      'The ES1 shows only plain letters and punctuation, so accents and symbols in the notes are simplified.',
+    );
+  }
 
   const sloped = profile.stages.filter(
     (s) => s.kind === 'infusion' && s.endPressureBar !== s.pressureBar,

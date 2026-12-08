@@ -31,7 +31,7 @@ test('a suggested profile lists its changes and designs again for another goal',
   const suggestion = (goal: string, rationale: string, changes: string[]) => ({
     profile: {
       id: 'suggested',
-      name: `Suggest e2e · ${goal}`,
+      name: `Suggest e2e - ${goal}`,
       description: `For ${goal}.`,
       doseG: 18,
       ratio: 2.5,
@@ -99,7 +99,7 @@ test('a suggested profile lists its changes and designs again for another goal',
 
   await note.getByRole('button', { name: 'Body' }).click();
   await expect(note).toContainText('Shorter ratio for weight.');
-  await expect(page.getByLabel('Name')).toHaveValue('Suggest e2e · body');
+  await expect(page.getByLabel('Name')).toHaveValue('Suggest e2e - body');
   await expect(note.getByRole('button', { name: 'Body' })).toHaveAttribute('aria-pressed', 'true');
   expect(goalsAsked).toEqual([undefined, 'body']);
 });
