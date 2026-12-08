@@ -5,6 +5,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { FELLOW_SESSION_EXPIRED, makeStage, type FellowConnectionStatus } from '@brewlab/shared';
 import Fellow from '../Fellow';
 
+const authUser = vi.hoisted(() => ({ id: 'usr_1' }));
+vi.mock('../../lib/auth', () => ({ useAuth: () => ({ user: authUser }) }));
+
+const NOTE = { name: 'A note on Fellow integration' };
+
 const json = (status: number, body?: unknown) =>
   new Response(body === undefined ? null : JSON.stringify(body), { status });
 
@@ -47,6 +52,7 @@ afterAll(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
 describe('Fellow page', () => {
@@ -83,6 +89,15 @@ describe('Fellow page', () => {
     expect(screen.queryByLabelText(/fellow email/i)).not.toBeInTheDocument();
   });
 
+  it("points to Fellow's pairing steps before the account is connected", async () => {
+    fakeServer({ optedIn: true, connected: false, devices: [] });
+    renderPage();
+
+    const link = await screen.findByRole('link', { name: 'setup steps' });
+    expect(link).toHaveAttribute('href', 'https://fellowproducts.com/pages/app');
+    expect(link).toHaveAttribute('target', '_blank');
+  });
+
   it('shows the experimental warning as a caution with an icon, and offers no raw JSON', async () => {
     fakeServer({
       optedIn: true,
@@ -100,10 +115,62 @@ describe('Fellow page', () => {
     } as FellowConnectionStatus);
     renderPage();
 
-    const banner = (await screen.findByText('Experimental')).closest('.banner');
-    expect(banner).toHaveClass('warn');
-    expect(banner?.querySelector('svg')).not.toBeNull();
+    const warning = await screen.findByRole('region', NOTE);
+    expect(
+      screen.queryByText(/not affiliated with or endorsed by fellow/i),
+    ).not.toBeInTheDocument();
+    expect(warning).toHaveTextContent('Writes reach your real machine.');
+    expect(warning.querySelector('svg')).not.toBeNull();
     expect(screen.queryByRole('button', { name: /raw json/i })).not.toBeInTheDocument();
+  });
+
+  it('hides the note once dismissed, and keeps it hidden on the next visit', async () => {
+    fakeServer({
+      optedIn: true,
+      connected: false,
+      devices: [],
+      warning: 'Writes reach your real machine.',
+    });
+    const { unmount } = renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Dismiss note' }));
+    expect(screen.queryByRole('region', NOTE)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+    expect(screen.getByText(/not affiliated with or endorsed by fellow/i)).toBeInTheDocument();
+
+    unmount();
+    renderPage();
+    await screen.findByLabelText(/fellow email/i);
+    expect(screen.queryByRole('region', NOTE)).not.toBeInTheDocument();
+  });
+
+  it('still shows the note to another user on the same browser', async () => {
+    localStorage.setItem('brewlab.fellowNoteDismissed', 'usr_other');
+    fakeServer({
+      optedIn: true,
+      connected: false,
+      devices: [],
+      warning: 'Writes reach your real machine.',
+    });
+    renderPage();
+
+    expect(await screen.findByRole('region', NOTE)).toBeInTheDocument();
+  });
+
+  it('brings a dismissed note back when the user opts in again', async () => {
+    localStorage.setItem('brewlab.fellowNoteDismissed', authUser.id);
+    fakeServer({
+      optedIn: false,
+      connected: false,
+      devices: [],
+      warning: 'Writes reach your real machine.',
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: /at my own risk/i }));
+    fireEvent.click(screen.getByRole('button', { name: /turn on the fellow integration/i }));
+
+    expect(await screen.findByRole('region', NOTE)).toBeInTheDocument();
   });
 
   it('describes devices by model and firmware, keeping their ids out of the row', async () => {

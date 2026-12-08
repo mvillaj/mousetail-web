@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { Coffee, TriangleAlert } from 'lucide-react';
+import { Coffee, TriangleAlert, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
   FELLOW_SESSION_EXPIRED,
@@ -11,6 +11,7 @@ import {
   type ProfileOrigin,
 } from '@brewlab/shared';
 import { api, ApiError, useApi } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { Banner, Empty, Field, Modal } from '../components/ui';
 import { Tabs, type Tab } from '../components/Tabs';
 import { EspressoMachineIcon } from '../components/EspressoMachineIcon';
@@ -37,6 +38,28 @@ const FOLDERS: { value: Folder; label: string; origins: ProfileOrigin[]; empty: 
     empty: "None of Fellow's own on this machine",
   },
 ];
+
+// Holds the id of the user who dismissed it, so another account on this browser still sees it.
+const NOTE_DISMISSED_KEY = 'brewlab.fellowNoteDismissed';
+
+function noteDismissedBy(userId: string | undefined): boolean {
+  if (!userId) return false;
+  try {
+    return localStorage.getItem(NOTE_DISMISSED_KEY) === userId;
+  } catch {
+    // Private mode: the note shows every visit.
+    return false;
+  }
+}
+
+function rememberNoteDismissed(userId: string | null) {
+  try {
+    if (userId) localStorage.setItem(NOTE_DISMISSED_KEY, userId);
+    else localStorage.removeItem(NOTE_DISMISSED_KEY);
+  } catch {
+    // Private mode: the choice lasts until the page reloads.
+  }
+}
 
 // The server enforces the opt-in; this is where the user reads the terms.
 export function OptInGate({ onEnabled }: { onEnabled: () => void }) {
@@ -263,7 +286,24 @@ export default function Fellow() {
   const [loading, setLoading] = useState<string | null>(null);
   const [importing, setImporting] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
+  const { user } = useAuth();
+  const [noteHidden, setNoteHidden] = useState(() => noteDismissedBy(user?.id));
+  const heading = useRef<HTMLHeadingElement>(null);
   const navigate = useNavigate();
+
+  function dismissNote() {
+    setNoteHidden(true);
+    rememberNoteDismissed(user?.id ?? null);
+    // The focused button unmounts; without this, focus falls back to the top of the document.
+    heading.current?.focus();
+  }
+
+  // A fresh opt-in means the user is reading the terms again, so the note comes back.
+  function optedIn() {
+    setNoteHidden(false);
+    rememberNoteDismissed(null);
+    void status.reload();
+  }
 
   async function connect(e: React.FormEvent) {
     e.preventDefault();
@@ -328,28 +368,56 @@ export default function Fellow() {
   }
 
   const s = status.data;
+  const note = s?.optedIn && !noteHidden ? s.warning : undefined;
 
   return (
     <div className="fellow">
       <div className="page-head">
-        <h1>Fellow account</h1>
+        <h1 ref={heading} tabIndex={-1}>
+          Fellow integration
+        </h1>
         <p>
-          Connect the account your ES1 is paired with, then push profiles to it from the editor.
-          Your password is used for the sign-in call and is never stored; the access token it
-          returns is.
+          Connect the account your ES1 is paired with if you'd like to import profiles from it, or
+          push profiles to it from the editor. Your password is passed through to Fellow but is{' '}
+          <em>never</em> stored — only the sign-in tokens Fellow returns are, encrypted. They let
+          Mousetail act on your Fellow account until they expire. Disconnect deletes them.
         </p>
-        <p className="small faint">
-          Mousetail is an independent project, not affiliated with, endorsed by or supported by
-          Fellow. It talks to Fellow's private API, which can change or stop working without notice.
-        </p>
+        {s && !note ? (
+          <p className="small faint">
+            Mousetail is an independent project, not affiliated with or endorsed by Fellow.
+          </p>
+        ) : null}
       </div>
 
-      {s && !s.optedIn ? <OptInGate onEnabled={() => void status.reload()} /> : null}
+      {s && !s.optedIn ? <OptInGate onEnabled={optedIn} /> : null}
 
-      {s?.optedIn && s.warning ? (
-        <Banner kind="warn" icon={TriangleAlert}>
-          <strong>Experimental</strong> — {s.warning}
-        </Banner>
+      {note ? (
+        <section className="fellow-warning" aria-labelledby="fellow-warning-title">
+          <div className="note-head">
+            <span className="note-mark" aria-hidden="true">
+              <TriangleAlert size={16} strokeWidth={2.25} />
+            </span>
+            <div>
+              <p className="note-eyebrow">Experimental</p>
+              <h2 id="fellow-warning-title">A note on Fellow integration</h2>
+            </div>
+            <button
+              type="button"
+              className="btn btn-ghost btn-icon fellow-warning-dismiss"
+              onClick={dismissNote}
+              aria-label="Dismiss note"
+              title="Dismiss"
+            >
+              <X aria-hidden="true" />
+            </button>
+          </div>
+          <p className="note-reason">{note}</p>
+          <p className="note-reason">
+            This integration relies on Fellow's non-public API and is not affiliated with, endorsed
+            by or officially supported by Fellow. While safeguards are in place, the integration
+            remains experimental and may be affected by future API changes.
+          </p>
+        </section>
       ) : null}
 
       {!s?.optedIn ? null : s.connected ? (
@@ -446,6 +514,19 @@ export default function Fellow() {
           <div className="card-head">
             <h2>Connect</h2>
           </div>
+          <p className="small dim fellow-note">
+            First, pair your ES1 with the Fellow app — Fellow's{' '}
+            <a
+              href="https://fellowproducts.com/pages/app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="link"
+            >
+              setup steps
+            </a>{' '}
+            are in the FAQ on that page, under connecting your device. Then sign in here with the
+            same email and password.
+          </p>
           <form onSubmit={connect} className="stack fellow-form">
             <Field label="Fellow email">
               <input

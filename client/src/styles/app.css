@@ -1515,12 +1515,12 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
     border-left: 1px solid var(--action-line);
   }
 }
-.suggestion-head {
+.note-head {
   display: flex;
   align-items: center;
   gap: 12px;
 }
-.suggestion-mark {
+.note-mark {
   display: grid;
   place-items: center;
   flex: none;
@@ -1530,7 +1530,7 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
   background: var(--action);
   color: var(--on-action);
 }
-.suggestion-eyebrow {
+.note-eyebrow {
   margin: 0 0 2px;
   font-size: 0.78rem;
   font-weight: 600;
@@ -1538,7 +1538,7 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
   text-transform: uppercase;
   color: var(--text-dim);
 }
-.suggestion-reason {
+.note-reason {
   margin: 14px 0 0;
   font-size: 1rem;
   line-height: 1.6;
@@ -1550,7 +1550,7 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
   gap: 12px 28px;
   margin: 8px 0 0;
 }
-.suggestion-numbers .suggestion-eyebrow {
+.suggestion-numbers .note-eyebrow {
   margin: 0;
 }
 @media (min-width: 960px) {
@@ -1587,7 +1587,7 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
   font-size: 0.92rem;
   line-height: 1.6;
 }
-.suggestion-changes p:not(.suggestion-eyebrow) {
+.suggestion-changes p:not(.note-eyebrow) {
   margin: 6px 0 0;
   font-size: 0.92rem;
   color: var(--text-dim);
@@ -1710,6 +1710,29 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
 }
 .fellow .page-head {
   margin-bottom: 10px;
+}
+/* The page is already capped at 760px; the intro runs to the cards' edge. */
+.fellow .page-head p {
+  max-width: none;
+}
+/* Shares the .note-* parts with the profile editor's suggestion note, tinted as a warning. */
+.fellow-warning {
+  background: var(--banner-warn-bg);
+  border: 1px solid var(--banner-warn-border);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+}
+/* Focused only to keep keyboard users in place after the note is dismissed. */
+.fellow h1:focus {
+  outline: none;
+}
+.fellow-warning-dismiss {
+  margin-left: auto;
+  align-self: flex-start;
+}
+.fellow-warning .note-mark {
+  background: var(--warn);
+  color: var(--surface);
 }
 .fellow-note {
   margin: -6px 0 16px;
