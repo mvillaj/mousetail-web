@@ -105,15 +105,20 @@ export function shotToProfile(
 }
 
 // Profile names stop at 50 characters, coffee names at 120.
-const PROFILE_NAME_MAX = 50;
+export const PROFILE_NAME_MAX = 50;
 
-// Named for the bag and the curve's shape; a long coffee name is cut, never the shape.
-export function profileNameFor(coffeeName: string, shape: string): string {
-  const suffix = ` · ${shape}`;
+// Fits a name to the profile limit: the base is cut, never the suffix.
+// Plain ASCII dots, not …: the ES1 draws characters it lacks as a box.
+export function fitProfileName(base: string, suffix: string): string {
   const room = PROFILE_NAME_MAX - suffix.length;
-  const name = coffeeName.trim().replace(/\s+/g, ' ');
-  const fitted = name.length <= room ? name : `${name.slice(0, room - 1).trimEnd()}…`;
+  const name = base.trim().replace(/\s+/g, ' ');
+  const fitted = name.length <= room ? name : `${name.slice(0, room - 3).trimEnd()}...`;
   return fitted + suffix;
+}
+
+// Named for the bag and the curve's shape. A plain dash, not ·, for the same reason.
+export function profileNameFor(coffeeName: string, shape: string): string {
+  return fitProfileName(coffeeName, ` - ${shape}`);
 }
 
 // Shared: the server decides whether to fetch, the form whether the paste is the coffee's link.

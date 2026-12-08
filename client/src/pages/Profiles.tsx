@@ -20,7 +20,7 @@ import { tempF } from '../lib/format';
 const ORIGIN_TAG: Partial<Record<BrewProfileRecord['origin'], { cls: string; label: string }>> = {
   factory: { cls: '', label: "from Fellow's own" },
   drop: { cls: 'cool', label: 'from a Drop' },
-  custom: { cls: 'accent', label: 'on your machine' },
+  custom: { cls: 'accent', label: 'custom' },
 };
 
 const SYNC_TAG: Record<BrewProfileRecord['syncState'], { cls: string; label: string }> = {

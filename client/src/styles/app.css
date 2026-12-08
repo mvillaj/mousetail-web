@@ -546,11 +546,15 @@ h3 {
 .ring-ink {
   fill: currentColor;
 }
-.ring-stream {
-  fill: #c45a1e;
+/* House orange and its light tint, like the wordmark's drop: the action colour changes with the finish. */
+.ring-caramel {
+  fill: #d9622b;
 }
-.ring-drop {
+.ring-crema {
   fill: #e3a471;
+}
+.ring-glint {
+  fill: #f5efe6;
 }
 
 .brand-lockup {

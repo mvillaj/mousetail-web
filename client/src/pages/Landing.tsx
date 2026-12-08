@@ -708,11 +708,8 @@ function Splash() {
         </Link>
       </header>
       <div className="splash-copy">
-        <h1>Bitter one day, sour the next? Find the mouse tail.</h1>
-        <p>
-          Shot log, dial-in coach and profile studio for the Fellow Espresso Series&nbsp;1. One
-          change at a time, until your shot pours like this.
-        </p>
+        <h1>Better espresso, shot by shot.</h1>
+        <p>Track your shots, manage your recipes, and build custom extraction profiles.</p>
         <div className="landing-ctas">
           <a href="#pull" className="btn btn-primary btn-lg">
             Watch a shot pull

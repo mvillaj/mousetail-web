@@ -106,7 +106,7 @@ describe('Profile editor with a suggested draft', () => {
   const lever = STOCK_PROFILES.find((p) => p.name === 'Lever')!;
   const classic = STOCK_PROFILES.find((p) => p.name === 'Classic 9 Bar')!;
   const suggested: SuggestionState = {
-    draft: { ...lever, id: 'suggested', name: 'Hi-Fi Espresso · Stepped down' },
+    draft: { ...lever, id: 'suggested', name: 'Hi-Fi Espresso - Stepped down' },
     rationale: 'Soft and dark, so cooler and shorter.',
     coffeeName: 'Hi-Fi Espresso',
     coffeeId: 'cof_1',
@@ -127,7 +127,7 @@ describe('Profile editor with a suggested draft', () => {
     );
   const bodyAnswer = () =>
     json(200, {
-      profile: { ...classic, id: 'suggested', name: 'Hi-Fi Espresso · Classic 9 bar' },
+      profile: { ...classic, id: 'suggested', name: 'Hi-Fi Espresso - Classic 9 bar' },
       rationale: 'Full pressure and a short ratio for weight.',
       coffeeName: 'Hi-Fi Espresso',
       flavorGoal: 'body',
@@ -158,7 +158,7 @@ describe('Profile editor with a suggested draft', () => {
     const note = await screen.findByRole('region', { name: 'For Hi-Fi Espresso' });
     expect(note).toHaveTextContent('Soft and dark, so cooler and shorter.');
     expect(note).toHaveTextContent('Nothing is saved yet');
-    expect(screen.getByLabelText('Name')).toHaveValue('Hi-Fi Espresso · Stepped down');
+    expect(screen.getByLabelText('Name')).toHaveValue('Hi-Fi Espresso - Stepped down');
 
     // The numbers as suggested sit beside the reasoning.
     const numbers = within(note).getByLabelText('As suggested');
@@ -206,7 +206,7 @@ describe('Profile editor with a suggested draft', () => {
     const [call] = aiCalls(fetch);
     expect(call[0]).toBe('/api/ai/suggest-profile/cof_1');
     expect(JSON.parse(String(call[1]?.body))).toEqual({ goal: 'body' });
-    expect(screen.getByLabelText('Name')).toHaveValue('Hi-Fi Espresso · Classic 9 bar');
+    expect(screen.getByLabelText('Name')).toHaveValue('Hi-Fi Espresso - Classic 9 bar');
     expect(within(note).getByRole('button', { name: 'Body' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -226,7 +226,7 @@ describe('Profile editor with a suggested draft', () => {
 
     expect(confirm).toHaveBeenCalledWith('Replace your changes with a new suggestion?');
     expect(aiCalls(fetch)).toHaveLength(0);
-    expect(name).toHaveValue('Hi-Fi Espresso · Stepped down v2');
+    expect(name).toHaveValue('Hi-Fi Espresso - Stepped down v2');
   });
 
   it('stays where the person went if they left while it was designing', async () => {
@@ -255,7 +255,7 @@ describe('Profile editor with a suggested draft', () => {
     expect(confirm).toHaveBeenCalledWith(
       'You changed the profile while it was designing. Replace your changes?',
     );
-    expect(name).toHaveValue('Hi-Fi Espresso · Stepped down v2');
+    expect(name).toHaveValue('Hi-Fi Espresso - Stepped down v2');
     expect(screen.getByRole('button', { name: 'Sweetness' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -278,7 +278,7 @@ describe('Profile editor with a suggested draft', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Body' }));
 
     expect(await screen.findByText('You have used today’s AI budget.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Name')).toHaveValue('Hi-Fi Espresso · Stepped down');
+    expect(screen.getByLabelText('Name')).toHaveValue('Hi-Fi Espresso - Stepped down');
     expect(screen.getByRole('button', { name: 'Sweetness' })).toHaveAttribute(
       'aria-pressed',
       'true',
