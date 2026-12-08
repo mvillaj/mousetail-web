@@ -107,6 +107,12 @@ describe('MoreSheet', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
+  it('uses the short Fellow label so its tile stays on one line', () => {
+    renderSheet();
+    expect(screen.getByRole('link', { name: 'Fellow' })).toHaveAttribute('href', '/fellow');
+    expect(screen.queryByRole('link', { name: 'Fellow integration' })).not.toBeInTheDocument();
+  });
+
   it('holds the page still while open and releases it on close', () => {
     const { unmount } = renderSheet();
     expect(document.documentElement.style.overflow).toBe('hidden');

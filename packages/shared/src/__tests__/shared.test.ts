@@ -31,6 +31,8 @@ import {
 import {
   coffeeExtractionSchema,
   fitProfileName,
+  sameProfileName,
+  uniqueProfileName,
   profileNameFor,
   shotToProfile,
   suggestProfileRequestSchema,
@@ -695,6 +697,23 @@ test('a copy keeps its suffix and still fits the profile limit', () => {
   assert.ok(copy.length <= 50, `${copy.length}: ${copy}`);
   assert.ok(copy.endsWith('... (copy)'), copy);
   assert.equal(fitProfileName('Lever', ' (copy)'), 'Lever (copy)');
+});
+
+test('profile names clash only when they match exactly once trimmed, as on Fellow', () => {
+  assert.equal(sameProfileName('Medium roast', ' Medium roast '), true);
+  assert.equal(sameProfileName('Medium Roast', 'Medium roast'), false);
+});
+
+test('a clashing profile name gets Fellow-style copy suffixes, and still fits', () => {
+  assert.equal(uniqueProfileName('Lever', ['Classic']), 'Lever');
+  assert.equal(uniqueProfileName('Lever', ['Lever']), 'Lever copy');
+  assert.equal(uniqueProfileName('Lever', ['Lever', 'Lever copy']), 'Lever copy 2');
+  assert.equal(uniqueProfileName('Lever', ['lever']), 'Lever');
+  // A free name is kept as given, so an import still matches the machine.
+  assert.equal(uniqueProfileName(' Big  Lever ', []), 'Big  Lever');
+  const long = 'Finca El Paraiso Lychee Thermal Shock Double Anaer';
+  const copy = uniqueProfileName(long, [long]);
+  assert.ok(copy.length <= 50 && copy.endsWith('... copy'), copy);
 });
 
 test('a suggestion request may name a flavor goal, and only a known one', () => {

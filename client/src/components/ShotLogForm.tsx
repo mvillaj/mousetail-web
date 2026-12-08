@@ -28,6 +28,8 @@ interface Props {
   defaultCoffeeId?: string;
   // The shot this one follows. Its recipe and grind are copied; what was measured is not.
   basedOn?: Shot | null;
+  // Set when the person asked to repeat a shot's numbers, yield included.
+  copyYield?: boolean;
   onSaved: (shot: Shot, suggestion: Suggestion) => void;
 }
 
@@ -48,6 +50,7 @@ export default function ShotLogForm({
   profiles,
   defaultCoffeeId,
   basedOn,
+  copyYield = false,
   onSaved,
 }: Props) {
   const { machines, active } = useMachines();
@@ -72,7 +75,12 @@ export default function ShotLogForm({
     profileId: initialProfile?.id ?? '',
     grindSetting: String(basedOn?.grindSetting ?? ''),
     doseG: String(basedOn?.doseG ?? initialProfile?.profile.doseG ?? 18),
-    yieldGrams: String(basedOn?.yieldG ?? (initialProfile ? yieldG(initialProfile.profile) : 36)),
+    // Weighed every time, like the time below, so a following shot copies it only when asked.
+    yieldGrams: basedOn
+      ? copyYield
+        ? String(basedOn.yieldG)
+        : ''
+      : String(initialProfile ? yieldG(initialProfile.profile) : 36),
     brewTempF: String(roundF(initialC)),
   }));
 
@@ -321,6 +329,13 @@ export default function ShotLogForm({
               ratioText ? (
                 <>
                   Ratio <span className="mono">{ratioText}</span>
+                </>
+              ) : basedOn ? (
+                <>
+                  What landed in the cup ·{' '}
+                  <span className="nowrap">
+                    last <span className="mono">{fmt(basedOn.yieldG)}</span>
+                  </span>
                 </>
               ) : (
                 'What landed in the cup.'

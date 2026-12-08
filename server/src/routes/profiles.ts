@@ -1,7 +1,13 @@
 import { Router } from 'express';
-import { STOCK_PROFILES, brewProfileInputSchema, fitProfileName } from '@brewlab/shared';
+import {
+  STOCK_PROFILES,
+  brewProfileInputSchema,
+  sameProfileName,
+  uniqueProfileName,
+} from '@brewlab/shared';
 import { bool, db, id, nowIso } from '../lib/db';
 import { optionalAuth, requireAuth, type AuthedRequest } from '../lib/auth';
+import { nameTakenError, profileNamesOf } from '../lib/profile-names';
 import { OWNER_COLUMNS, required, toProfile } from '../lib/rows';
 
 export const profileRouter: Router = Router();
@@ -45,6 +51,11 @@ profileRouter.post('/', (req: AuthedRequest, res) => {
     return;
   }
   const p = parsed.data;
+  const taken = nameTakenError(db, req.userId!, p.name);
+  if (taken) {
+    res.status(409).json({ error: taken });
+    return;
+  }
   const pid = id('prf');
   const now = nowIso();
   db.prepare(
@@ -86,6 +97,14 @@ profileRouter.patch('/:id', (req: AuthedRequest, res) => {
     return;
   }
   const p = parsed.data;
+  // Only a new name is checked, so a profile that shared its name before the rule can still be saved.
+  const taken = sameProfileName(p.name, current.name)
+    ? null
+    : nameTakenError(db, req.userId!, p.name, req.params.id);
+  if (taken) {
+    res.status(409).json({ error: taken });
+    return;
+  }
   // Editing a profile that already went to the machine makes the copy up there stale.
   const syncState = current.fellowProfileId ? 'stale' : 'local';
   db.prepare(
@@ -122,7 +141,7 @@ profileRouter.post('/:id/clone', (req: AuthedRequest, res) => {
     return;
   }
   const source = toProfile(src);
-  const name = fitProfileName(source.name, ' (copy)');
+  const name = uniqueProfileName(source.name, profileNamesOf(db, req.userId!));
   const pid = id('prf');
   const now = nowIso();
   db.prepare(

@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   STOCK_PROFILES,
   totalDurationS,
+  uniqueProfileName,
   yieldG,
   type BrewProfileRecord,
   type Coffee,
@@ -39,18 +40,30 @@ export default function Profiles() {
   const { suggest, suggesting, error: suggestError } = useSuggestProfile();
   const designingFor = useElapsed(suggesting != null);
 
+  const [stockError, setStockError] = useState<string | null>(null);
+
   async function createFromStock(name: string) {
     const stock = STOCK_PROFILES.find((p) => p.name === name)!;
-    const created = await api<BrewProfileRecord>('/profiles', {
-      method: 'POST',
-      body: {
-        name: stock.name,
-        description: stock.description,
-        isPublic: false,
-        profile: { ...stock, id: 'pending' },
-      },
-    });
-    navigate(`/profiles/${created.id}`);
+    // A second start from the same stock profile takes the next free name, as a copy would.
+    const free = uniqueProfileName(
+      stock.name,
+      (profiles.data ?? []).map((p) => p.name),
+    );
+    setStockError(null);
+    try {
+      const created = await api<BrewProfileRecord>('/profiles', {
+        method: 'POST',
+        body: {
+          name: free,
+          description: stock.description,
+          isPublic: false,
+          profile: { ...stock, id: 'pending', name: free },
+        },
+      });
+      navigate(`/profiles/${created.id}`);
+    } catch (err) {
+      setStockError((err as Error).message);
+    }
   }
 
   async function remove(p: BrewProfileRecord) {
@@ -173,6 +186,11 @@ export default function Profiles() {
             )}
 
             <h3 className="mb-2">Blank or factory</h3>
+            {stockError ? (
+              <div className="mb-2">
+                <Banner kind="bad">{stockError}</Banner>
+              </div>
+            ) : null}
             <div className="grid grid-2">
               <button className="list-item" onClick={() => navigate('/profiles/new')}>
                 <div className="item-title">Blank profile</div>

@@ -731,10 +731,10 @@ export default function Landing() {
           <div className="intro-copy">
             <h2>Every pull, as the machine runs it.</h2>
             <p className="lead">
-              This is Modern Arc, one of the ES1’s factory profiles, from first drip to glass.
-              Mousetail builds profiles like it, logs every shot with the setting that made it, and
-              hands back the one change to make next. Not a Fellow user? No problem - the log and
-              coach work with any espresso machine.
+              Here’s Modern Arc, a factory profile on the Fellow Espresso Series&nbsp;1, from first
+              drip to glass. Mousetail builds profiles like it, logs every shot with the setting
+              that made it, and tells you the one change to make next. On another machine? The shot
+              log and coach work with any espresso machine.
             </p>
           </div>
           <HeroPull />

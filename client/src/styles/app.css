@@ -2981,7 +2981,7 @@ button.list-item[aria-busy='true'] .working-bars {
   margin: 10px 0 0;
   color: var(--text-dim);
   font-size: 1rem;
-  max-width: 62ch;
+  max-width: 80ch;
 }
 .profile-section {
   margin-top: 28px;

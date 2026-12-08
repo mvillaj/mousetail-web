@@ -1,8 +1,10 @@
 import { Router, type Response } from 'express';
 import {
+  FELLOW_NAME_TAKEN,
   FELLOW_SESSION_EXPIRED,
   fellowConnectSchema,
   fellowOptInSchema,
+  uniqueProfileName,
   type FellowConnectionStatus,
 } from '@brewlab/shared';
 import { db, jsonCol, nowIso } from '../lib/db';
@@ -12,10 +14,12 @@ import { decryptSecret, encryptionConfigured, encryptSecret } from '../lib/crypt
 import { fellowOptInGate } from '../lib/fellow-opt-in';
 import { fellowConnectLimiter } from '../lib/limits';
 import { createSessionRenewer, type StoredSession } from '../lib/fellow-session';
+import { profileNamesOf } from '../lib/profile-names';
 import { toProfile } from '../lib/rows';
 import { getFellowClient, type FellowSession } from '../fellow/index';
 import {
   fromEs1Wire,
+  machineNameClash,
   preservedFrom,
   profileOrigin,
   describePayloadLoss,
@@ -314,20 +318,26 @@ fellowRouter.post('/import/:deviceId/:remoteId', async (req: AuthedRequest, res)
   }
 
   const origin = profileOrigin(wire);
-  const profile = fromEs1Wire(wire);
+  const fromMachine = fromEs1Wire(wire);
+  // Fellow allows a name twice; the shelf doesn't, so a clash is renamed the way Fellow names a copy.
+  const name = uniqueProfileName(fromMachine.name, profileNamesOf(db, req.userId!));
+  const profile = { ...fromMachine, name };
+  // Renamed here, so the machine's copy no longer matches until it is sent again.
+  const syncState = name === fromMachine.name ? 'pushed' : 'stale';
   const pid = id('prf');
   const now = nowIso();
   db.prepare(
     `INSERT INTO brew_profiles
        (id, user_id, name, description, is_public, profile, sync_state, fellow_profile_id,
         last_pushed_at, origin, source_device_id, source_wire, created_at, updated_at)
-     VALUES (?, ?, ?, ?, 0, ?, 'pushed', ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     pid,
     req.userId!,
     profile.name,
     profile.description ?? null,
     JSON.stringify({ ...profile, id: pid }),
+    syncState,
     wire.id,
     now,
     origin,
@@ -377,6 +387,34 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
 
   // Only our own custom profile updates in place; factory and Drop imports become a new custom profile.
   const updatable = row.origin === 'custom' && row.fellow_profile_id;
+
+  // Fellow would take a second profile by the same name; refuse it here instead.
+  let onMachine: unknown[];
+  try {
+    onMachine = await renewer.withSession(conn.stored, (session) =>
+      client.listProfiles(session, deviceId),
+    );
+  } catch (err) {
+    sendFellowFailure(conn.stored, res, err);
+    return;
+  }
+  const clash = machineNameClash(
+    record.profile.name,
+    onMachine,
+    updatable ? row.fellow_profile_id : null,
+  );
+  if (clash) {
+    const message = `Your ${target.displayName} already has a profile named “${clash.title}” — rename this one first.`;
+    res.status(409).json({
+      ok: false,
+      message,
+      error: message,
+      code: FELLOW_NAME_TAKEN,
+      warnings: [],
+    });
+    return;
+  }
+
   let result: Awaited<ReturnType<typeof client.pushProfile>>;
   try {
     result = await renewer.withSession(

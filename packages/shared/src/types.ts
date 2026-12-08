@@ -176,6 +176,8 @@ export interface FellowConnectionStatus {
 
 // The client keys off this code, not the message, to offer sign-in again.
 export const FELLOW_SESSION_EXPIRED = 'fellow_session_expired';
+// The machine already has a profile by that name, so nothing was sent.
+export const FELLOW_NAME_TAKEN = 'fellow_name_taken';
 
 export type ChangeKind = 'new' | 'improved' | 'fixed';
 

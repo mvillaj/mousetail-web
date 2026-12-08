@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Copy, Plus, Send, Sparkles, X } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   DEFAULT_TRANSITION,
+  FELLOW_NAME_TAKEN,
   FELLOW_SESSION_EXPIRED,
   ES1_LIMITS,
   RANGE_NOTES,
@@ -72,7 +73,7 @@ interface PushResult {
   ok: boolean;
   message: string;
   warnings?: string[];
-  // FELLOW_SESSION_EXPIRED when Fellow refused the stored token.
+  // FELLOW_SESSION_EXPIRED when Fellow refused the stored token; FELLOW_NAME_TAKEN when the machine has the name.
   code?: string;
 }
 
@@ -447,7 +448,8 @@ export default function ProfileEditor() {
           {edited ? 'Unsaved changes' : ''}
         </span>
       ) : null}
-      {fellowOn ? (
+      {/* An untouched factory or Drop import would only send Fellow an identical copy. */}
+      {fellowOn && !(clonesOnPush && record.data?.syncState === 'pushed' && !edited) ? (
         <button
           className="btn profile-send"
           onClick={() => setConfirmingPush(true)}
@@ -553,11 +555,13 @@ export default function ProfileEditor() {
       ) : null}
 
       {fellowOn && clonesOnPush ? (
-        <Banner kind="info">
-          This came off your machine as one of Fellow's own profiles, so it is read-only up there.
-          Editing it here is fine — sending it back saves a separate copy in your custom folder and
-          leaves the original alone.
-        </Banner>
+        <div className="mb-4">
+          <Banner kind="info">
+            This came off your machine as one of Fellow's own profiles, so it is read-only up there.
+            Editing it here is fine — sending it back saves a separate copy in your custom folder
+            and leaves the original alone.
+          </Banner>
+        </div>
       ) : null}
 
       {fellowOn && !fellow.data?.connected ? (
@@ -1097,7 +1101,13 @@ export default function ProfileEditor() {
         {pushResult ? (
           <Modal
             key="pushResult"
-            title={pushResult.ok ? 'Sent' : 'Fellow said no'}
+            title={
+              pushResult.ok
+                ? 'Sent'
+                : pushResult.code === FELLOW_NAME_TAKEN
+                  ? 'Not sent'
+                  : 'Fellow said no'
+            }
             onClose={() => setPushResult(null)}
           >
             <div className="stack">

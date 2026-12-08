@@ -90,8 +90,10 @@ const renderAt = (entry: string | { pathname: string; search?: string; state?: u
 
 const lastShot = () => screen.findByRole('complementary', { name: 'Your last shot' });
 
-async function logIt() {
-  await userEvent.type(screen.getByLabelText('Time (s)'), '27');
+async function logIt(time = '27') {
+  await userEvent.type(screen.getByLabelText('Time (s)'), time);
+  const yieldInput = screen.getByLabelText('Yield (g)');
+  if ((yieldInput as HTMLInputElement).value === '') await userEvent.type(yieldInput, '36');
   await userEvent.click(screen.getByRole('button', { name: 'Log shot' }));
   await screen.findByRole('heading', { level: 1, name: 'Shot logged' });
 }
@@ -169,5 +171,41 @@ describe('Log a shot page', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Log a shot' })).toBeInTheDocument();
     expect(screen.getByLabelText('Time (s)')).toHaveValue(null);
     expect(await lastShot()).toHaveTextContent('27 s');
+  });
+
+  it('says there is nothing to change when the coach says hold', async () => {
+    serve({ list: [shot('sht_a')] });
+    renderAt('/log');
+    await lastShot();
+    await logIt('28');
+    expect(screen.getByText('Nothing to change this time.')).toBeInTheDocument();
+    expect(screen.queryByText('Here is the one thing to change.')).toBeNull();
+  });
+
+  it('names the one thing to change when the coach suggests a move', async () => {
+    serve({ list: [shot('sht_a')] });
+    renderAt('/log');
+    await lastShot();
+    await logIt('18');
+    expect(screen.getByText('Here is the one thing to change.')).toBeInTheDocument();
+  });
+
+  it('asks for the yield again on the next shot, showing the last one', async () => {
+    serve({ list: [shot('sht_a')] });
+    renderAt('/log');
+    await lastShot();
+    await userEvent.type(screen.getByLabelText('Yield (g)'), '41');
+    await logIt();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Log the next shot' }));
+    expect(screen.getByLabelText('Yield (g)')).toHaveValue(null);
+    expect(screen.getByText(/What landed in the cup/)).toHaveTextContent('last 41');
+  });
+
+  it('repeats the yield when asked to log another with these numbers', async () => {
+    serve({ list: [], byId: { sht_old: shot('sht_old', { yieldG: 42 }) } });
+    renderAt('/log?from=sht_old');
+    await lastShot();
+    expect(screen.getByLabelText('Yield (g)')).toHaveValue(42);
   });
 });

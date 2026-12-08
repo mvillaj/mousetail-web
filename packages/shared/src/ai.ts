@@ -116,6 +116,21 @@ export function fitProfileName(base: string, suffix: string): string {
   return fitted + suffix;
 }
 
+// Names clash only when they match exactly once trimmed: Fellow keeps "Medium Roast" and "Medium roast" apart.
+export const sameProfileName = (a: string, b: string) => a.trim() === b.trim();
+
+// The base name, or Fellow's way out of a clash: "X copy", then "X copy 2", "X copy 3"…
+export function uniqueProfileName(base: string, taken: Iterable<string>): string {
+  const names = new Set([...taken].map((n) => n.trim()));
+  // A free name is kept as given, so an import matches what the machine shows.
+  const plain = base.trim();
+  if (!names.has(plain)) return plain;
+  for (let n = 1; ; n++) {
+    const candidate = fitProfileName(base, n === 1 ? ' copy' : ` copy ${n}`);
+    if (!names.has(candidate)) return candidate;
+  }
+}
+
 // Named for the bag and the curve's shape. A plain dash, not ·, for the same reason.
 export function profileNameFor(coffeeName: string, shape: string): string {
   return fitProfileName(coffeeName, ` - ${shape}`);
