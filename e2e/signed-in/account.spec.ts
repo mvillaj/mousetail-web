@@ -36,6 +36,8 @@ test('renaming on the account page reaches Clerk and the sidebar', async ({ page
 // Shared Clerk user: clear only the last name (setup greets by first) and always put it back.
 test('a cleared name is saved to Clerk, not refilled from the old one', async ({ page }) => {
   await page.goto('/account');
+  // The form seeds its names on first render; read them only once the page is up.
+  await expect(page.getByRole('heading', { level: 1, name: 'My account' })).toBeVisible();
   const last = page.getByLabel('Last name');
   const save = page.getByRole('button', { name: 'Save changes' });
   const original = await last.inputValue();

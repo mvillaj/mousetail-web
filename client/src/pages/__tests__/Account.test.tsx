@@ -208,6 +208,39 @@ describe('Account page', () => {
       });
     });
 
+    it('asks again after a cleared name is added back, rather than re-ticking the opt-in', async () => {
+      authUser = { ...local, showRealName: true };
+      const fetch = stubFetch((url, init) =>
+        url === '/api/auth/me/public-identity' && init?.method === 'PATCH'
+          ? json(200, { ...local, username: 'countess' })
+          : json(404),
+      );
+      const page = () => (
+        <MemoryRouter>
+          <ThemeProvider>
+            <Account />
+          </ThemeProvider>
+        </MemoryRouter>
+      );
+      const { rerender } = renderPage();
+      // Cleared, then added back: the server keeps the opt-in off throughout.
+      authUser = { ...local, displayName: 'ada', realName: null, showRealName: false };
+      rerender(page());
+      authUser = { ...local, showRealName: false };
+      rerender(page());
+
+      expect(screen.getByLabelText(/^Show my profile name/)).not.toBeChecked();
+      expect(screen.getByText('A.L.', { selector: 'strong' })).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'countess' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save public identity' }));
+      expect(await screen.findByText('Saved.')).toBeInTheDocument();
+      const patch = fetch.mock.calls.find(([url]) => url === '/api/auth/me/public-identity');
+      expect(JSON.parse(String(patch?.[1]?.body))).toEqual({
+        username: 'countess',
+        showRealName: false,
+      });
+    });
+
     it.each([
       ['a b', 'Use 3 to 30 letters, numbers, underscores or periods'],
       ['A.L.', "A username can't look like initials"],

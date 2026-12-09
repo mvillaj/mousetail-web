@@ -9,7 +9,7 @@ export interface PublicUser {
   displayName: string;
   // First and last name. Null when the user gave neither.
   realName: string | null;
-  // Shown on shared items instead of the real name. Null falls back to initials.
+  // Shown on shared items instead of the real name. Null falls back to the real name's initials, or ANONYMOUS_BREWER without one.
   username: string | null;
   // Opt-in: shared items show realName. Always false while realName is null.
   showRealName: boolean;

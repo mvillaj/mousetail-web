@@ -249,17 +249,23 @@ function PublicIdentityCard({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
+  // Clearing the name in the card above turns the opt-in off on the server. A name added back
+  // MUST NOT bring a stale tick with it, so a changed name resets the box to the server's value.
+  const [nameSeen, setNameSeen] = useState(user.realName);
+  if (user.realName !== nameSeen) {
+    setNameSeen(user.realName);
+    setShowRealName(user.showRealName);
+  }
+
   const trimmed = username.trim();
   const problem = trimmed === '' ? null : usernameProblem(trimmed);
   const valid = problem === null;
-  // Clearing the name in the card above turns the opt-in off on the server, but not in this state.
-  const showsRealName = showRealName && user.realName !== null;
-  const dirty = trimmed !== (user.username ?? '') || showsRealName !== user.showRealName;
+  const dirty = trimmed !== (user.username ?? '') || showRealName !== user.showRealName;
   const fallback = user.realName ? 'your initials' : `“${ANONYMOUS_BREWER}”`;
   const shownAs = publicName({
     realName: user.realName,
     username: valid ? trimmed || null : user.username,
-    showRealName: showsRealName,
+    showRealName,
   });
 
   async function save(e: React.FormEvent) {
@@ -270,7 +276,7 @@ function PublicIdentityCard({
     try {
       const next = await api<PublicUser>('/auth/me/public-identity', {
         method: 'PATCH',
-        body: { username: trimmed || null, showRealName: showsRealName },
+        body: { username: trimmed || null, showRealName },
       });
       onSaved(next);
       setUsername(next.username ?? '');
