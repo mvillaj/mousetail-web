@@ -150,12 +150,13 @@ aiRouter.post('/extract-coffee', async (req: AuthedRequest, res) => {
     res.json(check.data);
   } catch (err) {
     if (isOutOfCredit(err)) {
-      console.error('Anthropic credit exhausted:', (err as Error).message);
+      req.log.error({ err }, 'Anthropic credit exhausted');
       res.status(503).json({
         error: 'The model features are unavailable: the Anthropic account is out of credit.',
       });
       return;
     }
+    req.log.warn({ err }, 'Anthropic request failed');
     res.status(UPSTREAM_FAILED).json({ error: (err as Error).message });
   }
 });
@@ -184,19 +185,20 @@ aiRouter.post('/suggest-profile/:coffeeId', async (req: AuthedRequest, res) => {
     const outcome = await suggestProfile(coffee, body.data.goal, (i) => `sug${i}_${id('stg')}`);
     recordUsage(req.userId!, 'suggest-profile', outcome.model, outcome.usage);
     if (!outcome.ok) {
-      if (outcome.detail) console.warn('Suggested profile rejected:', outcome.detail);
+      if (outcome.detail) req.log.warn({ detail: outcome.detail }, 'Suggested profile rejected');
       res.status(UPSTREAM_FAILED).json({ error: outcome.error });
       return;
     }
     res.json(outcome.suggestion);
   } catch (err) {
     if (isOutOfCredit(err)) {
-      console.error('Anthropic credit exhausted:', (err as Error).message);
+      req.log.error({ err }, 'Anthropic credit exhausted');
       res.status(503).json({
         error: 'The model features are unavailable: the Anthropic account is out of credit.',
       });
       return;
     }
+    req.log.warn({ err }, 'Anthropic request failed');
     res.status(UPSTREAM_FAILED).json({ error: (err as Error).message });
   }
 });

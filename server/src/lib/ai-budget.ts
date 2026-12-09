@@ -1,4 +1,5 @@
 import { db, id, nowIso } from './db.ts';
+import { logger } from './logger.ts';
 
 // USD per million tokens for AI_MODEL; rates differ by model, so revisit when it changes.
 const USD_PER_MTOK = { input: 2, output: 10, cached: 0.1 } as const;
@@ -91,6 +92,6 @@ export function recordUsage(
       nowIso(),
     );
   } catch (err) {
-    console.error('Failed to record model usage', err);
+    logger.error({ err }, 'Failed to record model usage');
   }
 }

@@ -4,10 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch --env-file-if-exists=../.env src/index.ts",
+    "dev": "LOG_PRETTY=1 tsx watch --env-file-if-exists=../.env src/index.ts",
     "start": "tsx --env-file-if-exists=../.env src/index.ts",
-    "seed": "tsx --env-file-if-exists=../.env src/seed.ts",
-    "eval:suggest": "tsx --env-file-if-exists=../.env src/scripts/eval-suggest.ts",
+    "seed": "LOG_PRETTY=1 tsx --env-file-if-exists=../.env src/seed.ts",
+    "eval:suggest": "LOG_PRETTY=1 tsx --env-file-if-exists=../.env src/scripts/eval-suggest.ts",
     "typecheck": "tsc -b"
   },
   "dependencies": {
@@ -17,12 +17,15 @@
     "cors": "^2.8.5",
     "express": "^4.21.2",
     "express-rate-limit": "^8.7.5",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/cors": "^2.8.17",
     "@types/express": "^4.17.21",
     "@types/node": "^22.10.5",
+    "pino-pretty": "^13.2.0",
     "tsx": "^4.19.2"
   }
 }

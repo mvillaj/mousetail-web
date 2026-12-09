@@ -7,6 +7,7 @@ import { clerkMiddleware } from '@clerk/express';
 import { globalLimiter, photoLimiter } from './lib/limits';
 import { encryptionConfigured } from './lib/crypto';
 import { errorResponse } from './lib/http';
+import { logger, requestLogger } from './lib/logger';
 import { serveClient } from './lib/static';
 import './lib/db';
 import { authRouter } from './routes/auth';
@@ -42,6 +43,7 @@ app.use(
   }),
 );
 
+app.use(requestLogger());
 app.use(express.json({ limit: '1mb' }));
 
 // Before clerkMiddleware: a misconfigured auth provider must not fail the liveness probe.
@@ -79,16 +81,17 @@ app.use((req, res) => {
 });
 
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  console.error(err);
+  // The request logger writes it with the stack on the request's own line.
+  res.err = err;
   const { status, body } = errorResponse(err);
   res.status(status).json(body);
 });
 
 // Warn, don't refuse to boot: only the Fellow flow needs the key.
 if (!encryptionConfigured()) {
-  console.warn(
-    '  ⚠  BREWLAB_ENCRYPTION_KEY is not set. Connecting a Fellow account will fail\n' +
-      '     until it is. Generate one with `openssl rand -base64 32`.',
+  logger.warn(
+    'BREWLAB_ENCRYPTION_KEY is not set. Connecting a Fellow account will fail until it is. ' +
+      'Generate one with `openssl rand -base64 32`.',
   );
 }
 

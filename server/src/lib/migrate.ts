@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { DatabaseSync } from 'node:sqlite';
+import { logger } from './logger.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = process.env.BREWLAB_MIGRATIONS ?? resolve(here, '../../migrations');
@@ -38,7 +39,7 @@ export function runMigrations(db: DatabaseSync) {
         new Date().toISOString(),
       );
       db.exec('COMMIT');
-      console.log(`  migrated ${file}`);
+      logger.info({ file }, 'Applied migration');
     } catch (err) {
       db.exec('ROLLBACK');
       // Refuse to serve a half-migrated database.
