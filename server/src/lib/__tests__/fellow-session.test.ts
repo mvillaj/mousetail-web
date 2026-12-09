@@ -18,6 +18,7 @@ function setup(
 ) {
   const saved: FellowSession[] = [];
   const logs: string[] = [];
+  const loggedFor: string[] = [];
   let forgotten = 0;
   const renewer = createSessionRenewer({
     refresh,
@@ -28,7 +29,10 @@ function setup(
     forget: () => {
       forgotten++;
     },
-    log: (m) => logs.push(m),
+    log: (m, s) => {
+      logs.push(m);
+      loggedFor.push(s.userId);
+    },
     now: () => new Date('2026-12-02T03:00:00Z'),
   });
   const stored = {
@@ -36,7 +40,7 @@ function setup(
     session: { email: 'me@example.com', accessToken: 'old', refreshToken: 'r1' },
     connectedAt: '2026-12-02T01:00:00Z',
   };
-  return { renewer, stored, saved, logs, forgotten: () => forgotten };
+  return { renewer, stored, saved, logs, loggedFor, forgotten: () => forgotten };
 }
 
 test('a refused token is renewed once, saved, and the call retried with it', async () => {
@@ -63,7 +67,7 @@ test('a push that reports the 401 in its result is renewed the same way', async 
 });
 
 test('a refused refresh leaves the original 401 standing, forgets it, and logs its age', async () => {
-  const { renewer, stored, saved, logs, forgotten } = setup(async () => {
+  const { renewer, stored, saved, logs, loggedFor, forgotten } = setup(async () => {
     throw expired();
   });
   const err = await renewer
@@ -75,6 +79,7 @@ test('a refused refresh leaves the original 401 standing, forgets it, and logs i
   assert.equal(saved.length, 0);
   assert.equal(forgotten(), 1);
   assert.match(logs[0], /refused the refresh token 2h after sign-in \(401\)/);
+  assert.deepEqual(loggedFor, ['usr_1']);
 });
 
 for (const [why, failure] of [

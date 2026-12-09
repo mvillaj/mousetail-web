@@ -86,7 +86,7 @@ authRouter.delete('/me', requireAuth, async (req: AuthedRequest, res) => {
     await clerkClient.users.deleteUser(subject);
   } catch (err) {
     if (!isClerkNotFound(err)) {
-      console.error('Deleted local data, but Clerk refused to delete the sign-in.', err);
+      req.log.error({ err }, 'Deleted local data, but Clerk refused to delete the sign-in.');
       res.status(502).json({
         error: 'Your Mousetail data is deleted, but your sign-in could not be removed. Try again.',
       });

@@ -30,6 +30,7 @@ import {
   type Es1WireProfileRead,
 } from '../fellow/live';
 import { id } from '../lib/db';
+import { logger } from '../lib/logger';
 
 export const fellowRouter: Router = Router();
 
@@ -43,7 +44,10 @@ function loadConnection(userId: string) {
     accessToken = decryptSecret(row.access_token);
   } catch (err) {
     // Undecryptable means unrecoverable, so report disconnected and offer reconnecting instead of 500ing.
-    console.error('Could not decrypt the stored Fellow token; treating as disconnected.', err);
+    logger.error(
+      { err, userId },
+      'Could not decrypt the stored Fellow token; treating as disconnected.',
+    );
     return null;
   }
   const session: FellowSession = { email: row.email, accessToken };
@@ -52,7 +56,10 @@ function loadConnection(userId: string) {
       session.refreshToken = decryptSecret(row.refresh_token);
     } catch (err) {
       // Without it the connection still works until the access token runs out.
-      console.error('Could not decrypt the stored Fellow refresh token; ignoring it.', err);
+      logger.error(
+        { err, userId },
+        'Could not decrypt the stored Fellow refresh token; ignoring it.',
+      );
     }
   }
   return {
@@ -97,7 +104,7 @@ const renewer = createSessionRenewer({
       'UPDATE fellow_connections SET refresh_token = NULL WHERE user_id = ? AND connected_at = ?',
     ).run(stored.userId, stored.connectedAt ?? null);
   },
-  log: (message) => console.info(message),
+  log: (message, stored) => logger.info({ userId: stored.userId }, message),
 });
 
 function sendExpired(res: Response) {
@@ -127,6 +134,7 @@ function sendFellowFailure(stored: StoredSession, res: Response, err: unknown) {
     sendExpired(res);
     return;
   }
+  res.log.warn({ err }, 'Fellow request failed');
   res.status(UPSTREAM_FAILED).json({ error: (err as Error).message });
 }
 
@@ -201,7 +209,7 @@ fellowRouter.post('/connect', fellowConnectLimiter, async (req: AuthedRequest, r
   }
   // Check before the password goes to Fellow; the setup detail is in the boot warning.
   if (!encryptionConfigured()) {
-    console.error('Fellow connect refused: BREWLAB_ENCRYPTION_KEY is missing or invalid.');
+    req.log.error('Fellow connect refused: BREWLAB_ENCRYPTION_KEY is missing or invalid.');
     res.status(503).json({
       error: "Connecting a Fellow account isn't available right now. Try again later.",
     });
@@ -214,14 +222,14 @@ fellowRouter.post('/connect', fellowConnectLimiter, async (req: AuthedRequest, r
     session = await client.login(parsed.data.email, parsed.data.password);
     devices = await client.listDevices(session);
     const refresh = tokenLifetime(session.refreshToken);
-    console.info(
+    req.log.info(
       session.refreshToken
         ? `Fellow sign-in: refresh token ${refresh ? `good until ${refresh.expiresAt.toISOString()}` : 'carries no expiry'}.`
         : 'Fellow sign-in returned no refresh token; the session ends with the access token.',
     );
   } catch (err) {
     // Fellow's raw answer is for the log; the user gets what to do next.
-    console.error('Fellow sign-in failed:', (err as Error).message);
+    req.log.warn({ err }, 'Fellow sign-in failed');
     res.status(401).json({ error: explainLoginFailure(err) });
     return;
   }
@@ -251,7 +259,7 @@ fellowRouter.post('/connect', fellowConnectLimiter, async (req: AuthedRequest, r
     };
     res.json(status);
   } catch (err) {
-    console.error('Could not store the Fellow connection:', err);
+    req.log.error({ err }, 'Could not store the Fellow connection');
     res.status(500).json({ error: GENERIC_SERVER_ERROR });
   }
 });
@@ -433,6 +441,7 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
     );
   } catch (err) {
     // The refresh itself failed without Fellow refusing it. Nothing was sent.
+    req.log.warn({ err }, 'Fellow session refresh failed before push');
     const message = (err as Error).message;
     res.status(UPSTREAM_FAILED).json({ ok: false, message, error: message });
     return;
@@ -450,7 +459,10 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
     markExpired(conn.stored);
   } else {
     // The only place Fellow's reason is kept once the response has gone.
-    console.warn(`Fellow push failed for ${record.id} on ${deviceId}:`, result.message, result.raw);
+    req.log.warn(
+      { profileId: record.id, deviceId, reason: result.message, raw: result.raw },
+      'Fellow push failed',
+    );
   }
   // `error` is what api() surfaces; the rest rides on ApiError for the modal.
   res.status(result.ok ? 200 : UPSTREAM_FAILED).json({

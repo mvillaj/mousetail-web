@@ -15,7 +15,7 @@ export interface SessionRenewerDeps {
   save(stored: StoredSession, session: FellowSession): boolean;
   // Drop a refresh token Fellow refused, so nothing tries it again.
   forget(stored: StoredSession): void;
-  log(message: string): void;
+  log(message: string, stored: StoredSession): void;
   now?(): Date;
 }
 
@@ -52,12 +52,13 @@ export function createSessionRenewer(deps: SessionRenewerDeps) {
         next = await deps.refresh(stored.session);
       } catch (err) {
         if (!isRefused(err)) {
-          deps.log(`Fellow refresh failed ${age}, not refused (${failureKind(err)}).`);
+          deps.log(`Fellow refresh failed ${age}, not refused (${failureKind(err)}).`, stored);
           throw new Error(RENEWAL_FAILED_MESSAGE, { cause: err });
         }
         deps.forget(stored);
         deps.log(
           `Fellow refused the refresh token ${age} (${(err as { status: number }).status}). The user has to sign in again.`,
+          stored,
         );
         return null;
       } finally {
@@ -65,10 +66,13 @@ export function createSessionRenewer(deps: SessionRenewerDeps) {
       }
       // A fresh sign-in replaced this session, so its tokens are neither stored nor used.
       if (!deps.save(stored, next)) {
-        deps.log('Fellow session renewed, but the connection was replaced meanwhile; discarded.');
+        deps.log(
+          'Fellow session renewed, but the connection was replaced meanwhile; discarded.',
+          stored,
+        );
         throw new Error(CONNECTION_CHANGED_MESSAGE);
       }
-      deps.log(describeRenewal(stored.session, next, age));
+      deps.log(describeRenewal(stored.session, next, age), stored);
       return next;
     })();
     inFlight.set(stored.userId, attempt);
