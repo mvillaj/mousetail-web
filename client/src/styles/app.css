@@ -2389,6 +2389,8 @@ input[type='range'] {
 /* An ink wash, not --surface-2, which left no visible edge off a card. */
 .segmented {
   display: inline-flex;
+  /* The fields' height, so it lines up beside them; the buttons stretch to fill it. */
+  min-height: var(--control-h);
   background: color-mix(in oklab, var(--text) 8%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text) 6%, transparent);
   border-radius: 999px;
@@ -2399,7 +2401,7 @@ input[type='range'] {
   font: inherit;
   font-size: 0.86rem;
   font-weight: 600;
-  padding: 6px 14px;
+  padding: 0 14px;
   border: none;
   border-radius: 999px;
   background: transparent;
@@ -2414,6 +2416,56 @@ input[type='range'] {
     color 0.15s,
     box-shadow 0.15s;
 }
+/* A pill the fields' height, like .segmented; pressed, it takes the action colour. */
+.toggle {
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  min-height: var(--control-h);
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--field);
+  color: var(--text-dim);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.toggle svg {
+  width: 16px;
+  height: 16px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .eye-blink {
+    transform-box: view-box;
+    transform-origin: 50% 12px;
+    animation: eye-blink 0.3s ease-in-out;
+  }
+}
+@keyframes eye-blink {
+  50% {
+    transform: scaleY(0.1);
+  }
+}
+.toggle:hover {
+  color: var(--text);
+}
+.toggle[data-pressed] {
+  background: color-mix(in oklab, var(--action) 14%, var(--field));
+  border-color: var(--action);
+  color: var(--text);
+}
+.toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+
 .segmented button svg {
   width: 16px;
   height: 16px;
@@ -3851,8 +3903,14 @@ button.list-item[aria-busy='true'] .working-bars {
     align-items: end;
     padding-bottom: 2px;
   }
+  /* Out over the control's 4px padding, so a tap target is the control's full height. */
   .segmented button {
-    padding: 10px 14px;
+    position: relative;
+  }
+  .segmented button::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
   }
   .rating-input {
     gap: 8px;

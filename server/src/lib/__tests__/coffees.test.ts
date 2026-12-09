@@ -72,3 +72,15 @@ test('a private coffee stays private, pinned or not', () => {
   assert.equal(coffeeFor(db, 'cof_new', undefined), null);
   assert.equal(coffeeFor(db, 'cof_new', 'usr_me')?.id, 'cof_new');
 });
+
+test('the public library leaves out your own coffees only when you ask it to', () => {
+  const db = bench();
+  const ids = (list: { id: string }[]) => list.map((c) => c.id).sort();
+  assert.deepEqual(ids(publicCoffees(db, 'usr_me', {})), ['cof_old', 'cof_theirs']);
+  assert.deepEqual(ids(publicCoffees(db, 'usr_me', { hideMine: true })), ['cof_theirs']);
+  // Signed out there is nothing of yours to hide.
+  assert.deepEqual(ids(publicCoffees(db, undefined, { hideMine: true })), [
+    'cof_old',
+    'cof_theirs',
+  ]);
+});

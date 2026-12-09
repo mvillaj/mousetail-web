@@ -199,3 +199,25 @@ describe('CoffeeCard dialed-in chip', () => {
     expect(screen.queryByText('Dialed in')).not.toBeInTheDocument();
   });
 });
+
+describe('the off-roast tag', () => {
+  const DAY = 86400_000;
+  const roastedDaysAgo = (n: number) => new Date(Date.now() - n * DAY).toLocaleDateString('en-CA');
+  const tag = (days: number, roastLevel: Coffee['roastLevel']) => {
+    show(coffee({ roastDate: roastedDaysAgo(days), roastLevel }));
+    return screen.getByText(/off roast$/);
+  };
+
+  it("follows the roast level's peak window, like the coffee page", () => {
+    // Dark closes at day 18: past its best, though under the old 30-day rule.
+    expect(tag(25, 'dark')).toHaveClass('tag', 'bad');
+  });
+
+  it('keeps a light roast in its window past 30 days', () => {
+    expect(tag(35, 'light')).toHaveClass('tag', 'good');
+  });
+
+  it('reads a roast date ahead of today as roasted today', () => {
+    expect(tag(-3, 'medium')).toHaveTextContent('0d off roast');
+  });
+});

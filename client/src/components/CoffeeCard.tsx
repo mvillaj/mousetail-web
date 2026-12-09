@@ -1,9 +1,12 @@
 import { useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { DIALED_IN_MIN_RATING, isDialedIn, type Coffee } from '@brewlab/shared';
+import { freshness, peakWindow, type Freshness } from '../lib/bags';
 import { daysOffRoast, shortDate } from '../lib/format';
 import CoffeePhoto from './CoffeePhoto';
 import { Coffee as SteamingCup } from './NavIcons';
+
+const FRESHNESS_TAG: Record<Freshness, string> = { resting: '', window: 'good', past: 'bad' };
 
 // Roaster · Origin, Region · Process · Roast: one line for what a bag is.
 export function coffeeMeta(c: Coffee): string {
@@ -43,7 +46,9 @@ export default function CoffeeCard({
   action?: React.ReactNode;
   byline?: boolean;
 }) {
-  const off = coffee.finishedAt ? null : daysOffRoast(coffee.roastDate);
+  const daysOff = coffee.finishedAt ? null : daysOffRoast(coffee.roastDate);
+  // A roast date ahead of today reads as roasted today.
+  const off = daysOff == null ? null : Math.max(0, daysOff);
   const dialedIn = isDialedIn(coffee.wellRatedShotCount);
   const to = `/coffees/${coffee.id}`;
   // Always tracked, so the steam can't stick on if the chip comes and goes mid-hover.
@@ -89,7 +94,9 @@ export default function CoffeeCard({
             {coffee.finishedAt ? (
               <span className="tag">Finished {shortDate(coffee.finishedAt)}</span>
             ) : off != null ? (
-              <span className={`tag ${off > 30 ? 'bad' : off < 5 ? '' : 'good'}`}>
+              <span
+                className={`tag ${FRESHNESS_TAG[freshness(off, peakWindow(coffee.roastLevel))]}`}
+              >
                 {off}d off roast
               </span>
             ) : null}

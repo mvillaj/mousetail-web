@@ -14,6 +14,7 @@ coffeeRouter.get('/public', optionalAuth, (req: AuthedRequest, res) => {
     publicCoffees(db, req.userId, {
       q: String(req.query.q ?? '').trim(),
       roast: String(req.query.roast ?? '').trim(),
+      hideMine: req.query.hideMine === '1',
     }),
   );
 });
