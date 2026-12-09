@@ -179,7 +179,64 @@ export default function Account() {
           </div>
         </div>
       </section>
+
+      <DeleteAccountCard onDeleted={logout} />
     </div>
+  );
+}
+
+const CONFIRM_WORD = 'delete';
+
+function DeleteAccountCard({ onDeleted }: { onDeleted: () => void }) {
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/auth/me', { method: 'DELETE' });
+      onDeleted();
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>Delete account</h2>
+      </div>
+      <form onSubmit={remove} className="stack account-form">
+        <p className="small dim">
+          Deletes your shots, coffees, grinders, machines, profiles, photos and Fellow connection,
+          including anything you shared on Explore, and your sign-in. This cannot be undone. Our
+          backups keep a copy for up to two days before it expires.
+        </p>
+        <Field label={`Type “${CONFIRM_WORD}” to confirm`}>
+          <input
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+          />
+        </Field>
+        {error ? <Banner kind="bad">{error}</Banner> : null}
+        <div>
+          <button
+            className="btn btn-danger"
+            type="submit"
+            disabled={busy || typed.trim().toLowerCase() !== CONFIRM_WORD}
+          >
+            {busy ? 'Deleting…' : 'Delete my account'}
+          </button>
+        </div>
+      </form>
+    </section>
   );
 }
 
