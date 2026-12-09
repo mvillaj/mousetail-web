@@ -16,6 +16,8 @@ const PAGES: [prefix: string, title: string][] = [
   ['/fellow', 'Fellow integration'],
   ['/account', 'My account'],
   ['/changelog', 'Changelog'],
+  ['/privacy', 'Privacy policy'],
+  ['/terms', 'Terms of service'],
 ];
 
 // "/" is the landing page signed out and the dashboard signed in.

@@ -45,6 +45,8 @@ import Fellow from './pages/Fellow';
 import Changelog from './pages/Changelog';
 import Account from './pages/Account';
 import GettingStarted from './pages/GettingStarted';
+import Privacy from './pages/Privacy';
+import Terms from './pages/Terms';
 import BrandLockup from './components/BrandLockup';
 import BrandRing from './components/BrandRing';
 import RailLabel from './components/RailLabel';
@@ -594,6 +596,10 @@ export default function App() {
   const { capabilities, ready: benchReady } = useMachines();
   const { pathname } = useLocation();
   usePageTitle(pathname, user != null);
+
+  // Readable before sign-in, during first-run onboarding, and while auth is still loading.
+  if (pathname === '/privacy') return <Privacy />;
+  if (pathname === '/terms') return <Terms />;
 
   if (!ready || (user && !benchReady)) {
     return <Loading shell={signedIn} />;

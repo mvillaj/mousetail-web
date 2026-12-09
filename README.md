@@ -259,3 +259,9 @@ Copyright (C) 2026 Michael Villafuerte. Licensed under the
 [GNU Affero General Public License v3.0](LICENSE). If you run a modified version of
 this app as a network service, you must offer its users the corresponding source.
 Contributions are welcome under the terms in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Trademark
+
+The Mousetail name and logo are trademarks of Michael Villafuerte. The AGPL covers the
+code, not the name or logo. A fork or hosted copy must use a different name and logo, and
+must not suggest it is Mousetail or endorsed by it.

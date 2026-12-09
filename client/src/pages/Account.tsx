@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useClerk, useUser } from '@clerk/clerk-react';
 import { publicName, usernameProblem, type PublicUser } from '@brewlab/shared';
 import { api } from '../lib/api';
@@ -160,6 +161,17 @@ export default function Account() {
             <button className="btn btn-ghost btn-sm" type="button" onClick={logout}>
               Sign out
             </button>
+          </div>
+          <div className="account-row">
+            <p className="small dim">How Mousetail handles your data, and the terms of using it.</p>
+            <div className="account-row-links">
+              <Link className="btn btn-ghost btn-sm" to="/privacy">
+                Privacy
+              </Link>
+              <Link className="btn btn-ghost btn-sm" to="/terms">
+                Terms
+              </Link>
+            </div>
           </div>
         </div>
       </section>

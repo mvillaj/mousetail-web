@@ -579,6 +579,14 @@
   font-size: 0.84rem;
   color: var(--text-dim);
 }
+.landing-foot p {
+  margin: 0;
+}
+.landing-foot-links {
+  display: flex;
+  gap: 20px;
+  margin-top: 10px;
+}
 
 @media (max-width: 1020px) {
   .landing .coach-demo {

@@ -15,6 +15,8 @@ describe('pageTitle', () => {
   it('puts the page before the site name with a pipe', () => {
     expect(pageTitle('/shots')).toBe('Shots | Mousetail');
     expect(pageTitle('/sign-in')).toBe('Sign in | Mousetail');
+    expect(pageTitle('/privacy')).toBe('Privacy policy | Mousetail');
+    expect(pageTitle('/terms')).toBe('Terms of service | Mousetail');
   });
 
   it('covers nested routes', () => {

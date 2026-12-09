@@ -175,6 +175,61 @@ describe('first-run redirect', () => {
   });
 });
 
+describe('legal pages', () => {
+  afterEach(() => {
+    authReady = true;
+    signedIn = true;
+    authUser = { displayName: 'Tester', onboardedAt: '2026-10-01T00:00:00.000Z' };
+  });
+
+  const renderAt = (path: string) =>
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <ThemeProvider>
+          <App />
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+
+  it('shows the privacy policy before anyone is known to be signed in', () => {
+    authReady = false;
+    signedIn = false;
+    renderAt('/privacy');
+    expect(screen.getByRole('heading', { level: 1, name: 'Privacy policy' })).toBeTruthy();
+    // /account would bounce a signed-out reader to the landing page.
+    for (const link of screen.getAllByRole('link', { name: 'My account' })) {
+      expect(link).toHaveAttribute('href', '/sign-in');
+    }
+  });
+
+  it('shows the terms to a user who has not finished getting started', () => {
+    authUser = { displayName: 'New', onboardedAt: null };
+    renderAt('/terms');
+    expect(screen.getByRole('heading', { level: 1, name: 'Terms of service' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Getting started page' })).toBeNull();
+  });
+
+  it('names the contact address and links each page to the other', () => {
+    renderAt('/privacy');
+    expect(screen.getAllByRole('link', { name: 'hello@mousetail.app' })[0]).toHaveAttribute(
+      'href',
+      'mailto:hello@mousetail.app',
+    );
+    expect(screen.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms');
+  });
+
+  it('opens the other page at the top, since the shell is not there to reset it', () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    renderAt('/privacy');
+    scrollTo.mockClear();
+    fireEvent.click(screen.getByRole('link', { name: 'Terms' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Terms of service' })).toBeTruthy();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' });
+    vi.unstubAllGlobals();
+  });
+});
+
 // jsdom has no view transitions; the real one is in e2e/signed-in/navigation.spec.ts.
 describe('page transitions', () => {
   function Back() {
