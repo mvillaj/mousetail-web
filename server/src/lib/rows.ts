@@ -22,15 +22,16 @@ import { photoUrl } from './photos.ts';
 type Row = Record<string, any>;
 
 // Join `users u` and select this; toCoffee and toProfile turn it into the owner's public name.
+// display_name is left out: it may be the owner's email prefix.
 export const OWNER_COLUMNS =
-  'u.display_name AS owner_name, u.username AS owner_username, u.show_real_name AS owner_show_real_name';
+  'u.real_name AS owner_real_name, u.username AS owner_username, u.show_real_name AS owner_show_real_name';
 
-// Rows read without the owner join have no owner_name, and get no name.
+// Rows read without the owner join have no owner_show_real_name, and get no name.
 const ownerPublicName = (r: Row): string | undefined =>
-  r.owner_name == null
+  r.owner_show_real_name == null
     ? undefined
     : publicName({
-        displayName: r.owner_name,
+        realName: r.owner_real_name ?? null,
         username: r.owner_username ?? null,
         showRealName: Boolean(r.owner_show_real_name),
       });

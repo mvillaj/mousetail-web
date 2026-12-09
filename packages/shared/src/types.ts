@@ -5,10 +5,13 @@ import type { MachineCapabilities, MachineLimits } from './machines.ts';
 export interface PublicUser {
   id: string;
   email: string;
+  // What the app calls the user. May come from a username or the email prefix.
   displayName: string;
+  // First and last name. Null when the user gave neither.
+  realName: string | null;
   // Shown on shared items instead of the real name. Null falls back to initials.
   username: string | null;
-  // Opt-in: shared items show displayName.
+  // Opt-in: shared items show realName. Always false while realName is null.
   showRealName: boolean;
   createdAt: string;
   // May write changelog entries. Set by BREWLAB_ADMIN_EMAILS on the server.

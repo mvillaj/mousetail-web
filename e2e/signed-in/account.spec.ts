@@ -33,6 +33,31 @@ test('renaming on the account page reaches Clerk and the sidebar', async ({ page
   }
 });
 
+// Shared Clerk user: clear only the last name (setup greets by first) and always put it back.
+test('a cleared name is saved to Clerk, not refilled from the old one', async ({ page }) => {
+  await page.goto('/account');
+  const last = page.getByLabel('Last name');
+  const save = page.getByRole('button', { name: 'Save changes' });
+  const original = await last.inputValue();
+  test.skip(original === '', 'The shared user has no last name to clear');
+
+  try {
+    await last.fill('');
+    await save.click();
+    await expect(page.getByText('Saved.')).toBeVisible();
+
+    // A fresh load reads it back from Clerk: an empty name must stay empty.
+    await page.reload();
+    await expect(page.getByLabel('Last name')).toHaveValue('');
+  } finally {
+    await page.getByLabel('Last name').fill(original);
+    if (await save.isEnabled()) {
+      await save.click();
+      await expect(page.getByText('Saved.')).toBeVisible();
+    }
+  }
+});
+
 // Shared Clerk user: always put the username and real-name choice back.
 test('a username set on the account page is kept and previewed as the public name', async ({
   page,

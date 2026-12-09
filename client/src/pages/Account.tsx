@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useClerk, useUser } from '@clerk/clerk-react';
-import { publicName, usernameProblem, type PublicUser } from '@brewlab/shared';
+import { ANONYMOUS_BREWER, publicName, usernameProblem, type PublicUser } from '@brewlab/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useClerkAppearance } from '../hooks/useClerkAppearance';
@@ -101,7 +101,6 @@ export default function Account() {
                 }}
                 autoComplete="given-name"
                 maxLength={256}
-                required
               />
             </Field>
             <Field label="Last name">
@@ -128,11 +127,7 @@ export default function Account() {
           {error ? <Banner kind="bad">{error}</Banner> : null}
           {saved ? <Banner kind="good">Saved.</Banner> : null}
           <div>
-            <button
-              className="btn btn-primary"
-              type="submit"
-              disabled={busy || !dirty || !firstName.trim()}
-            >
+            <button className="btn btn-primary" type="submit" disabled={busy || !dirty}>
               {busy ? 'Saving…' : 'Save changes'}
             </button>
           </div>
@@ -257,11 +252,14 @@ function PublicIdentityCard({
   const trimmed = username.trim();
   const problem = trimmed === '' ? null : usernameProblem(trimmed);
   const valid = problem === null;
-  const dirty = trimmed !== (user.username ?? '') || showRealName !== user.showRealName;
+  // Clearing the name in the card above turns the opt-in off on the server, but not in this state.
+  const showsRealName = showRealName && user.realName !== null;
+  const dirty = trimmed !== (user.username ?? '') || showsRealName !== user.showRealName;
+  const fallback = user.realName ? 'your initials' : `“${ANONYMOUS_BREWER}”`;
   const shownAs = publicName({
-    displayName: user.displayName,
+    realName: user.realName,
     username: valid ? trimmed || null : user.username,
-    showRealName,
+    showRealName: showsRealName,
   });
 
   async function save(e: React.FormEvent) {
@@ -272,7 +270,7 @@ function PublicIdentityCard({
     try {
       const next = await api<PublicUser>('/auth/me/public-identity', {
         method: 'PATCH',
-        body: { username: trimmed || null, showRealName },
+        body: { username: trimmed || null, showRealName: showsRealName },
       });
       onSaved(next);
       setUsername(next.username ?? '');
@@ -292,14 +290,14 @@ function PublicIdentityCard({
       </div>
       <form onSubmit={save} className="stack account-form">
         <p className="small dim">
-          How you appear on coffees and profiles you share. Without a username, others see your
-          initials.
+          How you appear on coffees and profiles you share. Without a username, others see{' '}
+          {fallback}.
         </p>
         <Field
           label="Username"
           hint={
             problem ??
-            '3 to 30 letters, numbers, underscores or periods. Leave empty to show initials.'
+            `3 to 30 letters, numbers, underscores or periods. Leave empty to show ${fallback}.`
           }
         >
           <input
@@ -313,18 +311,20 @@ function PublicIdentityCard({
             aria-invalid={!valid}
           />
         </Field>
-        <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={showRealName}
-            onChange={(e) => {
-              setShowRealName(e.target.checked);
-              setSaved(false);
-            }}
-          />
-          {/* Names the value: without a Clerk name it is a username or email prefix. */}
-          Show my profile name, {user.displayName}, instead
-        </label>
+        {/* Without a first or last name there is nothing to opt in to, and the server refuses it. */}
+        {user.realName ? (
+          <label className="checkbox">
+            <input
+              type="checkbox"
+              checked={showRealName}
+              onChange={(e) => {
+                setShowRealName(e.target.checked);
+                setSaved(false);
+              }}
+            />
+            Show my profile name, {user.realName}, instead
+          </label>
+        ) : null}
         <p className="small">
           Others see you as <strong>{shownAs}</strong>
         </p>

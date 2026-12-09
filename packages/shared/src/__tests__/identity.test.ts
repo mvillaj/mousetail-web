@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { initials, publicName, usernameProblem } from '../identity.ts';
+import { ANONYMOUS_BREWER, initials, publicName, usernameProblem } from '../identity.ts';
 import { publicIdentitySchema } from '../schemas.ts';
 
-const ada = { displayName: 'Ada Lovelace', username: null, showRealName: false };
+const ada = { realName: 'Ada Lovelace', username: null, showRealName: false };
 
 test('with no username, others see initials, never the real name', () => {
   assert.equal(publicName(ada), 'A.L.');
@@ -16,6 +16,13 @@ test('a username replaces the initials', () => {
 test('the real name shows only when opted in, even over a username', () => {
   assert.equal(publicName({ ...ada, showRealName: true }), 'Ada Lovelace');
   assert.equal(publicName({ ...ada, username: 'countess', showRealName: true }), 'Ada Lovelace');
+});
+
+test('without a real name or username, others see a generic label, never anything from the email', () => {
+  const emailOnly = { realName: null, username: null, showRealName: false };
+  assert.equal(publicName(emailOnly), ANONYMOUS_BREWER);
+  assert.equal(publicName({ ...emailOnly, showRealName: true }), ANONYMOUS_BREWER);
+  assert.equal(publicName({ ...emailOnly, username: 'countess' }), 'countess');
 });
 
 test('initials take one letter per word, uppercased, and cope with odd spacing', () => {

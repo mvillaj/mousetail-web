@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { clerkClient, getAuth } from '@clerk/express';
 import { db, id, nowIso } from './db';
 import { settleEmailHolder, type ClerkEmailLookup } from './accounts';
-import { profileFromClerk } from './clerk-profile';
+import { profileFromClerk, type ClerkMirror } from './clerk-profile';
 
 // Fail at boot: otherwise every route answers 500. Clerk derives the issuer and JWKS from the publishable key.
 function requireClerkKeys() {
@@ -36,7 +36,7 @@ function findLocalUser(clerkSubject: string): UserRow | undefined {
 }
 
 // Clerk creates accounts on its hosted page, so the row is created on first sight, with an empty bench.
-function insertUser(clerkSubject: string, email: string, displayName: string): UserRow {
+function insertUser(clerkSubject: string, { email, displayName, realName }: ClerkMirror): UserRow {
   const userId = id('usr');
   db.exec('BEGIN');
   try {
@@ -48,8 +48,8 @@ function insertUser(clerkSubject: string, email: string, displayName: string): U
     }
 
     db.prepare(
-      'INSERT INTO users (id, clerk_subject, email, display_name, created_at) VALUES (?, ?, ?, ?, ?)',
-    ).run(userId, clerkSubject, email, displayName, nowIso());
+      'INSERT INTO users (id, clerk_subject, email, display_name, real_name, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ).run(userId, clerkSubject, email, displayName, realName, nowIso());
 
     db.exec('COMMIT');
     return { id: userId, display_name: displayName };
@@ -74,22 +74,10 @@ const clerkEmail: ClerkEmailLookup = async (clerkSubject) => {
 // A taken-over row is found again by insertUser's re-check, so it is returned instead of inserted.
 async function provision(clerkSubject: string): Promise<UserRow> {
   const clerkUser = await clerkClient.users.getUser(clerkSubject);
-  const { email, displayName } = profileFromClerk(clerkSubject, clerkUser);
+  const profile = profileFromClerk(clerkSubject, clerkUser);
   const emailVerified = clerkUser.primaryEmailAddress?.verification?.status === 'verified';
-  await settleEmailHolder(db, { clerkSubject, email, emailVerified }, clerkEmail);
-  return insertUser(clerkSubject, email, displayName);
-}
-
-// The email moves only if no other row holds it: it is UNIQUE, and a seeded demo user may share it.
-export function mirrorClerkProfile(
-  userId: string,
-  profile: { email: string; displayName: string },
-) {
-  db.prepare(
-    `UPDATE users SET display_name = ?,
-       email = CASE WHEN EXISTS (SELECT 1 FROM users WHERE email = ? AND id <> ?) THEN email ELSE ? END
-     WHERE id = ?`,
-  ).run(profile.displayName, profile.email, userId, profile.email, userId);
+  await settleEmailHolder(db, { clerkSubject, email: profile.email, emailVerified }, clerkEmail);
+  return insertUser(clerkSubject, profile);
 }
 
 async function resolveUser(req: AuthedRequest): Promise<boolean> {

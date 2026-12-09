@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import type { ClerkMirror } from './clerk-profile.ts';
 
 // Every user-owned table cascades from users, so one delete removes the whole bench.
 export function deleteClerkUser(db: DatabaseSync, clerkSubject: string) {
@@ -53,4 +54,23 @@ export async function settleEmailHolder(
     );
   }
   db.prepare('UPDATE users SET email = ? WHERE id = ?').run(current, holder.id);
+}
+
+// The email moves only if no other row holds it: it is UNIQUE, and a seeded demo user may share it.
+// Clearing the real name also clears the opt-in, so a name added later is not shown without asking again.
+export function mirrorClerkProfile(db: DatabaseSync, userId: string, profile: ClerkMirror) {
+  db.prepare(
+    `UPDATE users SET display_name = ?, real_name = ?,
+       show_real_name = CASE WHEN ? IS NULL THEN 0 ELSE show_real_name END,
+       email = CASE WHEN EXISTS (SELECT 1 FROM users WHERE email = ? AND id <> ?) THEN email ELSE ? END
+     WHERE id = ?`,
+  ).run(
+    profile.displayName,
+    profile.realName,
+    profile.realName,
+    profile.email,
+    userId,
+    profile.email,
+    userId,
+  );
 }
