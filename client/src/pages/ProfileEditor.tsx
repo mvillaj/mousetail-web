@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence } from 'motion/react';
-import { ArrowDown, ArrowUp, Copy, Plus, Send, Sparkles, X } from 'lucide-react';
+import { AnimatePresence, useReducedMotion } from 'motion/react';
+import * as m from 'motion/react-m';
+import { ArrowDown, ArrowUp, CircleX, Copy, Plus, Send, Sparkles, X } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   DEFAULT_TRANSITION,
@@ -39,6 +40,7 @@ import {
   timeTicks,
 } from '../components/charts';
 import { fmt, fToC, roundF } from '../lib/format';
+import { motionReady } from '../lib/motion';
 
 const BLANK: Es1Profile = {
   id: 'new',
@@ -75,6 +77,117 @@ interface PushResult {
   warnings?: string[];
   // FELLOW_SESSION_EXPIRED when Fellow refused the stored token; FELLOW_NAME_TAKEN when the machine has the name.
   code?: string;
+}
+
+// The send dialog walks these in order; `done` holds what Fellow answered.
+type SendFlow =
+  | { step: 'confirm' }
+  // `savesFirst` keeps the confirm step's copy on screen while saving clears `edited`.
+  | { step: 'sending'; savesFirst: boolean }
+  | { step: 'done'; title: string; result: PushResult };
+
+const doneWith = (result: PushResult): SendFlow => ({
+  step: 'done',
+  title: result.ok ? 'Sent' : result.code === FELLOW_NAME_TAKEN ? 'Not sent' : 'Fellow said no',
+  result,
+});
+const SEND_STEPS = [
+  { step: 'confirm', label: 'Confirm' },
+  { step: 'sending', label: 'Send' },
+  { step: 'done', label: 'Done' },
+] as const;
+
+function SendSteps({ flow }: { flow: SendFlow }) {
+  const at = SEND_STEPS.findIndex((s) => s.step === flow.step);
+  return (
+    <ol className="send-steps" aria-label="Sending to Fellow">
+      {SEND_STEPS.map(({ step, label }, i) => (
+        <li
+          key={step}
+          className={`send-step ${i < at ? 'past' : i === at ? 'now' : 'next'}`}
+          data-result={
+            step === 'done' && flow.step === 'done' ? (flow.result.ok ? 'good' : 'bad') : undefined
+          }
+          aria-current={i === at ? 'step' : undefined}
+        >
+          <span
+            className={`send-dot${step === 'sending' && flow.step === 'sending' ? ' pulse' : ''}`}
+            aria-hidden="true"
+          />
+          {label}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const EASE_OUT_QUINT = [0.22, 1, 0.36, 1] as const;
+
+// The tint opens as a circle from the icon, the message rises after it, and a success draws its check.
+function SendResult({ result }: { result: PushResult }) {
+  const reduce = useReducedMotion() ?? false;
+  const move = motionReady() && !reduce;
+  const fade = motionReady() && reduce;
+  return (
+    <m.div
+      className={`send-result ${result.ok ? 'good' : 'bad'}`}
+      initial={move ? { clipPath: 'circle(20px at 50% 42px)' } : fade ? { opacity: 0 } : false}
+      animate={{
+        clipPath: 'circle(260px at 50% 42px)',
+        opacity: 1,
+        transitionEnd: { clipPath: 'none' },
+      }}
+      transition={{ duration: move ? 0.55 : 0.2, ease: [0.33, 1, 0.68, 1] }}
+    >
+      {result.ok ? (
+        <SentMark draw={move} />
+      ) : (
+        <CircleX className="send-mark" strokeWidth={2} aria-hidden="true" />
+      )}
+      <m.p
+        initial={move ? { opacity: 0, y: 6 } : false}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.18, duration: 0.4, ease: EASE_OUT_QUINT }}
+      >
+        {result.message}
+      </m.p>
+    </m.div>
+  );
+}
+
+// Lucide's circle-check, drawn in: the ring, then the tick.
+function SentMark({ draw }: { draw: boolean }) {
+  return (
+    <m.svg
+      className="send-mark"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      initial={draw ? { scale: 0.8 } : false}
+      animate={{ scale: 1 }}
+      transition={{ duration: 0.5, ease: EASE_OUT_QUINT }}
+    >
+      <m.circle
+        cx={12}
+        cy={12}
+        r={10}
+        transform="rotate(-90 12 12)"
+        initial={draw ? { pathLength: 0 } : false}
+        animate={{ pathLength: 1 }}
+        transition={{ delay: 0.1, duration: 0.45, ease: 'easeOut' }}
+      />
+      <m.path
+        d="m9 12 2 2 4-4"
+        initial={draw ? { pathLength: 0, opacity: 0 } : false}
+        animate={{ pathLength: 1, opacity: 1 }}
+        transition={{ delay: 0.45, duration: 0.3, ease: 'easeOut' }}
+      />
+    </m.svg>
+  );
 }
 
 // Stages compared as the editor writes them, so a phase toggled off and on is no change.
@@ -121,8 +234,13 @@ export default function ProfileEditor() {
       ? { kind: 'good', text: 'Saved.' }
       : null,
   );
-  const [pushResult, setPushResult] = useState<PushResult | null>(null);
-  const [confirmingPush, setConfirmingPush] = useState(false);
+  const [sendFlow, setSendFlow] = useState<SendFlow | null>(null);
+  // The result replaces the focused Send button, so focus moves to what to do next.
+  const doneActions = useRef<HTMLDivElement>(null);
+  const sendStep = sendFlow?.step;
+  useEffect(() => {
+    if (sendStep === 'done') doneActions.current?.querySelector<HTMLElement>('a, button')?.focus();
+  }, [sendStep]);
   const [busy, setBusy] = useState(false);
   const [redesigning, setRedesigning] = useState<FlavorGoal | null>(null);
   const redesigningFor = useElapsed(redesigning != null);
@@ -374,8 +492,8 @@ export default function ProfileEditor() {
     }
   }
 
-  // Saves what is on screen; true when it was.
-  async function save(): Promise<boolean> {
+  // Saves what is on screen; the error says why when it wasn't.
+  async function save(): Promise<{ saved: true } | { saved: false; error: string }> {
     setBusy(true);
     setStatus(null);
     // iOS keeps focus in the field on Save, so the blur-time fit may not have run.
@@ -404,10 +522,11 @@ export default function ProfileEditor() {
       }
       setSavedSnapshot(sent);
       setStatus({ kind: 'good', text: 'Saved.' });
-      return true;
+      return { saved: true };
     } catch (err) {
-      setStatus({ kind: 'bad', text: `Not saved: ${(err as Error).message}` });
-      return false;
+      const error = (err as Error).message;
+      setStatus({ kind: 'bad', text: `Not saved: ${error}` });
+      return { saved: false, error };
     } finally {
       setBusy(false);
     }
@@ -415,21 +534,33 @@ export default function ProfileEditor() {
 
   // Fellow gets the saved record, never the form, so save first or "Sent" would be a lie.
   async function pushToFellow() {
-    setConfirmingPush(false);
     if (isNew) {
+      setSendFlow(null);
       setStatus({ kind: 'bad', text: 'Save the profile first.' });
       return;
     }
-    if ((edited || fitRampDown(shot)) && !(await save())) return;
+    setSendFlow({ step: 'sending', savesFirst: edited });
+    const saving = edited || fitRampDown(shot) ? await save() : null;
+    if (saving && !saving.saved) {
+      setSendFlow({
+        step: 'done',
+        title: 'Not sent',
+        result: {
+          ok: false,
+          message: `Your changes weren’t saved, so nothing was sent. ${saving.error}`,
+        },
+      });
+      return;
+    }
     setBusy(true);
     try {
       const res = await api<PushResult>(`/fellow/push/${id}`, { method: 'POST', body: {} });
-      setPushResult(res);
+      setSendFlow(doneWith(res));
       await record.reload();
     } catch (err) {
       // A rejection still carries the warnings; keep them.
       const body = err instanceof ApiError ? (err.body as Partial<PushResult> | null) : null;
-      setPushResult({ ...body, ok: false, message: (err as Error).message });
+      setSendFlow(doneWith({ ...body, ok: false, message: (err as Error).message }));
     } finally {
       setBusy(false);
     }
@@ -452,7 +583,7 @@ export default function ProfileEditor() {
       {fellowOn && !(clonesOnPush && record.data?.syncState === 'pushed' && !edited) ? (
         <button
           className="btn profile-send"
-          onClick={() => setConfirmingPush(true)}
+          onClick={() => setSendFlow({ step: 'confirm' })}
           disabled={busy || isNew || overLimit}
           aria-label={sendLabel}
           title={sendLabel}
@@ -1073,62 +1204,91 @@ export default function ProfileEditor() {
       </div>
 
       <AnimatePresence>
-        {confirmingPush ? (
+        {sendFlow ? (
           <Modal
-            key="confirmingPush"
-            title={clonesOnPush ? 'Save a copy to Fellow?' : 'Send to Fellow?'}
-            onClose={() => setConfirmingPush(false)}
-          >
-            <div className="stack">
-              <p className="mb-0">{pushTarget}</p>
-              {edited ? (
-                <p className="mb-0">Your unsaved changes are saved here first, then sent.</p>
-              ) : null}
-              <div className="row">
-                <button className="btn btn-primary" onClick={pushToFellow}>
-                  {edited ? 'Save and send' : 'Send'}
-                </button>
-                <button className="btn btn-ghost" onClick={() => setConfirmingPush(false)}>
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </Modal>
-        ) : null}
-      </AnimatePresence>
-
-      <AnimatePresence>
-        {pushResult ? (
-          <Modal
-            key="pushResult"
+            key="send"
             title={
-              pushResult.ok
-                ? 'Sent'
-                : pushResult.code === FELLOW_NAME_TAKEN
-                  ? 'Not sent'
-                  : 'Fellow said no'
+              sendFlow.step === 'confirm'
+                ? clonesOnPush
+                  ? 'Save a copy to Fellow?'
+                  : 'Send to Fellow?'
+                : sendFlow.step === 'sending'
+                  ? 'Sending…'
+                  : sendFlow.title
             }
-            onClose={() => setPushResult(null)}
+            dismissible={sendFlow.step !== 'sending'}
+            narrow
+            onClose={() => setSendFlow(null)}
           >
-            <div className="stack">
-              <Banner kind={pushResult.ok ? 'good' : 'bad'}>{pushResult.message}</Banner>
-              {pushResult.code === FELLOW_SESSION_EXPIRED ? (
-                <div>
-                  <Link className="btn btn-primary" to="/fellow">
-                    Sign in to Fellow again
-                  </Link>
-                </div>
-              ) : null}
-              {pushResult.warnings?.length ? (
-                <Banner kind="info">
-                  <strong>What the machine will not have received:</strong>
-                  <ul className="banner-list">
-                    {pushResult.warnings.map((w) => (
-                      <li key={w}>{w}</li>
-                    ))}
-                  </ul>
-                </Banner>
-              ) : null}
+            <div className="send-flow">
+              {/* Present from the first step, so screen readers hear each change. */}
+              <p className="sr-only" role="status">
+                {sendFlow.step === 'sending'
+                  ? 'Sending'
+                  : sendFlow.step === 'done'
+                    ? `${sendFlow.title}. ${sendFlow.result.message}`
+                    : ''}
+              </p>
+              <SendSteps flow={sendFlow} />
+              {sendFlow.step === 'done' ? (
+                <>
+                  <SendResult result={sendFlow.result} />
+                  {sendFlow.result.warnings?.length ? (
+                    <Banner kind="info">
+                      <strong>What the machine will not have received:</strong>
+                      <ul className="banner-list">
+                        {sendFlow.result.warnings.map((w) => (
+                          <li key={w}>{w}</li>
+                        ))}
+                      </ul>
+                    </Banner>
+                  ) : null}
+                  <div className="send-actions fill" ref={doneActions}>
+                    {sendFlow.result.code === FELLOW_SESSION_EXPIRED ? (
+                      <>
+                        <Link className="btn btn-primary" to="/fellow">
+                          Sign in to Fellow again
+                        </Link>
+                        <button className="btn" onClick={() => setSendFlow(null)}>
+                          Not now
+                        </button>
+                      </>
+                    ) : (
+                      <button className="btn btn-primary" onClick={() => setSendFlow(null)}>
+                        Done
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="send-copy">
+                    <p>{pushTarget}</p>
+                    {(sendFlow.step === 'sending' ? sendFlow.savesFirst : edited) ? (
+                      <p className="dim">Your unsaved changes are saved here first, then sent.</p>
+                    ) : null}
+                  </div>
+                  <div className="send-actions">
+                    {sendFlow.step === 'sending' ? (
+                      <button className="btn btn-primary" aria-disabled="true" aria-busy="true">
+                        <Working label="Sending" />
+                      </button>
+                    ) : (
+                      <button className="btn btn-primary" onClick={pushToFellow}>
+                        <Send aria-hidden="true" />
+                        {edited ? 'Save and send' : 'Send'}
+                      </button>
+                    )}
+                    <button
+                      className="btn"
+                      onClick={() => setSendFlow(null)}
+                      disabled={sendFlow.step === 'sending'}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </Modal>
         ) : null}

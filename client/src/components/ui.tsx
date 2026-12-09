@@ -19,6 +19,7 @@ import { CircleCheck, CircleDot, CircleHelp, Star, X, type LucideIcon } from 'lu
 import type { Suggestion } from '@brewlab/shared';
 import { CONFIDENCE_LABEL } from '../lib/coach';
 import { motionReady } from '../lib/motion';
+import { usePageScrollLock } from '../hooks/usePageScrollLock';
 
 const LABELABLE = new Set(['input', 'select', 'textarea']);
 
@@ -345,16 +346,21 @@ function onScrollbar(e: ReactMouseEvent<HTMLElement>) {
   return x < 0 || x >= el.clientWidth;
 }
 
-// Wrap in AnimatePresence for an exit animation.
+// Wrap in AnimatePresence for an exit animation. With `dismissible` false it has no close button and ignores Escape and the margin.
 export function Modal({
   title,
   onClose,
   wide,
+  narrow,
+  dismissible = true,
   children,
 }: {
   title: string;
   onClose: () => void;
   wide?: boolean;
+  // For a short confirmation: a sentence and a row of buttons.
+  narrow?: boolean;
+  dismissible?: boolean;
   children: ReactNode;
 }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -362,6 +368,7 @@ export function Modal({
   const reduce = useReducedMotion() ?? false;
   // While exiting it is still drawn but no longer interactive.
   const present = useIsPresent();
+  usePageScrollLock();
   // Perspective at 1.2× height so tall dialogs don't tip out at you; re-measured on exit since it may have grown.
   const [perspective, setPerspective] = useState(500);
   useLayoutEffect(() => {
@@ -369,11 +376,11 @@ export function Modal({
     if (h) setPerspective(Math.max(500, Math.round(h * 1.2)));
   }, [present]);
   useEffect(() => {
-    if (!present) return;
+    if (!present || !dismissible) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, present]);
+  }, [onClose, present, dismissible]);
 
   return (
     <div className="overlay" style={present ? undefined : { pointerEvents: 'none' }}>
@@ -389,11 +396,13 @@ export function Modal({
       <div
         className="overlay-scroll"
         // Only the margin closes it, not the scrollbar; a containment test would close on React portals too.
-        onMouseDown={(e) => e.target === e.currentTarget && !onScrollbar(e) && onClose()}
+        onMouseDown={(e) =>
+          dismissible && e.target === e.currentTarget && !onScrollbar(e) && onClose()
+        }
       >
         <m.div
           ref={box}
-          className={`modal${wide ? ' wide' : ''}`}
+          className={`modal${wide ? ' wide' : ''}${narrow ? ' narrow' : ''}`}
           role="dialog"
           aria-modal="true"
           aria-label={title}
@@ -408,7 +417,14 @@ export function Modal({
             <h2>{title}</h2>
             <div className="modal-actions">
               <div className="modal-slot" ref={setSlot} />
-              <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close">
+              {/* Hidden rather than removed, so the header keeps its height. */}
+              <button
+                className="btn btn-ghost btn-icon"
+                onClick={onClose}
+                aria-label="Close"
+                disabled={!dismissible}
+                style={dismissible ? undefined : { visibility: 'hidden' }}
+              >
                 <X aria-hidden="true" />
               </button>
             </div>

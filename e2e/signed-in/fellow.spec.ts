@@ -102,3 +102,40 @@ test("a machine's profiles open in a dialog, a tab per folder", async ({ page })
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 });
+
+// Fellow's side is stubbed, and held until the test lets it answer, so the sending step can be seen.
+test('sending a profile walks one dialog from confirm to sent', async ({ page }) => {
+  await page.route('**/api/fellow/status', (route) =>
+    route.fulfill({ json: { optedIn: true, connected: true } }),
+  );
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/api/fellow/push/*', async (route) => {
+    await answered;
+    await route.fulfill({ json: { ok: true, message: 'Sent to your ES1.', warnings: [] } });
+  });
+
+  await page.goto('/profiles/new');
+  await page.getByLabel('Name').fill('Send e2e');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
+
+  await page.getByRole('button', { name: 'Send to Fellow' }).click();
+  const confirm = page.getByRole('dialog', { name: 'Send to Fellow?' });
+  await expect(confirm.getByText(/Adds “Send e2e” to your custom folder/)).toBeVisible();
+  await confirm.getByRole('button', { name: 'Send', exact: true }).click();
+
+  // Mid-send it can't be closed: no close button, and Escape does nothing.
+  const sending = page.getByRole('dialog', { name: 'Sending…' });
+  await expect(sending).toBeVisible();
+  await expect(sending.getByRole('button', { name: 'Close' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(sending).toBeVisible();
+
+  answer();
+  const sent = page.getByRole('dialog', { name: 'Sent' });
+  await expect(sent.getByText('Sent to your ES1.', { exact: true })).toBeVisible();
+  await expect(sent.getByRole('button', { name: 'Done' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});

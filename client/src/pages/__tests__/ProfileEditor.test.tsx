@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
@@ -376,6 +376,73 @@ describe('Sending to Fellow', () => {
 
     expect(await screen.findByRole('dialog', { name: 'Sent' })).toBeInTheDocument();
     expect(calls).toEqual(['save', 'push']);
+  });
+
+  it('walks one dialog from confirm to sending to done, and cannot be closed mid-send', async () => {
+    let answer: (r: Response) => void = () => {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/fellow/status') return json(200, { optedIn: true, connected: true });
+        if (url === '/api/fellow/push/prf_lever')
+          return new Promise<Response>((resolve) => (answer = resolve));
+        return json(200, record('prf_lever', 'Lever'));
+      }),
+    );
+    renderAt('/profiles/prf_lever');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Send to Fellow' }));
+    const current = () =>
+      within(screen.getByRole('list', { name: 'Sending to Fellow' })).getByRole('listitem', {
+        current: 'step',
+      });
+    expect(current()).toHaveTextContent('Confirm');
+    await confirmSend();
+
+    const sending = await screen.findByRole('dialog', { name: 'Sending…' });
+    expect(current()).toHaveTextContent('Send');
+    expect(within(sending).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('dialog', { name: 'Sending…' })).toBeInTheDocument();
+
+    await act(async () =>
+      answer(json(200, { ok: true, message: 'Sent to your ES1.', warnings: [] })),
+    );
+    const done = await screen.findByRole('dialog', { name: 'Sent' });
+    expect(current()).toHaveTextContent('Done');
+    expect(
+      within(done).getByText('Sent to your ES1.', { selector: 'p:not([role])' }),
+    ).toBeInTheDocument();
+    // The Send button it replaced had focus, so focus moves on and the result is announced.
+    await waitFor(() => expect(within(done).getByRole('button', { name: 'Done' })).toHaveFocus());
+    expect(within(done).getByRole('status')).toHaveTextContent('Sent. Sent to your ES1.');
+    await userEvent.click(within(done).getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('says why not, and sends nothing, when saving the edits first fails', async () => {
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/fellow/status') return json(200, { optedIn: true, connected: true });
+      if (init?.method === 'PATCH') return json(500, { error: 'Disk full' });
+      return json(200, record('prf_lever', 'Lever'));
+    });
+    vi.stubGlobal('fetch', fetch);
+    renderAt('/profiles/prf_lever');
+
+    const group = await screen.findByRole('group', { name: 'Transitions' });
+    await userEvent.click(within(group).getByRole('button', { name: 'Fast' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send to Fellow' }));
+    await confirmSend('Save and send');
+
+    const dialog = await screen.findByRole('dialog', { name: 'Not sent' });
+    expect(
+      within(dialog).getByText(/weren’t saved, so nothing was sent\. Disk full/, {
+        selector: 'p:not([role])',
+      }),
+    ).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url]) => String(url).startsWith('/api/fellow/push'))).toBe(
+      false,
+    );
   });
 
   it("shows Fellow's reason, but not its raw JSON, when it refuses the profile", async () => {

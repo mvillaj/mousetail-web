@@ -2876,6 +2876,9 @@ button.list-item[aria-busy='true'] .working-bars {
 .modal.wide {
   max-width: 900px;
 }
+.modal.narrow {
+  max-width: 460px;
+}
 @keyframes modal-in {
   from {
     transform: translateY(10px) scale(0.985);
@@ -3330,14 +3333,15 @@ button.list-item[aria-busy='true'] .working-bars {
 
 @media (max-width: 860px) {
   .profile-editor {
-    padding-bottom: 76px;
+    padding-bottom: 90px;
   }
   .profile-strip {
     position: fixed;
     top: auto;
     left: 12px;
     right: 12px;
-    bottom: calc(94px + env(safe-area-inset-bottom));
+    /* Clears the raised Log disc's ring by 12px, not just the tab bar. */
+    bottom: calc(108px + env(safe-area-inset-bottom));
     z-index: 40;
     min-height: 0;
     margin: 0;
@@ -5579,4 +5583,146 @@ button.list-item[aria-busy='true'] .working-bars {
 .photo-field .hint {
   font-size: 0.8rem;
   color: var(--text-faint);
+}
+
+/* The send-to-Fellow dialog: confirm, send, done, as dots on a line. */
+.send-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.send-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.send-copy p,
+.send-result p {
+  margin: 0;
+}
+.send-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.send-actions.fill .btn {
+  flex: 1;
+}
+.send-actions .btn[aria-busy='true'] {
+  cursor: progress;
+}
+.send-steps {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.send-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-faint);
+  transition: color 0.3s;
+}
+.send-step:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: calc(-50% + 14px);
+  right: calc(50% + 14px);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--border-strong);
+  transition: background-color 0.3s;
+}
+.send-step:is(.past, .now):not(:first-child)::before {
+  background: var(--action);
+}
+.send-step.past {
+  color: var(--text-dim);
+}
+.send-step.now {
+  color: var(--text);
+}
+.send-dot {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: var(--surface);
+  transition:
+    background-color 0.3s,
+    border-color 0.3s;
+}
+.send-step:is(.past, .now) .send-dot {
+  border-color: var(--action);
+  background: var(--action);
+}
+.send-step[data-result='good'] .send-dot {
+  border-color: var(--good);
+  background: var(--good);
+}
+.send-step[data-result='bad'] .send-dot {
+  border-color: var(--bad);
+  background: var(--bad);
+}
+.send-dot.pulse::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 2px solid var(--action);
+  animation: send-pulse 1.4s ease-out infinite;
+}
+@keyframes send-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .send-dot.pulse::after {
+    animation: none;
+    transform: scale(1.8);
+    opacity: 0.4;
+  }
+}
+.send-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 22px 20px 20px;
+  text-wrap: balance;
+  border-radius: var(--radius-sm);
+  text-align: center;
+  font-weight: 500;
+}
+.send-result.good {
+  color: var(--good);
+  background: var(--tint-good-bg);
+}
+.send-result.bad {
+  color: var(--bad);
+  background: var(--tint-bad-bg);
+}
+.send-mark {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+@media (max-width: 600px) {
+  .send-actions .btn {
+    flex: 1;
+  }
 }

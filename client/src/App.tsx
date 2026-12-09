@@ -26,6 +26,7 @@ import { useAuth } from './lib/auth';
 import { useMachines } from './lib/machines';
 import { useDelayPassed } from './hooks/useDelayPassed';
 import { sidebarStartsOpen, slideProgress, useSidebar } from './hooks/useSidebar';
+import { usePageScrollLock } from './hooks/usePageScrollLock';
 import { usePageTitle } from './hooks/usePageTitle';
 import { useScrollEdges } from './hooks/useScrollEdges';
 import { useScrolling } from './hooks/useScrolling';
@@ -407,14 +408,7 @@ export function MoreSheet({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   // Hold the page still so a drag on the sheet never scrolls it.
-  useEffect(() => {
-    const root = document.documentElement;
-    const prev = root.style.overflow;
-    root.style.overflow = 'hidden';
-    return () => {
-      root.style.overflow = prev;
-    };
-  }, []);
+  usePageScrollLock();
   // onClick, not mousedown: iOS Safari sends no mouse events for a tap on a plain div.
   return (
     <div
