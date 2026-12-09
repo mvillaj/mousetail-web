@@ -1,4 +1,4 @@
-import type { Coffee, Shot } from '@brewlab/shared';
+import type { Coffee, RoastLevel, Shot } from '@brewlab/shared';
 import { daysOffRoast } from './format';
 
 export interface Bag {
@@ -38,13 +38,29 @@ export function shotsByBag(bags: readonly Bag[], shots: readonly Shot[]) {
   return groups;
 }
 
-// Espresso rule of thumb, shared with the card's freshness tag: rest ~5 days, best within a month.
+// Espresso rules of thumb, in days off roast. Lighter roasts degas slower: they need longer rest and keep longer.
 export type Freshness = 'resting' | 'window' | 'past';
-export const WINDOW_OPENS = 5;
-export const WINDOW_CLOSES = 30;
+export interface PeakWindow {
+  opens: number;
+  closes: number;
+}
 
-export function freshness(days: number): Freshness {
-  return days < WINDOW_OPENS ? 'resting' : days > WINDOW_CLOSES ? 'past' : 'window';
+const PEAK_BY_ROAST: Record<RoastLevel, PeakWindow> = {
+  light: { opens: 8, closes: 42 },
+  'medium-light': { opens: 7, closes: 35 },
+  medium: { opens: 5, closes: 28 },
+  'medium-dark': { opens: 4, closes: 21 },
+  dark: { opens: 3, closes: 18 },
+};
+// For a bag with no roast level: rest ~5 days, best within a month.
+const PEAK_UNKNOWN: PeakWindow = { opens: 5, closes: 30 };
+
+export function peakWindow(roastLevel: RoastLevel | null): PeakWindow {
+  return roastLevel ? PEAK_BY_ROAST[roastLevel] : PEAK_UNKNOWN;
+}
+
+export function freshness(days: number, peak: PeakWindow): Freshness {
+  return days < peak.opens ? 'resting' : days > peak.closes ? 'past' : 'window';
 }
 
 export const FRESHNESS_LABEL: Record<Freshness, string> = {

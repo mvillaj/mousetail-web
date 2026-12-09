@@ -13,6 +13,7 @@
     "icons": "pwa-assets-generator && pwa-assets-generator --config pwa-assets.favicon.config.ts"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
     "@brewlab/shared": "workspace:*",
     "@clerk/clerk-react": "^5.61.9",
     "lucide-react": "^1.86.0",

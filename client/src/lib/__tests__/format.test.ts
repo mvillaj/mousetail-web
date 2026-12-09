@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { daysOffRoast, fmt, ratio, relativeDate, shortDate, tempF } from '../format';
+import { addDays, daysOffRoast, fmt, ratio, relativeDate, shortDate, tempF } from '../format';
 
 describe('fmt', () => {
   it('renders a dash for missing values', () => {
@@ -69,6 +69,11 @@ describe('dates', () => {
     expect(daysOffRoast('2026-10-03')).toBe(1);
   });
 
+  it('daysOffRoast treats a date it cannot read as no date', () => {
+    expect(daysOffRoast('last week')).toBeNull();
+    expect(daysOffRoast('2026-13-45')).toBeNull();
+  });
+
   it('daysOffRoast counts to a given moment, such as when a shot was pulled', () => {
     expect(daysOffRoast('2026-09-14', new Date('2026-09-24T07:30:00').getTime())).toBe(10);
   });
@@ -77,5 +82,17 @@ describe('dates', () => {
     expect(shortDate('2026-09-14')).toBe(
       new Date(2026, 8, 14).toLocaleDateString([], { month: 'short', day: 'numeric' }),
     );
+  });
+});
+
+describe('addDays', () => {
+  it('counts calendar days across a month and a year end', () => {
+    expect(addDays('2026-01-27', 5)).toBe('2026-02-01');
+    expect(addDays('2026-12-15', 30)).toBe('2027-01-14');
+  });
+
+  it('lands on the same date across a clock change', () => {
+    expect(addDays('2026-03-01', 30)).toBe('2026-03-31');
+    expect(addDays('2026-10-20', 14)).toBe('2026-11-03');
   });
 });
