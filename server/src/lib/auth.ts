@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { clerkClient, getAuth } from '@clerk/express';
 import { db, id, nowIso } from './db';
+import { settleEmailHolder, type ClerkEmailLookup } from './accounts';
 import { profileFromClerk } from './clerk-profile';
 
 // Fail at boot: otherwise every route answers 500. Clerk derives the issuer and JWKS from the publishable key.
@@ -58,12 +59,24 @@ function insertUser(clerkSubject: string, email: string, displayName: string): U
   }
 }
 
+export const isClerkNotFound = (err: unknown) => (err as { status?: number }).status === 404;
+
+const clerkEmail: ClerkEmailLookup = async (clerkSubject) => {
+  try {
+    return profileFromClerk(clerkSubject, await clerkClient.users.getUser(clerkSubject)).email;
+  } catch (err) {
+    if (isClerkNotFound(err)) return null;
+    throw err;
+  }
+};
+
 // Pulls the name and email off the Clerk profile so the UI has something to show.
+// A taken-over row is found again by insertUser's re-check, so it is returned instead of inserted.
 async function provision(clerkSubject: string): Promise<UserRow> {
-  const { email, displayName } = profileFromClerk(
-    clerkSubject,
-    await clerkClient.users.getUser(clerkSubject),
-  );
+  const clerkUser = await clerkClient.users.getUser(clerkSubject);
+  const { email, displayName } = profileFromClerk(clerkSubject, clerkUser);
+  const emailVerified = clerkUser.primaryEmailAddress?.verification?.status === 'verified';
+  await settleEmailHolder(db, { clerkSubject, email, emailVerified }, clerkEmail);
   return insertUser(clerkSubject, email, displayName);
 }
 
