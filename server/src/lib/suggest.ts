@@ -87,6 +87,20 @@ const SYSTEM =
   'it suits this coffee, in terms a person dialling in would recognise. The changes are ' +
   'listed beside it, so give the reason, not the numbers. If you changed transitions or ' +
   "declining temperature, say that its effect on this machine isn't known yet.\n\n" +
+  'Write the description and rationale the way a barista talks a friend through a bag at ' +
+  'the bar: plain, warm, direct, and in the second person. Talk about the cup first: what ' +
+  'it will taste like, then what the shot does to get there. Use contractions. Do not open ' +
+  'with "This profile" or "This shot", and avoid stock phrases such as "designed to", ' +
+  '"aims to", "highlight", "accentuate", "showcase", "balanced", "nuanced" and "notes of". ' +
+  'No lists, no hedging filler.\n' +
+  'Call the baseline "the starting shot"; the person never sees the word baseline. When ' +
+  'you leave something alone, say why it already fits, not that it stays put or goes back ' +
+  'as is. The person cannot reply to you, so do not ask them to tell you anything.\n' +
+  'Stiff: "This profile is designed to highlight the delicate floral notes through a ' +
+  'gentle, extended pre-infusion."\n' +
+  'Better: "Jasmine first, then a clean lemon finish. A slow, gentle start keeps this ' +
+  'light roast from turning sour."\n' +
+  'The example shows the voice, not a template: open each answer in your own words.\n\n' +
   `<guide>\n${ES1_GUIDE}</guide>`;
 
 function describeCoffee(c: Coffee): string {
