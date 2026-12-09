@@ -2,7 +2,14 @@ import { Router } from 'express';
 import { clerkClient, getAuth } from '@clerk/express';
 import { accountUpdateSchema, type Me, type PublicUser } from '@brewlab/shared';
 import { db, nowIso } from '../lib/db';
-import { isAdmin, mirrorClerkProfile, requireAuth, type AuthedRequest } from '../lib/auth';
+import { deleteClerkUser } from '../lib/accounts';
+import {
+  isAdmin,
+  isClerkNotFound,
+  mirrorClerkProfile,
+  requireAuth,
+  type AuthedRequest,
+} from '../lib/auth';
 import { clerkErrorMessage, profileFromClerk } from '../lib/clerk-profile';
 import { markOnboarded } from '../lib/onboarding';
 import { savePublicIdentity } from '../lib/public-identity';
@@ -70,6 +77,30 @@ authRouter.patch('/me/public-identity', requireAuth, (req: AuthedRequest, res) =
     return;
   }
   res.json(readUser(req.userId!));
+});
+
+// Local data goes first. If Clerk then fails, the next request provisions an empty bench and the user can retry.
+authRouter.delete('/me', requireAuth, async (req: AuthedRequest, res) => {
+  const { userId: subject } = getAuth(req);
+  if (!subject) {
+    res.status(401).json({ error: 'Sign in to continue' });
+    return;
+  }
+  deleteClerkUser(db, subject);
+  try {
+    await clerkClient.users.deleteUser(subject);
+  } catch (err) {
+    if (!isClerkNotFound(err)) {
+      console.error('Deleted local data, but Clerk refused to delete the sign-in.', err);
+      res.status(502).json({
+        error: 'Your Mousetail data is deleted, but your sign-in could not be removed. Try again.',
+      });
+      return;
+    }
+  }
+  // Another tab's request during the Clerk call may have provisioned a fresh row.
+  deleteClerkUser(db, subject);
+  res.status(204).end();
 });
 
 // Clerk's own dialog changes email and password; this lets the local copy and admin check catch up.

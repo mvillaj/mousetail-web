@@ -202,4 +202,49 @@ describe('Account page', () => {
       expect(setUser).not.toHaveBeenCalled();
     });
   });
+
+  describe('Delete account', () => {
+    const confirmBox = () => screen.getByLabelText('Type “delete” to confirm');
+    const deleteButton = () => screen.getByRole('button', { name: 'Delete my account' });
+
+    it('stays disabled until the confirmation word is typed', () => {
+      stubFetch(() => json(404));
+      renderPage();
+      expect(deleteButton()).toBeDisabled();
+      fireEvent.change(confirmBox(), { target: { value: 'delet' } });
+      expect(deleteButton()).toBeDisabled();
+      fireEvent.change(confirmBox(), { target: { value: ' Delete ' } });
+      expect(deleteButton()).toBeEnabled();
+    });
+
+    it('deletes on the server, then signs out', async () => {
+      const fetch = stubFetch((url, init) =>
+        url === '/api/auth/me' && init?.method === 'DELETE' ? json(204) : json(404),
+      );
+      renderPage();
+      fireEvent.change(confirmBox(), { target: { value: 'delete' } });
+      fireEvent.click(deleteButton());
+
+      await waitFor(() => expect(logout).toHaveBeenCalled());
+      expect(
+        fetch.mock.calls.some(([url, init]) => url === '/api/auth/me' && init?.method === 'DELETE'),
+      ).toBe(true);
+    });
+
+    it('shows the failure and stays signed in', async () => {
+      stubFetch(() =>
+        json(502, {
+          error:
+            'Your Mousetail data is deleted, but your sign-in could not be removed. Try again.',
+        }),
+      );
+      renderPage();
+      fireEvent.change(confirmBox(), { target: { value: 'delete' } });
+      fireEvent.click(deleteButton());
+
+      expect(await screen.findByText(/sign-in could not be removed/)).toBeInTheDocument();
+      expect(logout).not.toHaveBeenCalled();
+      expect(deleteButton()).toBeEnabled();
+    });
+  });
 });
