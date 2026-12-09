@@ -11,7 +11,6 @@ import { NavLink, Navigate, Route, Routes, useLocation, useNavigationType } from
 import {
   Bean,
   ChevronDown,
-  History,
   LayoutGrid,
   LogOut,
   Menu,
@@ -19,6 +18,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  Timer,
   X,
 } from 'lucide-react';
 import { NO_MACHINE_CAPABILITIES, type MachineCapabilities } from '@brewlab/shared';
@@ -69,7 +69,7 @@ export function navFor(caps: MachineCapabilities) {
       section: 'Brewing',
       links: [
         { to: '/', label: 'Dashboard', icon: NavIcons.LayoutGrid, end: true, show: true },
-        { to: '/shots', label: 'Shot log', icon: NavIcons.History, show: true },
+        { to: '/shots', label: 'Shot log', icon: NavIcons.Timer, show: true },
         {
           to: '/profiles',
           label: 'Profiles',
@@ -349,7 +349,7 @@ function TabBar({ onMore }: { onMore: () => void }) {
         Home
       </NavLink>
       <NavLink to="/shots" className={tab}>
-        <History aria-hidden="true" />
+        <Timer aria-hidden="true" />
         Shots
       </NavLink>
       {/* A link, not a button, so a page guarding unsaved work can ask first. */}

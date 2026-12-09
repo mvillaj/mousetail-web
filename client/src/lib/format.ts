@@ -25,10 +25,20 @@ function localDate(iso: string): Date {
   return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00`) : new Date(iso);
 }
 
+// Steps local calendar days, not 24-hour blocks, so a clock change can't shift the date.
+export function addDays(iso: string, days: number): string {
+  const d = localDate(iso);
+  d.setDate(d.getDate() + days);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 // Local calendar days, so roasted yesterday is 1 whatever the hour.
+// The API takes any string here, so an unreadable date counts as none.
 export function daysOffRoast(roastDate: string | null, at: number = Date.now()): number | null {
   if (!roastDate) return null;
   const roasted = localDate(roastDate);
+  if (Number.isNaN(roasted.getTime())) return null;
   roasted.setHours(0, 0, 0, 0);
   const day = new Date(at);
   day.setHours(0, 0, 0, 0);

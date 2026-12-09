@@ -60,21 +60,29 @@ export const LayoutGrid: NavIcon = (p) => (
   </Svg>
 );
 
-// Ends at -360, not 0, so rest leaves rotate alone or leaving would unwind it.
-const windBack: Variants = {
+// Shot log: the button presses, then the hand sweeps a full turn.
+// Ends at 360, not 0, so rest leaves rotate alone or leaving would unwind it.
+const sweep: Variants = {
   rest: {},
-  hover: { rotate: [0, -360], transition: { duration: 0.7, ease: 'easeInOut' } },
+  hover: { rotate: [0, 360], transition: { duration: 0.6, ease: 'easeInOut', delay: 0.15 } },
 };
-export const History: NavIcon = (p) => (
+export const Timer: NavIcon = (p) => (
   <Svg {...p}>
-    <m.g variants={windBack}>
-      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-      <path d="M3 3v5h5" />
-    </m.g>
-    <m.path
-      variants={windBack}
-      style={{ originX: '12px', originY: '12px', transformBox: 'view-box' }}
-      d="M12 7v5l4 2"
+    <circle cx="12" cy="14" r="8" />
+    <m.line
+      variants={sweep}
+      style={{ originX: '12px', originY: '14px', transformBox: 'view-box' }}
+      x1="12"
+      x2="15"
+      y1="14"
+      y2="11"
+    />
+    <m.line
+      variants={wiggle({ y: [0, 1.5, 0] }, { duration: 0.3, ease: 'easeInOut' })}
+      x1="10"
+      x2="14"
+      y1="2"
+      y2="2"
     />
   </Svg>
 );

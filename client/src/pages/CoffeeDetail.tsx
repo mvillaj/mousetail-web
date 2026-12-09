@@ -15,7 +15,15 @@ import CoffeePhoto from '../components/CoffeePhoto';
 import DialInStrip from '../components/DialInStrip';
 import FreshnessDial from '../components/FreshnessDial';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
-import { FRESHNESS_LABEL, bagsOf, freshness, shotDay, shotsByBag, type Bag } from '../lib/bags';
+import {
+  FRESHNESS_LABEL,
+  bagsOf,
+  freshness,
+  peakWindow,
+  shotDay,
+  shotsByBag,
+  type Bag,
+} from '../lib/bags';
 import { daysOffRoast, fmt, ratio, relativeDate, shortDate } from '../lib/format';
 import { baristaLine } from '../lib/coach';
 
@@ -228,6 +236,7 @@ export default function CoffeeDetail() {
       .filter((s) => s.rating != null)
       .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))[0] ?? null;
   const days = daysOffRoast(c.roastDate);
+  const peak = peakWindow(c.roastLevel);
   const notes = listOf(c.tastingNotes);
   const profiling = capabilities.profiling !== 'none';
 
@@ -278,7 +287,12 @@ export default function CoffeeDetail() {
             </div>
             {/* Freshness is the owner's bag, not a visitor's. */}
             {mine ? (
-              <FreshnessDial roastDate={c.roastDate} days={days} finishedAt={c.finishedAt} />
+              <FreshnessDial
+                roastDate={c.roastDate}
+                roastLevel={c.roastLevel}
+                days={days}
+                finishedAt={c.finishedAt}
+              />
             ) : null}
           </div>
 
@@ -287,8 +301,8 @@ export default function CoffeeDetail() {
               <p className="bag-roasted small">
                 Roasted <b>{shortDate(c.roastDate)}</b>
                 {!finished && days != null ? (
-                  <span className={`bag-zone zone-${freshness(days)}`}>
-                    {FRESHNESS_LABEL[freshness(days)]}
+                  <span className={`bag-zone zone-${freshness(days, peak)}`}>
+                    {FRESHNESS_LABEL[freshness(days, peak)]}
                   </span>
                 ) : null}
               </p>

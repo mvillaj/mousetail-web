@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Coffee, Shot } from '@brewlab/shared';
-import { bagsOf, freshness, shotDay, shotsByBag } from '../bags';
+import { bagsOf, freshness, peakWindow, shotDay, shotsByBag } from '../bags';
 
 const coffee = (over: Partial<Coffee> = {}) =>
   ({
@@ -72,10 +72,18 @@ describe('bags', () => {
   });
 
   it('reads freshness as resting, in its window, or past its best', () => {
-    expect(freshness(0)).toBe('resting');
-    expect(freshness(4)).toBe('resting');
-    expect(freshness(5)).toBe('window');
-    expect(freshness(30)).toBe('window');
-    expect(freshness(31)).toBe('past');
+    const peak = peakWindow(null);
+    expect(freshness(0, peak)).toBe('resting');
+    expect(freshness(4, peak)).toBe('resting');
+    expect(freshness(5, peak)).toBe('window');
+    expect(freshness(30, peak)).toBe('window');
+    expect(freshness(31, peak)).toBe('past');
+  });
+
+  it('rests a light roast longer and keeps it longer than a dark one', () => {
+    expect(freshness(6, peakWindow('light'))).toBe('resting');
+    expect(freshness(6, peakWindow('dark'))).toBe('window');
+    expect(freshness(25, peakWindow('light'))).toBe('window');
+    expect(freshness(25, peakWindow('dark'))).toBe('past');
   });
 });
