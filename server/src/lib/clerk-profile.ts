@@ -7,21 +7,21 @@ export interface ClerkProfile {
   emailAddresses: { emailAddress: string }[];
 }
 
+export interface ClerkMirror {
+  email: string;
+  displayName: string;
+  realName: string | null;
+}
+
 // Shared by first-sight provisioning and the account page, so both read the same.
-export function profileFromClerk(
-  clerkSubject: string,
-  profile: ClerkProfile,
-): { email: string; displayName: string } {
+export function profileFromClerk(clerkSubject: string, profile: ClerkProfile): ClerkMirror {
   const email =
     profile.primaryEmailAddress?.emailAddress ?? profile.emailAddresses[0]?.emailAddress ?? null;
-  const displayName =
-    [profile.firstName, profile.lastName].filter(Boolean).join(' ').trim() ||
-    profile.username ||
-    email?.split('@')[0] ||
-    'Brewer';
+  const realName = [profile.firstName, profile.lastName].filter(Boolean).join(' ').trim() || null;
+  const displayName = realName || profile.username || email?.split('@')[0] || 'Brewer';
 
   // `email` is UNIQUE and Clerk allows accounts without one; a synthetic address keeps the insert from failing.
-  return { email: email ?? `${clerkSubject}@clerk.local`, displayName };
+  return { email: email ?? `${clerkSubject}@clerk.local`, displayName, realName };
 }
 
 // Prefer Clerk's per-field `longMessage` over the generic "Unprocessable Entity".

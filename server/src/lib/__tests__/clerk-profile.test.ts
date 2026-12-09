@@ -17,17 +17,20 @@ test('first and last name make the display name', () => {
     lastName: 'Lovelace',
     primaryEmailAddress: { emailAddress: 'ada@example.com' },
   });
-  assert.deepEqual(out, { email: 'ada@example.com', displayName: 'Ada Lovelace' });
+  assert.deepEqual(out, {
+    email: 'ada@example.com',
+    displayName: 'Ada Lovelace',
+    realName: 'Ada Lovelace',
+  });
 });
 
 test('a first name alone has no trailing space', () => {
-  assert.equal(
-    profileFromClerk('user_1', { ...base, firstName: 'Ada', lastName: '' }).displayName,
-    'Ada',
-  );
+  const out = profileFromClerk('user_1', { ...base, firstName: 'Ada', lastName: '' });
+  assert.equal(out.displayName, 'Ada');
+  assert.equal(out.realName, 'Ada');
 });
 
-test('without a name it falls back to username, then the email local part', () => {
+test('without a name the display name falls back to username, then the email local part', () => {
   assert.equal(profileFromClerk('user_1', { ...base, username: 'ada' }).displayName, 'ada');
   assert.equal(
     profileFromClerk('user_1', {
@@ -37,6 +40,17 @@ test('without a name it falls back to username, then the email local part', () =
     'lovelace',
   );
   assert.equal(profileFromClerk('user_1', base).displayName, 'Brewer');
+});
+
+test('the real name comes only from first and last name, never a fallback', () => {
+  for (const profile of [
+    { ...base, username: 'ada' },
+    { ...base, emailAddresses: [{ emailAddress: 'lovelace@example.com' }] },
+    { ...base, firstName: '', lastName: '' },
+    base,
+  ]) {
+    assert.equal(profileFromClerk('user_1', profile).realName, null);
+  }
 });
 
 test('the primary email wins over the first one on the list', () => {

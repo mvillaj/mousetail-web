@@ -173,8 +173,9 @@ export const fellowOptInSchema = z.object({
 });
 
 // Clerk owns these fields; the limits match Clerk's so a valid value is not rejected there.
+// Both MAY be empty: signup does not ask for a name either.
 export const accountUpdateSchema = z.object({
-  firstName: z.string().trim().min(1, 'Add a first name').max(256),
+  firstName: z.string().trim().max(256),
   lastName: z.string().trim().max(256),
 });
 

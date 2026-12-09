@@ -1,5 +1,6 @@
 export interface PublicIdentity {
-  displayName: string;
+  // From first and last name only. Null when the user gave neither.
+  realName: string | null;
   username: string | null;
   showRealName: boolean;
 }
@@ -13,10 +14,15 @@ export function initials(name: string): string {
     .join('');
 }
 
+// Shown when there is no username and no real name to take initials from.
+export const ANONYMOUS_BREWER = 'A Mousetail brewer';
+
 // The name others see on shared coffees and profiles. The real name MUST only appear when opted in.
-export function publicName({ displayName, username, showRealName }: PublicIdentity): string {
-  if (showRealName) return displayName;
-  return username || initials(displayName);
+// Nothing here MAY come from the email address.
+export function publicName({ realName, username, showRealName }: PublicIdentity): string {
+  if (showRealName && realName) return realName;
+  if (username) return username;
+  return realName ? initials(realName) : ANONYMOUS_BREWER;
 }
 
 // Names that would read as the app speaking, as on changelog entries.

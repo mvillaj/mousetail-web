@@ -12,20 +12,22 @@ const { OWNER_COLUMNS, toProfile } = await import('../rows.ts');
 function bench() {
   const db = new DatabaseSync(':memory:');
   runMigrations(db);
-  for (const [user, name] of [
-    ['usr_ada', 'Ada Lovelace'],
-    ['usr_bob', 'Bob Babbage'],
+  for (const [user, name, realName] of [
+    ['usr_ada', 'Ada Lovelace', 'Ada Lovelace'],
+    ['usr_bob', 'Bob Babbage', 'Bob Babbage'],
+    // Signed up with only an email, so the display name is the email prefix.
+    ['usr_eve', 'eve.smith', null],
   ]) {
-    db.prepare('INSERT INTO users (id, email, display_name, created_at) VALUES (?, ?, ?, ?)').run(
-      user,
-      `${user}@example.com`,
-      name,
-      '2026-01-01',
-    );
+    db.prepare(
+      'INSERT INTO users (id, email, display_name, real_name, created_at) VALUES (?, ?, ?, ?, ?)',
+    ).run(user, `${user}@example.com`, name, realName, '2026-01-01');
   }
   db.prepare(
     'INSERT INTO coffees (id, owner_id, name, roaster, is_public, created_at) VALUES (?, ?, ?, ?, 1, ?)',
   ).run('cof_ada', 'usr_ada', 'Kenya', 'Roaster', '2026-01-01');
+  db.prepare(
+    'INSERT INTO coffees (id, owner_id, name, roaster, is_public, created_at) VALUES (?, ?, ?, ?, 1, ?)',
+  ).run('cof_eve', 'usr_eve', 'Ethiopia', 'Roaster', '2026-01-02');
   db.prepare(
     `INSERT INTO brew_profiles (id, user_id, name, profile, is_public, sync_state, created_at, updated_at)
      VALUES ('prf_ada', 'usr_ada', 'Lever', '{}', 1, 'local', '2026-01-01', '2026-01-01')`,
@@ -33,7 +35,8 @@ function bench() {
   return db;
 }
 
-const coffeeByline = (db: DatabaseSync) => publicCoffees(db, undefined, {})[0].ownerName;
+const coffeeByline = (db: DatabaseSync, ownerId = 'usr_ada') =>
+  publicCoffees(db, undefined, {}).find((c) => c.ownerId === ownerId)?.ownerName;
 const profileByline = (db: DatabaseSync) =>
   toProfile(
     db
@@ -98,4 +101,29 @@ test('a body that fails validation is a 400 with the reason, and changes nothing
     }
   }
   assert.equal(coffeeByline(db), 'A.L.');
+});
+
+test('an owner with only an email shows a generic label, never the email prefix', () => {
+  const db = bench();
+  assert.equal(coffeeByline(db, 'usr_eve'), 'A Mousetail brewer');
+});
+
+test('showing a real name is refused when there is none, and changes nothing', () => {
+  const db = bench();
+  assert.deepEqual(savePublicIdentity(db, 'usr_eve', { username: 'eve_s', showRealName: true }), {
+    ok: false,
+    status: 400,
+    error: 'Add a first or last name to show your real name',
+  });
+  const eve = db.prepare('SELECT username, show_real_name FROM users WHERE id = ?').get('usr_eve');
+  assert.deepEqual({ ...eve }, { username: null, show_real_name: 0 });
+});
+
+test('saving for an account that no longer exists is a 404, not a crash', () => {
+  const db = bench();
+  assert.deepEqual(savePublicIdentity(db, 'usr_gone', { username: null, showRealName: false }), {
+    ok: false,
+    status: 404,
+    error: 'Account not found',
+  });
 });

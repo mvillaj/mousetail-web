@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { runMigrations } from '../migrate.ts';
-import { deleteClerkUser, settleEmailHolder } from '../accounts.ts';
+import { deleteClerkUser, mirrorClerkProfile, settleEmailHolder } from '../accounts.ts';
 
 const T = '2026-01-01';
 
@@ -215,4 +215,30 @@ test('a Clerk failure leaves the holder in place', async () => {
     }),
   );
   assert.equal(row(db, 'usr_old')?.clerk_subject, 'user_old');
+});
+
+test('clearing the real name also clears the opt-in to show it', () => {
+  const db = new DatabaseSync(':memory:');
+  runMigrations(db);
+  db.prepare(
+    `INSERT INTO users (id, email, display_name, real_name, show_real_name, created_at)
+     VALUES ('usr_ada', 'ada@example.com', 'Ada Lovelace', 'Ada Lovelace', 1, ?)`,
+  ).run(T);
+  const read = () => ({
+    ...(db
+      .prepare('SELECT display_name, real_name, show_real_name FROM users WHERE id = ?')
+      .get('usr_ada') as object),
+  });
+  const mirror = (displayName: string, realName: string | null) =>
+    mirrorClerkProfile(db, 'usr_ada', { email: 'ada@example.com', displayName, realName });
+
+  mirror('Augusta', 'Augusta');
+  assert.deepEqual(read(), { display_name: 'Augusta', real_name: 'Augusta', show_real_name: 1 });
+
+  mirror('ada', null);
+  assert.deepEqual(read(), { display_name: 'ada', real_name: null, show_real_name: 0 });
+
+  // A name added later is not shown until the user opts in again.
+  mirror('Ada', 'Ada');
+  assert.deepEqual(read(), { display_name: 'Ada', real_name: 'Ada', show_real_name: 0 });
 });

@@ -950,7 +950,7 @@ test('the Fellow opt-in takes an explicit yes and nothing looser', () => {
   }
 });
 
-test('account update trims names and needs a first name', () => {
+test('account update trims names and lets both be empty', () => {
   assert.deepEqual(accountUpdateSchema.parse({ firstName: '  Ada ', lastName: ' Lovelace ' }), {
     firstName: 'Ada',
     lastName: 'Lovelace',
@@ -959,10 +959,10 @@ test('account update trims names and needs a first name', () => {
     firstName: 'Ada',
     lastName: '',
   });
-  assert.equal(
-    accountUpdateSchema.safeParse({ firstName: '   ', lastName: 'Lovelace' }).success,
-    false,
-  );
+  assert.deepEqual(accountUpdateSchema.parse({ firstName: '   ', lastName: '' }), {
+    firstName: '',
+    lastName: '',
+  });
   assert.equal(accountUpdateSchema.safeParse({ firstName: 'Ada' }).success, false);
   assert.equal(
     accountUpdateSchema.safeParse({ firstName: 'A'.repeat(257), lastName: '' }).success,

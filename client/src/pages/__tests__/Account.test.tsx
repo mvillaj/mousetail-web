@@ -9,6 +9,7 @@ const local: PublicUser = {
   id: 'usr_1',
   email: 'ada@example.com',
   displayName: 'Ada Lovelace',
+  realName: 'Ada Lovelace',
   username: null,
   showRealName: false,
   createdAt: '2026-01-02T00:00:00.000Z',
@@ -27,8 +28,9 @@ let clerkUser: {
   reload: ReturnType<typeof vi.fn>;
 };
 
+let authUser: PublicUser = local;
 vi.mock('../../lib/auth', () => ({
-  useAuth: () => ({ user: local, setUser, logout }),
+  useAuth: () => ({ user: authUser, setUser, logout }),
 }));
 
 vi.mock('@clerk/clerk-react', () => ({
@@ -55,6 +57,7 @@ const renderPage = () =>
   );
 
 beforeEach(() => {
+  authUser = local;
   clerkUser = {
     firstName: 'Ada',
     lastName: 'Lovelace',
@@ -85,11 +88,18 @@ describe('Account page', () => {
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
   });
 
-  it('will not save a blank first name', () => {
-    stubFetch(() => json(404));
+  it('can clear both names, as signup leaves them optional', async () => {
+    const fetch = stubFetch((url, init) =>
+      url === '/api/auth/me' && init?.method === 'PATCH' ? json(200, local) : json(404),
+    );
     renderPage();
     fireEvent.change(screen.getByLabelText('First name'), { target: { value: '   ' } });
-    expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Last name'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByText('Saved.')).toBeInTheDocument();
+    const patch = fetch.mock.calls.find(([url]) => url === '/api/auth/me');
+    expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ firstName: '', lastName: '' });
   });
 
   it('sends trimmed names to the server and takes the profile it returns', async () => {
@@ -157,6 +167,78 @@ describe('Account page', () => {
       expect(screen.getByText('countess', { selector: 'strong' })).toBeInTheDocument();
       fireEvent.click(screen.getByLabelText('Show my profile name, Ada Lovelace, instead'));
       expect(screen.getByText('Ada Lovelace', { selector: 'strong' })).toBeInTheDocument();
+    });
+
+    it('offers no real-name option without a first or last name, and never shows the email prefix', () => {
+      authUser = { ...local, displayName: 'ada', realName: null };
+      stubFetch(() => json(404));
+      renderPage();
+      expect(screen.queryByLabelText(/^Show my profile name/)).toBeNull();
+      expect(screen.getByText('A Mousetail brewer', { selector: 'strong' })).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'countess' } });
+      expect(screen.getByText('countess', { selector: 'strong' })).toBeInTheDocument();
+    });
+
+    it('drops a real-name opt-in the server turned off when the name was cleared', async () => {
+      // Rendered opted in, then the name is cleared and the server returns the opt-in off.
+      authUser = { ...local, showRealName: true };
+      const fetch = stubFetch((url, init) =>
+        url === '/api/auth/me/public-identity' && init?.method === 'PATCH'
+          ? json(200, { ...local, realName: null, username: 'countess' })
+          : json(404),
+      );
+      const { rerender } = renderPage();
+      authUser = { ...local, displayName: 'ada', realName: null, showRealName: false };
+      rerender(
+        <MemoryRouter>
+          <ThemeProvider>
+            <Account />
+          </ThemeProvider>
+        </MemoryRouter>,
+      );
+      expect(screen.getByRole('button', { name: 'Save public identity' })).toBeDisabled();
+
+      fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'countess' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save public identity' }));
+      expect(await screen.findByText('Saved.')).toBeInTheDocument();
+      const patch = fetch.mock.calls.find(([url]) => url === '/api/auth/me/public-identity');
+      expect(JSON.parse(String(patch?.[1]?.body))).toEqual({
+        username: 'countess',
+        showRealName: false,
+      });
+    });
+
+    it('asks again after a cleared name is added back, rather than re-ticking the opt-in', async () => {
+      authUser = { ...local, showRealName: true };
+      const fetch = stubFetch((url, init) =>
+        url === '/api/auth/me/public-identity' && init?.method === 'PATCH'
+          ? json(200, { ...local, username: 'countess' })
+          : json(404),
+      );
+      const page = () => (
+        <MemoryRouter>
+          <ThemeProvider>
+            <Account />
+          </ThemeProvider>
+        </MemoryRouter>
+      );
+      const { rerender } = renderPage();
+      // Cleared, then added back: the server keeps the opt-in off throughout.
+      authUser = { ...local, displayName: 'ada', realName: null, showRealName: false };
+      rerender(page());
+      authUser = { ...local, showRealName: false };
+      rerender(page());
+
+      expect(screen.getByLabelText(/^Show my profile name/)).not.toBeChecked();
+      expect(screen.getByText('A.L.', { selector: 'strong' })).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'countess' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save public identity' }));
+      expect(await screen.findByText('Saved.')).toBeInTheDocument();
+      const patch = fetch.mock.calls.find(([url]) => url === '/api/auth/me/public-identity');
+      expect(JSON.parse(String(patch?.[1]?.body))).toEqual({
+        username: 'countess',
+        showRealName: false,
+      });
     });
 
     it.each([

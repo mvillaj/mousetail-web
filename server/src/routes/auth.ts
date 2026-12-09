@@ -2,14 +2,8 @@ import { Router } from 'express';
 import { clerkClient, getAuth } from '@clerk/express';
 import { accountUpdateSchema, type Me, type PublicUser } from '@brewlab/shared';
 import { db, nowIso } from '../lib/db';
-import { deleteClerkUser } from '../lib/accounts';
-import {
-  isAdmin,
-  isClerkNotFound,
-  mirrorClerkProfile,
-  requireAuth,
-  type AuthedRequest,
-} from '../lib/auth';
+import { deleteClerkUser, mirrorClerkProfile } from '../lib/accounts';
+import { isAdmin, isClerkNotFound, requireAuth, type AuthedRequest } from '../lib/auth';
 import { clerkErrorMessage, profileFromClerk } from '../lib/clerk-profile';
 import { markOnboarded } from '../lib/onboarding';
 import { savePublicIdentity } from '../lib/public-identity';
@@ -21,6 +15,7 @@ const publicUser = (r: any): PublicUser => ({
   id: r.id,
   email: r.email,
   displayName: r.display_name,
+  realName: r.real_name ?? null,
   username: r.username ?? null,
   showRealName: Boolean(r.show_real_name),
   createdAt: r.created_at,
@@ -65,7 +60,7 @@ authRouter.patch('/me', requireAuth, async (req: AuthedRequest, res, next) => {
     next(err);
     return;
   }
-  mirrorClerkProfile(req.userId!, profileFromClerk(subject, updated));
+  mirrorClerkProfile(db, req.userId!, profileFromClerk(subject, updated));
   res.json(readUser(req.userId!));
 });
 
@@ -108,6 +103,7 @@ authRouter.post('/me/sync', requireAuth, async (req: AuthedRequest, res, next) =
   try {
     const subject = getAuth(req).userId!;
     mirrorClerkProfile(
+      db,
       req.userId!,
       profileFromClerk(subject, await clerkClient.users.getUser(subject)),
     );
