@@ -803,8 +803,18 @@ export default function Landing() {
         </section>
 
         <footer className="landing-foot">
-          Mousetail is an independent project. It is not affiliated with, endorsed by, or supported
-          by Fellow Products. Fellow and Espresso Series 1 belong to their owner.
+          <p>
+            Mousetail is an independent project. It is not affiliated with, endorsed by, or
+            supported by Fellow Products. Fellow and Espresso Series 1 belong to their owner.
+          </p>
+          <nav className="landing-foot-links" aria-label="Legal">
+            <Link className="link" to="/privacy">
+              Privacy
+            </Link>
+            <Link className="link" to="/terms">
+              Terms
+            </Link>
+          </nav>
         </footer>
       </div>
     </main>

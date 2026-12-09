@@ -44,6 +44,18 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
             <SignUp routing="virtual" appearance={appearance} />
           )}
         </div>
+
+        <p className="auth-legal small faint">
+          By continuing, you agree to the{' '}
+          <Link className="link" to="/terms">
+            terms of service
+          </Link>{' '}
+          and{' '}
+          <Link className="link" to="/privacy">
+            privacy policy
+          </Link>
+          .
+        </p>
       </div>
     </div>
   );
