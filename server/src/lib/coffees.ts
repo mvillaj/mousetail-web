@@ -27,10 +27,14 @@ export function shelfOf(db: DatabaseSync, ownerId: string): Coffee[] {
 export function publicCoffees(
   db: DatabaseSync,
   viewerId: string | undefined,
-  { q = '', roast = '' }: { q?: string; roast?: string },
+  { q = '', roast = '', hideMine = false }: { q?: string; roast?: string; hideMine?: boolean },
 ): Coffee[] {
   const clauses = ['c.is_public = 1'];
   const params: string[] = [];
+  if (hideMine && viewerId) {
+    clauses.push('c.owner_id != ?');
+    params.push(viewerId);
+  }
   if (q) {
     clauses.push('(c.name LIKE ? OR c.roaster LIKE ? OR c.origin LIKE ? OR c.varietal LIKE ?)');
     params.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);

@@ -124,6 +124,14 @@ describe('Coffee page', () => {
     expect(screen.getByText('Tastes of blackcurrant, tomato and cane sugar')).toBeInTheDocument();
   });
 
+  it('reads a roast date ahead of today as roasted today', async () => {
+    serve(coffee({ roastDate: dateDaysAgo(-3) }), []);
+    renderPage();
+    expect(
+      await screen.findByRole('img', { name: '0 days off roast, still resting' }),
+    ).toBeInTheDocument();
+  });
+
   it('groups shots by the bag they came from, with each one’s day off roast', async () => {
     serve(coffee(), [shot('s_new', daysAgo(2)), shot('s_old', daysAgo(20))]);
     renderPage();

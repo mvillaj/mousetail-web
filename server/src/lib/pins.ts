@@ -15,9 +15,9 @@ export function setPinned(
   return Number(changes) > 0;
 }
 
-// Pins and bag state are personal: other viewers MUST NOT see them.
+// Pins and bag state, roast date included, are personal: other viewers MUST NOT see them.
 export function forViewer(coffee: Coffee, viewerId: string | undefined): Coffee {
   if (coffee.ownerId === viewerId) return coffee;
   const { pastBags: _personal, ...shared } = coffee;
-  return { ...shared, pinnedAt: null, finishedAt: null, bagOpenedAt: null };
+  return { ...shared, roastDate: null, pinnedAt: null, finishedAt: null, bagOpenedAt: null };
 }

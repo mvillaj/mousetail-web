@@ -235,7 +235,9 @@ export default function CoffeeDetail() {
     [...list]
       .filter((s) => s.rating != null)
       .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))[0] ?? null;
-  const days = daysOffRoast(c.roastDate);
+  const daysOff = daysOffRoast(c.roastDate);
+  // A roast date ahead of today reads as roasted today.
+  const days = daysOff == null ? null : Math.max(0, daysOff);
   const peak = peakWindow(c.roastLevel);
   const notes = listOf(c.tastingNotes);
   const profiling = capabilities.profiling !== 'none';

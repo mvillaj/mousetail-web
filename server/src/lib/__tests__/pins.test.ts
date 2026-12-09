@@ -59,9 +59,44 @@ test("nobody can pin someone else's coffee, or one that isn't there", () => {
   assert.equal(setPinned(db, 'cof_missing', 'usr_me', true, '2026-04-01'), false);
 });
 
+// A whole coffee, so forViewer is tested on what it actually receives.
+const coffeeOf = (over: Partial<Coffee>): Coffee => ({
+  id: 'cof_1',
+  ownerId: 'usr_me',
+  ownerName: 'Me',
+  name: 'Kenya',
+  roaster: 'Roaster',
+  origin: null,
+  region: null,
+  producer: null,
+  varietal: null,
+  process: null,
+  roastLevel: null,
+  altitudeMasl: null,
+  roastDate: null,
+  tastingNotes: [],
+  url: null,
+  notes: null,
+  isPublic: true,
+  clonedFromId: null,
+  createdAt: '2026-01-01',
+  pinnedAt: null,
+  finishedAt: null,
+  bagOpenedAt: null,
+  photoUrl: null,
+  ...over,
+});
+
 test('a pin is only ever shown to its owner', () => {
-  const coffee = { id: 'cof_1', ownerId: 'usr_me', pinnedAt: '2026-04-01' } as Coffee;
+  const coffee = coffeeOf({ pinnedAt: '2026-04-01' });
   assert.equal(forViewer(coffee, 'usr_me').pinnedAt, '2026-04-01');
   assert.equal(forViewer(coffee, 'usr_them').pinnedAt, null);
   assert.equal(forViewer(coffee, undefined).pinnedAt, null);
+});
+
+test("a bag's roast date is only ever shown to its owner", () => {
+  const coffee = coffeeOf({ roastDate: '2026-03-20' });
+  assert.equal(forViewer(coffee, 'usr_me').roastDate, '2026-03-20');
+  assert.equal(forViewer(coffee, 'usr_them').roastDate, null);
+  assert.equal(forViewer(coffee, undefined).roastDate, null);
 });

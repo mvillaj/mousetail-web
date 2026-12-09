@@ -1,15 +1,64 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useReducedMotion, type Variants } from 'motion/react';
+import * as m from 'motion/react-m';
 import type { BrewProfileRecord, Coffee } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { useMachines } from '../lib/machines';
 import { Banner, Empty, Segmented } from '../components/ui';
 import CoffeeCard from '../components/CoffeeCard';
+import Toggle from '../components/Toggle';
 import { ProfileCurve } from '../components/charts';
 import { ROAST_LEVELS, tempF } from '../lib/format';
 import { totalDurationS, yieldG } from '@brewlab/shared';
 
+// Lucide's eye. Turning it on, it blinks and a slash draws across; off, the slash draws back out.
+const slash: Variants = {
+  open: { pathLength: 0, opacity: 0, transition: { duration: 0.2, ease: 'easeIn' } },
+  shut: { pathLength: 1, opacity: 1, transition: { duration: 0.25, ease: 'easeOut', delay: 0.15 } },
+};
+// Reduced motion: the slash snaps. The blink's CSS stops itself.
+const slashSnap: Variants = {
+  open: { pathLength: 0, opacity: 0, transition: { duration: 0 } },
+  shut: { pathLength: 1, opacity: 1, transition: { duration: 0 } },
+};
+
+function HideEye({ hidden }: { hidden: boolean }) {
+  const reduce = useReducedMotion();
+  // Counts changes since mount, so it blinks on a toggle but not when it comes back from another tab.
+  // Motion's initial={false} still plays keyframes on mount, hence CSS.
+  const [seen, setSeen] = useState(hidden);
+  const [blinks, setBlinks] = useState(0);
+  if (hidden !== seen) {
+    setSeen(hidden);
+    setBlinks(blinks + 1);
+  }
+  return (
+    <m.svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      initial={false}
+      animate={hidden ? 'shut' : 'open'}
+    >
+      {/* A new key restarts the animation. */}
+      <g key={blinks} className={blinks ? 'eye-blink' : undefined}>
+        <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+        <circle cx="12" cy="12" r="3" />
+      </g>
+      <m.path d="m2 2 20 20" variants={reduce ? slashSnap : slash} />
+    </m.svg>
+  );
+}
+
 export default function Explore() {
+  const { user } = useAuth();
   const { capabilities } = useMachines();
   // Shared profiles are only browsable if you own something that could run one.
   const canProfile = capabilities.profiling !== 'none';
@@ -18,11 +67,13 @@ export default function Explore() {
   const activeTab = canProfile ? tab : 'coffees';
   const [q, setQ] = useState('');
   const [roast, setRoast] = useState('');
+  const [hideMine, setHideMine] = useState(false);
   const [flash, setFlash] = useState<string | null>(null);
 
   const params = new URLSearchParams();
   if (q) params.set('q', q);
   if (roast) params.set('roast', roast);
+  if (hideMine) params.set('hideMine', '1');
   const coffees = useApi<Coffee[]>(`/coffees/public?${params}`);
   const profiles = useApi<BrewProfileRecord[]>(canProfile ? '/profiles/public' : null);
 
@@ -59,6 +110,12 @@ export default function Explore() {
         ) : null}
         {activeTab === 'coffees' ? (
           <>
+            {user ? (
+              <Toggle pressed={hideMine} onPressedChange={setHideMine}>
+                <HideEye hidden={hideMine} />
+                Hide mine
+              </Toggle>
+            ) : null}
             <input
               className="max-w-md"
               placeholder="Search roaster, origin, varietal…"
@@ -92,9 +149,11 @@ export default function Explore() {
                 coffee={c}
                 byline
                 action={
-                  <button className="btn btn-sm" onClick={() => cloneCoffee(c)}>
-                    Clone
-                  </button>
+                  c.ownerId === user?.id ? null : (
+                    <button className="btn btn-sm" onClick={() => cloneCoffee(c)}>
+                      Clone
+                    </button>
+                  )
                 }
               />
             ))}
@@ -115,9 +174,11 @@ export default function Explore() {
                   </Link>
                   <div className="small faint">by {p.ownerName}</div>
                 </div>
-                <button className="btn btn-sm" onClick={() => cloneProfile(p)}>
-                  Clone
-                </button>
+                {p.userId === user?.id ? null : (
+                  <button className="btn btn-sm" onClick={() => cloneProfile(p)}>
+                    Clone
+                  </button>
+                )}
               </div>
               <ProfileCurve profile={p.profile} height={150} />
               <div className="row-wrap small mt-2">
