@@ -176,6 +176,24 @@ function SidebarNav({ groups, rail }: { groups: ReturnType<typeof navFor>; rail:
   const placedAt = useRef<number | null>(null);
   const scrolling = useScrolling(nav, placedAt);
   const { pathname } = useLocation();
+  const [gutter, setGutter] = useState<number | null>(null);
+
+  // The scrollbar's reserved width: 4px where the custom one is drawn, 0 where it overlays (Safari).
+  useLayoutEffect(() => {
+    const el = nav.current;
+    if (!el) return;
+    // Hidden on a narrow window, so measured again once it shows.
+    const read = () => {
+      if (el.offsetWidth) setGutter(el.offsetWidth - el.clientWidth);
+    };
+    read();
+    if (typeof ResizeObserver === 'undefined') return;
+    const sized = new ResizeObserver(read);
+    sized.observe(el);
+    return () => sized.disconnect();
+  }, []);
+  const gutterStyle: (CSSProperties & Record<'--nav-gutter', string>) | undefined =
+    gutter == null ? undefined : { '--nav-gutter': `${gutter}px` };
 
   // Scroll only the nav's own area: scrollIntoView would scroll the page too.
   useEffect(() => {
@@ -218,6 +236,7 @@ function SidebarNav({ groups, rail }: { groups: ReturnType<typeof navFor>; rail:
       data-more-above={above || undefined}
       data-more-below={below || undefined}
       data-scrolling={scrolling || undefined}
+      style={gutterStyle}
     >
       <Nav groups={groups} rail={rail} ref={nav} />
       <button
