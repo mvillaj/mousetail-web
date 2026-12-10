@@ -226,3 +226,36 @@ describe('Coffee page', () => {
     expect(screen.getByRole('link', { name: /Explore/ })).toHaveAttribute('href', '/explore');
   });
 });
+
+describe('Coffee page while its shots load', () => {
+  it('says nothing about logging a first shot until the shots arrive', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url.startsWith('/api/shots')
+          ? new Promise<Response>(() => {})
+          : Promise.resolve(json(200, url === '/api/coffees/cof_1' ? coffee() : [])),
+      ),
+    );
+    renderPage();
+    await screen.findByRole('heading', { name: 'Dialing in' });
+    expect(screen.queryByText(/Log a shot of this bag/)).toBeNull();
+    expect(screen.queryByText('No shots of this coffee yet')).toBeNull();
+  });
+
+  it('says why when its shots could not be loaded', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.startsWith('/api/shots')
+          ? json(500, { error: 'The server fell over' })
+          : json(200, url === '/api/coffees/cof_1' ? coffee() : []),
+      ),
+    );
+    renderPage();
+    expect(
+      await screen.findByText(/Couldn't load shots of this coffee: The server fell over/),
+    ).toBeTruthy();
+    expect(screen.queryByText('No shots of this coffee yet')).toBeNull();
+  });
+});

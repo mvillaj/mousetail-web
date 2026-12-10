@@ -2650,6 +2650,33 @@ input[type='range'] {
   max-width: 36ch;
   margin: 0 auto;
 }
+/* Placeholder bars while a list loads; they echo rows, not the real layout. */
+.skeleton {
+  display: grid;
+  gap: var(--space-4);
+}
+.skeleton-line {
+  display: block;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--surface-2);
+}
+.skeleton-line:nth-of-type(3n + 2) {
+  width: 82%;
+}
+.skeleton-line:nth-of-type(3n + 3) {
+  width: 64%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-line {
+    animation: skeleton-pulse 1.6s ease-in-out infinite;
+  }
+}
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
 .empty-glass {
   width: 56px;
   height: 64px;

@@ -134,3 +134,35 @@ it('blinks the Hide mine eye when toggled, not when coming back from Profiles', 
   expect(screen.getByRole('button', { name: 'Hide mine' })).toHaveAttribute('aria-pressed', 'true');
   expect(blinking()).toBe(false);
 });
+
+it('does not call Explore empty while a new filter loads, after an empty one', async () => {
+  let answer: ((r: Response) => void) | null = null;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) =>
+      url.includes('hideMine=1')
+        ? new Promise<Response>((r) => (answer = r))
+        : Promise.resolve(new Response('[]', { status: 200 })),
+    ),
+  );
+  renderExplore();
+  expect(await screen.findByText('Nothing published yet')).toBeTruthy();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Hide mine' }));
+  expect(screen.queryByText('Nothing published yet')).toBeNull();
+  expect(answer).not.toBeNull();
+});
+
+it('says why when published coffees could not be loaded', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () => new Response(JSON.stringify({ error: 'The server fell over' }), { status: 500 }),
+    ),
+  );
+  renderExplore();
+  expect(
+    await screen.findByText(/Couldn't load published coffees: The server fell over/),
+  ).toBeTruthy();
+  expect(screen.queryByText('Nothing published yet')).toBeNull();
+});

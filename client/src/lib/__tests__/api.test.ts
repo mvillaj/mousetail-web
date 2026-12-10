@@ -245,6 +245,62 @@ describe('remembered answers', () => {
     expect(result.current.loading).toBe(false);
   });
 
+  it("never draws the last path's answer while a new path loads", async () => {
+    const fetch = server({ '/shots?coffeeId=a': [], '/shots?coffeeId=b': ['b1'] });
+    const { result, rerender } = renderHook(({ path }) => useApi<string[]>(path), {
+      initialProps: { path: '/shots?coffeeId=a' },
+    });
+    await waitFor(() => expect(result.current.data).toEqual([]));
+
+    const release = fetch.hold();
+    rerender({ path: '/shots?coffeeId=b' });
+    expect(result.current.data).toBeNull();
+    expect(result.current.loading).toBe(true);
+    release();
+    await waitFor(() => expect(result.current.data).toEqual(['b1']));
+  });
+
+  it('shows the error for a new path rather than the last path’s answer', async () => {
+    const fetch = server({ '/shots?coffeeId=a': ['a1'] });
+    const { result, rerender } = renderHook(({ path }) => useApi<string[]>(path), {
+      initialProps: { path: '/shots?coffeeId=a' },
+    });
+    await waitFor(() => expect(result.current.data).toEqual(['a1']));
+
+    fetch.fail();
+    rerender({ path: '/shots?coffeeId=b' });
+    await waitFor(() => expect(result.current.error).toBe('Failed to fetch'));
+    expect(result.current.data).toBeNull();
+  });
+
+  it('drops a slow answer for a path the page has already left', async () => {
+    // Each read waits until its own path is answered.
+    const waiting = new Map<string, (r: Response) => void>();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => new Promise<Response>((r) => waiting.set(url, r))),
+    );
+    const answer = (url: string, body: unknown) => {
+      const go = waiting.get(url);
+      if (!go) throw new Error(`No read out for ${url}`);
+      go(respond(200, body));
+    };
+    const { result, rerender } = renderHook(({ path }) => useApi<string[]>(path), {
+      initialProps: { path: '/shots?coffeeId=a' },
+    });
+    await vi.waitFor(() => expect(waiting.has('/api/shots?coffeeId=a')).toBe(true));
+    rerender({ path: '/shots?coffeeId=b' });
+    await vi.waitFor(() => expect(waiting.has('/api/shots?coffeeId=b')).toBe(true));
+
+    answer('/api/shots?coffeeId=b', ['b1']);
+    await waitFor(() => expect(result.current.data).toEqual(['b1']));
+    answer('/api/shots?coffeeId=a', ['a1']);
+    // Long enough for the late answer to be read and drawn, were it going to be.
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    expect(result.current.data).toEqual(['b1']);
+    expect(result.current.loading).toBe(false);
+  });
+
   it('forgets everything after a write, so nothing from before it is drawn', async () => {
     const fetch = server({ '/coffees': ['Kenya'] });
     (await visit('/coffees')).unmount();

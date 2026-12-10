@@ -149,16 +149,30 @@ function takePrefetched(path: string): Prefetched | undefined {
 const settledData = (entry: Prefetched | undefined) =>
   entry?.settled && 'data' in entry.settled ? entry.settled.data : null;
 
+const knownData = (path: string | null) =>
+  recalled(path)?.data ?? settledData(peekPrefetched(path));
+
 // Remembered or already-prefetched data is on screen from the first render.
 export function useApi<T>(path: string | null) {
-  const [data, setData] = useState<T | null>(
-    () => (recalled(path)?.data ?? settledData(peekPrefetched(path))) as T | null,
-  );
+  const [data, setData] = useState<T | null>(() => knownData(path) as T | null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(() => Boolean(path) && data == null);
   const first = useRef(true);
+  // Only the latest request may draw: an answer for a path the page has left is dropped.
+  const latest = useRef(0);
+
+  // A new path never draws the last path's answer or error, not even for one frame.
+  const [shownPath, setShownPath] = useState(path);
+  if (shownPath !== path) {
+    const known = knownData(path) as T | null;
+    setShownPath(path);
+    setData(known);
+    setError(null);
+    setLoading(Boolean(path) && known == null);
+  }
 
   const reload = async () => {
+    const ticket = ++latest.current;
     if (!path) {
       setData(null);
       setLoading(false);
@@ -190,12 +204,14 @@ export function useApi<T>(path: string | null) {
     try {
       const fresh = (await (ahead?.promise ?? api<T>(path))) as T;
       remember(path, fresh, since);
+      if (ticket !== latest.current) return;
       setData(fresh);
       setError(null);
     } catch (e) {
+      if (ticket !== latest.current) return;
       if (!known) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (ticket === latest.current) setLoading(false);
     }
   };
 

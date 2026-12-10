@@ -13,7 +13,7 @@ import {
 import { api, useApi } from '../lib/api';
 import { useAi } from '../lib/ai';
 import { useSuggestProfile } from '../hooks/useSuggestProfile';
-import { Banner, Empty, Modal, Working } from '../components/ui';
+import { Banner, Empty, Modal, Skeleton, Working } from '../components/ui';
 import { useElapsed } from '../hooks/useElapsed';
 import { ProfileCurve } from '../components/charts';
 import { tempF } from '../lib/format';
@@ -86,7 +86,13 @@ export default function Profiles() {
         </button>
       </div>
 
-      {profiles.data?.length ? (
+      {profiles.data == null ? (
+        profiles.error ? (
+          <Banner kind="bad">Couldn't load your profiles: {profiles.error}</Banner>
+        ) : (
+          <Skeleton label="Loading profiles" className="card" />
+        )
+      ) : profiles.data.length ? (
         <div className="grid grid-2">
           {profiles.data.map((p) => (
             <div key={p.id} className="card">
