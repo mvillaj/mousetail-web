@@ -1432,6 +1432,17 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
 .sheet-overlay[data-closing] .sheet {
   animation: sheet-down 0.18s ease-in both;
 }
+/* A link in the sheet starts a page transition, whose snapshots draw over the live page. Named, the sheet plays its exit above them; unnamed, the bars show unscrimmed while the sheet still fades beneath. */
+.sheet-overlay {
+  view-transition-name: more-sheet;
+}
+::view-transition-group(more-sheet) {
+  z-index: 2;
+}
+/* The new image is live and runs the exit; the old one is the open sheet frozen. */
+::view-transition-old(more-sheet) {
+  display: none;
+}
 @keyframes sheet-down {
   to {
     transform: translateY(40%);
