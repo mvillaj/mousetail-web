@@ -35,6 +35,8 @@ import Landing from './pages/Landing';
 import Dashboard from './pages/Dashboard';
 import Shots from './pages/Shots';
 import LogShot from './pages/LogShot';
+import ShotDetail from './pages/ShotDetail';
+import EditShot from './pages/EditShot';
 import Coffees from './pages/Coffees';
 import CoffeeDetail from './pages/CoffeeDetail';
 import Explore from './pages/Explore';
@@ -621,6 +623,8 @@ export default function App() {
         <Route path="/" element={<Dashboard />} />
         <Route path="/getting-started" element={<GettingStarted />} />
         <Route path="/shots" element={<Shots />} />
+        <Route path="/shots/:id" element={<ShotDetail />} />
+        <Route path="/shots/:id/edit" element={<EditShot />} />
         <Route path="/log" element={<LogShot />} />
         <Route path="/coffees" element={<Coffees />} />
         <Route path="/coffees/:id" element={<CoffeeDetail />} />

@@ -1,0 +1,182 @@
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import { shotInputSchema, type ShotInput } from '@brewlab/shared';
+
+// rows.ts opens the app's database on import; keep that one in memory too.
+process.env.BREWLAB_DB = ':memory:';
+const { runMigrations } = await import('../migrate.ts');
+const { createShot, deleteShot, shotFor, shotLimit, updateShot } = await import('../shots.ts');
+
+const SCALE = JSON.stringify({ kind: 'clicks', min: 0, max: 40, step: 1, unitLabel: 'clicks' });
+const calibration = (umPerUnit: number) =>
+  JSON.stringify({ umPerUnit, interceptUm: 150, source: 'estimated' });
+const limits = (max: number) => JSON.stringify({ tempC: { min: 50, max }, maxPressureBar: 9 });
+
+function bench() {
+  const db = new DatabaseSync(':memory:');
+  runMigrations(db);
+  for (const user of ['usr_me', 'usr_them']) {
+    db.prepare('INSERT INTO users (id, email, display_name, created_at) VALUES (?, ?, ?, ?)').run(
+      user,
+      `${user}@example.com`,
+      user,
+      '2026-01-01',
+    );
+  }
+  db.prepare(
+    'INSERT INTO grinders (id, user_id, name, scale, calibration, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run('grd_me', 'usr_me', 'Grinder', SCALE, calibration(25), '2026-01-01');
+  db.prepare(
+    'INSERT INTO machines (id, user_id, name, capabilities, limits, is_default, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)',
+  ).run('mch_me', 'usr_me', 'ES1', '{"profiling":"none","cloud":null}', limits(94), '2026-01-01');
+  return db;
+}
+
+const input = (over: Partial<ShotInput> = {}): ShotInput =>
+  shotInputSchema.parse({
+    grinderId: 'grd_me',
+    machineId: 'mch_me',
+    brewedAt: '2026-12-01T08:00:00.000Z',
+    grindSetting: 10,
+    doseG: 18,
+    yieldG: 36,
+    shotTimeS: 30,
+    brewTempC: 93,
+    ...over,
+  });
+
+function logged(db: DatabaseSync) {
+  const result = createShot(db, 'usr_me', 'sht_1', input());
+  assert.ok('shot' in result);
+  return result.shot;
+}
+
+test('an edit replaces what was written and keeps when the shot was pulled', () => {
+  const db = bench();
+  logged(db);
+  const result = updateShot(
+    db,
+    'usr_me',
+    'sht_1',
+    input({
+      brewedAt: undefined,
+      yieldG: 40,
+      shotTimeS: 28,
+      tasteBalance: -1,
+      rating: 3,
+      notes: 'Ran fast',
+    }),
+  );
+  assert.ok(result && 'shot' in result);
+  assert.equal(result.shot.yieldG, 40);
+  assert.equal(result.shot.shotTimeS, 28);
+  assert.equal(result.shot.tasteBalance, -1);
+  assert.equal(result.shot.rating, 3);
+  assert.equal(result.shot.notes, 'Ran fast');
+  assert.equal(result.shot.brewedAt, '2026-12-01T08:00:00.000Z');
+});
+
+test("someone else's shot is not found and stays as it was", () => {
+  const db = bench();
+  logged(db);
+  assert.equal(updateShot(db, 'usr_them', 'sht_1', input({ yieldG: 50 })), null);
+  assert.equal(updateShot(db, 'usr_me', 'sht_missing', input()), null);
+  assert.equal(shotFor(db, 'sht_1', 'usr_me')?.yieldG, 36);
+});
+
+test('a grind left alone keeps its frozen microns; a changed grind uses the calibration now', () => {
+  const db = bench();
+  assert.equal(logged(db).grindMicrons, 400);
+  db.prepare('UPDATE grinders SET calibration = ? WHERE id = ?').run(calibration(20), 'grd_me');
+
+  const notesOnly = updateShot(db, 'usr_me', 'sht_1', input({ notes: 'typo fixed' }));
+  assert.ok(notesOnly && 'shot' in notesOnly);
+  assert.equal(notesOnly.shot.grindMicrons, 400);
+
+  const regrind = updateShot(db, 'usr_me', 'sht_1', input({ grindSetting: 12 }));
+  assert.ok(regrind && 'shot' in regrind);
+  assert.equal(regrind.shot.grindMicrons, 390);
+});
+
+test('a changed grind or temperature is checked; one left alone is not', () => {
+  const db = bench();
+  logged(db);
+
+  const offScale = updateShot(db, 'usr_me', 'sht_1', input({ grindSetting: 99 }));
+  assert.ok(offScale && 'error' in offScale);
+  assert.equal(shotFor(db, 'sht_1', 'usr_me')?.grindSetting, 10);
+
+  db.prepare('UPDATE machines SET limits = ? WHERE id = ?').run(limits(90), 'mch_me');
+  const sameTemp = updateShot(db, 'usr_me', 'sht_1', input({ rating: 4 }));
+  assert.ok(sameTemp && 'shot' in sameTemp);
+
+  const tooHot = updateShot(db, 'usr_me', 'sht_1', input({ brewTempC: 92 }));
+  assert.ok(tooHot && 'error' in tooHot);
+  assert.match(tooHot.error, /between 50 and 90/);
+});
+
+test('a shot with no machine keeps none when edited; a new one falls back to the bench machine', () => {
+  const db = bench();
+  const fresh = createShot(db, 'usr_me', 'sht_new', input({ machineId: null }));
+  assert.ok('shot' in fresh);
+  assert.equal(fresh.shot.machineId, 'mch_me');
+
+  db.prepare('UPDATE shots SET machine_id = NULL WHERE id = ?').run('sht_new');
+  const edited = updateShot(db, 'usr_me', 'sht_new', input({ machineId: null, rating: 5 }));
+  assert.ok(edited && 'shot' in edited);
+  assert.equal(edited.shot.machineId, null);
+});
+
+test("a shot can't point at someone else's coffee, profile, grinder or machine", () => {
+  const db = bench();
+  db.prepare(
+    'INSERT INTO coffees (id, owner_id, name, roaster, is_public, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run('cof_private', 'usr_them', 'Theirs', 'R', 0, '2026-01-01');
+  db.prepare(
+    'INSERT INTO coffees (id, owner_id, name, roaster, is_public, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run('cof_shared', 'usr_them', 'Shared', 'R', 1, '2026-01-01');
+  db.prepare(
+    'INSERT INTO grinders (id, user_id, name, scale, calibration, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run('grd_them', 'usr_them', 'Theirs', SCALE, calibration(25), '2026-01-01');
+  logged(db);
+
+  const cases: [Partial<ShotInput>, RegExp][] = [
+    [{ coffeeId: 'cof_private' }, /coffee/],
+    [{ profileId: 'prf_missing' }, /profile/],
+    [{ grinderId: 'grd_them' }, /grinder/],
+    [{ machineId: 'mch_missing' }, /machine/],
+  ];
+  for (const [over, said] of cases) {
+    const created = createShot(db, 'usr_me', 'sht_x', input(over));
+    assert.ok('error' in created && said.test(created.error));
+    const edited = updateShot(db, 'usr_me', 'sht_1', input(over));
+    assert.ok(edited && 'error' in edited && said.test(edited.error));
+  }
+  assert.equal(shotFor(db, 'sht_1', 'usr_me')?.grinderId, 'grd_me');
+
+  const shared = updateShot(db, 'usr_me', 'sht_1', input({ coffeeId: 'cof_shared' }));
+  assert.ok(shared && 'shot' in shared);
+
+  // Already on the shot, so a later change to the coffee doesn't block editing it.
+  db.prepare('UPDATE coffees SET is_public = 0 WHERE id = ?').run('cof_shared');
+  const kept = updateShot(db, 'usr_me', 'sht_1', input({ coffeeId: 'cof_shared', rating: 2 }));
+  assert.ok(kept && 'shot' in kept);
+});
+
+test('only an existing shot of your own is deleted', () => {
+  const db = bench();
+  logged(db);
+  assert.equal(deleteShot(db, 'usr_them', 'sht_1'), false);
+  assert.equal(deleteShot(db, 'usr_me', 'sht_1'), true);
+  assert.equal(deleteShot(db, 'usr_me', 'sht_1'), false);
+});
+
+test('a list limit is a whole number up to 500, else 200', () => {
+  assert.equal(shotLimit(undefined), 200);
+  assert.equal(shotLimit('abc'), 200);
+  assert.equal(shotLimit('0'), 200);
+  assert.equal(shotLimit('2.5'), 200);
+  assert.equal(shotLimit('1'), 1);
+  assert.equal(shotLimit('9000'), 500);
+});

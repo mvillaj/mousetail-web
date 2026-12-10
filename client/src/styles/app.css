@@ -3825,51 +3825,6 @@ button.list-item[aria-busy='true'] .working-bars {
     padding: 14px 8px;
   }
 
-  /* Tables become one card per row; each cell carries its own label. */
-  .table thead {
-    display: none;
-  }
-  .table,
-  .table tbody,
-  .table tr,
-  .table td {
-    display: block;
-    width: 100%;
-  }
-  .table tr {
-    border-top: 1px solid var(--border);
-    padding: 12px 0 14px;
-  }
-  .table tbody tr:first-child {
-    border-top: none;
-  }
-  .table tbody tr:hover {
-    background: transparent;
-  }
-  .table td {
-    border: none;
-    padding: 2px 0;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .table td::before {
-    content: attr(data-label);
-    font-family: var(--sans);
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--text-faint);
-    flex: none;
-  }
-  .table td[data-label='When'] {
-    font-size: 0.98rem;
-    padding-bottom: 6px;
-  }
-  .table td.glass-cell {
-    display: none;
-  }
-
   .chart text {
     font-size: 17px;
   }
@@ -3925,6 +3880,115 @@ button.list-item[aria-busy='true'] .working-bars {
   }
 }
 
+/* Tables become one line per row when their card is too narrow for every column. Measured on the
+   card, not the window, because the sidebar takes the room at some window widths and not others. */
+.card:has(.table) {
+  container: table-card / inline-size;
+}
+@container table-card (max-width: 720px) {
+  .table thead {
+    display: none;
+  }
+  .table,
+  .table tbody {
+    display: block;
+    width: 100%;
+  }
+  /* One shot per row: the cup beside its coffee and rating, then when, then the figures. */
+  .table tr {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 12px;
+    padding: 14px 0 14px 42px;
+    border-top: 1px solid var(--border);
+  }
+  .table tbody tr:first-child {
+    border-top: none;
+    padding-top: 4px;
+  }
+  .table tbody tr:hover {
+    background: transparent;
+  }
+  /* Line breaks: after the coffee line, and after the "when" line. */
+  .table tr::before,
+  .table tr::after {
+    content: '';
+    flex-basis: 100%;
+  }
+  .table tr::before {
+    order: 4;
+  }
+  .table tr::after {
+    order: 6;
+  }
+  .table td {
+    display: block;
+    padding: 0;
+    border: none;
+  }
+  .table td[data-empty] {
+    display: none;
+  }
+  .table td.glass-cell {
+    position: absolute;
+    left: 0;
+    top: 14px;
+    width: auto;
+  }
+  .table tbody tr:first-child td.glass-cell {
+    top: 4px;
+  }
+  .table td[data-label='Coffee'] {
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+  }
+  .table td[data-label='Rating'] {
+    order: 2;
+  }
+  .table td:not([data-label]):not(.glass-cell) {
+    order: 3;
+    margin: -6px -8px -6px 0;
+  }
+  .table td[data-label='When'],
+  .table td[data-label='Grinder'] {
+    order: 5;
+    font-size: 0.84rem;
+    color: var(--text-dim);
+  }
+  .table td[data-label='Grinder']::before {
+    content: '· ';
+  }
+  .table td[data-label='When'] + td + td[data-label='Grinder'] {
+    margin-left: -6px;
+  }
+  .table td.num {
+    order: 7;
+    color: var(--text);
+  }
+  /* Microns are on the shot's own page; here they crowd the line. */
+  .table td.num .faint {
+    display: none;
+  }
+  .table td[data-label='Grind']::before,
+  .table td[data-label='Dose → Yield']::after {
+    font-family: var(--sans);
+    color: var(--text-dim);
+  }
+  .table td[data-label='Grind']::before {
+    content: 'grind ';
+  }
+  .table td[data-label='Dose → Yield']::after {
+    content: ' g';
+  }
+}
+
 /* Anything under 16px makes iOS Safari zoom the page on focus. */
 @media (max-width: 600px) {
   :root {
@@ -3934,13 +3998,6 @@ button.list-item[aria-busy='true'] .working-bars {
   select,
   textarea {
     font-size: 16px;
-  }
-  .table td:not([data-label]) {
-    justify-content: flex-end;
-    padding-top: 8px;
-  }
-  .table td:not([data-label])::before {
-    display: none;
   }
 }
 
@@ -5724,5 +5781,223 @@ button.list-item[aria-busy='true'] .working-bars {
 @media (max-width: 600px) {
   .send-actions .btn {
     flex: 1;
+  }
+}
+
+/* Shot page: one pull as the cup on its saucer, its four numbers, and what the coach made of it. */
+.row-link {
+  color: inherit;
+  text-decoration: none;
+}
+.row-link:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+/* The head lines up with the sheet below, so its actions end at the card's edge. */
+.shot-head,
+.shot-page {
+  max-width: 880px;
+}
+.shot-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.shot-sheet {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+.shot-cupstand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.shot-cupstand-verdict {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.shot-taste {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  font-variation-settings: 'opsz' 24;
+}
+.shot-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+/* The spec label's ruled sheet, with the figures at reading size. */
+.shot-readout {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+}
+.shot-readout > div {
+  padding-right: 14px;
+}
+/* Room to read without the Spec Label's rules; they come back when the grid wraps. */
+.shot-recipe,
+.shot-recipe > div {
+  border: none;
+}
+.shot-recipe > div {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.shot-readout dt {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-faint);
+}
+.shot-readout dd {
+  margin: 4px 0 0;
+  font-family: var(--mono);
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--text);
+  white-space: nowrap;
+}
+.shot-unit {
+  margin-left: 4px;
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-dim);
+}
+.shot-tasted {
+  margin: 0;
+  max-width: 46ch;
+  font-family: var(--display);
+  font-size: 1.3rem;
+  font-weight: 500;
+  line-height: 1.3;
+  font-variation-settings: 'opsz' 24;
+  text-wrap: balance;
+}
+.shot-notes {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--text-dim);
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+.shot-tasted + .shot-notes {
+  margin-top: -10px;
+}
+/* What the coach said, as on the log page: the wash, not the machine-coloured coach card. */
+.shot-coach {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 18px 22px;
+  border-radius: var(--radius);
+  background: var(--wash);
+}
+.shot-coach p {
+  margin: 0;
+  color: var(--text-dim);
+  text-wrap: pretty;
+}
+.shot-coach strong {
+  font-weight: 600;
+  color: var(--text);
+}
+.shot-coach .shot-coach-reason {
+  max-width: 62ch;
+  font-size: 0.92rem;
+}
+.shot-coach .confidence {
+  margin-top: 4px;
+}
+/* Edit, the press and the menu stay one row, even on a phone. */
+.shot-head-actions {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.shot-head-actions .shot-log-another {
+  margin-right: 4px;
+}
+/* On the narrowest phones Edit keeps its icon and its name for screen readers only. */
+@media (max-width: 400px) {
+  .shot-head-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+.shot-edit {
+  max-width: 680px;
+}
+
+/* On phones the tab bar's Log shot carries the one press, so this steps back to secondary. */
+@media (max-width: 860px) {
+  .shot-log-another {
+    background: var(--wash);
+    color: var(--text);
+  }
+  .shot-log-another:hover {
+    background: var(--wash-strong);
+  }
+}
+
+@media (max-width: 760px) {
+  .shot-sheet {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  /* The cup beside its verdict, so the numbers reach the first screen. */
+  .shot-cupstand {
+    flex-direction: row;
+    gap: 16px;
+    text-align: left;
+  }
+  .shot-cupstand-cup {
+    width: 92px;
+    height: auto;
+  }
+  .shot-cupstand-verdict {
+    align-items: flex-start;
+  }
+  .shot-readout,
+  .shot-recipe {
+    border-top: 1px solid var(--border-strong);
+  }
+  .shot-readout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* With no notes between them, the recipe carries on the readout's sheet. */
+  .shot-readout + .shot-recipe {
+    margin-top: -20px;
+    border-top: none;
+  }
+  .shot-readout > div,
+  .shot-recipe > div {
+    padding: 10px 14px 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .shot-readout dd {
+    font-size: 1.4rem;
+  }
+  .shot-coach {
+    padding: 16px 18px;
   }
 }

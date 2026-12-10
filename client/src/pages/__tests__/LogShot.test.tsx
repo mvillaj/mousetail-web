@@ -202,10 +202,11 @@ describe('Log a shot page', () => {
     expect(screen.getByText(/What landed in the cup/)).toHaveTextContent('last 41');
   });
 
-  it('repeats the yield when asked to log another with these numbers', async () => {
+  it('asks for the yield again when logging another like a past shot', async () => {
     serve({ list: [], byId: { sht_old: shot('sht_old', { yieldG: 42 }) } });
     renderAt('/log?from=sht_old');
     await lastShot();
-    expect(screen.getByLabelText('Yield (g)')).toHaveValue(42);
+    expect(screen.getByLabelText('Yield (g)')).toHaveValue(null);
+    expect(screen.getByText(/What landed in the cup/)).toHaveTextContent('last 42');
   });
 });
