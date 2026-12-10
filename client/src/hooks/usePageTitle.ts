@@ -16,6 +16,7 @@ const PAGES: [prefix: string, title: string][] = [
   ['/fellow', 'Fellow integration'],
   ['/account', 'My account'],
   ['/changelog', 'Changelog'],
+  ['/about', 'About'],
   ['/privacy', 'Privacy policy'],
   ['/terms', 'Terms of service'],
 ];

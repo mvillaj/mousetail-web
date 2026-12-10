@@ -46,6 +46,7 @@ import Profiles from './pages/Profiles';
 import ProfileEditor from './pages/ProfileEditor';
 import Fellow from './pages/Fellow';
 import Changelog from './pages/Changelog';
+import About from './pages/About';
 import Account from './pages/Account';
 import GettingStarted from './pages/GettingStarted';
 import Privacy from './pages/Privacy';
@@ -111,6 +112,13 @@ export function navFor(caps: MachineCapabilities) {
     {
       section: 'About',
       links: [
+        {
+          to: '/about',
+          label: 'About Mousetail',
+          shortLabel: 'About',
+          icon: NavIcons.MessageCircleCode,
+          show: true,
+        },
         { to: '/getting-started', label: 'Getting started', icon: NavIcons.Sprout, show: true },
         { to: '/changelog', label: 'Changelog', icon: NavIcons.BookOpen, show: true },
       ],
@@ -660,6 +668,7 @@ export default function App() {
         {capabilities.cloud === 'fellow' ? <Route path="/fellow" element={<Fellow />} /> : null}
         <Route path="/account" element={<Account />} />
         <Route path="/changelog" element={<Changelog />} />
+        <Route path="/about" element={<About />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Shell>

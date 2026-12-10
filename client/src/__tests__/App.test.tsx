@@ -113,6 +113,11 @@ describe('MoreSheet', () => {
     expect(screen.queryByRole('link', { name: 'Fellow integration' })).not.toBeInTheDocument();
   });
 
+  it('uses the short About label so its tile stays on one line', () => {
+    renderSheet();
+    expect(screen.getByRole('link', { name: 'About' })).toHaveAttribute('href', '/about');
+  });
+
   it('holds the page still while open and releases it on close', () => {
     const { unmount } = renderSheet();
     expect(document.documentElement.style.overflow).toBe('hidden');
@@ -135,6 +140,11 @@ describe('navFor', () => {
       (g) => g.section === 'Settings',
     );
     expect(account?.links.map((l) => l.to)).toEqual(['/account', '/fellow']);
+  });
+
+  it('lists About first in the About section', () => {
+    const about = navFor({ profiling: 'none', cloud: null }).find((g) => g.section === 'About');
+    expect(about?.links.map((l) => l.to)).toEqual(['/about', '/getting-started', '/changelog']);
   });
 });
 

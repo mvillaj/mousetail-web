@@ -211,3 +211,22 @@ export const BookOpen: NavIcon = (p) => (
     </m.g>
   </Svg>
 );
+
+// About: the bubble tilts on its tail while the brackets part.
+const bracket = (dx: number): Variants =>
+  wiggle({ x: [0, dx, -dx / 2, 0] }, { duration: 0.6, ease: 'easeInOut' });
+export const MessageCircleCode: NavIcon = (p) => (
+  <Svg {...p}>
+    <m.g
+      variants={wiggle(
+        { rotate: [0, 8, -8, 2, 0] },
+        { duration: 0.8, ease: 'easeInOut', times: [0, 0.4, 0.6, 0.8, 1] },
+      )}
+      style={{ originX: 0, originY: 1 }}
+    >
+      <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+      <m.path variants={bracket(-1.5)} d="M10 9.5 8 12l2 2.5" />
+      <m.path variants={bracket(1.5)} d="m14 9.5 2 2.5-2 2.5" />
+    </m.g>
+  </Svg>
+);
