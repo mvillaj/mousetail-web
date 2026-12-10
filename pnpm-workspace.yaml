@@ -7,3 +7,8 @@ packages:
 allowBuilds:
   '@clerk/shared': false
   esbuild: true
+
+# workbox-build 7.4.1 (latest) still asks for glob ^11, which has open advisories.
+# It only calls globSync, which glob 14 keeps.
+overrides:
+  workbox-build>glob: ^14.0.6
