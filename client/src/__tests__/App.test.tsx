@@ -313,7 +313,11 @@ describe('page transitions', () => {
 });
 
 describe('the sidebar', () => {
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
   // `left` is how it was last left on this device; null is a first visit.
   const renderShell = (left: 'open' | 'rail' | null = 'rail') => {
     authUser = { displayName: 'Ada', onboardedAt: '2026-10-01T00:00:00.000Z' };
@@ -399,6 +403,42 @@ describe('the sidebar', () => {
     expect(container.querySelector('.shell')).toHaveAttribute('data-sidebar', 'rail');
     // Shut by the first toggle, so it isn't back with the rail.
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  // The stylesheet pads the nav's right side by what the scrollbar doesn't take, so the pills stay centred.
+  it.each([
+    ['a drawn scrollbar', 52, '4px'],
+    ['an overlay scrollbar, as in Safari', 56, '0px'],
+  ])('tells the stylesheet how wide its scrollbar gutter is, with %s', (_, clientWidth, gutter) => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(56);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(clientWidth);
+    const { container } = renderShell();
+    expect(container.querySelector('.nav-frame')).toHaveStyle({ '--nav-gutter': gutter });
+  });
+
+  it('measures the gutter once a hidden sidebar shows, not while it is hidden', () => {
+    const observers: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: () => void) {
+          observers.push(cb);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    // A narrow window: the sidebar isn't laid out, so it has no width.
+    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(0);
+    const inner = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(0);
+    const { container } = renderShell();
+    const frame = () => container.querySelector<HTMLElement>('.nav-frame');
+    expect(frame()?.style.getPropertyValue('--nav-gutter')).toBe('');
+
+    width.mockReturnValue(56);
+    inner.mockReturnValue(52);
+    act(() => observers.forEach((resized) => resized()));
+    expect(frame()).toHaveStyle({ '--nav-gutter': '4px' });
   });
 });
 
