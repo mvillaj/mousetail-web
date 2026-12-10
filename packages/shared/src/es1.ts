@@ -30,16 +30,6 @@ export const ES1_LIMITS = {
 
 export const RANGE_NOTES: Record<string, string> = {
   tempC: 'Published by Fellow: 122-201 °F (50-94 °C). Captured profiles top out at 201 °F.',
-  pressureBar:
-    'Captured infusion and pre-infusion pressures span 3-9 bar; the app caps pre-infusion at 1-9.',
-  stageDurationS: 'Confirmed from the app UI: infusion and ramp-down steps run 1-120 s.',
-  doseG: 'Confirmed from the app UI: 6-30 g in steps of 0.1. Every captured profile uses 18 g.',
-  ratio: 'Confirmed from the app UI: 1:1 to 1:5 in steps of 0.5.',
-  totalDurationS:
-    'Not published. The app has saved a 361 s shot; anything longer is untested, so Fellow may refuse it.',
-  preInfusion: 'Confirmed from the app UI: 1-120 s, 1-9 bar in whole bar, 1-6.5 ml/s in 0.1 steps.',
-  grindSize:
-    'Unknown scale. Captured values run 0 to 2 in tenths; every factory profile is 0, which suggests a relative offset rather than an absolute setting.',
 };
 
 export type StageKind = 'preinfusion' | 'infusion' | 'rampdown';

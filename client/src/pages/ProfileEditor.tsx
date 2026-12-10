@@ -31,6 +31,7 @@ import { useElapsed } from '../hooks/useElapsed';
 import { isSuggestionState, requestSuggestion } from '../hooks/useSuggestProfile';
 import { Banner, Field, fitNumber, Modal, NumberInput, Segmented, Working } from '../components/ui';
 import { useToast } from '../components/Toast';
+import CardMenu, { type CardMenuItem } from '../components/CardMenu';
 import {
   ProfileCurve,
   ProfileShape,
@@ -317,12 +318,11 @@ export default function ProfileEditor() {
 
   function togglePreInfusion(on: boolean) {
     if (!on && shot.preInfusion) setParked((p) => ({ ...p, pre: shot.preInfusion! }));
-    setShot({
-      ...shot,
-      preInfusion: on
-        ? (parked.pre ?? { id: newId('pre'), durationS: 5, pressureBar: 3, flowLimitMlS: 4.5 })
-        : null,
-    });
+    const preInfusion = on
+      ? (parked.pre ?? { id: newId('pre'), durationS: 5, pressureBar: 3, flowLimitMlS: 4.5 })
+      : null;
+    setShot({ ...shot, preInfusion });
+    setFocusKey(preInfusion ? `seconds-${preInfusion.id}` : 'add-pre');
   }
 
   function patchPre(changes: Partial<PreInfusionStep>) {
@@ -348,6 +348,7 @@ export default function ProfileEditor() {
     };
     // Quietly: the toast would describe a phase that wasn't on screen.
     setShot(fitRampDown(next)?.shot ?? next, false);
+    setFocusKey(next.rampDown ? `seconds-${next.rampDown.id}` : 'add-ramp');
   }
 
   function patchRamp(changes: Partial<RampDownStep>) {
@@ -357,18 +358,14 @@ export default function ProfileEditor() {
 
   function addInfusion() {
     const last = shot.infusions.at(-1);
-    setShot({
-      ...shot,
-      infusions: [
-        ...shot.infusions,
-        // Steps usually descend, so offer the next one a bar lower.
-        {
-          id: newId('inf'),
-          durationS: last?.durationS ?? 22,
-          pressureBar: Math.max(ES1_LIMITS.pressureBar.min, (last?.pressureBar ?? 9) - 1),
-        },
-      ],
-    });
+    // Steps usually descend, so offer the next one a bar lower.
+    const added = {
+      id: newId('inf'),
+      durationS: last?.durationS ?? 22,
+      pressureBar: Math.max(ES1_LIMITS.pressureBar.min, (last?.pressureBar ?? 9) - 1),
+    };
+    setShot({ ...shot, infusions: [...shot.infusions, added] });
+    setFocusKey(`seconds-${added.id}`);
   }
 
   function patchInfusion(index: number, changes: Partial<InfusionStep>, fitRamp = true) {
@@ -389,7 +386,11 @@ export default function ProfileEditor() {
 
   function removeInfusion(index: number) {
     if (shot.infusions.length <= 1) return;
-    setShot({ ...shot, infusions: shot.infusions.filter((_, i) => i !== index) });
+    const next = shot.infusions.filter((_, i) => i !== index);
+    setShot({ ...shot, infusions: next });
+    // The removed row took its menu with it; land on the step that took its place.
+    setFocusKey(`seconds-${next[Math.min(index, next.length - 1)].id}`);
+    setAnnouncement(`Step ${index + 1} removed.`);
   }
 
   function duplicateInfusion(index: number) {
@@ -408,21 +409,19 @@ export default function ProfileEditor() {
     const next = [...shot.infusions];
     [next[index], next[target]] = [next[target], next[index]];
     setShot({ ...shot, infusions: next });
-    // Stay on the step that moved: its same arrow, or the other one at either end.
-    const moved = next[target].id;
-    const atEnd = target === 0 || target === next.length - 1;
-    setFocusKey(
-      atEnd ? `${delta < 0 ? 'down' : 'up'}-${moved}` : `${delta < 0 ? 'up' : 'down'}-${moved}`,
-    );
+    // React can drop focus when it reorders the row, so put it back on the moved step's menu.
+    setFocusKey(`menu-${next[target].id}`);
     setAnnouncement(`Step ${index + 1} moved to ${target + 1}.`);
   }
 
-  // Buttons that move or copy a row re-render it; put focus back where it was.
+  // Adding, removing, moving or copying a row re-renders it; put focus where the change landed.
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   useEffect(() => {
     if (!focusKey) return;
-    document.querySelector<HTMLElement>(`[data-focus="${focusKey}"]`)?.focus();
+    const target = document.querySelector<HTMLElement>(`[data-focus="${focusKey}"]`);
+    // A row's menu is marked on its wrapper, so focus the menu's button.
+    (target?.matches('input, button') ? target : target?.querySelector('button'))?.focus();
     setFocusKey(null);
   }, [focusKey, profile]);
 
@@ -780,20 +779,28 @@ export default function ProfileEditor() {
     }
   }
 
-  function phaseSpan(id: string, kind: Es1Profile['stages'][number]['kind'], text: string) {
+  // On the rule above the row, so the bars line up with the chart without taking a row of their own.
+  function phaseTrack(id: string, kind: Es1Profile['stages'][number]['kind']) {
     const at = spans.get(id);
-    if (!at) return null;
     return (
-      <div
-        className="phase-span"
-        style={{
-          left: `${at.from * 100}%`,
-          width: `${(at.to - at.from) * 100}%`,
-          background: `color-mix(in oklab, ${STAGE_COLOUR[kind]} 32%, var(--surface))`,
-        }}
-      >
-        {/* Room for a label only on a span wide enough to hold it. */}
-        {at.to - at.from > 0.16 ? <span className="mono">{text}</span> : null}
+      <div className="phase-track" aria-hidden="true">
+        {at ? (
+          <div className="phase-track-time">
+            <span
+              className="phase-span"
+              style={{
+                left: `${at.from * 100}%`,
+                // A hair short, so neighbouring phases read as two.
+                width: `calc(${(at.to - at.from) * 100}% - 3px)`,
+                // A ramp down fades as its pressure falls.
+                background:
+                  kind === 'rampdown'
+                    ? `linear-gradient(to right, ${STAGE_COLOUR[kind]}, color-mix(in oklab, ${STAGE_COLOUR[kind]} 35%, var(--surface)))`
+                    : STAGE_COLOUR[kind],
+              }}
+            />
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -804,39 +811,34 @@ export default function ProfileEditor() {
     </span>
   );
 
+  function phaseMenu(id: string, label: string, items: CardMenuItem[]) {
+    if (!items.length) return null;
+    return (
+      <div className="phase-menu" data-focus={`menu-${id}`}>
+        <CardMenu label={label} items={items} />
+      </div>
+    );
+  }
+
   function phaseRows() {
     const pre = shot.preInfusion;
     const ramp = shot.rampDown;
     const last = shot.infusions.at(-1)?.pressureBar ?? ES1_LIMITS.pressureBar.max;
-    let n = 0;
+    const full = stagesLeft <= 0;
     return (
       <>
-        <div className={`phase-row${pre ? '' : ' is-off'}`}>
-          <div className="phase-gutter">
-            <label className="phase-name checkbox">
-              <input
-                type="checkbox"
-                checked={Boolean(pre)}
-                disabled={!pre && stagesLeft <= 0}
-                title={!pre && stagesLeft <= 0 ? fullNote : undefined}
-                onChange={(e) => togglePreInfusion(e.target.checked)}
-              />
-              {/* The badge keeps its place when off, so the name never jumps. */}
-              {pre ? (
-                <span className="phase-num" style={{ background: STAGE_COLOUR.preinfusion }}>
-                  {++n}
-                </span>
-              ) : (
-                <span className="phase-num phase-num-off" aria-hidden="true" />
-              )}
-              <strong>{STAGE_NAME.preinfusion}</strong>
-              {pre ? null : <span className="phase-from">off · wets the puck at low pressure</span>}
-            </label>
-            {pre ? (
+        {pre ? (
+          <div className="phase-row">
+            {phaseTrack(pre.id, 'preinfusion')}
+            <div className="phase-line">
+              <div className="phase-name">
+                <strong>{STAGE_NAME.preinfusion}</strong>
+              </div>
               <div className="phase-inputs">
                 <label className="phase-num-input">
                   <NumberInput
                     aria-label="Pre-infusion seconds"
+                    data-focus={`seconds-${pre.id}`}
                     min={ES1_LIMITS.preInfusion.durationS.min}
                     max={ES1_LIMITS.preInfusion.durationS.max}
                     value={pre.durationS}
@@ -870,73 +872,50 @@ export default function ProfileEditor() {
                   {unit('ml/s')}
                 </label>
               </div>
-            ) : null}
+              {phaseMenu(pre.id, 'More for pre-infusion', [
+                {
+                  label: 'Remove pre-infusion',
+                  icon: X,
+                  danger: true,
+                  onSelect: () => togglePreInfusion(false),
+                },
+              ])}
+            </div>
           </div>
-          <div className="phase-track">
-            {pre
-              ? phaseSpan(pre.id, 'preinfusion', `${pre.durationS} s · ${pre.pressureBar} bar`)
-              : null}
-          </div>
-        </div>
+        ) : null}
 
         {shot.infusions.map((inf, i) => {
           const only = shot.infusions.length === 1;
           const step = i + 1;
+          const items: CardMenuItem[] = [];
+          if (i > 0)
+            items.push({
+              label: 'Move earlier',
+              icon: ArrowUp,
+              onSelect: () => moveInfusion(i, -1),
+            });
+          if (i < shot.infusions.length - 1)
+            items.push({
+              label: 'Move later',
+              icon: ArrowDown,
+              onSelect: () => moveInfusion(i, 1),
+            });
+          if (!full)
+            items.push({ label: 'Duplicate', icon: Copy, onSelect: () => duplicateInfusion(i) });
+          if (!only)
+            items.push({
+              label: 'Remove',
+              icon: X,
+              danger: true,
+              onSelect: () => removeInfusion(i),
+            });
           return (
             <div className="phase-row" key={inf.id}>
-              <div className="phase-gutter">
+              {phaseTrack(inf.id, 'infusion')}
+              <div className="phase-line">
                 <div className="phase-name">
-                  {/* Holds the checkbox's place, so badges and names line up. */}
-                  <span className="phase-check-gap" aria-hidden="true" />
-                  <span className="phase-num" style={{ background: STAGE_COLOUR.infusion }}>
-                    {++n}
-                  </span>
                   <strong>{STAGE_NAME.infusion}</strong>
                   {only ? null : <span className="phase-from">step {step}</span>}
-                </div>
-                <div className="phase-tools">
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    data-focus={`up-${inf.id}`}
-                    onClick={() => moveInfusion(i, -1)}
-                    disabled={i === 0}
-                    title="Move earlier"
-                    aria-label={`Move step ${step} earlier`}
-                  >
-                    <ArrowUp aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    data-focus={`down-${inf.id}`}
-                    onClick={() => moveInfusion(i, 1)}
-                    disabled={i === shot.infusions.length - 1}
-                    title="Move later"
-                    aria-label={`Move step ${step} later`}
-                  >
-                    <ArrowDown aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => duplicateInfusion(i)}
-                    disabled={stagesLeft <= 0}
-                    title={stagesLeft <= 0 ? fullNote : 'Duplicate'}
-                    aria-label={`Duplicate step ${step}`}
-                  >
-                    <Copy aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => removeInfusion(i)}
-                    disabled={only}
-                    title={only ? 'A shot needs at least one infusion' : 'Remove'}
-                    aria-label={`Remove step ${step}`}
-                  >
-                    <X aria-hidden="true" />
-                  </button>
                 </div>
                 <div className="phase-inputs">
                   <label className="phase-num-input">
@@ -971,56 +950,25 @@ export default function ProfileEditor() {
                     {unit('bar')}
                   </label>
                 </div>
-              </div>
-              <div className="phase-track">
-                {phaseSpan(inf.id, 'infusion', `${inf.durationS} s · ${inf.pressureBar} bar`)}
+                {phaseMenu(inf.id, only ? 'More for infusion' : `More for step ${step}`, items)}
               </div>
             </div>
           );
         })}
 
-        <div className="phase-add">
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={addInfusion}
-            disabled={stagesLeft <= 0}
-            title={stagesLeft <= 0 ? fullNote : undefined}
-          >
-            <Plus aria-hidden="true" />
-            Add step
-          </button>
-          {stagesLeft <= 0 ? <span className="phase-from">{fullNote}</span> : null}
-        </div>
-
-        <div className={`phase-row${ramp ? '' : ' is-off'}`}>
-          <div className="phase-gutter">
-            <label className="phase-name checkbox">
-              <input
-                type="checkbox"
-                checked={Boolean(ramp)}
-                disabled={!ramp && stagesLeft <= 0}
-                title={!ramp && stagesLeft <= 0 ? fullNote : undefined}
-                onChange={(e) => toggleRampDown(e.target.checked)}
-              />
-              {ramp ? (
-                <span
-                  className="phase-num phase-num-dark"
-                  style={{ background: STAGE_COLOUR.rampdown }}
-                >
-                  {++n}
-                </span>
-              ) : (
-                <span className="phase-num phase-num-off" aria-hidden="true" />
-              )}
-              <strong>{STAGE_NAME.rampdown}</strong>
-              <span className="phase-from">{ramp ? `from ${fmt(last)} bar` : 'off'}</span>
-            </label>
-            {ramp ? (
+        {ramp ? (
+          <div className="phase-row">
+            {phaseTrack(ramp.id, 'rampdown')}
+            <div className="phase-line">
+              <div className="phase-name">
+                <strong>{STAGE_NAME.rampdown}</strong>
+                <span className="phase-from">from {fmt(last)} bar</span>
+              </div>
               <div className="phase-inputs">
                 <label className="phase-num-input">
                   <NumberInput
                     aria-label="Ramp-down seconds"
+                    data-focus={`seconds-${ramp.id}`}
                     min={ES1_LIMITS.stageDurationS.min}
                     max={ES1_LIMITS.stageDurationS.max}
                     value={ramp.durationS}
@@ -1044,17 +992,53 @@ export default function ProfileEditor() {
                   {unit('bar')}
                 </label>
               </div>
-            ) : null}
+              {phaseMenu(ramp.id, 'More for ramp down', [
+                {
+                  label: 'Remove ramp down',
+                  icon: X,
+                  danger: true,
+                  onSelect: () => toggleRampDown(false),
+                },
+              ])}
+            </div>
           </div>
-          <div className="phase-track">
-            {ramp
-              ? phaseSpan(
-                  ramp.id,
-                  'rampdown',
-                  `${ramp.durationS} s · ${fmt(last)}→${ramp.endPressureBar}`,
-                )
-              : null}
-          </div>
+        ) : null}
+
+        <div className="phase-add">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={addInfusion}
+            disabled={full}
+          >
+            <Plus aria-hidden="true" />
+            Add step
+          </button>
+          {pre ? null : (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              data-focus="add-pre"
+              onClick={() => togglePreInfusion(true)}
+              disabled={full}
+            >
+              <Plus aria-hidden="true" />
+              Add pre-infusion
+            </button>
+          )}
+          {ramp ? null : (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              data-focus="add-ramp"
+              onClick={() => toggleRampDown(true)}
+              disabled={full}
+            >
+              <Plus aria-hidden="true" />
+              Add ramp down
+            </button>
+          )}
+          {full ? <span className="phase-from">{fullNote}</span> : null}
         </div>
       </>
     );
@@ -1138,9 +1122,9 @@ export default function ProfileEditor() {
               </span>
             </div>
             <p className="profile-hint">
-              Optional pre-infusion, one or more flat infusion steps, an optional ramp down. A
-              falling curve is made of successive steps, not a slope — that is how the machine
-              expresses it.
+              Optional pre-infusion to wet the puck at low pressure, one or more flat infusion
+              steps, an optional ramp down. A falling curve is made of successive steps, not a slope
+              — that is how the machine expresses it.
             </p>
 
             <div className="phase-plot">
@@ -1172,6 +1156,22 @@ export default function ProfileEditor() {
                   ))}
                 </div>
               </div>
+              {shot.preInfusion ? (
+                <p className="phase-legend">
+                  <svg width="18" height="6" aria-hidden="true">
+                    <line
+                      x1="0"
+                      x2="18"
+                      y1="3"
+                      y2="3"
+                      stroke="var(--cool)"
+                      strokeWidth="1.4"
+                      strokeDasharray="4 3"
+                    />
+                  </svg>
+                  Fill-flow limit, set by pre-infusion
+                </p>
+              ) : null}
 
               {phaseRows()}
             </div>
@@ -1184,10 +1184,6 @@ export default function ProfileEditor() {
                 </Banner>
               </div>
             ) : null}
-            <p className="profile-foot">
-              {RANGE_NOTES.pressureBar} {RANGE_NOTES.preInfusion} The dashed line is the fill-flow
-              limit, which only pre-infusion sets.
-            </p>
             {/* Fellow doesn't say how fast the water cools, so the curve can't show it. */}
             {profile.decliningTemp ? (
               <p className="profile-foot">

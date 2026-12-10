@@ -134,7 +134,8 @@ const OBSERVED_DEFAULTS = {
 // The only folder we are entitled to write into.
 const CUSTOM_FOLDER = 'custom';
 
-// Captured default; the grind scale itself is unknown (see RANGE_NOTES).
+// Captured default. The grind scale is unknown: captured values run 0 to 2 in tenths, and every
+// factory profile is 0, which suggests a relative offset rather than an absolute setting.
 const DEFAULT_GRIND_SIZE = 2;
 
 // Infusion and ramp-down carry no flow on the wire; assumed when reading a profile back.
