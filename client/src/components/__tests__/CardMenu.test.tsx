@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Pencil } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
 import CardMenu from '../CardMenu';
 
@@ -59,6 +61,55 @@ describe('CardMenu', () => {
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).toBeNull();
     expect(button).toHaveFocus();
+  });
+
+  it('renders a link item as a link, and follows it', async () => {
+    render(
+      <MemoryRouter>
+        <Routes>
+          <Route
+            path="/"
+            element={<CardMenu label="More for Peru" items={[{ label: 'Open', to: '/peru' }]} />}
+          />
+          <Route path="/peru" element={<h1>Peru</h1>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'More for Peru' }));
+    const open = screen.getByRole('menuitem', { name: 'Open' });
+    expect(open).toHaveFocus();
+    expect(open).toHaveAttribute('href', '/peru');
+    await userEvent.click(open);
+    expect(await screen.findByRole('heading', { name: 'Peru' })).toBeInTheDocument();
+  });
+
+  it('follows a link item on Space, as a button item would', async () => {
+    render(
+      <MemoryRouter>
+        <Routes>
+          <Route
+            path="/"
+            element={<CardMenu label="More for Peru" items={[{ label: 'Open', to: '/peru' }]} />}
+          />
+          <Route path="/peru" element={<h1>Peru</h1>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'More for Peru' }));
+    await userEvent.keyboard(' ');
+    expect(await screen.findByRole('heading', { name: 'Peru' })).toBeInTheDocument();
+  });
+
+  it('shows an icon beside the label, hidden from screen readers', async () => {
+    render(
+      <CardMenu
+        label="More for Peru"
+        items={[{ label: 'Edit', icon: Pencil, onSelect: vi.fn() }]}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'More for Peru' }));
+    const item = screen.getByRole('menuitem', { name: 'Edit' });
+    expect(item.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('closes on a click anywhere else, running nothing', async () => {

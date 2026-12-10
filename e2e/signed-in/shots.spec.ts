@@ -69,7 +69,8 @@ test('a logged shot opens on its own page, can be corrected, and deleted', async
   await expect(page.getByLabel('Yield (g)')).toHaveValue('');
   await page.goBack();
 
-  await page.getByRole('link', { name: 'Edit' }).click();
+  await page.getByRole('button', { name: 'More for this shot' }).click();
+  await page.getByRole('menuitem', { name: 'Edit shot' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Edit shot' })).toBeVisible();
   await expect(page.getByLabel('Yield (g)')).toHaveValue('38');
   await page.getByLabel('Time (s)').fill('29');

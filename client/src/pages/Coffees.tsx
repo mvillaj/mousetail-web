@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Pin } from 'lucide-react';
+import { Pencil, Pin, Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, LayoutGroup } from 'motion/react';
 import * as m from 'motion/react-m';
@@ -101,8 +101,8 @@ export default function Coffees() {
             <CardMenu
               label={`More for ${c.name}`}
               items={[
-                { label: 'Edit', onSelect: () => setEditing(c) },
-                { label: 'Delete', onSelect: () => void remove(c), danger: true },
+                { label: 'Edit', icon: Pencil, onSelect: () => setEditing(c) },
+                { label: 'Delete', icon: Trash2, onSelect: () => void remove(c), danger: true },
               ]}
             />
           </>

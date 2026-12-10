@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type CSSProperties } from 'react';
 import { TASTE_LABELS } from '../lib/format';
 
 // "Balanced", "Leaning sour", or "Not tasted", for labels beside a cup.
@@ -106,6 +106,10 @@ export default function ShotGlass({
   const pad = saucer ? SAUCER_PAD : 0;
   const vbW = 116 + pad * 2;
   const vbH = 100 + pad * 2;
+  // The handle widens the box to the right of the cup, centred at x=50. Centring it in a column takes this translate.
+  const style: CSSProperties & Record<'--cup-centre-shift', string> = {
+    '--cup-centre-shift': `${((vbW / 2 - pad - 50) / vbW) * 100}%`,
+  };
 
   return (
     <svg
@@ -114,6 +118,7 @@ export default function ShotGlass({
       viewBox={`${-pad} ${-pad} ${vbW} ${vbH}`}
       width={width}
       height={(width * vbH) / vbW}
+      style={style}
       role={label ? 'img' : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}

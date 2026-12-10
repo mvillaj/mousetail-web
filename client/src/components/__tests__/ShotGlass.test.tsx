@@ -71,6 +71,13 @@ describe('ShotGlass', () => {
     expect(svg?.getAttribute('viewBox')).toBe('-8 -8 132 116');
   });
 
+  it('says how far to shift the cup so its middle, not its handle, centres', () => {
+    // The saucer's box runs -8 to 124 around a cup at x=50: its middle, 58, is 8 of 132 units right.
+    const { container } = render(<ShotGlass yieldG={36} taste={0} saucer />);
+    const shift = container.querySelector('svg')?.style.getPropertyValue('--cup-centre-shift');
+    expect(parseFloat(shift ?? '')).toBeCloseTo((8 / 132) * 100);
+  });
+
   it('shadows the cup with an SVG filter only on a saucer', () => {
     const plain = render(<ShotGlass yieldG={36} taste={0} />);
     expect(plain.container.querySelector('filter')).toBeNull();

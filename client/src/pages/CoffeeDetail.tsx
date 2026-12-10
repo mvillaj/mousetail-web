@@ -10,6 +10,7 @@ import { useMachines } from '../lib/machines';
 import { useSuggestProfile } from '../hooks/useSuggestProfile';
 import { Banner, Confidence, Empty, Field, Modal, Stars, Working } from '../components/ui';
 import { useElapsed } from '../hooks/useElapsed';
+import CardMenu from '../components/CardMenu';
 import CoffeeForm from '../components/CoffeeForm';
 import CoffeePhoto from '../components/CoffeePhoto';
 import DialInStrip from '../components/DialInStrip';
@@ -264,11 +265,7 @@ export default function CoffeeDetail() {
           </div>
           {mine ? (
             <div className="bag-head-actions">
-              <button className="btn btn-ghost" onClick={() => setEditing(true)}>
-                <Pencil aria-hidden="true" />
-                Edit
-              </button>
-              <button className="btn" onClick={() => setBagging(true)}>
+              <button className="btn btn-primary" onClick={() => setBagging(true)}>
                 {finished ? (
                   <PackageOpen aria-hidden="true" />
                 ) : (
@@ -276,6 +273,10 @@ export default function CoffeeDetail() {
                 )}
                 {finished ? 'Start a new bag' : 'Finished the bag'}
               </button>
+              <CardMenu
+                label="More for this coffee"
+                items={[{ label: 'Edit coffee', icon: Pencil, onSelect: () => setEditing(true) }]}
+              />
             </div>
           ) : null}
         </div>
@@ -352,7 +353,7 @@ export default function CoffeeDetail() {
               </p>
             ) : (
               <div className="bag-dialin-actions">
-                <Link className="btn btn-primary" to={`/log?coffee=${c.id}`}>
+                <Link className="btn" to={`/log?coffee=${c.id}`}>
                   <Plus aria-hidden="true" />
                   Log a shot
                 </Link>

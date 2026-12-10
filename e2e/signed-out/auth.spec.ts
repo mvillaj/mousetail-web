@@ -7,6 +7,9 @@ declare global {
   }
 }
 
+// Both forms are taller than this, so the centred card never re-centres and the hero stays put.
+test.use({ viewport: { width: 1280, height: 720 } });
+
 test.beforeEach(async ({ page }) => {
   await setupClerkTestingToken({ page });
 });
@@ -33,7 +36,6 @@ test('switching between sign in and create account keeps the page still', async 
   await expect(page).toHaveURL(/\/sign-in$/);
   await expect(page.getByRole('heading', { name: /Sign in to/ })).toBeVisible();
 
-  // Both forms overflow the default viewport, so the hero stays at the top throughout.
   const tops = await page.evaluate(() => window.__heroTops);
   expect(tops.length).toBeGreaterThan(0);
   expect(new Set(tops).size).toBe(1);
