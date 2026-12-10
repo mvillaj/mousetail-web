@@ -4,6 +4,8 @@ import { useAuth } from '../lib/auth';
 import BrandLockup from './BrandLockup';
 
 export const CONTACT_EMAIL = 'hello@mousetail.app';
+// The AGPL obliges a network service to offer its source.
+export const SOURCE_URL = 'https://github.com/mvillaj/mousetail-web';
 export const LEGAL_UPDATED = 'December 8, 2026';
 
 // Signed out, /account bounces to the landing page, so send them to sign in instead.

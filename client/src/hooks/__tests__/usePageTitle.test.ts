@@ -17,6 +17,7 @@ describe('pageTitle', () => {
     expect(pageTitle('/sign-in')).toBe('Sign in | Mousetail');
     expect(pageTitle('/privacy')).toBe('Privacy policy | Mousetail');
     expect(pageTitle('/terms')).toBe('Terms of service | Mousetail');
+    expect(pageTitle('/about')).toBe('About | Mousetail');
   });
 
   it('covers nested routes', () => {
