@@ -216,6 +216,36 @@ test('a profile saves a long ramp-down, fast transitions and declining temperatu
   ).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('phases are removed from their menu, added back, and saved', async ({ page }) => {
+  await page.goto('/profiles/new');
+  await page.getByLabel('Name').fill('Phases e2e');
+
+  await page.getByRole('button', { name: 'More for pre-infusion' }).click();
+  await page.getByRole('menuitem', { name: 'Remove pre-infusion' }).click();
+  await expect(page.getByLabel('Pre-infusion seconds')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Add step' }).click();
+  await page.getByLabel('Step 2 seconds').fill('12');
+  await page.getByRole('button', { name: 'More for step 2' }).click();
+  await page.getByRole('menuitem', { name: 'Move earlier' }).click();
+  await expect(page.getByLabel('Step 1 seconds')).toHaveValue('12');
+
+  await page.getByRole('button', { name: 'Add pre-infusion' }).click();
+  await expect(page.getByLabel('Pre-infusion seconds')).toBeFocused();
+
+  const created = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/profiles',
+  );
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const res = await created;
+  expect(res.status(), await res.text()).toBeLessThan(300);
+  await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
+
+  await page.reload();
+  await expect(page.getByLabel('Pre-infusion seconds')).toBeVisible();
+  await expect(page.getByLabel('Step 1 seconds')).toHaveValue('12');
+});
+
 test('an edit after saving is marked unsaved, and leaving asks first', async ({ page }) => {
   await page.goto('/profiles/new');
   await page.getByLabel('Name').fill('Unsaved e2e');

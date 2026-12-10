@@ -735,9 +735,9 @@ describe('Profile editor stage chips', () => {
       c.textContent?.replace(/\s+/g, ' ').trim(),
     );
     expect(rows).toHaveLength(3);
-    expect(rows[0]).toMatch(/^1 ?Pre-infusion/);
-    expect(rows[1]).toMatch(/^2 ?Infusion/);
-    expect(rows[2]).toMatch(/^3 ?Ramp down/);
+    expect(rows[0]).toMatch(/^Pre-infusion/);
+    expect(rows[1]).toMatch(/^Infusion/);
+    expect(rows[2]).toMatch(/^Ramp down/);
   });
 });
 
@@ -786,10 +786,15 @@ describe('Profile editor phase steps', () => {
     renderAt('/profiles/prf_lever');
   };
 
+  const choose = async (menu: string, item: string) => {
+    await userEvent.click(screen.getByRole('button', { name: menu }));
+    await userEvent.click(screen.getByRole('menuitem', { name: item }));
+  };
+
   it('duplicates a step right after itself, and moves focus to the copy', async () => {
     lever();
     const before = (await screen.findAllByLabelText(/^(Infusion|Step \d+) seconds$/)).length;
-    await userEvent.click(screen.getByRole('button', { name: 'Duplicate step 1' }));
+    await choose('More for step 1', 'Duplicate');
     const after = screen.getAllByLabelText(/^Step \d+ seconds$/);
     expect(after).toHaveLength(before + 1);
     expect(after[1]).toHaveFocus();
@@ -799,14 +804,16 @@ describe('Profile editor phase steps', () => {
   it('keeps focus on a step it moves, and says where it went', async () => {
     lever();
     await screen.findByLabelText('Ramp-down seconds');
-    await userEvent.click(screen.getByRole('button', { name: 'Move step 1 later' }));
-    expect(screen.getByRole('button', { name: 'Move step 2 later' })).toHaveFocus();
+    await choose('More for step 1', 'Move later');
+    expect(screen.getByRole('button', { name: 'More for step 2' })).toHaveFocus();
     expect(screen.getByText('Step 1 moved to 2.')).toBeInTheDocument();
 
-    // Moved to the end, its "later" arrow is off, so focus lands on "earlier".
+    // At the end there is no later to move to.
     const steps = screen.getAllByLabelText(/^Step \d+ seconds$/).length;
-    await userEvent.click(screen.getByRole('button', { name: `Move step ${steps - 1} later` }));
-    expect(screen.getByRole('button', { name: `Move step ${steps} earlier` })).toHaveFocus();
+    await choose(`More for step ${steps - 1}`, 'Move later');
+    await userEvent.click(screen.getByRole('button', { name: `More for step ${steps}` }));
+    expect(screen.getByRole('menuitem', { name: 'Move earlier' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Move later' })).not.toBeInTheDocument();
   });
 
   it('never lets a ramp down end above where the last step ends', async () => {
@@ -889,15 +896,24 @@ describe('Profile editor phase steps', () => {
     expect(await screen.findByText('Ramp-down end set to 5 bar')).toBeInTheDocument();
   });
 
-  it('keeps a phase name in place when the phase is turned on and off', async () => {
+  it('moves focus to where a phase went when it is removed and added', async () => {
     lever();
-    const toggle = await screen.findByRole('checkbox', { name: /Pre-infusion/ });
-    const row = toggle.closest('.phase-name') as HTMLElement;
-    const before = row.querySelectorAll('.phase-num').length;
-    await userEvent.click(toggle);
-    expect(row.querySelectorAll('.phase-num')).toHaveLength(before);
-    await userEvent.click(toggle);
-    expect(row.querySelectorAll('.phase-num')).toHaveLength(before);
+    await screen.findByLabelText('Pre-infusion seconds');
+    await choose('More for pre-infusion', 'Remove pre-infusion');
+    expect(screen.getByRole('button', { name: 'Add pre-infusion' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Add pre-infusion' }));
+    expect(screen.getByLabelText('Pre-infusion seconds')).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Add pre-infusion' })).not.toBeInTheDocument();
+  });
+
+  it('removes a step and puts focus on the step that took its place', async () => {
+    lever();
+    const before = (await screen.findAllByLabelText(/^Step \d+ seconds$/)).length;
+    await choose('More for step 1', 'Remove');
+    const after = screen.queryAllByLabelText(/^(Infusion|Step \d+) seconds$/);
+    expect(after).toHaveLength(before - 1);
+    expect(after[0]).toHaveFocus();
+    expect(screen.getByText('Step 1 removed.')).toBeInTheDocument();
   });
 
   it('brings back what pre-infusion was set to when it is turned off and on again', async () => {
@@ -908,37 +924,35 @@ describe('Profile editor phase steps', () => {
     await userEvent.tab();
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
 
-    const toggle = screen.getByRole('checkbox', { name: /Pre-infusion/ });
-    await userEvent.click(toggle);
+    await choose('More for pre-infusion', 'Remove pre-infusion');
     expect(screen.queryByLabelText('Pre-infusion seconds')).not.toBeInTheDocument();
-    await userEvent.click(toggle);
+    await userEvent.click(screen.getByRole('button', { name: 'Add pre-infusion' }));
     expect(screen.getByLabelText('Pre-infusion seconds')).toHaveValue(9);
   });
 
   it('counts turning a phase off and on again as no change', async () => {
     lever();
-    const toggle = await screen.findByRole('checkbox', { name: /Ramp down/ });
-    await userEvent.click(toggle);
+    await screen.findByLabelText('Ramp-down seconds');
+    await choose('More for ramp down', 'Remove ramp down');
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
-    await userEvent.click(toggle);
+    await userEvent.click(screen.getByRole('button', { name: 'Add ramp down' }));
     expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
   it('brings a parked ramp down to the steps without a toast when it comes back', async () => {
     lever();
-    const toggle = await screen.findByRole('checkbox', { name: /Ramp down/ });
-    const end = screen.getByLabelText('Ramp-down end bar');
+    const end = await screen.findByLabelText('Ramp-down end bar');
     await userEvent.clear(end);
     await userEvent.type(end, '5');
     await userEvent.tab();
-    await userEvent.click(toggle);
+    await choose('More for ramp down', 'Remove ramp down');
 
     const lastBar = screen.getAllByLabelText(/^(Infusion|Step \d+) bar$/).at(-1)!;
     await userEvent.clear(lastBar);
     await userEvent.type(lastBar, '3');
     await userEvent.tab();
-    await userEvent.click(toggle);
+    await userEvent.click(screen.getByRole('button', { name: 'Add ramp down' }));
 
     expect(screen.getByLabelText('Ramp-down end bar')).toHaveValue(3);
     expect(screen.queryByText(/Ramp-down end set to/)).not.toBeInTheDocument();
