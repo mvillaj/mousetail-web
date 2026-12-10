@@ -45,7 +45,8 @@ test('finish a bag, start the next one, then put the coffee away', async ({ page
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   await expect(page.getByRole('img', { name: '20 days off roast, in its window' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('button', { name: 'More for this coffee' }).click();
+  await page.getByRole('menuitem', { name: 'Edit coffee' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit coffee' });
   await edit.getByLabel('Roaster').fill('E2E Roasters & Co');
   await edit.getByRole('button', { name: 'Save changes' }).click();

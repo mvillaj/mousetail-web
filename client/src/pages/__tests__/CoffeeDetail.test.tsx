@@ -194,7 +194,8 @@ describe('Coffee page', () => {
   it('edits the coffee from its page', async () => {
     serve(coffee(), []);
     renderPage();
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'More for this coffee' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Edit coffee' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit coffee' });
     expect(within(dialog).getByDisplayValue('Kenya Kiambu')).toBeInTheDocument();
   });
@@ -220,7 +221,7 @@ describe('Coffee page', () => {
     renderPage();
     await screen.findByRole('heading', { name: 'Kenya Kiambu' });
     expect(screen.queryByRole('button', { name: 'Finished the bag' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More for this coffee' })).toBeNull();
     expect(screen.queryByRole('link', { name: /Log a shot/ })).toBeNull();
     expect(screen.getByRole('link', { name: /Explore/ })).toHaveAttribute('href', '/explore');
   });

@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILT_IN_MACHINES, type Coffee, type Grinder, type Shot } from '@brewlab/shared';
 import { clearCache } from '../../lib/api';
@@ -92,10 +92,17 @@ function serve(shot: Shot | null = SHOT) {
   return { writes };
 }
 
+// Stands in for the browser's Back button.
+function HistoryBack() {
+  const navigate = useNavigate();
+  return <button onClick={() => navigate(-1)}>History back</button>;
+}
+
 const renderAt = (entry: string | { pathname: string; state?: unknown }) =>
   render(
     <ToastProvider>
       <MemoryRouter initialEntries={['/shots', entry]} initialIndex={1}>
+        <HistoryBack />
         <Routes>
           <Route path="/shots" element={<h1>Shot log</h1>} />
           <Route path="/shots/:id" element={<ShotDetail />} />
@@ -130,6 +137,21 @@ describe('Shot page', () => {
       'href',
       '/log?from=sht_1',
     );
+  });
+
+  it('edits from its menu, then returns to the shot without stacking a second copy', async () => {
+    serve();
+    renderAt('/shots/sht_1');
+    await userEvent.click(await screen.findByRole('button', { name: 'More for this shot' }));
+    const edit = screen.getByRole('menuitem', { name: 'Edit shot' });
+    // A link, so it opens in a new tab too.
+    expect(edit).toHaveAttribute('href', '/shots/sht_1/edit');
+    await userEvent.click(edit);
+    await userEvent.click(await screen.findByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Alpha' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'History back' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Shot log' })).toBeInTheDocument();
   });
 
   it('deletes only after asking, then returns to the shot log', async () => {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
-import { ArrowLeft, Pencil, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { suggestNextShot, type Shot } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
 import { baristaLine } from '../lib/coach';
@@ -99,10 +99,6 @@ function ShotSheet({ shot: s }: { shot: Shot }) {
             <p>Pulled {pulledAt(s.brewedAt)}</p>
           </div>
           <div className="bag-head-actions shot-head-actions">
-            <Link className="btn btn-ghost" to={`/shots/${s.id}/edit`} state={{ fromShot: true }}>
-              <Pencil aria-hidden="true" />
-              <span className="shot-head-label">Edit</span>
-            </Link>
             <Link
               className="btn btn-primary shot-log-another"
               to={`/log?from=${s.id}`}
@@ -113,7 +109,20 @@ function ShotSheet({ shot: s }: { shot: Shot }) {
             </Link>
             <CardMenu
               label="More for this shot"
-              items={[{ label: 'Delete shot', onSelect: () => setConfirming(true), danger: true }]}
+              items={[
+                {
+                  label: 'Edit shot',
+                  icon: Pencil,
+                  to: `/shots/${s.id}/edit`,
+                  state: { fromShot: true },
+                },
+                {
+                  label: 'Delete shot',
+                  icon: Trash2,
+                  onSelect: () => setConfirming(true),
+                  danger: true,
+                },
+              ]}
             />
           </div>
         </div>
