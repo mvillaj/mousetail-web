@@ -258,3 +258,26 @@ describe('My coffees: the more menu', () => {
     );
   });
 });
+
+describe('My coffees: loading', () => {
+  it('does not call the shelf empty before the coffees arrive', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    renderShelf();
+    expect(screen.queryByText('Nothing on the shelf')).toBeNull();
+  });
+
+  it('says why when the coffees could not be loaded', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => json(500, { error: 'The server fell over' })),
+    );
+    renderShelf();
+    expect(
+      await screen.findByText(/Couldn't load your coffees: The server fell over/),
+    ).toBeTruthy();
+    expect(screen.queryByText('Nothing on the shelf')).toBeNull();
+  });
+});

@@ -6,7 +6,7 @@ import type { BrewProfileRecord, Coffee } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useMachines } from '../lib/machines';
-import { Banner, Empty, Segmented } from '../components/ui';
+import { Banner, Empty, Segmented, Skeleton } from '../components/ui';
 import CoffeeCard from '../components/CoffeeCard';
 import Toggle from '../components/Toggle';
 import { ProfileCurve } from '../components/charts';
@@ -141,7 +141,13 @@ export default function Explore() {
       ) : null}
 
       {activeTab === 'coffees' ? (
-        coffees.data?.length ? (
+        coffees.data == null ? (
+          coffees.error ? (
+            <Banner kind="bad">Couldn't load published coffees: {coffees.error}</Banner>
+          ) : (
+            <Skeleton label="Loading coffees" className="card" />
+          )
+        ) : coffees.data.length ? (
           <div className="grid grid-2 shelf-grid">
             {coffees.data.map((c) => (
               <CoffeeCard
@@ -163,7 +169,13 @@ export default function Explore() {
             Publish one of your own coffees to get this started.
           </Empty>
         )
-      ) : profiles.data?.length ? (
+      ) : profiles.data == null ? (
+        profiles.error ? (
+          <Banner kind="bad">Couldn't load shared profiles: {profiles.error}</Banner>
+        ) : (
+          <Skeleton label="Loading profiles" className="card" />
+        )
+      ) : profiles.data.length ? (
         <div className="grid grid-2">
           {profiles.data.map((p) => (
             <div key={p.id} className="card">

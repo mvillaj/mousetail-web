@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, LazyMotion, MotionGlobalConfig, domMax } from 'motion/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LOADING_DELAY_MS } from '../../hooks/useDelayPassed';
 import {
   Confidence,
   Field,
@@ -12,6 +13,7 @@ import {
   ModalHeaderSlot,
   NumberInput,
   RatingInput,
+  Skeleton,
   Stars,
   Working,
 } from '../ui';
@@ -466,5 +468,18 @@ describe('fitNumber', () => {
     expect(fitNumber(5.4, { min: 1, max: 60 })).toBe(5);
     expect(fitNumber(5.6, {})).toBe(6);
     expect(fitNumber(12.345, { step: 'any' })).toBe(12.345);
+  });
+});
+
+describe('Skeleton', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('stays out of sight until a load has taken long enough to notice', () => {
+    vi.useFakeTimers();
+    render(<Skeleton label="Loading shots" />);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
+    expect(screen.getByRole('status')).toHaveTextContent('Loading shots');
+    expect(document.querySelectorAll('.skeleton-line')).toHaveLength(4);
   });
 });

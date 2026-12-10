@@ -5,7 +5,7 @@ import { AnimatePresence, LayoutGroup } from 'motion/react';
 import * as m from 'motion/react-m';
 import { splitShelf, type Coffee } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
-import { Banner, Empty, Modal } from '../components/ui';
+import { Banner, Empty, Modal, Skeleton } from '../components/ui';
 import CoffeeCard from '../components/CoffeeCard';
 import CardMenu from '../components/CardMenu';
 import CoffeeForm from '../components/CoffeeForm';
@@ -128,7 +128,13 @@ export default function Coffees() {
         {said}
       </p>
 
-      {coffees.data?.length ? (
+      {coffees.data == null ? (
+        coffees.error ? (
+          <Banner kind="bad">Couldn't load your coffees: {coffees.error}</Banner>
+        ) : (
+          <Skeleton label="Loading coffees" className="card" />
+        )
+      ) : coffees.data.length ? (
         <LayoutGroup>
           {/* The group appears at once; a fading group would carry a ghost of the card that left. */}
           {pinned.length ? (

@@ -20,6 +20,7 @@ import type { Suggestion } from '@brewlab/shared';
 import { CONFIDENCE_LABEL } from '../lib/coach';
 import { motionReady } from '../lib/motion';
 import { usePageScrollLock } from '../hooks/usePageScrollLock';
+import { useDelayPassed } from '../hooks/useDelayPassed';
 
 const LABELABLE = new Set(['input', 'select', 'textarea']);
 
@@ -261,6 +262,29 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
     <div className="empty">
       <h3>{title}</h3>
       {children ? <div className="small">{children}</div> : null}
+    </div>
+  );
+}
+
+// Draws nothing until the loading delay passes, so a quick load never flashes a placeholder.
+// The status region is there from the start: screen readers skip one that arrives already filled.
+export function Skeleton({
+  label,
+  lines = 4,
+  className,
+}: {
+  label: string;
+  lines?: number;
+  className?: string;
+}) {
+  const show = useDelayPassed();
+  if (!show) return <div role="status" />;
+  return (
+    <div className={className ? `skeleton ${className}` : 'skeleton'} role="status">
+      <p className="sr-only">{label}</p>
+      {Array.from({ length: lines }, (_, i) => (
+        <span key={i} className="skeleton-line" aria-hidden="true" />
+      ))}
     </div>
   );
 }

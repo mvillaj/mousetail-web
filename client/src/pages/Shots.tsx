@@ -4,12 +4,14 @@ import { RotateCcw } from 'lucide-react';
 import ShotGlass from '../components/ShotGlass';
 import type { Coffee, Shot } from '@brewlab/shared';
 import { useApi } from '../lib/api';
-import { Empty, Stars } from '../components/ui';
+import { DASHBOARD } from './dashboardRequests';
+import { Banner, Empty, Skeleton, Stars } from '../components/ui';
 import { fmt, relativeDate } from '../lib/format';
 
 export default function Shots() {
   const [coffeeFilter, setCoffeeFilter] = useState('');
-  const shots = useApi<Shot[]>(`/shots${coffeeFilter ? `?coffeeId=${coffeeFilter}` : ''}`);
+  // Unfiltered, it asks for exactly what the dashboard does, so a visit from there draws at once.
+  const shots = useApi<Shot[]>(coffeeFilter ? `/shots?coffeeId=${coffeeFilter}` : DASHBOARD.shots);
   const coffees = useApi<Coffee[]>('/coffees');
   const navigate = useNavigate();
 
@@ -40,11 +42,17 @@ export default function Shots() {
             </option>
           ))}
         </select>
-        <span className="small faint">{shots.data?.length ?? 0} shots</span>
+        {shots.data ? <span className="small faint">{shots.data.length} shots</span> : null}
       </div>
 
       <div className="card">
-        {shots.data?.length ? (
+        {shots.data == null ? (
+          shots.error ? (
+            <Banner kind="bad">Couldn't load your shots: {shots.error}</Banner>
+          ) : (
+            <Skeleton label="Loading shots" lines={6} />
+          )
+        ) : shots.data.length ? (
           <table className="table">
             <thead>
               <tr>

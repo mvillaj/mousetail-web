@@ -8,7 +8,16 @@ import { useAuth } from '../lib/auth';
 import { useAi } from '../lib/ai';
 import { useMachines } from '../lib/machines';
 import { useSuggestProfile } from '../hooks/useSuggestProfile';
-import { Banner, Confidence, Empty, Field, Modal, Stars, Working } from '../components/ui';
+import {
+  Banner,
+  Confidence,
+  Empty,
+  Field,
+  Modal,
+  Skeleton,
+  Stars,
+  Working,
+} from '../components/ui';
 import { useElapsed } from '../hooks/useElapsed';
 import CardMenu from '../components/CardMenu';
 import CoffeeForm from '../components/CoffeeForm';
@@ -335,7 +344,7 @@ export default function CoffeeDetail() {
                 <p className="next-pull">{baristaLine(suggestion)}</p>
                 <p className="dim small bag-reason">{suggestion.reason}</p>
               </>
-            ) : finished ? null : (
+            ) : finished || shots.data == null ? null : (
               <p className="dim bag-reason">
                 Log a shot of this bag and the next change shows up here.
               </p>
@@ -414,7 +423,13 @@ export default function CoffeeDetail() {
               </p>
             ) : null}
           </div>
-          {list.length ? (
+          {shots.data == null ? (
+            shots.error ? (
+              <Banner kind="bad">Couldn't load shots of this coffee: {shots.error}</Banner>
+            ) : (
+              <Skeleton label="Loading shots" />
+            )
+          ) : list.length ? (
             groups
               .filter((g) => g.shots.length || g.bag?.current)
               .map((g) => (

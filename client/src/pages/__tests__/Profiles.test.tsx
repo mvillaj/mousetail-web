@@ -234,3 +234,23 @@ describe('Profiles picker, starting from a factory profile', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('Profiles loading', () => {
+  it('does not call the list empty before the profiles arrive', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    renderPage();
+    expect(screen.queryByText('No profiles yet')).toBeNull();
+  });
+
+  it('says why when the profiles could not be loaded', async () => {
+    stubFetch(() => json(500, { error: 'The server fell over' }));
+    renderPage();
+    expect(
+      await screen.findByText(/Couldn't load your profiles: The server fell over/),
+    ).toBeTruthy();
+    expect(screen.queryByText('No profiles yet')).toBeNull();
+  });
+});

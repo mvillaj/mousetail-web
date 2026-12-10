@@ -11,7 +11,7 @@ import {
   type GrinderSpec,
 } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
-import { Banner, Empty, Field, Modal } from '../components/ui';
+import { Banner, Empty, Field, Modal, Skeleton } from '../components/ui';
 import { Meter } from '../components/charts';
 
 export default function Grinders() {
@@ -48,7 +48,13 @@ export default function Grinders() {
 
       {list.length >= 2 ? <Converter grinders={list} /> : null}
 
-      {list.length ? (
+      {grinders.data == null ? (
+        grinders.error ? (
+          <Banner kind="bad">Couldn't load your grinders: {grinders.error}</Banner>
+        ) : (
+          <Skeleton label="Loading grinders" className="card mt-4" />
+        )
+      ) : list.length ? (
         <div className="grid grid-2 mt-4">
           {list.map((g) => {
             const spec = BUILT_IN_GRINDERS.find((s) => s.id === g.builtInId);
