@@ -1,6 +1,6 @@
 ---
 name: Mousetail
-description: A warm, friendly espresso app whose one "press me" colour is Crema orange, or your ES1's finish if you pick it.
+description: An understated espresso app for coffee enthusiasts whose one "press me" colour is Crema orange, or your ES1's finish if you pick it.
 colors:
   body-crema: "#d9622b"
   on-body-espresso: "#2a1408"
@@ -183,7 +183,7 @@ components:
 
 **Creative North Star: "Matches Your Machine"**
 
-Mousetail is a warm, friendly consumer app for the espresso bench: soft cards on a lightly wood-cast ground, plain barista language, and one bright colour that means "press me". By default that colour is Crema orange, the house finish, so the app stands on its own whatever machine you own. Anyone who wants it to match their ES1 can pick a finish instead (Sesame, Cherry Red, Marine Blue, Woodland, Malted Chocolate, Black), and the action colour, the one filled surface, and a faint cast in the page ground all follow it. Everything else (ink, status hues, the shot cup) stays put.
+Mousetail is an understated, technical app for the espresso bench, written by a coffee enthusiast for coffee enthusiasts: soft cards on a lightly wood-cast ground, plain and precise barista language that never talks down, and one bright colour that means "press me". By default that colour is Crema orange, the house finish, so the app stands on its own whatever machine you own. Anyone who wants it to match their ES1 can pick a finish instead (Sesame, Cherry Red, Marine Blue, Woodland, Malted Chocolate, Black), and the action colour, the one filled surface, and a faint cast in the page ground all follow it. Everything else (ink, status hues, the shot cup) stays put.
 
 The signature is the shot cup. Every shot is drawn as a cup seen from above, and the coffee and its crema say how it tasted in three steps: a rich, fully swirled crema for balanced, a thinner one for leaning sour or bitter, and a dark cup with a sliver of crema for sour or bitter. The cup recurs in the coach card, the dial-in strip, recent-shot rows and empty states.
 
@@ -300,7 +300,7 @@ Generous and soft. Cards and list items round at 20px (18px on phones); the coac
 ## Components
 
 ### Buttons
-Tactile and friendly: pills that give under the thumb.
+Tactile, not playful: pills that give under the thumb.
 - **Shape:** full pill (999px); 40px tall by default, 32px small, 50px large, 36px circular icon button.
 - **Primary:** action colour with on-action text, Figtree 600 at 0.92rem, padding 8px 18px. Hover darkens toward ink (86% action).
 - **Press:** `transform: scale(0.95) translateY(1px)`, 80ms in, settling back over 220ms on the ease-out-quint curve (`cubic-bezier(0.22, 1, 0.36, 1)`). Transform only, no layout shift, no overshoot. Disabled under reduced motion.
