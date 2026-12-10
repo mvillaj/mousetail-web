@@ -206,8 +206,6 @@ export default function LogShot() {
                 // The link's coffee picks the first shot only; after that the followed shot's coffee leads.
                 defaultCoffeeId={following ? undefined : (coffeeParam ?? undefined)}
                 basedOn={basedOn}
-                // "Log another with these numbers" repeats the yield; the next shot weighs it again.
-                copyYield={Boolean(fromParam) && !following}
                 onSaved={(shot, suggestion) => {
                   setSaved({ shot, suggestion });
                   void shots.reload();

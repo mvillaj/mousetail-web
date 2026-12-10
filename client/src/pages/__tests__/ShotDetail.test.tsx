@@ -1,0 +1,219 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BUILT_IN_MACHINES, type Coffee, type Grinder, type Shot } from '@brewlab/shared';
+import { clearCache } from '../../lib/api';
+import { ToastProvider } from '../../components/Toast';
+import ShotDetail from '../ShotDetail';
+import EditShot from '../EditShot';
+
+const spec = BUILT_IN_MACHINES.find((m) => m.id === 'generic-espresso')!;
+const machine = {
+  id: 'mch_1',
+  userId: 'usr_1',
+  builtInId: spec.id,
+  name: 'Espresso machine',
+  capabilities: spec.capabilities,
+  limits: spec.limits,
+  isDefault: true,
+  notes: null,
+  createdAt: '2026-10-11T00:00:00Z',
+};
+vi.mock('../../lib/machines', () => ({
+  useMachines: () => ({ machines: [machine], active: machine }),
+}));
+
+const GRINDER = {
+  id: 'grd_1',
+  name: 'Opus',
+  scale: { kind: 'clicks', min: 0, max: 40, step: 1, unitLabel: 'clicks' },
+  calibration: { umPerUnit: 25, interceptUm: 150, source: 'estimated' },
+  isDefault: true,
+} as Grinder;
+
+const SHOT = {
+  id: 'sht_1',
+  userId: 'usr_1',
+  coffeeId: 'cof_a',
+  coffeeName: 'Alpha',
+  grinderId: 'grd_1',
+  grinderName: 'Opus',
+  machineId: machine.id,
+  machineName: machine.name,
+  profileId: null,
+  profileName: null,
+  brewedAt: '2026-12-01T08:00:00Z',
+  grindSetting: 10,
+  grindMicrons: 400,
+  doseG: 18,
+  yieldG: 36,
+  shotTimeS: 19,
+  preInfusionS: null,
+  brewTempC: 93,
+  peakPressureBar: null,
+  basket: '18 g VST',
+  wdt: false,
+  rating: 3,
+  tasteBalance: -1,
+  flavourNotes: ['peach', 'jasmine'],
+  notes: 'Ran fast.',
+} as Shot;
+
+const json = (status: number, body: unknown) =>
+  new Response(status === 204 ? null : JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+function serve(shot: Shot | null = SHOT) {
+  const writes: { method: string; body: unknown }[] = [];
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const { pathname } = new URL(url, 'http://test');
+    const method = init?.method ?? 'GET';
+    if (pathname === '/api/shots/sht_1') {
+      if (method === 'DELETE') {
+        writes.push({ method, body: null });
+        return json(204, null);
+      }
+      if (method === 'PUT') {
+        const body = JSON.parse(String(init?.body)) as Partial<Shot>;
+        writes.push({ method, body });
+        return json(200, { ...SHOT, ...body });
+      }
+      return shot ? json(200, shot) : json(404, { error: 'Shot not found' });
+    }
+    if (pathname === '/api/coffees')
+      return json(200, [{ id: 'cof_a', name: 'Alpha', roaster: 'Sey' } as Coffee]);
+    if (pathname === '/api/grinders') return json(200, [GRINDER]);
+    return json(200, []);
+  });
+  vi.stubGlobal('fetch', fetch);
+  return { writes };
+}
+
+const renderAt = (entry: string | { pathname: string; state?: unknown }) =>
+  render(
+    <ToastProvider>
+      <MemoryRouter initialEntries={['/shots', entry]} initialIndex={1}>
+        <Routes>
+          <Route path="/shots" element={<h1>Shot log</h1>} />
+          <Route path="/shots/:id" element={<ShotDetail />} />
+          <Route path="/shots/:id/edit" element={<EditShot />} />
+        </Routes>
+      </MemoryRouter>
+    </ToastProvider>,
+  );
+
+beforeEach(() => {
+  clearCache();
+  vi.stubGlobal('scrollTo', vi.fn());
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('Shot page', () => {
+  it('shows the pull, what it tasted of, and what the coach said about it', async () => {
+    serve();
+    renderAt('/shots/sht_1');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Alpha' })).toBeInTheDocument();
+    const shot = screen.getByRole('region', { name: 'The shot' });
+    expect(shot).toHaveTextContent('19s');
+    expect(shot).toHaveTextContent('18 → 36g');
+    expect(shot).toHaveTextContent('1:2.0');
+    expect(shot).toHaveTextContent('400 µm');
+    expect(shot).toHaveTextContent('Tasted of peach and jasmine.');
+    expect(shot).toHaveTextContent('18 g VST');
+    expect(screen.getByRole('region', { name: 'What the coach said' })).toHaveTextContent(
+      /the coach said grind \d+ steps? finer/,
+    );
+    expect(screen.getByRole('link', { name: 'Log another like this' })).toHaveAttribute(
+      'href',
+      '/log?from=sht_1',
+    );
+  });
+
+  it('deletes only after asking, then returns to the shot log', async () => {
+    const { writes } = serve();
+    renderAt('/shots/sht_1');
+    const openDelete = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: 'More for this shot' }));
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Delete shot' }));
+    };
+    await openDelete();
+    expect(screen.getByRole('dialog', { name: 'Delete this shot?' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+    expect(writes).toEqual([]);
+
+    await openDelete();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete shot' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Shot log' })).toBeInTheDocument();
+    expect(writes).toEqual([{ method: 'DELETE', body: null }]);
+  });
+
+  it('says so when the shot is not there', async () => {
+    serve(null);
+    renderAt('/shots/sht_1');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Shot not found' }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('Edit shot page', () => {
+  it('opens with everything the shot says and saves it in place', async () => {
+    const { writes } = serve();
+    renderAt({ pathname: '/shots/sht_1/edit' });
+    const time = await screen.findByLabelText('Time (s)');
+    expect(time).toHaveValue(19);
+    expect(screen.getByLabelText('Yield (g)')).toHaveValue(36);
+    expect(screen.getByRole('radio', { name: 'A bit sour' })).toBeChecked();
+
+    await userEvent.clear(time);
+    await userEvent.type(time, '27');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Alpha' })).toBeInTheDocument();
+    expect(writes).toHaveLength(1);
+    expect(writes[0].method).toBe('PUT');
+    expect(writes[0].body).toMatchObject({
+      shotTimeS: 27,
+      yieldG: 36,
+      tasteBalance: -1,
+      rating: 3,
+      notes: 'Ran fast.',
+      flavourNotes: ['peach', 'jasmine'],
+      // Not on the form, so carried through rather than reset.
+      basket: '18 g VST',
+      wdt: false,
+    });
+    expect(writes[0].body).not.toHaveProperty('brewedAt');
+  });
+
+  it('leaves what a shot never had empty, rather than filling in the defaults', async () => {
+    const bare = {
+      ...SHOT,
+      coffeeId: null,
+      coffeeName: null,
+      grinderId: null,
+      grinderName: null,
+      grindMicrons: null,
+      machineId: null,
+      machineName: null,
+      brewTempC: null,
+    } as Shot;
+    const { writes } = serve(bare);
+    renderAt({ pathname: '/shots/sht_1/edit' });
+    // No grinder stays no grinder; the default one is not attached.
+    expect(await screen.findByRole('combobox', { name: 'Grinder' })).toHaveValue('');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await screen.findByRole('heading', { level: 1, name: 'Shot' });
+    expect(writes[0].body).toMatchObject({
+      coffeeId: null,
+      grinderId: null,
+      machineId: null,
+      brewTempC: null,
+      grindSetting: 10,
+    });
+  });
+});

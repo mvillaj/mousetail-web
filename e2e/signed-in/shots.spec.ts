@@ -50,3 +50,38 @@ test('a shot is logged on its own page, then the coach answers in place', async 
   await page.getByRole('link', { name: 'Shot log' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Shot log' })).toBeVisible();
 });
+
+test('a logged shot opens on its own page, can be corrected, and deleted', async ({ page }) => {
+  await page.goto('/log');
+  await page.getByLabel('Time (s)').fill('31');
+  await page.getByLabel('Yield (g)').fill('38');
+  await page.getByRole('button', { name: 'Log shot' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Shot logged' })).toBeVisible();
+
+  await page.goto('/shots');
+  await page.getByRole('row').nth(1).click();
+  await expect(page).toHaveURL(/\/shots\/[^/]+$/);
+  const sheet = page.getByRole('region', { name: 'The shot' });
+  await expect(sheet).toContainText('31s');
+
+  // Logging another like it weighs the yield again.
+  await page.getByRole('link', { name: 'Log another like this' }).click();
+  await expect(page.getByLabel('Yield (g)')).toHaveValue('');
+  await page.goBack();
+
+  await page.getByRole('link', { name: 'Edit' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Edit shot' })).toBeVisible();
+  await expect(page.getByLabel('Yield (g)')).toHaveValue('38');
+  await page.getByLabel('Time (s)').fill('29');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page).toHaveURL(/\/shots\/[^/]+$/);
+  await expect(sheet).toContainText('29s');
+
+  await page.getByRole('button', { name: 'More for this shot' }).click();
+  await page.getByRole('menuitem', { name: 'Delete shot' }).click();
+  await page
+    .getByRole('dialog', { name: 'Delete this shot?' })
+    .getByRole('button', { name: 'Delete shot' })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Shot log' })).toBeVisible();
+});

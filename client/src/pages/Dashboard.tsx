@@ -301,10 +301,12 @@ export default function Dashboard() {
                       <td data-label="When" className="dim">
                         {relativeDate(s.brewedAt)}
                       </td>
-                      <td data-label="Coffee">
-                        {s.coffeeName ?? <span className="faint">—</span>}
-                      </td>
-                      <td data-label="Grind" className="num dim">
+                      <td data-label="Coffee">{s.coffeeName ?? 'Shot'}</td>
+                      <td
+                        data-label="Grind"
+                        className="num dim"
+                        data-empty={s.grindSetting == null || undefined}
+                      >
                         <span>
                           {s.grindSetting ?? '—'}
                           {s.grindMicrons ? (
@@ -318,7 +320,7 @@ export default function Dashboard() {
                       <td data-label="Time" className="num">
                         {fmt(s.shotTimeS)}s
                       </td>
-                      <td data-label="Rating">
+                      <td data-label="Rating" data-empty={s.rating == null || undefined}>
                         <Stars value={s.rating} />
                       </td>
                     </tr>

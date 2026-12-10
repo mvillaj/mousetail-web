@@ -1,30 +1,26 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { AnimatePresence } from 'motion/react';
+import { Link, useNavigate } from 'react-router-dom';
 import { RotateCcw } from 'lucide-react';
 import ShotGlass from '../components/ShotGlass';
 import type { Coffee, Shot } from '@brewlab/shared';
-import { api, useApi } from '../lib/api';
-import { Empty, Modal, Stars } from '../components/ui';
-import { TASTE_LABELS, fmt, relativeDate, tempF } from '../lib/format';
+import { useApi } from '../lib/api';
+import { Empty, Stars } from '../components/ui';
+import { fmt, relativeDate } from '../lib/format';
 
 export default function Shots() {
   const [coffeeFilter, setCoffeeFilter] = useState('');
   const shots = useApi<Shot[]>(`/shots${coffeeFilter ? `?coffeeId=${coffeeFilter}` : ''}`);
   const coffees = useApi<Coffee[]>('/coffees');
-  const [expanded, setExpanded] = useState<string | null>(null);
-
-  async function remove(id: string) {
-    await api(`/shots/${id}`, { method: 'DELETE' });
-    void shots.reload();
-  }
+  const navigate = useNavigate();
 
   return (
     <>
       <div className="page-head spread">
         <div>
           <h1>Shot log</h1>
-          <p>Every pull, with the setting that produced it. Click a row for the full detail.</p>
+          <p>
+            Every pull, with the setting that produced it. Open one to see it whole or correct it.
+          </p>
         </div>
         <Link className="btn btn-primary" to="/log" state={{ back: '/shots' }}>
           Log a shot
@@ -69,7 +65,8 @@ export default function Shots() {
                 <tr
                   className="clickable"
                   key={s.id}
-                  onClick={() => setExpanded(expanded === s.id ? null : s.id)}
+                  // The coffee cell's link is the keyboard way in; the row is a bigger target for a pointer.
+                  onClick={() => navigate(`/shots/${s.id}`)}
                 >
                   <td className="glass-cell">
                     <ShotGlass yieldG={s.yieldG} taste={s.tasteBalance} width={26} />
@@ -77,11 +74,27 @@ export default function Shots() {
                   <td data-label="When" className="dim">
                     {relativeDate(s.brewedAt)}
                   </td>
-                  <td data-label="Coffee">{s.coffeeName ?? <span className="faint">—</span>}</td>
-                  <td data-label="Grinder" className="dim">
+                  <td data-label="Coffee">
+                    <Link
+                      className="row-link"
+                      to={`/shots/${s.id}`}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {s.coffeeName ?? 'Shot'}
+                    </Link>
+                  </td>
+                  <td
+                    data-label="Grinder"
+                    className="dim"
+                    data-empty={s.grinderName == null || undefined}
+                  >
                     {s.grinderName ?? <span className="faint">—</span>}
                   </td>
-                  <td data-label="Grind" className="num">
+                  <td
+                    data-label="Grind"
+                    className="num"
+                    data-empty={s.grindSetting == null || undefined}
+                  >
                     {s.grindSetting ?? '—'}
                     {s.grindMicrons ? <span className="faint"> · {s.grindMicrons}µm</span> : null}
                   </td>
@@ -94,7 +107,7 @@ export default function Shots() {
                   <td data-label="Time" className="num">
                     {fmt(s.shotTimeS)}s
                   </td>
-                  <td data-label="Rating">
+                  <td data-label="Rating" data-empty={s.rating == null || undefined}>
                     <Stars value={s.rating} />
                   </td>
                   <td>
@@ -103,8 +116,8 @@ export default function Shots() {
                       to={`/log?from=${s.id}`}
                       state={{ back: '/shots' }}
                       onClick={(e) => e.stopPropagation()}
-                      title="Log another with these numbers"
-                      aria-label="Log another with these numbers"
+                      title="Log another like this"
+                      aria-label="Log another like this"
                     >
                       <RotateCcw aria-hidden="true" />
                     </Link>
@@ -119,81 +132,6 @@ export default function Shots() {
           </Empty>
         )}
       </div>
-
-      <AnimatePresence>
-        {expanded && shots.data
-          ? (() => {
-              const s = shots.data.find((x) => x.id === expanded);
-              if (!s) return null;
-              return (
-                <Modal key="shot" title={s.coffeeName ?? 'Shot'} onClose={() => setExpanded(null)}>
-                  <div className="stack">
-                    <div className="grid grid-3">
-                      <div>
-                        <div className="stat-label">Brewed</div>
-                        <div>{new Date(s.brewedAt).toLocaleString()}</div>
-                      </div>
-                      <div>
-                        <div className="stat-label">Profile</div>
-                        <div>{s.profileName ?? '—'}</div>
-                      </div>
-                      <div>
-                        <div className="stat-label">Basket</div>
-                        <div>{s.basket ?? '—'}</div>
-                      </div>
-                    </div>
-                    <div className="grid grid-4">
-                      <div>
-                        <div className="stat-label">Grind</div>
-                        <div className="mono">
-                          {s.grindSetting ?? '—'} {s.grindMicrons ? `· ${s.grindMicrons}µm` : ''}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="stat-label">Pre-infusion</div>
-                        <div className="mono">
-                          {s.preInfusionS != null ? `${s.preInfusionS}s` : '—'}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="stat-label">Temperature</div>
-                        <div className="mono">{tempF(s.brewTempC)}</div>
-                      </div>
-                      <div>
-                        <div className="stat-label">Taste</div>
-                        <div>{s.tasteBalance != null ? TASTE_LABELS[s.tasteBalance] : '—'}</div>
-                      </div>
-                    </div>
-                    {s.flavourNotes.length ? (
-                      <div className="row-wrap">
-                        {s.flavourNotes.map((n) => (
-                          <span key={n} className="tag accent">
-                            {n}
-                          </span>
-                        ))}
-                      </div>
-                    ) : null}
-                    {s.notes ? <p className="dim m-0">{s.notes}</p> : null}
-                    <div className="row">
-                      <Link className="btn" to={`/log?from=${s.id}`} state={{ back: '/shots' }}>
-                        Log another like this
-                      </Link>
-                      <button
-                        className="btn btn-danger"
-                        onClick={async () => {
-                          await remove(s.id);
-                          setExpanded(null);
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                </Modal>
-              );
-            })()
-          : null}
-      </AnimatePresence>
     </>
   );
 }

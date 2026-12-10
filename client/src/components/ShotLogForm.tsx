@@ -21,17 +21,29 @@ import { Banner, Field, RatingInput } from './ui';
 import GrindDial from './GrindDial';
 import ShotGlass from './ShotGlass';
 
-interface Props {
+interface Lists {
   coffees: Coffee[];
   grinders: Grinder[];
   profiles: BrewProfileRecord[];
+}
+
+interface LogProps extends Lists {
+  editing?: never;
   defaultCoffeeId?: string;
   // The shot this one follows. Its recipe and grind are copied; what was measured is not.
   basedOn?: Shot | null;
-  // Set when the person asked to repeat a shot's numbers, yield included.
-  copyYield?: boolean;
   onSaved: (shot: Shot, suggestion: Suggestion) => void;
 }
+
+// Correcting a shot already logged: everything it says is the starting point.
+interface EditProps extends Lists {
+  editing: Shot;
+  defaultCoffeeId?: never;
+  basedOn?: never;
+  onSaved: (shot: Shot) => void;
+}
+
+type Props = LogProps | EditProps;
 
 // Sour to bitter on the shared -2…+2 scale, each drawn as the cup it would pour.
 const TASTE_CHOICES = [
@@ -42,46 +54,53 @@ const TASTE_CHOICES = [
   { value: 2, label: 'Bitter' },
 ] as const;
 
-const LEAVE_MESSAGE = 'Leave without logging? This shot will be lost.';
-
-export default function ShotLogForm({
-  coffees: allCoffees,
-  grinders,
-  profiles,
-  defaultCoffeeId,
-  basedOn,
-  copyYield = false,
-  onSaved,
-}: Props) {
+export default function ShotLogForm(props: Props) {
+  const { coffees: allCoffees, grinders, profiles, defaultCoffeeId, basedOn, editing } = props;
   const { machines, active } = useMachines();
+  // The recipe and grind come from the shot being corrected, else the one being followed.
+  const source = editing ?? basedOn;
   // A finished coffee stays only when the form was opened on it or one of its shots.
-  const coffees = openCoffees(allCoffees, defaultCoffeeId ?? basedOn?.coffeeId);
+  const coffees = openCoffees(allCoffees, defaultCoffeeId ?? source?.coffeeId);
   const usable = profiles.filter((p) => p.profile);
 
-  const [machineId, setMachineId] = useState(basedOn?.machineId ?? active?.id ?? '');
+  // A correction shows what the shot says, empty included; only a new shot takes the defaults.
+  const [machineId, setMachineId] = useState(
+    editing ? (editing.machineId ?? '') : (basedOn?.machineId ?? active?.id ?? ''),
+  );
   const machine = machines.find((m) => m.id === machineId) ?? null;
   const profiling = (machine ?? active)?.capabilities.profiling ?? 'none';
 
   const initialProfile =
     profiling === 'none'
       ? null
-      : (usable.find((p) => p.id === basedOn?.profileId) ?? (basedOn ? null : usable[0]) ?? null);
-  const initialC = basedOn?.brewTempC ?? initialProfile?.profile.brewTempC ?? 93;
+      : (usable.find((p) => p.id === source?.profileId) ?? (source ? null : usable[0]) ?? null);
+  const initialC = editing
+    ? editing.brewTempC
+    : (basedOn?.brewTempC ?? initialProfile?.profile.brewTempC ?? 93);
   // What the form opened with, so leaving after any change asks first.
   const [initial] = useState(() => ({
     machineId,
-    coffeeId: defaultCoffeeId ?? basedOn?.coffeeId ?? coffees[0]?.id ?? '',
-    grinderId: basedOn?.grinderId ?? grinders.find((g) => g.isDefault)?.id ?? grinders[0]?.id ?? '',
+    coffeeId: editing
+      ? (editing.coffeeId ?? '')
+      : (defaultCoffeeId ?? basedOn?.coffeeId ?? coffees[0]?.id ?? ''),
+    grinderId: editing
+      ? (editing.grinderId ?? '')
+      : (basedOn?.grinderId ?? grinders.find((g) => g.isDefault)?.id ?? grinders[0]?.id ?? ''),
     profileId: initialProfile?.id ?? '',
-    grindSetting: String(basedOn?.grindSetting ?? ''),
-    doseG: String(basedOn?.doseG ?? initialProfile?.profile.doseG ?? 18),
-    // Weighed every time, like the time below, so a following shot copies it only when asked.
-    yieldGrams: basedOn
-      ? copyYield
-        ? String(basedOn.yieldG)
-        : ''
-      : String(initialProfile ? yieldG(initialProfile.profile) : 36),
-    brewTempF: String(roundF(initialC)),
+    grindSetting: String(source?.grindSetting ?? ''),
+    doseG: String(source?.doseG ?? initialProfile?.profile.doseG ?? 18),
+    // Weighed every time, like the time, so a following shot never copies it.
+    yieldGrams: editing
+      ? String(editing.yieldG)
+      : basedOn
+        ? ''
+        : String(initialProfile ? yieldG(initialProfile.profile) : 36),
+    brewTempF: initialC == null ? '' : String(roundF(initialC)),
+    shotTimeS: editing ? String(editing.shotTimeS) : '',
+    taste: editing?.tasteBalance ?? null,
+    rating: editing?.rating ?? null,
+    flavourNotes: editing?.flavourNotes.join(', ') ?? '',
+    notes: editing?.notes ?? '',
   }));
 
   const [coffeeId, setCoffeeId] = useState(initial.coffeeId);
@@ -91,19 +110,19 @@ export default function ShotLogForm({
   const [doseG, setDoseG] = useState(initial.doseG);
   const [yieldGrams, setYieldGrams] = useState(initial.yieldGrams);
   // Measured every time, so never copied: a copied time would feed the coach a number nobody read.
-  const [shotTimeS, setShotTimeS] = useState('');
+  const [shotTimeS, setShotTimeS] = useState(initial.shotTimeS);
   // Celsius is what's stored; °F is only how it's shown, so an untouched value saves exactly.
   const [brewTemp, setBrewTemp] = useState<{ c: number | null; f: string }>({
     c: initialC,
     f: initial.brewTempF,
   });
   const brewTempF = brewTemp.f;
-  const [taste, setTaste] = useState<number | null>(null);
-  const [rating, setRating] = useState<number | null>(null);
-  const [flavourNotes, setFlavourNotes] = useState('');
-  const [notes, setNotes] = useState('');
+  const [taste, setTaste] = useState<number | null>(initial.taste);
+  const [rating, setRating] = useState<number | null>(initial.rating);
+  const [flavourNotes, setFlavourNotes] = useState(initial.flavourNotes);
+  const [notes, setNotes] = useState(initial.notes);
   // A first shot has no recipe to copy, so it starts open.
-  const [recipeOpen, setRecipeOpen] = useState(!basedOn && !initialProfile);
+  const [recipeOpen, setRecipeOpen] = useState(!source && !initialProfile);
   const [notesOpen, setNotesOpen] = useState(false);
   const [timeMissing, setTimeMissing] = useState(false);
   const timeInput = useRef<HTMLInputElement>(null);
@@ -125,11 +144,11 @@ export default function ShotLogForm({
   const ratioText = dose > 0 && out > 0 ? `1:${(out / dose).toFixed(1)}` : null;
 
   const edited =
-    shotTimeS !== '' ||
-    taste != null ||
-    rating != null ||
-    flavourNotes !== '' ||
-    notes !== '' ||
+    shotTimeS !== initial.shotTimeS ||
+    taste !== initial.taste ||
+    rating !== initial.rating ||
+    flavourNotes !== initial.flavourNotes ||
+    notes !== initial.notes ||
     grindSetting !== initial.grindSetting ||
     coffeeId !== initial.coffeeId ||
     grinderId !== initial.grinderId ||
@@ -138,7 +157,12 @@ export default function ShotLogForm({
     doseG !== initial.doseG ||
     yieldGrams !== initial.yieldGrams ||
     brewTempF !== initial.brewTempF;
-  useLeaveGuard(edited && !busy, LEAVE_MESSAGE);
+  useLeaveGuard(
+    edited && !busy,
+    editing
+      ? 'Leave without saving? Your changes to this shot will be lost.'
+      : 'Leave without logging? This shot will be lost.',
+  );
 
   function applyProfile(pid: string) {
     setProfileId(pid);
@@ -159,32 +183,53 @@ export default function ShotLogForm({
     setBusy(true);
     setError(null);
     try {
-      // Pre-infusion is part of the profile, not something read off the shot.
+      // Pre-infusion is part of the profile, not something read off the shot. A corrected shot
+      // keeps what it was logged with unless its profile changed.
       const pre = record?.profile.stages.find((s) => s.kind === 'preinfusion');
-      const res = await api<{ shot: Shot; suggestion: Suggestion }>('/shots', {
-        method: 'POST',
-        body: {
-          coffeeId: coffeeId || null,
-          grinderId: grinderId || null,
-          machineId: machineId || null,
-          profileId: record?.id ?? null,
-          grindSetting: grindSetting === '' ? null : Number(grindSetting),
-          doseG: Number(doseG),
-          yieldG: Number(yieldGrams),
-          shotTimeS: Number(shotTimeS),
-          preInfusionS: record ? (pre?.durationS ?? 0) : null,
-          brewTempC: brewTemp.c,
-          wdt: true,
-          rating,
-          tasteBalance: taste,
-          flavourNotes: flavourNotes
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean),
-          notes: notes || null,
-        },
-      });
-      onSaved(res.shot, res.suggestion);
+      const preInfusionS =
+        editing && profileId === initial.profileId
+          ? editing.preInfusionS
+          : record
+            ? (pre?.durationS ?? 0)
+            : null;
+      const body = {
+        coffeeId: coffeeId || null,
+        grinderId: grinderId || null,
+        machineId: machineId || null,
+        // A profile the picker can't offer (deleted, or not runnable) stays linked unless changed.
+        profileId:
+          record?.id ?? (editing && profileId === initial.profileId ? editing.profileId : null),
+        grindSetting: grindSetting === '' ? null : Number(grindSetting),
+        doseG: Number(doseG),
+        yieldG: Number(yieldGrams),
+        shotTimeS: Number(shotTimeS),
+        preInfusionS,
+        brewTempC: brewTemp.c,
+        // Not on the form, so a correction carries them through untouched.
+        wdt: editing ? editing.wdt : true,
+        basket: editing?.basket ?? null,
+        peakPressureBar: editing?.peakPressureBar ?? null,
+        rating,
+        tasteBalance: taste,
+        flavourNotes: flavourNotes
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        notes: notes || null,
+      };
+      if (props.editing) {
+        const shot = await api<Shot>(`/shots/${encodeURIComponent(props.editing.id)}`, {
+          method: 'PUT',
+          body,
+        });
+        props.onSaved(shot);
+      } else {
+        const res = await api<{ shot: Shot; suggestion: Suggestion }>('/shots', {
+          method: 'POST',
+          body,
+        });
+        props.onSaved(res.shot, res.suggestion);
+      }
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -231,17 +276,19 @@ export default function ShotLogForm({
       }}
     >
       <section className="shot-log-section" aria-labelledby="log-grind">
-        {basedOn ? null : coffeeField}
+        {source ? null : coffeeField}
 
         <div className="shot-log-head">
           <h2 id="log-grind">Grind</h2>
-          {grinders.length > 1 ? (
+          {grinders.length > 1 || (grinders.length > 0 && !grinder) ? (
             <select
               className="shot-log-grinder"
               aria-label="Grinder"
               value={grinderId}
               onChange={(e) => setGrinderId(e.target.value)}
             >
+              {/* Only a corrected shot can have none; offered while it does, so the select shows it. */}
+              {grinder ? null : <option value="">No grinder</option>}
               {grinders.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}
@@ -270,7 +317,7 @@ export default function ShotLogForm({
                 : grinder
                   ? "Skip this if you don't know."
                   : null}
-              {grinder ? null : (
+              {grinders.length ? null : (
                 <>
                   <Link className="link" to="/grinders">
                     Add a grinder
@@ -296,6 +343,8 @@ export default function ShotLogForm({
             hint={
               timeMissing ? (
                 <span className="shot-log-missing">Type the time off your timer.</span>
+              ) : editing ? (
+                'Pre-infusion included.'
               ) : basedOn ? (
                 <>
                   Pre-infusion included ·{' '}
@@ -392,7 +441,7 @@ export default function ShotLogForm({
           <ChevronDown aria-hidden="true" />
         </summary>
         <div className="shot-log-more-body">
-          {basedOn ? coffeeField : null}
+          {source ? coffeeField : null}
           {machines.length > 1 ? (
             <Field label="Machine">
               <select value={machineId} onChange={(e) => setMachineId(e.target.value)}>
@@ -502,7 +551,7 @@ export default function ShotLogForm({
         className="btn btn-primary btn-lg shot-log-submit"
         disabled={busy || grindProblem != null}
       >
-        {busy ? 'Saving…' : 'Log shot'}
+        {busy ? 'Saving…' : editing ? 'Save changes' : 'Log shot'}
       </button>
     </form>
   );
