@@ -5282,6 +5282,8 @@ button.list-item[aria-busy='true'] .working-bars {
   z-index: 5;
   display: flex;
   flex-direction: column;
+  /* As wide as its longest item: positioned against the narrow ⋯ button, it would otherwise wrap. */
+  width: max-content;
   min-width: 140px;
   padding: 6px;
   background: var(--surface);
@@ -5300,6 +5302,7 @@ button.list-item[aria-busy='true'] .working-bars {
   font: inherit;
   font-size: 0.9rem;
   text-align: left;
+  white-space: nowrap;
   color: var(--text);
   cursor: pointer;
 }
@@ -6003,6 +6006,58 @@ button.list-item[aria-busy='true'] .working-bars {
 }
 .pour-photo-target:hover .pour-photo-empty {
   color: var(--text);
+}
+.pour-photo-cropping {
+  cursor: default;
+}
+/* The window the cup photo is positioned in before it's cut to a square. */
+.photo-crop {
+  position: relative;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.photo-crop:active {
+  cursor: grabbing;
+}
+.photo-crop:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+.photo-crop img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  pointer-events: none;
+}
+.photo-crop-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 16%;
+  translate: -50% 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.photo-crop[data-moved] .photo-crop-hint {
+  opacity: 0;
+}
+.pour-photo-controls {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.pour-zoom {
+  width: 96px;
 }
 .pour-choices {
   display: flex;

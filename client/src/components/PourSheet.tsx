@@ -10,7 +10,14 @@ import {
 } from '@brewlab/shared';
 import { api } from '../lib/api';
 import { LATTE_ART_LABELS, MILK_DRINK_LABELS } from '../lib/format';
-import { preparePhoto } from '../lib/photo';
+import {
+  CENTRED,
+  maxCropZoom,
+  prepareCropPreview,
+  preparePhoto,
+  type SquareCrop,
+} from '../lib/photo';
+import PhotoCrop from './PhotoCrop';
 import { Banner, Working } from './ui';
 
 // After animate-ui's Highlight: one surface springs to the chosen chip and fades when none is.
@@ -73,9 +80,11 @@ function Choices<T extends string>({
   );
 }
 
-// What saving does to the photo: leave it, put this one up, or take it down.
+// What saving does to the photo: leave it, put up the square `crop` of this file, or take it down.
 type PhotoChange =
-  { kind: 'keep' } | { kind: 'set'; blob: Blob; preview: string } | { kind: 'remove' };
+  | { kind: 'keep' }
+  | { kind: 'set'; file: Blob; width: number; height: number; preview: string; crop: SquareCrop }
+  | { kind: 'remove' };
 
 // The milk drink, pattern and cup photo that followed a shot. Shown inside a Modal.
 export default function PourSheet({
@@ -111,13 +120,25 @@ export default function PourSheet({
     setPreparing(true);
     setError(null);
     try {
-      const blob = await preparePhoto(file);
-      setPhoto({ kind: 'set', blob, preview: URL.createObjectURL(blob) });
+      // The preview is shrunk and turned upright; the square is cut from the original on save.
+      const { preview, width, height } = await prepareCropPreview(file);
+      setPhoto({
+        kind: 'set',
+        file,
+        width,
+        height,
+        preview: URL.createObjectURL(preview),
+        crop: CENTRED,
+      });
     } catch (err) {
       setError((err as Error).message);
     } finally {
       setPreparing(false);
     }
+  }
+
+  function changeCrop(update: (crop: SquareCrop) => SquareCrop) {
+    setPhoto((p) => (p.kind === 'set' ? { ...p, crop: update(p.crop) } : p));
   }
 
   function pickDrink(next: MilkDrink | null) {
@@ -142,7 +163,8 @@ export default function PourSheet({
         );
       }
       if (photo.kind === 'set') {
-        onSaved(await api<Shot>(`${path}/photo`, { method: 'PUT', body: photo.blob }));
+        const square = await preparePhoto(photo.file, photo.crop);
+        onSaved(await api<Shot>(`${path}/photo`, { method: 'PUT', body: square }));
       } else if (photo.kind === 'remove') {
         onSaved(await api<Shot>(`${path}/photo`, { method: 'DELETE' }));
       }
@@ -158,22 +180,39 @@ export default function PourSheet({
   return (
     <div className="pour-sheet">
       <div className="pour-sheet-photo">
-        <button
-          type="button"
-          className="pour-photo-target"
-          onClick={() => fileInput.current?.click()}
-          disabled={preparing || saving}
-          aria-busy={preparing}
-          aria-label={shownPhoto ? 'Replace the photo of the cup' : 'Add a photo of the cup'}
-        >
-          {shownPhoto ? (
-            <img className="pour-photo" src={shownPhoto} alt="" />
-          ) : (
-            <span className="pour-photo pour-photo-empty">
-              {preparing ? <Working label="Preparing" /> : 'Add a photo of the cup'}
-            </span>
-          )}
-        </button>
+        {photo.kind === 'set' ? (
+          <div className="pour-photo-target pour-photo-cropping">
+            <PhotoCrop
+              // A fresh window for each photo, so nothing from the last one carries over.
+              key={photo.preview}
+              className="pour-photo"
+              src={photo.preview}
+              width={photo.width}
+              height={photo.height}
+              crop={photo.crop}
+              onChange={changeCrop}
+              // The square was read when the save began; moving it now would show one that isn't saved.
+              disabled={saving}
+            />
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="pour-photo-target"
+            onClick={() => fileInput.current?.click()}
+            disabled={preparing || saving}
+            aria-busy={preparing}
+            aria-label={shownPhoto ? 'Replace the photo of the cup' : 'Add a photo of the cup'}
+          >
+            {shownPhoto ? (
+              <img className="pour-photo" src={shownPhoto} alt="" />
+            ) : (
+              <span className="pour-photo pour-photo-empty">
+                {preparing ? <Working label="Preparing" /> : 'Add a photo of the cup'}
+              </span>
+            )}
+          </button>
+        )}
         <input
           ref={fileInput}
           type="file"
@@ -184,7 +223,24 @@ export default function PourSheet({
         />
         <div className="pour-photo-actions">
           {shownPhoto ? (
-            <div className="row">
+            <div className="row pour-photo-controls">
+              {photo.kind === 'set' ? (
+                <input
+                  type="range"
+                  className="pour-zoom"
+                  aria-label="Zoom"
+                  min={1}
+                  max={maxCropZoom(photo.width, photo.height)}
+                  step={0.01}
+                  value={photo.crop.zoom}
+                  onChange={(e) => {
+                    const zoom = Number(e.target.value);
+                    changeCrop((crop) => ({ ...crop, zoom }));
+                  }}
+                  // Too small to zoom at all: any closer and the square would come out blurry.
+                  disabled={saving || maxCropZoom(photo.width, photo.height) <= 1}
+                />
+              ) : null}
               <button
                 type="button"
                 className="btn btn-sm"

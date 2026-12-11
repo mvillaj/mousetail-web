@@ -12,6 +12,41 @@ export function fitWithin(width: number, height: number, max: number) {
   };
 }
 
+// A square cut from a photo: its centre as fractions of the photo's width and height, and the zoom.
+// Zoom 1 is the largest square that fits; 2 shows half as much of it.
+export interface SquareCrop {
+  x: number;
+  y: number;
+  zoom: number;
+}
+export const CROP_ZOOM_MAX = 3;
+// The smallest square worth keeping, in the photo's pixels: it's shown up to 360px wide.
+export const CROP_MIN_EDGE = 480;
+export const CENTRED: SquareCrop = { x: 0.5, y: 0.5, zoom: 1 };
+
+// How far in a photo of this size can zoom before the square drops below CROP_MIN_EDGE.
+export const maxCropZoom = (width: number, height: number) =>
+  Math.min(CROP_ZOOM_MAX, Math.max(1, Math.min(width, height) / CROP_MIN_EDGE));
+
+// Keeps the square inside the photo and the zoom in range.
+export function clampCrop(width: number, height: number, crop: SquareCrop): SquareCrop {
+  const zoom = Math.min(maxCropZoom(width, height), Math.max(1, crop.zoom));
+  const side = Math.min(width, height) / zoom;
+  const within = (v: number, half: number) => Math.min(1 - half, Math.max(half, v));
+  return {
+    x: within(crop.x, side / (2 * width)),
+    y: within(crop.y, side / (2 * height)),
+    zoom,
+  };
+}
+
+// The square in the photo's own pixels.
+export function cropRect(width: number, height: number, crop: SquareCrop) {
+  const c = clampCrop(width, height, crop);
+  const side = Math.min(width, height) / c.zoom;
+  return { sx: c.x * width - side / 2, sy: c.y * height - side / 2, sw: side, sh: side };
+}
+
 const toBlob = (canvas: HTMLCanvasElement, type: string, quality: number) =>
   new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
 
@@ -51,10 +86,25 @@ export async function openImage(file: Blob): Promise<OpenedImage> {
   }
 }
 
-// A smaller WebP (or JPEG, where the browser can't write WebP) of `file`.
-export async function preparePhoto(file: Blob): Promise<Blob> {
+// A smaller WebP (or JPEG, where the browser can't write WebP) of `file`, or of the square `crop` of it.
+export async function preparePhoto(file: Blob, crop?: SquareCrop): Promise<Blob> {
+  return encode(await openImage(file), crop);
+}
+
+// A shrunk, upright preview to crop on, and the photo's own upright size, which a crop is judged by.
+export async function prepareCropPreview(
+  file: Blob,
+): Promise<{ preview: Blob; width: number; height: number }> {
   const image = await openImage(file);
-  const { width, height } = fitWithin(image.width, image.height, PHOTO_MAX_EDGE);
+  const { width, height } = image;
+  return { preview: await encode(image), width, height };
+}
+
+async function encode(image: OpenedImage, crop?: SquareCrop): Promise<Blob> {
+  const { sx, sy, sw, sh } = crop
+    ? cropRect(image.width, image.height, crop)
+    : { sx: 0, sy: 0, sw: image.width, sh: image.height };
+  const { width, height } = fitWithin(sw, sh, PHOTO_MAX_EDGE);
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -66,7 +116,7 @@ export async function preparePhoto(file: Blob): Promise<Blob> {
   // White, not transparent: JPEG has no alpha, so a cut-out PNG would turn black.
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, width, height);
-  ctx.drawImage(image.source, 0, 0, width, height);
+  ctx.drawImage(image.source, sx, sy, sw, sh, 0, 0, width, height);
   image.close();
 
   // Safari can't encode WebP and hands back a PNG instead: fall back to JPEG.

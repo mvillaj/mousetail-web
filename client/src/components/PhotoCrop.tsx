@@ -1,0 +1,160 @@
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { clampCrop, type SquareCrop } from '../lib/photo';
+
+type Point = { x: number; y: number };
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+
+// A share of the visible square that one arrow key press moves.
+const KEY_STEP = 0.05;
+const KEY_ZOOM = 0.25;
+
+// A round window onto a photo: drag to move it, pinch to zoom, or use the arrow keys and + and -.
+// It reports a crop in fractions of the photo; the caller cuts the square out when it saves.
+// `width` and `height` are the photo's own upright size, so the crop is judged as the save will judge it.
+export default function PhotoCrop({
+  src,
+  width,
+  height,
+  crop,
+  onChange,
+  disabled = false,
+  className,
+}: {
+  src: string;
+  width: number;
+  height: number;
+  crop: SquareCrop;
+  onChange: (update: (crop: SquareCrop) => SquareCrop) => void;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const [moved, setMoved] = useState(false);
+  const frame = useRef<HTMLDivElement>(null);
+  const pointers = useRef(new Map<number, Point>());
+
+  // Every change starts from the clamped crop, so zooming out never leaves a dead zone to drag through.
+  function update(change: (c: SquareCrop) => SquareCrop) {
+    if (disabled) return;
+    setMoved(true);
+    onChange((c) => clampCrop(width, height, change(clampCrop(width, height, c))));
+  }
+
+  // The photo's size in the window, as a multiple of the window's width.
+  const short = Math.min(width, height);
+  const across = (c: SquareCrop) => (width / short) * c.zoom;
+  const down = (c: SquareCrop) => (height / short) * c.zoom;
+  const shown = clampCrop(width, height, crop);
+
+  // Zooms by `factor` keeping the photo still under `at`, a point in the page.
+  function zoomAt(factor: number, at: Point) {
+    const box = frame.current?.getBoundingClientRect();
+    if (!box?.width) return;
+    const ox = at.x - (box.left + box.width / 2);
+    const oy = at.y - (box.top + box.height / 2);
+    update((c) => {
+      const next = clampCrop(width, height, { ...c, zoom: c.zoom * factor });
+      return {
+        zoom: next.zoom,
+        x: c.x + ox / (box.width * across(c)) - ox / (box.width * across(next)),
+        y: c.y + oy / (box.width * down(c)) - oy / (box.width * down(next)),
+      };
+    });
+  }
+
+  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const last = pointers.current.get(e.pointerId);
+    if (!last) return;
+    const now = { x: e.clientX, y: e.clientY };
+    pointers.current.set(e.pointerId, now);
+    if (pointers.current.size === 1) {
+      const box = e.currentTarget.getBoundingClientRect().width;
+      const dx = (now.x - last.x) / (box * across(shown));
+      const dy = (now.y - last.y) / (box * down(shown));
+      update((c) => ({ ...c, x: c.x - dx, y: c.y - dy }));
+    } else if (pointers.current.size === 2) {
+      const other = [...pointers.current].find(([id]) => id !== e.pointerId)?.[1];
+      const before = other ? distance(last, other) : 0;
+      if (other && before > 0)
+        zoomAt(distance(now, other) / before, {
+          x: (now.x + other.x) / 2,
+          y: (now.y + other.y) / 2,
+        });
+    }
+  }
+
+  function onPointerEnd(e: React.PointerEvent<HTMLDivElement>) {
+    pointers.current.delete(e.pointerId);
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    // A step is a share of what's visible, so it feels the same at any zoom.
+    const stepX = KEY_STEP / across(shown);
+    const stepY = KEY_STEP / down(shown);
+    const moves: Record<string, (c: SquareCrop) => SquareCrop> = {
+      ArrowLeft: (c) => ({ ...c, x: c.x - stepX }),
+      ArrowRight: (c) => ({ ...c, x: c.x + stepX }),
+      ArrowUp: (c) => ({ ...c, y: c.y - stepY }),
+      ArrowDown: (c) => ({ ...c, y: c.y + stepY }),
+      '+': (c) => ({ ...c, zoom: c.zoom + KEY_ZOOM }),
+      '=': (c) => ({ ...c, zoom: c.zoom + KEY_ZOOM }),
+      '-': (c) => ({ ...c, zoom: c.zoom - KEY_ZOOM }),
+    };
+    const move = moves[e.key];
+    if (!move) return;
+    e.preventDefault();
+    update(move);
+  }
+
+  // A trackpad pinch arrives as a ctrl+wheel. React's wheel listener is passive, and only a
+  // non-passive one can stop the browser zooming the whole page instead.
+  const onWheel = useEffectEvent((e: WheelEvent) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    zoomAt(Math.exp(-e.deltaY * 0.01), { x: e.clientX, y: e.clientY });
+  });
+  useEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const listener = (e: WheelEvent) => onWheel(e);
+    el.addEventListener('wheel', listener, { passive: false });
+    return () => el.removeEventListener('wheel', listener);
+  }, []);
+
+  const w = across(shown) * 100;
+  const h = down(shown) * 100;
+  return (
+    <div
+      ref={frame}
+      className={['photo-crop', className].filter(Boolean).join(' ')}
+      role="group"
+      tabIndex={disabled ? -1 : 0}
+      aria-disabled={disabled || undefined}
+      aria-label="Position the photo: drag it, or use the arrow keys, and plus or minus to zoom"
+      data-moved={moved || undefined}
+      onPointerDown={(e) => {
+        if (disabled) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerEnd}
+      onPointerCancel={onPointerEnd}
+      onKeyDown={onKeyDown}
+    >
+      <img
+        src={src}
+        alt=""
+        draggable={false}
+        style={{
+          width: `${w}%`,
+          height: `${h}%`,
+          left: `${50 - shown.x * w}%`,
+          top: `${50 - shown.y * h}%`,
+        }}
+      />
+      <span className="photo-crop-hint" aria-hidden="true">
+        Drag to move
+      </span>
+    </div>
+  );
+}
