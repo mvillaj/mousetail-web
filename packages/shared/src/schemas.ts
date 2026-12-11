@@ -103,6 +103,22 @@ export const shotInputSchema = z.object({
   notes: z.string().max(4000).nullish(),
 });
 
+export const MILK_DRINKS = ['cortado', 'flat-white', 'latte', 'cappuccino', 'other'] as const;
+export const LATTE_ART_PATTERNS = ['heart', 'tulip', 'rosetta', 'swan', 'other'] as const;
+export type MilkDrink = (typeof MILK_DRINKS)[number];
+export type LatteArtPattern = (typeof LATTE_ART_PATTERNS)[number];
+
+// What went into the cup after the shot. A pattern needs milk to be poured into.
+export const pourInputSchema = z
+  .object({
+    milkDrink: z.enum(MILK_DRINKS).nullable(),
+    latteArt: z.enum(LATTE_ART_PATTERNS).nullable(),
+  })
+  .refine((p) => p.latteArt == null || p.milkDrink != null, {
+    message: 'Pick the drink before the pattern',
+    path: ['latteArt'],
+  });
+
 export const es1StageSchema = z
   .object({
     id: z.string(),
@@ -214,5 +230,6 @@ export type GrinderInput = z.infer<typeof grinderInputSchema>;
 export type MachineInput = z.infer<typeof machineInputSchema>;
 export type CoffeeInput = z.infer<typeof coffeeInputSchema>;
 export type ShotInput = z.infer<typeof shotInputSchema>;
+export type PourInput = z.infer<typeof pourInputSchema>;
 export type BrewProfileInput = z.infer<typeof brewProfileInputSchema>;
 export type ChangelogEntryInput = z.infer<typeof changelogEntryInputSchema>;

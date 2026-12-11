@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { RotateCcw } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import { ImageIcon, RotateCcw } from 'lucide-react';
 import ShotGlass from '../components/ShotGlass';
 import type { Coffee, Shot } from '@brewlab/shared';
 import { useApi } from '../lib/api';
 import { DASHBOARD } from './dashboardRequests';
-import { Banner, Empty, Skeleton, Stars } from '../components/ui';
-import { fmt, relativeDate } from '../lib/format';
+import { Banner, Empty, Modal, Skeleton, Stars } from '../components/ui';
+import { fmt, pourCaption, relativeDate } from '../lib/format';
 
 export default function Shots() {
   const [coffeeFilter, setCoffeeFilter] = useState('');
@@ -14,6 +15,7 @@ export default function Shots() {
   const shots = useApi<Shot[]>(coffeeFilter ? `/shots?coffeeId=${coffeeFilter}` : DASHBOARD.shots);
   const coffees = useApi<Coffee[]>('/coffees');
   const navigate = useNavigate();
+  const [viewing, setViewing] = useState<Shot | null>(null);
 
   return (
     <>
@@ -118,7 +120,21 @@ export default function Shots() {
                   <td data-label="Rating" data-empty={s.rating == null || undefined}>
                     <Stars value={s.rating} />
                   </td>
-                  <td>
+                  <td className="shot-row-actions">
+                    {s.photoUrl ? (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setViewing(s);
+                        }}
+                        title="See the pour"
+                        aria-label="See the pour"
+                      >
+                        <ImageIcon aria-hidden="true" />
+                      </button>
+                    ) : null}
                     <Link
                       className="btn btn-ghost btn-sm"
                       to={`/log?from=${s.id}`}
@@ -140,6 +156,28 @@ export default function Shots() {
           </Empty>
         )}
       </div>
+
+      <AnimatePresence>
+        {viewing?.photoUrl ? (
+          <Modal
+            key="pour"
+            title={pourCaption(viewing) ?? 'The pour'}
+            narrow
+            onClose={() => setViewing(null)}
+          >
+            <div className="stack pour-view">
+              <img
+                className="pour-photo"
+                src={viewing.photoUrl}
+                alt={`The cup from ${relativeDate(viewing.brewedAt)}`}
+              />
+              <Link className="btn" to={`/shots/${viewing.id}`}>
+                Open the shot
+              </Link>
+            </div>
+          </Modal>
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

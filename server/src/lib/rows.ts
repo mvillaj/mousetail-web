@@ -133,6 +133,9 @@ export const toShot = (r: Row): Shot => ({
   tasteBalance: r.taste_balance ?? null,
   flavourNotes: jsonCol(r.flavour_notes, [] as string[]),
   notes: r.notes ?? null,
+  milkDrink: r.milk_drink ?? null,
+  latteArt: r.latte_art ?? null,
+  photoUrl: r.photo_id ? photoUrl(r.photo_id) : null,
   createdAt: r.created_at,
 });
 

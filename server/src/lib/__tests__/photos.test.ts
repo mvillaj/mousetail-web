@@ -11,7 +11,7 @@ const { coffeeFor, ownCoffee, shelfOf } = await import('../coffees.ts');
 const {
   PHOTO_MAX_BYTES,
   copyPhoto,
-  readPhoto,
+  deleteCoffee,
   readPhotoBody,
   removePhoto,
   retirePhotoUrl,
@@ -19,6 +19,8 @@ const {
   setPhoto,
   sniffImage,
 } = await import('../photos.ts');
+const { getPhotoObject, putPhotoObject } = await import('../photo-store.ts');
+const readPhoto = getPhotoObject;
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]);
@@ -107,8 +109,10 @@ test('removing the photo, or the coffee, takes the image with it', () => {
 
   setPhoto(db, 'cof_mine', 'usr_me', { mime: 'image/jpeg', bytes: JPEG }, 'now');
   const again = ownCoffee(db, 'cof_mine').photoUrl;
-  db.prepare('DELETE FROM coffees WHERE id = ?').run('cof_mine');
+  assert.equal(deleteCoffee(db, 'cof_mine', 'usr_them'), false);
+  assert.equal(deleteCoffee(db, 'cof_mine', 'usr_me'), true);
   assert.equal(readPhoto(db, idOf(again)), null);
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM photo_blobs').get() as { n: number }).n, 0);
 });
 
 test('a clone gets its own copy of the photo, which outlives the original', () => {
@@ -199,6 +203,14 @@ describe('over HTTP', () => {
     assert.equal(res.headers.get('cache-control'), 'private, max-age=31536000, immutable');
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
     assert.deepEqual(new Uint8Array(await res.arrayBuffer()), PNG);
+  });
+
+  test('serves a photo kept in the photo store, such as a shot photo', async () => {
+    putPhotoObject(db, 'pic_cup', { mime: 'image/webp', bytes: WEBP });
+    const res = await fetch(`${base}/api/photos/pic_cup`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('content-type'), 'image/webp');
+    assert.deepEqual(new Uint8Array(await res.arrayBuffer()), WEBP);
   });
 
   test('an unknown or retired photo id is a 404', async () => {

@@ -15,3 +15,6 @@ export function loadMotionFeatures() {
 
 // Whether the engine is in, so animations will actually run.
 export const motionReady = () => document.documentElement.dataset.motion === 'ready';
+
+// The house ease for things arriving: quick, then a long settle.
+export const EASE_OUT_QUINT = [0.22, 1, 0.36, 1] as const;

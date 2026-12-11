@@ -34,11 +34,12 @@ function fillBench(db: DatabaseSync, u: string) {
     T,
   );
   run(
-    `INSERT INTO coffee_photos (id, coffee_id, mime, bytes, created_at) VALUES (?, ?, 'image/png', x'00', ?)`,
+    `INSERT INTO coffee_photos (id, coffee_id, created_at) VALUES (?, ?, ?)`,
     `pho_${u}`,
     `cof_${u}`,
     T,
   );
+  run(`INSERT INTO photo_blobs (id, mime, bytes) VALUES (?, 'image/png', x'00')`, `pho_${u}`);
   run(
     `INSERT INTO coffee_bags (id, coffee_id, opened_at, finished_at) VALUES (?, ?, ?, ?)`,
     `bag_${u}`,
@@ -62,6 +63,13 @@ function fillBench(db: DatabaseSync, u: string) {
     T,
   );
   run(
+    `INSERT INTO shot_photos (id, shot_id, created_at) VALUES (?, ?, ?)`,
+    `pic_${u}`,
+    `sht_${u}`,
+    T,
+  );
+  run(`INSERT INTO photo_blobs (id, mime, bytes) VALUES (?, 'image/png', x'00')`, `pic_${u}`);
+  run(
     `INSERT INTO fellow_connections (user_id, mode, email, connected_at) VALUES (?, 'live', 'f@example.com', ?)`,
     u,
     T,
@@ -83,6 +91,9 @@ const userTables = [
   'coffee_bags',
   'brew_profiles',
   'shots',
+  'shot_photos',
+  // No foreign key, like a bucket: deleteClerkUser removes these itself.
+  'photo_blobs',
   'fellow_connections',
   'ai_usage',
 ];
@@ -111,7 +122,19 @@ test('deleting a user removes their whole bench and leaves others alone', () => 
 
   assert.equal(db.prepare('SELECT 1 FROM users WHERE id = ?').get('usr_ada'), undefined);
   for (const table of userTables)
-    assert.equal(count(db, table), 1, `${table} keeps only Bob's row`);
+    assert.equal(
+      count(db, table),
+      table === 'photo_blobs' ? 2 : 1,
+      `${table} keeps only Bob's rows`,
+    );
+  assert.equal(
+    (
+      db.prepare(`SELECT COUNT(*) AS n FROM photo_blobs WHERE id LIKE '%usr_bob'`).get() as {
+        n: number;
+      }
+    ).n,
+    2,
+  );
   assert.equal(
     (db.prepare('SELECT author_id FROM changelog_entries').get() as { author_id: null }).author_id,
     null,

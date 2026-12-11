@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
-import { ArrowLeft, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { ArrowLeft, Milk, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { suggestNextShot, type Shot } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
 import { baristaLine } from '../lib/coach';
-import { fmt, tempF } from '../lib/format';
+import { fmt, pourCaption, tempF } from '../lib/format';
 import { Banner, Confidence, Modal, Stars } from '../components/ui';
 import CardMenu from '../components/CardMenu';
 import { useToast } from '../components/Toast';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
+import PourSheet from '../components/PourSheet';
 
 const tastedOf = new Intl.ListFormat('en', { type: 'conjunction' });
 
@@ -55,12 +56,14 @@ export default function ShotDetail() {
       </>
     );
   }
-  return <ShotSheet shot={shot.data} />;
+  return <ShotSheet shot={shot.data} onChange={shot.setData} />;
 }
 
-function ShotSheet({ shot: s }: { shot: Shot }) {
+function ShotSheet({ shot: s, onChange }: { shot: Shot; onChange: (shot: Shot) => void }) {
   const navigate = useNavigate();
   const toast = useToast();
+  const [pouring, setPouring] = useState(false);
+  const [pourSaving, setPourSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -88,6 +91,9 @@ function ShotSheet({ shot: s }: { shot: Shot }) {
     { label: 'Machine', value: s.machineName },
     { label: 'Basket', value: s.basket },
   ].filter((row) => row.value);
+
+  const caption = pourCaption(s);
+  const poured = Boolean(caption || s.photoUrl);
 
   return (
     <>
@@ -117,6 +123,11 @@ function ShotSheet({ shot: s }: { shot: Shot }) {
                   state: { fromShot: true },
                 },
                 {
+                  label: poured ? 'Edit the pour' : 'Add your pour',
+                  icon: Milk,
+                  onSelect: () => setPouring(true),
+                },
+                {
                   label: 'Delete shot',
                   icon: Trash2,
                   onSelect: () => setConfirming(true),
@@ -131,20 +142,49 @@ function ShotSheet({ shot: s }: { shot: Shot }) {
       <div className="shot-page">
         <section className="card shot-sheet" aria-label="The shot">
           <div className="shot-cupstand">
-            <ShotGlass
-              yieldG={s.yieldG}
-              taste={s.tasteBalance}
-              width={132}
-              saucer
-              className="shot-cupstand-cup"
-              label={`${fmt(s.yieldG)} g out, ${tasteLabel(s.tasteBalance).toLowerCase()}`}
-            />
+            {s.photoUrl ? (
+              <button
+                type="button"
+                className="shot-cupstand-pour"
+                onClick={() => setPouring(true)}
+                // A title, not aria-label: the photo's alt names the button and says what's in the cup.
+                title="Edit the pour"
+              >
+                <img
+                  className="pour-photo"
+                  src={s.photoUrl}
+                  alt={caption ? `The cup: ${caption.toLowerCase()}` : 'The cup'}
+                />
+              </button>
+            ) : (
+              <ShotGlass
+                yieldG={s.yieldG}
+                taste={s.tasteBalance}
+                width={132}
+                saucer
+                className="shot-cupstand-cup"
+                label={`${fmt(s.yieldG)} g out, ${tasteLabel(s.tasteBalance).toLowerCase()}`}
+              />
+            )}
             <div className="shot-cupstand-verdict">
               <p className="shot-taste">{tasteLabel(s.tasteBalance)}</p>
               {s.rating != null ? (
                 <Stars value={s.rating} />
               ) : (
                 <span className="small faint">Not rated</span>
+              )}
+              {/* Always one line here, caption or button, so adding a pour moves nothing. */}
+              {caption ? (
+                <p className="shot-pour-caption">{caption}</p>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm shot-pour-add"
+                  onClick={() => setPouring(true)}
+                >
+                  <Milk aria-hidden="true" />
+                  {s.photoUrl ? 'Add the drink' : 'Add your pour'}
+                </button>
               )}
             </div>
           </div>
@@ -208,6 +248,21 @@ function ShotSheet({ shot: s }: { shot: Shot }) {
       </div>
 
       <AnimatePresence>
+        {pouring ? (
+          <Modal
+            key="pour"
+            title={poured ? 'Edit the pour' : 'Add your pour'}
+            dismissible={!pourSaving}
+            onClose={() => setPouring(false)}
+          >
+            <PourSheet
+              shot={s}
+              onSaved={onChange}
+              onSavingChange={setPourSaving}
+              onDone={() => setPouring(false)}
+            />
+          </Modal>
+        ) : null}
         {confirming ? (
           <Modal
             key="delete"

@@ -1,9 +1,31 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { ClerkMirror } from './clerk-profile.ts';
+import { inTransaction } from './db.ts';
+import { deletePhotoObjects } from './photo-store.ts';
 
 // Every user-owned table cascades from users, so one delete removes the whole bench.
+// Photo objects don't cascade (see photo-store.ts), so they go first, explicitly.
 export function deleteClerkUser(db: DatabaseSync, clerkSubject: string) {
-  db.prepare('DELETE FROM users WHERE clerk_subject = ?').run(clerkSubject);
+  const photoIds = db
+    .prepare(
+      `SELECT ph.id FROM shot_photos ph
+       JOIN shots s ON s.id = ph.shot_id
+       JOIN users u ON u.id = s.user_id
+       WHERE u.clerk_subject = ?
+       UNION ALL
+       SELECT cp.id FROM coffee_photos cp
+       JOIN coffees c ON c.id = cp.coffee_id
+       JOIN users u ON u.id = c.owner_id
+       WHERE u.clerk_subject = ?`,
+    )
+    .all(clerkSubject, clerkSubject) as { id: string }[];
+  inTransaction(db, () => {
+    deletePhotoObjects(
+      db,
+      photoIds.map((r) => r.id),
+    );
+    db.prepare('DELETE FROM users WHERE clerk_subject = ?').run(clerkSubject);
+  });
 }
 
 // The email Clerk holds for a subject, or null when Clerk has no such account.

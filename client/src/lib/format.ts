@@ -4,7 +4,7 @@ export const fmt = (n: number | null | undefined, digits = 1) =>
 export const ratio = (dose: number, out: number) => `1:${(out / dose).toFixed(1)}`;
 
 // Storage stays Celsius; see packages/shared/src/temp.ts. Re-exported so the server can convert too.
-import { roundF } from '@brewlab/shared';
+import { roundF, type LatteArtPattern, type MilkDrink, type Shot } from '@brewlab/shared';
 
 export { cToF, fToC, roundF } from '@brewlab/shared';
 
@@ -72,3 +72,26 @@ export const PROCESSES = [
   'experimental',
   'other',
 ] as const;
+
+export const MILK_DRINK_LABELS: Record<MilkDrink, string> = {
+  cortado: 'Cortado',
+  'flat-white': 'Flat white',
+  latte: 'Latte',
+  cappuccino: 'Cappuccino',
+  other: 'Milk drink',
+};
+
+export const LATTE_ART_LABELS: Record<LatteArtPattern, string> = {
+  heart: 'Heart',
+  tulip: 'Tulip',
+  rosetta: 'Rosetta',
+  swan: 'Swan',
+  other: 'Own pattern',
+};
+
+// "Flat white · tulip", or null when nothing was poured.
+export function pourCaption(s: Pick<Shot, 'milkDrink' | 'latteArt'>): string | null {
+  if (!s.milkDrink) return null;
+  const drink = MILK_DRINK_LABELS[s.milkDrink];
+  return s.latteArt ? `${drink} · ${LATTE_ART_LABELS[s.latteArt].toLowerCase()}` : drink;
+}

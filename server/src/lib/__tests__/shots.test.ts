@@ -6,7 +6,17 @@ import { shotInputSchema, type ShotInput } from '@brewlab/shared';
 // rows.ts opens the app's database on import; keep that one in memory too.
 process.env.BREWLAB_DB = ':memory:';
 const { runMigrations } = await import('../migrate.ts');
-const { createShot, deleteShot, shotFor, shotLimit, updateShot } = await import('../shots.ts');
+const {
+  createShot,
+  deleteShot,
+  removeShotPhoto,
+  setShotPhoto,
+  setShotPour,
+  shotFor,
+  shotLimit,
+  updateShot,
+} = await import('../shots.ts');
+const { getPhotoObject } = await import('../photo-store.ts');
 
 const SCALE = JSON.stringify({ kind: 'clicks', min: 0, max: 40, step: 1, unitLabel: 'clicks' });
 const calibration = (umPerUnit: number) =>
@@ -179,4 +189,69 @@ test('a list limit is a whole number up to 500, else 200', () => {
   assert.equal(shotLimit('2.5'), 200);
   assert.equal(shotLimit('1'), 1);
   assert.equal(shotLimit('9000'), 500);
+});
+
+const JPEG = { mime: 'image/jpeg' as const, bytes: new Uint8Array([0xff, 0xd8, 0xff, 1]) };
+const PNG = {
+  mime: 'image/png' as const,
+  bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+};
+const photoKey = (url: string | null) => url?.split('/').pop() ?? '';
+const blobCount = (db: DatabaseSync) =>
+  (db.prepare('SELECT COUNT(*) AS n FROM photo_blobs').get() as { n: number }).n;
+
+test('a shot has no pour until one is set, and an edit to the shot keeps it', () => {
+  const db = bench();
+  const shot = logged(db);
+  assert.equal(shot.milkDrink, null);
+  assert.equal(shot.latteArt, null);
+  assert.equal(shot.photoUrl, null);
+
+  const poured = setShotPour(db, 'usr_me', 'sht_1', { milkDrink: 'flat-white', latteArt: 'tulip' });
+  assert.equal(poured?.milkDrink, 'flat-white');
+  assert.equal(poured?.latteArt, 'tulip');
+
+  updateShot(db, 'usr_me', 'sht_1', input({ notes: 'Sweet' }));
+  assert.equal(shotFor(db, 'sht_1', 'usr_me')?.latteArt, 'tulip');
+
+  const cleared = setShotPour(db, 'usr_me', 'sht_1', { milkDrink: null, latteArt: null });
+  assert.equal(cleared?.milkDrink, null);
+});
+
+test('a photo replaced or removed takes its stored image with it', () => {
+  const db = bench();
+  logged(db);
+  const first = setShotPhoto(db, 'usr_me', 'sht_1', JPEG)?.photoUrl ?? null;
+  assert.match(first ?? '', /^\/api\/photos\/[0-9a-f-]{36}$/);
+  assert.equal(getPhotoObject(db, photoKey(first))?.mime, 'image/jpeg');
+
+  const second = setShotPhoto(db, 'usr_me', 'sht_1', PNG)?.photoUrl ?? null;
+  assert.notEqual(second, first);
+  assert.equal(getPhotoObject(db, photoKey(first)), null);
+  assert.equal(getPhotoObject(db, photoKey(second))?.mime, 'image/png');
+
+  assert.equal(removeShotPhoto(db, 'usr_me', 'sht_1')?.photoUrl, null);
+  assert.equal(blobCount(db), 0);
+});
+
+test('deleting a shot deletes its stored photo', () => {
+  const db = bench();
+  db.exec('PRAGMA foreign_keys = ON');
+  logged(db);
+  setShotPhoto(db, 'usr_me', 'sht_1', JPEG);
+  assert.equal(deleteShot(db, 'usr_me', 'sht_1'), true);
+  assert.equal(blobCount(db), 0);
+});
+
+test("nobody can pour on, photograph or strip someone else's shot", () => {
+  const db = bench();
+  logged(db);
+  setShotPhoto(db, 'usr_me', 'sht_1', JPEG);
+  assert.equal(setShotPour(db, 'usr_them', 'sht_1', { milkDrink: 'latte', latteArt: null }), null);
+  assert.equal(setShotPhoto(db, 'usr_them', 'sht_1', PNG), null);
+  assert.equal(removeShotPhoto(db, 'usr_them', 'sht_1'), null);
+  assert.equal(deleteShot(db, 'usr_them', 'sht_1'), false);
+  const mine = shotFor(db, 'sht_1', 'usr_me');
+  assert.equal(mine?.milkDrink, null);
+  assert.equal(getPhotoObject(db, photoKey(mine?.photoUrl ?? null))?.mime, 'image/jpeg');
 });

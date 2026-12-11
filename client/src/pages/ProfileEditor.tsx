@@ -41,7 +41,8 @@ import {
   timeTicks,
 } from '../components/charts';
 import { fmt, fToC, roundF } from '../lib/format';
-import { motionReady } from '../lib/motion';
+import { EASE_OUT_QUINT, motionReady } from '../lib/motion';
+import CheckMark from '../components/CheckMark';
 
 const BLANK: Es1Profile = {
   id: 'new',
@@ -122,8 +123,6 @@ function SendSteps({ flow }: { flow: SendFlow }) {
   );
 }
 
-const EASE_OUT_QUINT = [0.22, 1, 0.36, 1] as const;
-
 // The tint opens as a circle from the icon, the message rises after it, and a success draws its check.
 function SendResult({ result }: { result: PushResult }) {
   const reduce = useReducedMotion() ?? false;
@@ -141,7 +140,7 @@ function SendResult({ result }: { result: PushResult }) {
       transition={{ duration: move ? 0.55 : 0.2, ease: [0.33, 1, 0.68, 1] }}
     >
       {result.ok ? (
-        <SentMark draw={move} />
+        <CheckMark className="send-mark" draw={move} />
       ) : (
         <CircleX className="send-mark" strokeWidth={2} aria-hidden="true" />
       )}
@@ -153,41 +152,6 @@ function SendResult({ result }: { result: PushResult }) {
         {result.message}
       </m.p>
     </m.div>
-  );
-}
-
-// Lucide's circle-check, drawn in: the ring, then the tick.
-function SentMark({ draw }: { draw: boolean }) {
-  return (
-    <m.svg
-      className="send-mark"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      initial={draw ? { scale: 0.8 } : false}
-      animate={{ scale: 1 }}
-      transition={{ duration: 0.5, ease: EASE_OUT_QUINT }}
-    >
-      <m.circle
-        cx={12}
-        cy={12}
-        r={10}
-        transform="rotate(-90 12 12)"
-        initial={draw ? { pathLength: 0 } : false}
-        animate={{ pathLength: 1 }}
-        transition={{ delay: 0.1, duration: 0.45, ease: 'easeOut' }}
-      />
-      <m.path
-        d="m9 12 2 2 4-4"
-        initial={draw ? { pathLength: 0, opacity: 0 } : false}
-        animate={{ pathLength: 1, opacity: 1 }}
-        transition={{ delay: 0.45, duration: 0.3, ease: 'easeOut' }}
-      />
-    </m.svg>
   );
 }
 

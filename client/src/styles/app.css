@@ -3835,8 +3835,13 @@ button.list-item[aria-busy='true'] .working-bars {
   .coach-headline {
     font-size: 1.75rem;
   }
-  .coach-actions .btn-ghost {
+  .coach-actions .btn-ghost:not(.coach-pour) {
     display: none;
+  }
+  /* Done gives way to the tab bar; the pour stays, stacked under the next shot. */
+  .coach-actions .coach-pour {
+    flex: 1 1 100%;
+    justify-content: center;
   }
   .dash-top > [aria-busy='true'] {
     min-height: 265px;
@@ -4497,6 +4502,21 @@ button.list-item[aria-busy='true'] .working-bars {
 }
 .log-coach {
   max-width: 760px;
+}
+/* Opens as a circle from the cup while it pours; LoggedCoach animates --reveal and sets the centre. */
+.log-coach[data-revealing] {
+  clip-path: circle(var(--reveal, 40px) at var(--cx, 50%) var(--cy, 50%));
+}
+.logged-title {
+  display: flex;
+  align-items: center;
+  gap: 0.28em;
+}
+.logged-mark {
+  flex: none;
+  width: 0.78em;
+  height: 0.78em;
+  color: var(--good);
 }
 
 .shot-log {
@@ -5896,6 +5916,134 @@ button.list-item[aria-busy='true'] .working-bars {
   align-items: center;
   gap: 4px;
 }
+/* The cup seen from above, on a saucer ring. Tapping it reopens the pour.
+   As wide as the glass's saucer (132px glass: 116px circle), so swapping one for the other moves nothing. */
+.shot-cupstand-pour {
+  font: inherit;
+  width: 116px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface-2);
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+  transition: box-shadow 0.2s;
+}
+.shot-cupstand-pour:hover {
+  box-shadow: var(--shadow-pop);
+}
+.shot-cupstand-pour:focus-visible,
+.pour-photo-target:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+.pour-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.shot-pour-caption {
+  /* The height of the Add your pour button it replaces. */
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  color: var(--text-dim);
+}
+.shot-pour-add {
+  margin-top: 6px;
+}
+.pour-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.pour-sheet-photo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.pour-photo-actions {
+  /* Hint or buttons, one fixed height, so the sheet doesn't grow. Fits the hint on two lines. */
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.pour-sheet-photo .hint {
+  font-size: 0.8rem;
+  color: var(--text-faint);
+}
+.pour-photo-target {
+  font: inherit;
+  width: min(220px, 64vw);
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.pour-photo-target:has(.pour-photo-empty) {
+  border-style: dashed;
+}
+.pour-photo-empty {
+  display: grid;
+  place-items: center;
+  padding: 28px;
+  background: var(--field);
+  color: var(--text-dim);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
+}
+.pour-photo-target:hover .pour-photo-empty {
+  color: var(--text);
+}
+.pour-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* The chosen chip's fill is the sliding highlight, so the chip itself stays plain. */
+.pour-choice {
+  position: relative;
+  isolation: isolate;
+}
+.pour-choice[data-pressed] {
+  background: var(--field);
+  border-color: var(--border-strong);
+}
+.pour-highlight {
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  border: 1px solid var(--action);
+  background: color-mix(in oklab, var(--action) 14%, var(--field));
+}
+.pour-choice-label {
+  position: relative;
+}
+/* Clips while it grows; the padding keeps the chips' focus rings inside the clip. */
+.pour-reveal {
+  overflow: hidden;
+  margin: -4px;
+  padding: 4px;
+}
+.pour-view {
+  align-items: center;
+}
+.pour-view .pour-photo {
+  width: min(360px, 100%);
+}
+.shot-row-actions {
+  white-space: nowrap;
+}
 .shot-taste {
   margin: 0;
   font-family: var(--display);
@@ -6036,6 +6184,16 @@ button.list-item[aria-busy='true'] .working-bars {
     width: 92px;
     height: auto;
     translate: none;
+  }
+  /* The 92px glass's saucer. */
+  .shot-cupstand-pour {
+    flex: none;
+    width: calc(92px * 116 / 132);
+    padding: 4px;
+  }
+  /* Its label lines up with the verdict above it, not its padding. */
+  .shot-pour-add {
+    margin-left: -13px;
   }
   .shot-cupstand-verdict {
     align-items: flex-start;
