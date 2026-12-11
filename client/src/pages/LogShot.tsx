@@ -171,7 +171,8 @@ export default function LogShot() {
   // Still, or with no engine yet, everything simply appears.
   const move = motionReady() && !reduce;
   // The pour is made right after the shot is logged, so it can be added here too.
-  const [pouring, setPouring] = useState(false);
+  // The sheet's title, set when it opens: it MUST NOT change while a save is under way.
+  const [pourTitle, setPourTitle] = useState<string | null>(null);
   const [pourSaving, setPourSaving] = useState(false);
 
   function logNext(shot: Shot) {
@@ -276,7 +277,13 @@ export default function LogShot() {
               shot={saved.shot}
               suggestion={saved.suggestion}
               onNext={() => logNext(saved.shot)}
-              onPour={() => setPouring(true)}
+              onPour={() =>
+                setPourTitle(
+                  pourCaption(saved.shot) || saved.shot.photoUrl
+                    ? 'Edit the pour'
+                    : 'Add your pour',
+                )
+              }
               doneTo={back.to}
             />
           ) : (
@@ -336,20 +343,18 @@ export default function LogShot() {
         </AnimatePresence>
       )}
       <AnimatePresence>
-        {saved && pouring ? (
+        {saved && pourTitle ? (
           <Modal
             key="pour"
-            title={
-              pourCaption(saved.shot) || saved.shot.photoUrl ? 'Edit the pour' : 'Add your pour'
-            }
+            title={pourTitle}
             dismissible={!pourSaving}
-            onClose={() => setPouring(false)}
+            onClose={() => setPourTitle(null)}
           >
             <PourSheet
               shot={saved.shot}
               onSaved={(shot) => setSaved((prev) => prev && { ...prev, shot })}
               onSavingChange={setPourSaving}
-              onDone={() => setPouring(false)}
+              onDone={() => setPourTitle(null)}
             />
           </Modal>
         ) : null}

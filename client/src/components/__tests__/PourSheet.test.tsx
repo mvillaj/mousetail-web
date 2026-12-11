@@ -1,12 +1,24 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Shot } from '@brewlab/shared';
 import PourSheet from '../PourSheet';
 
 // The canvas work needs a real browser; here a photo comes out as it went in.
-vi.mock('../../lib/photo', () => ({
-  preparePhoto: async (file: Blob) => new Blob([file], { type: 'image/webp' }),
+const prepared = vi.hoisted(() => [] as unknown[]);
+// The size of the next photo picked.
+const crop = vi.hoisted(() => ({ width: 1600, height: 1200 }));
+vi.mock('../../lib/photo', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/photo')>()),
+  preparePhoto: async (file: Blob, crop?: unknown) => {
+    prepared.push(crop ?? null);
+    return new Blob([file], { type: 'image/webp' });
+  },
+  prepareCropPreview: async (file: Blob) => ({
+    preview: new Blob([file], { type: 'image/webp' }),
+    width: crop.width,
+    height: crop.height,
+  }),
 }));
 
 const SHOT = {
@@ -54,6 +66,8 @@ const pickPhoto = () =>
   );
 
 beforeEach(() => {
+  crop.width = 1600;
+  crop.height = 1200;
   vi.stubGlobal(
     'URL',
     Object.assign(URL, { createObjectURL: () => 'blob:preview', revokeObjectURL: () => {} }),
@@ -113,6 +127,83 @@ describe('PourSheet', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save pour' }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(calls(fetch).at(-1)).toBe('PUT /api/shots/sht_1/photo');
+  });
+
+  it('uploads the square chosen by dragging, the keys and the zoom', async () => {
+    const { fetch } = serve();
+    const { onDone } = open();
+    await pickPhoto();
+    const frame = screen.getByRole('group', { name: /^Position the photo/ });
+
+    fireEvent.change(screen.getByRole('slider', { name: 'Zoom' }), { target: { value: '2' } });
+    frame.focus();
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
+    await userEvent.click(screen.getByRole('button', { name: 'Save pour' }));
+
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(calls(fetch)).toEqual(['PUT /api/shots/sht_1/photo']);
+    // Two steps left of 5% of the visible 600px square, on a 1600px-wide photo.
+    expect(prepared.at(-1)).toEqual({ x: 0.5 - (2 * 0.05 * 600) / 1600, y: 0.5, zoom: 2 });
+  });
+
+  it('keeps a small photo from zooming in so far that it comes out blurry', async () => {
+    crop.width = 640;
+    crop.height = 480;
+    serve();
+    open();
+    await pickPhoto();
+    expect(screen.getByRole('slider', { name: 'Zoom' })).toBeDisabled();
+    screen.getByRole('group', { name: /^Position the photo/ }).focus();
+    await userEvent.keyboard('{+}{+}');
+    await userEvent.click(screen.getByRole('button', { name: 'Save pour' }));
+    await waitFor(() => expect(prepared.at(-1)).toEqual({ x: 0.5, y: 0.5, zoom: 1 }));
+  });
+
+  it('zooms a trackpad pinch around the pointer, not the page', async () => {
+    serve();
+    const { onDone } = open();
+    await pickPhoto();
+    const frame = screen.getByRole('group', { name: /^Position the photo/ });
+    frame.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 200, height: 200 });
+    const pinch = new WheelEvent('wheel', {
+      ctrlKey: true,
+      deltaY: -50,
+      clientX: 150,
+      clientY: 100,
+      cancelable: true,
+    });
+    frame.dispatchEvent(pinch);
+    expect(pinch.defaultPrevented).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Save pour' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+
+    // The point 50px right of centre stays under the pointer as the photo grows.
+    const zoom = Math.exp(0.5);
+    const across = (z: number) => 200 * (1600 / 1200) * z;
+    const saved = prepared.at(-1) as { x: number; y: number; zoom: number };
+    expect(saved.zoom).toBeCloseTo(zoom);
+    expect(saved.x).toBeCloseTo(0.5 + 50 / across(1) - 50 / across(zoom));
+    expect(saved.y).toBeCloseTo(0.5);
+  });
+
+  it('holds the photo still while the save is under way', async () => {
+    const { fetch } = serve();
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const answer = fetch.getMockImplementation();
+    fetch.mockImplementation(async (url: string, init?: RequestInit) => {
+      await held;
+      return answer?.(url, init) ?? json(500, null);
+    });
+    open();
+    await pickPhoto();
+    await userEvent.click(screen.getByRole('button', { name: 'Save pour' }));
+    const frame = screen.getByRole('group', { name: /^Position the photo/ });
+    expect(frame).toHaveAttribute('aria-disabled', 'true');
+    const before = frame.querySelector('img')?.getAttribute('style');
+    fireEvent.keyDown(frame, { key: 'ArrowLeft' });
+    expect(frame.querySelector('img')?.getAttribute('style')).toBe(before);
+    release();
   });
 
   it('takes an existing photo down when it is removed', async () => {

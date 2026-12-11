@@ -62,7 +62,8 @@ export default function ShotDetail() {
 function ShotSheet({ shot: s, onChange }: { shot: Shot; onChange: (shot: Shot) => void }) {
   const navigate = useNavigate();
   const toast = useToast();
-  const [pouring, setPouring] = useState(false);
+  // The sheet's title, set when it opens: it MUST NOT change while a save is under way.
+  const [pourTitle, setPourTitle] = useState<string | null>(null);
   const [pourSaving, setPourSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -94,6 +95,7 @@ function ShotSheet({ shot: s, onChange }: { shot: Shot; onChange: (shot: Shot) =
 
   const caption = pourCaption(s);
   const poured = Boolean(caption || s.photoUrl);
+  const openPour = () => setPourTitle(poured ? 'Edit the pour' : 'Add your pour');
 
   return (
     <>
@@ -125,7 +127,7 @@ function ShotSheet({ shot: s, onChange }: { shot: Shot; onChange: (shot: Shot) =
                 {
                   label: poured ? 'Edit the pour' : 'Add your pour',
                   icon: Milk,
-                  onSelect: () => setPouring(true),
+                  onSelect: () => openPour(),
                 },
                 {
                   label: 'Delete shot',
@@ -146,7 +148,7 @@ function ShotSheet({ shot: s, onChange }: { shot: Shot; onChange: (shot: Shot) =
               <button
                 type="button"
                 className="shot-cupstand-pour"
-                onClick={() => setPouring(true)}
+                onClick={() => openPour()}
                 // A title, not aria-label: the photo's alt names the button and says what's in the cup.
                 title="Edit the pour"
               >
@@ -180,7 +182,7 @@ function ShotSheet({ shot: s, onChange }: { shot: Shot; onChange: (shot: Shot) =
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm shot-pour-add"
-                  onClick={() => setPouring(true)}
+                  onClick={() => openPour()}
                 >
                   <Milk aria-hidden="true" />
                   {s.photoUrl ? 'Add the drink' : 'Add your pour'}
@@ -248,18 +250,18 @@ function ShotSheet({ shot: s, onChange }: { shot: Shot; onChange: (shot: Shot) =
       </div>
 
       <AnimatePresence>
-        {pouring ? (
+        {pourTitle ? (
           <Modal
             key="pour"
-            title={poured ? 'Edit the pour' : 'Add your pour'}
+            title={pourTitle}
             dismissible={!pourSaving}
-            onClose={() => setPouring(false)}
+            onClose={() => setPourTitle(null)}
           >
             <PourSheet
               shot={s}
               onSaved={onChange}
               onSavingChange={setPourSaving}
-              onDone={() => setPouring(false)}
+              onDone={() => setPourTitle(null)}
             />
           </Modal>
         ) : null}

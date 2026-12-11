@@ -20,6 +20,17 @@ const machine = {
   notes: null,
   createdAt: '2026-10-11T00:00:00Z',
 };
+// The canvas work needs a real browser; here a photo comes out as it went in.
+vi.mock('../../lib/photo', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/photo')>()),
+  preparePhoto: async (file: Blob) => new Blob([file], { type: 'image/webp' }),
+  prepareCropPreview: async (file: Blob) => ({
+    preview: new Blob([file], { type: 'image/webp' }),
+    width: 1600,
+    height: 1200,
+  }),
+}));
+
 vi.mock('../../lib/machines', () => ({
   useMachines: () => ({ machines: [machine], active: machine }),
 }));
@@ -282,6 +293,44 @@ describe('Shot page: the pour', () => {
 
     expect(await screen.findByText('Cortado · heart')).toBeInTheDocument();
     expect(writes).toEqual([{ method: 'PUT', body: { milkDrink: 'cortado', latteArt: 'heart' } }]);
+  });
+
+  it('keeps its title while the photo uploads after the drink has saved', async () => {
+    serve();
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL: () => 'blob:preview', revokeObjectURL: () => {} }),
+    );
+    const answer = vi.mocked(globalThis.fetch).getMockImplementation();
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith('/photo')) {
+          await held;
+          return json(200, { ...SHOT, milkDrink: 'latte', photoUrl: '/api/photos/p1' });
+        }
+        return answer?.(url, init) ?? json(500, null);
+      }),
+    );
+    renderAt('/shots/sht_1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add your pour' }));
+    const sheet = screen.getByRole('dialog', { name: 'Add your pour' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Latte' }));
+    await userEvent.upload(
+      within(sheet).getByTestId('pour-photo-input'),
+      new File(['jpeg bytes'], 'cup.jpg', { type: 'image/jpeg' }),
+    );
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Save pour' }));
+
+    // The drink has landed on the page; the sheet is still the one that was opened.
+    expect(
+      await screen.findByText('Latte', { selector: '.shot-pour-caption' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Add your pour' })).toBeInTheDocument();
+    release();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('stays open while the pour saves, so a failure is never hidden', async () => {
