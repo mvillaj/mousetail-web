@@ -192,6 +192,7 @@ describe('Profiles picker, starting from a factory profile', () => {
     profile: { ...stock, id: 'prf_lever' },
     syncState: 'local',
     fellowProfileId: null,
+    shareLink: null,
     lastPushedAt: null,
     origin: 'local',
     sourceDeviceId: null,

@@ -56,3 +56,10 @@ test('a cleared description is cleared on the profile too', () => {
   const record = toProfile({ ...row(stale, null), description: null });
   assert.equal(record.profile.description, undefined);
 });
+
+test("a profile's share link is shown only while the machine has it as it is here", () => {
+  const shared = { ...row(lever, null), share_link: 'https://brew.link/p/abc/espresso' };
+  assert.equal(toProfile(shared).shareLink, 'https://brew.link/p/abc/espresso');
+  assert.equal(toProfile({ ...shared, sync_state: 'stale' }).shareLink, null);
+  assert.equal(toProfile(row(lever, null)).shareLink, null);
+});

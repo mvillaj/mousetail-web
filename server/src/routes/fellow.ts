@@ -15,6 +15,12 @@ import { fellowOptInGate } from '../lib/fellow-opt-in';
 import { fellowConnectLimiter } from '../lib/limits';
 import { createSessionRenewer, type StoredSession } from '../lib/fellow-session';
 import { profileNamesOf } from '../lib/profile-names';
+import {
+  forgetLinksGoneFrom,
+  saveShareLink,
+  shareTarget,
+  type ShareableRow,
+} from '../lib/share-links';
 import { toProfile } from '../lib/rows';
 import { getFellowClient, type FellowSession } from '../fellow/index';
 import {
@@ -136,6 +142,15 @@ function sendFellowFailure(stored: StoredSession, res: Response, err: unknown) {
   }
   res.log.warn({ err }, 'Fellow request failed');
   res.status(UPSTREAM_FAILED).json({ error: (err as Error).message });
+}
+
+// Every read of a machine's profiles also drops the links of profiles no longer on it.
+async function listMachine(stored: StoredSession, deviceId: string): Promise<unknown[]> {
+  const raw = await renewer.withSession(stored, (session) =>
+    getFellowClient().listProfiles(session, deviceId),
+  );
+  if (Array.isArray(raw)) forgetLinksGoneFrom(db, stored.userId, deviceId, raw);
+  return raw;
 }
 
 function optedIn(userId: string): boolean {
@@ -269,11 +284,7 @@ fellowRouter.get('/devices/:deviceId/profiles', async (req: AuthedRequest, res) 
   const conn = requireConnection(req.userId!, res);
   if (!conn) return;
   try {
-    res.json(
-      await renewer.withSession(conn.stored, (session) =>
-        getFellowClient().listProfiles(session, req.params.deviceId),
-      ),
-    );
+    res.json(await listMachine(conn.stored, req.params.deviceId));
   } catch (err) {
     sendFellowFailure(conn.stored, res, err);
   }
@@ -284,9 +295,7 @@ fellowRouter.get('/devices/:deviceId/profiles/parsed', async (req: AuthedRequest
   const conn = requireConnection(req.userId!, res);
   if (!conn) return;
   try {
-    const raw = (await renewer.withSession(conn.stored, (session) =>
-      getFellowClient().listProfiles(session, req.params.deviceId),
-    )) as Es1WireProfileRead[];
+    const raw = (await listMachine(conn.stored, req.params.deviceId)) as Es1WireProfileRead[];
     res.json(
       raw
         .filter((w) => w && typeof w === 'object' && 'id' in w)
@@ -312,9 +321,7 @@ fellowRouter.post('/import/:deviceId/:remoteId', async (req: AuthedRequest, res)
   if (!conn) return;
   let wire: Es1WireProfileRead | undefined;
   try {
-    const raw = (await renewer.withSession(conn.stored, (session) =>
-      getFellowClient().listProfiles(session, req.params.deviceId),
-    )) as Es1WireProfileRead[];
+    const raw = (await listMachine(conn.stored, req.params.deviceId)) as Es1WireProfileRead[];
     wire = raw.find((w) => w && String(w.id) === req.params.remoteId);
   } catch (err) {
     sendFellowFailure(conn.stored, res, err);
@@ -399,9 +406,7 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
   // Fellow would take a second profile by the same name; refuse it here instead.
   let onMachine: unknown[];
   try {
-    onMachine = await renewer.withSession(conn.stored, (session) =>
-      client.listProfiles(session, deviceId),
-    );
+    onMachine = await listMachine(conn.stored, deviceId);
   } catch (err) {
     sendFellowFailure(conn.stored, res, err);
     return;
@@ -452,7 +457,8 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
     const nextOrigin = updatable ? row.origin : 'custom';
     db.prepare(
       `UPDATE brew_profiles
-         SET sync_state='pushed', fellow_profile_id=?, last_pushed_at=?, origin=?, source_device_id=?
+         SET sync_state='pushed', fellow_profile_id=?, last_pushed_at=?, origin=?, source_device_id=?,
+             share_link=NULL
        WHERE id=?`,
     ).run(result.fellowProfileId ?? null, nowIso(), nextOrigin, deviceId, record.id);
   } else if (result.sessionExpired) {
@@ -471,4 +477,44 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
     ...(result.sessionExpired ? { code: FELLOW_SESSION_EXPIRED } : {}),
     warnings: describePayloadLoss(record.profile),
   });
+});
+
+// A link that loads the profile in anyone's Fellow app. Kept until the next push, as each call makes a new one.
+fellowRouter.post('/share/:profileId', async (req: AuthedRequest, res) => {
+  const row = db
+    .prepare('SELECT * FROM brew_profiles WHERE id = ? AND user_id = ?')
+    .get(req.params.profileId, req.userId!) as
+    (ShareableRow & { id: string; share_link: string | null }) | undefined;
+  if (!row) {
+    res.status(404).json({ error: 'Profile not found' });
+    return;
+  }
+  const target = shareTarget(row);
+  if ('refusal' in target) {
+    res.status(409).json({ error: target.refusal });
+    return;
+  }
+  // A saved link needs no call to Fellow, so it doesn't need a live session either.
+  if (row.share_link) {
+    res.json({ shareLink: row.share_link });
+    return;
+  }
+  const conn = requireConnection(req.userId!, res);
+  if (!conn) return;
+  let shareLink: string;
+  try {
+    shareLink = await renewer.withSession(conn.stored, (session) =>
+      getFellowClient().shareProfile(session, target.deviceId, target.fellowProfileId),
+    );
+  } catch (err) {
+    sendFellowFailure(conn.stored, res, err);
+    return;
+  }
+  if (!saveShareLink(db, row.id, target, shareLink)) {
+    res.status(409).json({
+      error: 'This profile has changed since it was sent. Send it to Fellow again first.',
+    });
+    return;
+  }
+  res.json({ shareLink });
 });

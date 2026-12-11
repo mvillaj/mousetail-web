@@ -31,6 +31,7 @@ const API = {
   profileShare: (deviceId: string, profileId: string) =>
     `${API.profiles(deviceId)}/${profileId}/share`,
 } as const;
+const BREW_LINK_ORIGIN = 'https://brew.link/';
 const USER_AGENT = process.env.FELLOW_USER_AGENT ?? 'Fellow/5 CFNetwork/1568.300.101 Darwin/24.2.0';
 const RETRY_STATUS = new Set([408, 500, 501, 502, 503, 504]);
 // Per attempt: four attempts plus backoff stay under Cloudflare's 100 s, past which our reason is lost.
@@ -566,23 +567,9 @@ export const liveFellowClient: FellowClient = {
         token: session.accessToken,
         body: JSON.stringify(payload),
       });
-      const fellowProfileId = String(created?.id ?? '');
-      let shareLink: string | undefined;
-      if (fellowProfileId) {
-        try {
-          const shared = await request<{ link?: string }>(
-            API.profileShare(deviceId, fellowProfileId),
-            { method: 'POST', token: session.accessToken },
-          );
-          shareLink = shared?.link;
-        } catch {
-          // Sharing is a nicety; a profile that landed is still a win.
-        }
-      }
       return {
         ok: true,
-        fellowProfileId,
-        shareLink,
+        fellowProfileId: String(created?.id ?? ''),
         raw: created,
         message: `Pushed "${profile.name}" to Fellow.`,
       };
@@ -595,6 +582,18 @@ export const liveFellowClient: FellowClient = {
         sessionExpired: isSessionExpired(e),
       };
     }
+  },
+
+  async shareProfile(session, deviceId, fellowProfileId) {
+    const body = await request<{ link?: unknown }>(API.profileShare(deviceId, fellowProfileId), {
+      method: 'POST',
+      token: session.accessToken,
+    });
+    // Shown to other users as a link and a QR code, so only Fellow's own domain is accepted.
+    if (typeof body?.link !== 'string' || !body.link.startsWith(BREW_LINK_ORIGIN)) {
+      throw new Error(`Fellow answered the share without a brew.link: ${JSON.stringify(body)}`);
+    }
+    return body.link;
   },
 
   async deleteProfile(session, deviceId, fellowProfileId) {

@@ -144,6 +144,8 @@ export interface BrewProfileRecord {
   profile: Es1Profile;
   syncState: 'local' | 'pushed' | 'stale';
   fellowProfileId: string | null;
+  // A brew.link that opens the machine's copy in the Fellow app. Null while that copy is out of date.
+  shareLink: string | null;
   lastPushedAt: string | null;
   // 'local' is authored here. Of machine origins only 'custom' is writable; the editor clones the rest.
   origin: ProfileOrigin;

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useReducedMotion, type Transition, type Variants } from 'motion/react';
 import * as m from 'motion/react-m';
 
@@ -244,3 +244,44 @@ export const Plus: NavIcon = (p) => (
     <m.path variants={turn(0)} style={plusCentre} d="M5 12h14" />
   </Svg>
 );
+
+// Copy: the two sheets part, and stay parted while hovered (after animate-ui's Copy).
+const part = (d: number): Variants => ({
+  rest: { x: 0, y: 0, transition: { duration: 0.3, ease: 'easeInOut' } },
+  hover: { x: d, y: d, transition: { duration: 0.3, ease: 'easeInOut' } },
+});
+export const Copy: NavIcon = (p) => (
+  <Svg {...p}>
+    <m.rect variants={part(1)} width="14" height="14" x="8" y="8" rx="2" ry="2" />
+    <m.path variants={part(-1)} d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+  </Svg>
+);
+
+// Send: the plane ducks, shoots off the right and glides back in from the left (after animate-ui's SendHorizontal).
+// Clipped to the icon's box, so it leaves the button rather than flying over its neighbours.
+const flight: Transition = { duration: 1.2, ease: 'easeInOut', times: [0, 0.25, 0.5, 0.5, 1] };
+const fly: Variants = {
+  // Snaps home, so a pointer leaving mid-flight doesn't slide the plane back across the button.
+  rest: { x: 0, scale: 1, transition: { duration: 0 } },
+  hover: {
+    x: [0, -2, 24, -29, 0],
+    scale: [1, 0.8, 1, 1, 1],
+    transition: { x: flight, scale: { duration: 1.2, ease: 'easeInOut' } },
+  },
+};
+export function SendHorizontal(p: NavIconProps) {
+  const clip = useId();
+  return (
+    <Svg {...p}>
+      <clipPath id={clip}>
+        <rect x="-1" y="-1" width="26" height="26" />
+      </clipPath>
+      <g clipPath={`url(#${clip})`}>
+        <m.g variants={fly}>
+          <path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z" />
+          <path d="M6 12h16" />
+        </m.g>
+      </g>
+    </Svg>
+  );
+}

@@ -179,6 +179,8 @@ export const toProfile = (r: Row): BrewProfileRecord => ({
   origin: (r.origin ?? 'local') as BrewProfileRecord['origin'],
   sourceDeviceId: r.source_device_id ?? null,
   fellowProfileId: r.fellow_profile_id ?? null,
+  // An edit since the last push means the link loads an older profile than the one shown.
+  shareLink: r.sync_state === 'pushed' ? (r.share_link ?? null) : null,
   lastPushedAt: r.last_pushed_at ?? null,
   createdAt: r.created_at,
   updatedAt: r.updated_at,

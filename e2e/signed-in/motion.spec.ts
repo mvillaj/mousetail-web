@@ -14,6 +14,7 @@ const PROFILE = {
   isPublic: false,
   syncState: 'local',
   fellowProfileId: null,
+  shareLink: null,
   lastPushedAt: null,
   origin: 'local',
   sourceDeviceId: null,

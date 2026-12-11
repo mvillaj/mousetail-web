@@ -335,3 +335,88 @@ test('a second profile with the same name is refused, and the edits stay', async
   await expect(page).toHaveURL(/\/profiles\/new$/);
   await expect(page.getByLabel('Name')).toHaveValue('Twin e2e');
 });
+
+// Fellow's side is stubbed: the profile reads as sent, and the share answer is canned.
+test('a profile on the machine can be shared as a brew.link with a QR code', async ({ page }) => {
+  const link = 'https://brew.link/p/e2eShare02/espresso';
+  const name = `E2E Share ${Date.now().toString(36)}`;
+  await page.goto('/profiles');
+  // Clerk has a session once the signed-in page is up.
+  await expect(page.getByRole('button', { name: 'New profile' })).toBeVisible();
+
+  const call = (path: string, method = 'GET', body?: unknown) =>
+    page.evaluate(
+      async ({ path, method, body }) => {
+        const token = await (
+          window as unknown as { Clerk: { session: { getToken: () => Promise<string> } } }
+        ).Clerk.session.getToken();
+        const res = await fetch(`/api${path}`, {
+          method,
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        });
+        return res.status === 204 ? null : res.json();
+      },
+      { path, method, body },
+    );
+  const [stock] = (await call('/profiles/stock')) as { name: string }[];
+  const created = (await call('/profiles', 'POST', {
+    name,
+    isPublic: false,
+    profile: { ...stock, id: 'new', name },
+  })) as { id: string };
+  expect(created.id, JSON.stringify(created)).toMatch(/^prf_/);
+
+  try {
+    await page.route(`**/api/profiles/${created.id}`, async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const real = await (await route.fetch()).json();
+      await route.fulfill({
+        json: {
+          ...real,
+          origin: 'custom',
+          syncState: 'pushed',
+          fellowProfileId: 'fp_e2e',
+          sourceDeviceId: 'FS_e2e',
+        },
+      });
+    });
+    await page.route('**/api/fellow/status', (route) =>
+      route.fulfill({
+        json: {
+          optedIn: true,
+          connected: true,
+          email: 'e2e@example.com',
+          devices: [
+            {
+              id: 'FS_e2e',
+              displayName: 'Kitchen ES1',
+              model: 'Espresso Series 1',
+              supportsEspressoProfiles: true,
+            },
+          ],
+        },
+      }),
+    );
+    let shared = 0;
+    await page.route(`**/api/fellow/share/${created.id}`, (route) => {
+      shared += 1;
+      return route.fulfill({ json: { shareLink: link } });
+    });
+
+    await page.goto(`/profiles/${created.id}`);
+    await page.getByRole('button', { name: 'Share via Fellow' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Share via Fellow' });
+    await expect(dialog.getByRole('link', { name: 'Open in Fellow app' })).toHaveAttribute(
+      'href',
+      link,
+    );
+    await expect(
+      dialog.getByRole('img', { name: `QR code for ${name} in the Fellow app` }),
+    ).toBeVisible();
+    expect(shared).toBe(1);
+  } finally {
+    await call(`/profiles/${created.id}`, 'DELETE');
+  }
+});

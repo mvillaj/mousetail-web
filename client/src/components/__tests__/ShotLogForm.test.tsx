@@ -68,6 +68,7 @@ const profile = (id: string, name: string, doseG = 18): BrewProfileRecord =>
     isPublic: false,
     syncState: 'local',
     fellowProfileId: null,
+    shareLink: null,
     lastPushedAt: null,
     origin: 'local',
     sourceDeviceId: null,

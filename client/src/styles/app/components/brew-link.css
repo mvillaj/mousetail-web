@@ -1,0 +1,22 @@
+/* A brew.link: its QR code, the link itself, and ways to open or copy it. */
+.brew-link {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.brew-link-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.brew-link-qr svg {
+  border-radius: 8px;
+}
+.brew-link-url {
+  margin: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
