@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -63,6 +63,10 @@ function serve({ list = [] as Shot[], byId = {} as Record<string, Shot> } = {}) 
       return json(201, { shot: saved, suggestion: suggestNextShot(saved) });
     }
     if (pathname === '/api/coffees') return json(200, COFFEES);
+    if (init?.method === 'PUT' && pathname.endsWith('/pour')) {
+      const id = pathname.split('/')[3];
+      return json(200, { ...shot(id, posted.at(-1)), ...JSON.parse(String(init.body)) });
+    }
     if (pathname.startsWith('/api/shots/')) {
       const found = byId[pathname.slice('/api/shots/'.length)];
       return found ? json(200, found) : json(404, { error: 'Shot not found' });
@@ -180,6 +184,37 @@ describe('Log a shot page', () => {
     await logIt('28');
     expect(screen.getByText('Nothing to change this time.')).toBeInTheDocument();
     expect(screen.queryByText('Here is the one thing to change.')).toBeNull();
+  });
+
+  it('goes back to the top for the coach, and again for the next shot', async () => {
+    serve({ list: [shot('sht_a')] });
+    renderAt('/log');
+    await lastShot();
+    await logIt('28');
+    await waitFor(() => expect(window.scrollTo).toHaveBeenCalledWith({ top: 0 }));
+    vi.mocked(window.scrollTo).mockClear();
+    await userEvent.click(screen.getByRole('button', { name: 'Log the next shot' }));
+    await waitFor(() => expect(window.scrollTo).toHaveBeenCalledWith({ top: 0 }));
+  });
+
+  it('adds the pour right after logging, beside the coach', async () => {
+    const { fetch } = serve({ list: [shot('sht_a')] });
+    renderAt('/log');
+    await lastShot();
+    await logIt('28');
+    await userEvent.click(screen.getByRole('button', { name: 'Add your pour' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cappuccino' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save pour' }));
+
+    const coach = await screen.findByRole('region', { name: 'What to change next' });
+    expect(await within(coach).findByText('Cappuccino')).toBeInTheDocument();
+    expect(within(coach).getByRole('button', { name: 'Edit the pour' })).toBeInTheDocument();
+    expect(
+      fetch.mock.calls.some(
+        ([url, init]) =>
+          url === '/api/shots/sht_saved_1/pour' && (init as RequestInit).method === 'PUT',
+      ),
+    ).toBe(true);
   });
 
   it('names the one thing to change when the coach suggests a move', async () => {

@@ -1,5 +1,6 @@
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LOADING_DELAY_MS } from '../../hooks/useDelayPassed';
 import { useApi } from '../../lib/api';
@@ -86,5 +87,38 @@ describe('Shot log loading', () => {
 
     renderPage();
     expect(screen.getByRole('link', { name: 'Kenya' })).toBeTruthy();
+  });
+});
+
+describe('Shot log: poured shots', () => {
+  it('opens the photo of the cup from its row without leaving the log', async () => {
+    serve(
+      json(200, [
+        { ...shot, milkDrink: 'latte', latteArt: 'swan', photoUrl: '/api/photos/p1' },
+        { ...shot, id: 'shot_2', photoUrl: null },
+      ]),
+    );
+    render(
+      <MemoryRouter initialEntries={['/shots']}>
+        <Routes>
+          <Route path="/shots" element={<Shots />} />
+          <Route path="/shots/:id" element={<h1>Shot page</h1>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const buttons = await screen.findAllByRole('button', { name: 'See the pour' });
+    expect(buttons).toHaveLength(1);
+    await userEvent.click(buttons[0]);
+
+    expect(screen.getByRole('dialog', { name: 'Latte · swan' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /^The cup from/ })).toHaveAttribute(
+      'src',
+      '/api/photos/p1',
+    );
+    expect(screen.queryByRole('heading', { name: 'Shot page' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open the shot' })).toHaveAttribute(
+      'href',
+      '/shots/shot_1',
+    );
   });
 });

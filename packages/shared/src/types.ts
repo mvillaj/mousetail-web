@@ -1,6 +1,7 @@
 import type { Es1Profile } from './es1.ts';
 import type { GrinderCalibration, GrinderScale } from './grinders.ts';
 import type { MachineCapabilities, MachineLimits } from './machines.ts';
+import type { LatteArtPattern, MilkDrink } from './schemas.ts';
 
 export interface PublicUser {
   id: string;
@@ -124,6 +125,11 @@ export interface Shot {
   tasteBalance: number | null;
   flavourNotes: string[];
   notes: string | null;
+  // The pour, set only via PUT /shots/:id/pour and PUT/DELETE /shots/:id/photo.
+  milkDrink: MilkDrink | null;
+  latteArt: LatteArtPattern | null;
+  // A new photo gets a new URL, so it is cacheable.
+  photoUrl: string | null;
   createdAt: string;
 }
 

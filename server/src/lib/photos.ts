@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import express, { type RequestHandler } from 'express';
+import { inTransaction } from './db.ts';
+import {
+  deletePhotoObjects,
+  getPhotoObject,
+  putPhotoObject,
+  type PhotoObject,
+} from './photo-store.ts';
 
 // The client already shrinks and re-encodes (dropping EXIF), so this limit only stops abuse.
 export const PHOTO_MAX_BYTES = 3 * 1024 * 1024;
@@ -8,6 +15,7 @@ export const PHOTO_MAX_BYTES = 3 * 1024 * 1024;
 export type PhotoType = 'image/jpeg' | 'image/png' | 'image/webp';
 
 // Where a photo is served from. The id is unguessable; see 010_coffee_photos.sql.
+// The bytes are in the photo store; see 015_shot_pour.sql and 016_coffee_photos_to_store.sql.
 export const photoUrl = (photoId: string) => `/api/photos/${photoId}`;
 
 // Judged by signature, never Content-Type, so the server can't be made to serve HTML or SVG.
@@ -27,56 +35,91 @@ export function sniffImage(b: Uint8Array): PhotoType | null {
 const owns = (db: DatabaseSync, coffeeId: string, ownerId: string) =>
   Boolean(db.prepare('SELECT 1 FROM coffees WHERE id = ? AND owner_id = ?').get(coffeeId, ownerId));
 
+// A photo's id is its URL and its key in the photo store.
+const photoIdsOf = (db: DatabaseSync, coffeeId: string) =>
+  (
+    db.prepare('SELECT id FROM coffee_photos WHERE coffee_id = ?').all(coffeeId) as { id: string }[]
+  ).map((r) => r.id);
+
+// Rows and stored images go together; the store doesn't cascade (see photo-store.ts).
+function dropPhotos(db: DatabaseSync, coffeeId: string) {
+  deletePhotoObjects(db, photoIdsOf(db, coffeeId));
+  db.prepare('DELETE FROM coffee_photos WHERE coffee_id = ?').run(coffeeId);
+}
+
 // False when the coffee isn't theirs, or isn't there.
 export function setPhoto(
   db: DatabaseSync,
   coffeeId: string,
   ownerId: string,
-  photo: { mime: PhotoType; bytes: Uint8Array },
+  photo: PhotoObject,
   now: string,
 ): boolean {
   if (!owns(db, coffeeId, ownerId)) return false;
-  db.exec('BEGIN');
-  try {
-    db.prepare('DELETE FROM coffee_photos WHERE coffee_id = ?').run(coffeeId);
-    db.prepare(
-      'INSERT INTO coffee_photos (id, coffee_id, mime, bytes, created_at) VALUES (?, ?, ?, ?, ?)',
-    ).run(randomUUID(), coffeeId, photo.mime, photo.bytes, now);
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+  inTransaction(db, () => {
+    dropPhotos(db, coffeeId);
+    const photoId = randomUUID();
+    putPhotoObject(db, photoId, photo);
+    db.prepare('INSERT INTO coffee_photos (id, coffee_id, created_at) VALUES (?, ?, ?)').run(
+      photoId,
+      coffeeId,
+      now,
+    );
+  });
   return true;
 }
 
 // Takes the photo off the owner's coffee. False when the coffee isn't theirs.
 export function removePhoto(db: DatabaseSync, coffeeId: string, ownerId: string): boolean {
   if (!owns(db, coffeeId, ownerId)) return false;
-  db.prepare('DELETE FROM coffee_photos WHERE coffee_id = ?').run(coffeeId);
+  inTransaction(db, () => dropPhotos(db, coffeeId));
   return true;
+}
+
+// Deletes the owner's coffee and its photo. False when the coffee isn't theirs.
+export function deleteCoffee(db: DatabaseSync, coffeeId: string, ownerId: string): boolean {
+  if (!owns(db, coffeeId, ownerId)) return false;
+  inTransaction(db, () => {
+    dropPhotos(db, coffeeId);
+    db.prepare('DELETE FROM coffees WHERE id = ?').run(coffeeId);
+  });
+  return true;
+}
+
+// Moves a photo to a fresh key, so its old URL stops working.
+function rekey(db: DatabaseSync, oldId: string): string | null {
+  const photo = getPhotoObject(db, oldId);
+  if (!photo) return null;
+  const newId = randomUUID();
+  putPhotoObject(db, newId, photo);
+  deletePhotoObjects(db, [oldId]);
+  return newId;
 }
 
 // For a coffee going private: the old URL is all it takes to load the photo.
 export function retirePhotoUrl(db: DatabaseSync, coffeeId: string) {
-  db.prepare('UPDATE coffee_photos SET id = ? WHERE coffee_id = ?').run(randomUUID(), coffeeId);
+  inTransaction(db, () => {
+    for (const oldId of photoIdsOf(db, coffeeId)) {
+      const newId = rekey(db, oldId);
+      if (newId) db.prepare('UPDATE coffee_photos SET id = ? WHERE id = ?').run(newId, oldId);
+    }
+  });
 }
 
 // A clone takes the bag's photo with it, under a new id of its own.
+// Runs inside the clone's transaction, so it opens none of its own.
 export function copyPhoto(db: DatabaseSync, fromCoffeeId: string, toCoffeeId: string, now: string) {
-  db.prepare(
-    `INSERT INTO coffee_photos (id, coffee_id, mime, bytes, created_at)
-     SELECT ?, ?, mime, bytes, ? FROM coffee_photos WHERE coffee_id = ?`,
-  ).run(randomUUID(), toCoffeeId, now, fromCoffeeId);
-}
-
-export function readPhoto(
-  db: DatabaseSync,
-  photoId: string,
-): { mime: PhotoType; bytes: Uint8Array } | null {
-  const row = db.prepare('SELECT mime, bytes FROM coffee_photos WHERE id = ?').get(photoId) as
-    { mime: PhotoType; bytes: Uint8Array } | undefined;
-  return row ?? null;
+  for (const fromId of photoIdsOf(db, fromCoffeeId)) {
+    const photo = getPhotoObject(db, fromId);
+    if (!photo) continue;
+    const photoId = randomUUID();
+    putPhotoObject(db, photoId, photo);
+    db.prepare('INSERT INTO coffee_photos (id, coffee_id, created_at) VALUES (?, ?, ?)').run(
+      photoId,
+      toCoffeeId,
+      now,
+    );
+  }
 }
 
 const rawBody = express.raw({ type: () => true, limit: PHOTO_MAX_BYTES });
@@ -110,7 +153,7 @@ export const readPhotoBody: RequestHandler[] = [
 // No session: an <img> can't send the Bearer token, so the unguessable id is the permission.
 export function servePhoto(db: DatabaseSync): RequestHandler {
   return (req, res) => {
-    const photo = readPhoto(db, String(req.params.photoId));
+    const photo = getPhotoObject(db, String(req.params.photoId));
     if (!photo) {
       res.status(404).json({ error: 'Photo not found' });
       return;

@@ -55,6 +55,7 @@ import {
   es1StageSchema,
   fellowOptInSchema,
   newBagSchema,
+  pourInputSchema,
   shotInputSchema,
 } from '../schemas.ts';
 import { flowRate, isDialedIn, ratioOf, suggestNextShot } from '../dialin.ts';
@@ -1134,4 +1135,14 @@ test('a new bag refuses a date that does not exist, or has not happened yet', ()
   assert.equal(newBagSchema.safeParse({ roastDate: inAWeek }).success, false);
   const today = new Date().toISOString().slice(0, 10);
   assert.equal(newBagSchema.safeParse({ roastDate: today }).success, true);
+});
+
+test('a pour names its drink before its pattern, and can be cleared', () => {
+  assert.ok(pourInputSchema.safeParse({ milkDrink: 'cortado', latteArt: 'heart' }).success);
+  assert.ok(pourInputSchema.safeParse({ milkDrink: 'latte', latteArt: null }).success);
+  assert.ok(pourInputSchema.safeParse({ milkDrink: null, latteArt: null }).success);
+  const patternOnly = pourInputSchema.safeParse({ milkDrink: null, latteArt: 'tulip' });
+  assert.equal(patternOnly.success, false);
+  assert.match(patternOnly.error?.issues[0]?.message ?? '', /drink before the pattern/);
+  assert.equal(pourInputSchema.safeParse({ milkDrink: 'mocha', latteArt: null }).success, false);
 });

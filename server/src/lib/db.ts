@@ -29,6 +29,19 @@ export function jsonCol<T>(raw: unknown, fallback: T): T {
 export const bool = (v: unknown) => Number(Boolean(v));
 export const nowIso = () => new Date().toISOString();
 
+// Commits when `work` returns and rolls back when it throws. Not reentrant: SQLite has no nested BEGIN.
+export function inTransaction<T>(db: DatabaseSync, work: () => T): T {
+  db.exec('BEGIN');
+  try {
+    const result = work();
+    db.exec('COMMIT');
+    return result;
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
 let counter = 0;
 // `<prefix>_<time><counter><random>`: base-36 time, 4-char counter, 5-char crypto tail so ids can't be guessed.
 export function id(prefix: string): string {

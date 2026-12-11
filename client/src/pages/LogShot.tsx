@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { AnimatePresence, useReducedMotion } from 'motion/react';
+import * as m from 'motion/react-m';
+import { ArrowLeft, Milk, Plus } from 'lucide-react';
 import {
   suggestNextShot,
   type BrewProfileRecord,
@@ -11,8 +13,11 @@ import {
 } from '@brewlab/shared';
 import { useApi } from '../lib/api';
 import { baristaLine } from '../lib/coach';
-import { fmt } from '../lib/format';
-import { Banner, Confidence } from '../components/ui';
+import { fmt, pourCaption } from '../lib/format';
+import { EASE_OUT_QUINT, motionReady } from '../lib/motion';
+import CheckMark from '../components/CheckMark';
+import { Banner, Confidence, Modal } from '../components/ui';
+import PourSheet from '../components/PourSheet';
 import ShotLogForm from '../components/ShotLogForm';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
 
@@ -49,6 +54,100 @@ function ShotFigures({ shot }: { shot: Shot }) {
   );
 }
 
+const REVEAL_EASE = [0.33, 1, 0.68, 1] as const;
+// Rises in after the card opens, one line after another.
+const rise = (move: boolean, delay: number) =>
+  ({
+    initial: move ? { opacity: 0, y: 8 } : false,
+    animate: { opacity: 1, y: 0 },
+    transition: { delay, duration: 0.45, ease: EASE_OUT_QUINT },
+  }) as const;
+
+// The success, after the Fellow send's: the card opens as a circle from the cup, which pours,
+// then the coach's lines rise. --cx and --cy are the cup's centre, measured before paint.
+function LoggedCoach({
+  move,
+  shot,
+  suggestion,
+  onNext,
+  onPour,
+  doneTo,
+}: {
+  move: boolean;
+  shot: Shot;
+  suggestion: Suggestion;
+  onNext: () => void;
+  onPour: () => void;
+  doneTo: string;
+}) {
+  const card = useRef<HTMLElement>(null);
+  const [revealing, setRevealing] = useState(move);
+  useLayoutEffect(() => {
+    const el = card.current;
+    const cup = el?.querySelector('.coach-glass');
+    if (!el || !cup) return;
+    const box = el.getBoundingClientRect();
+    const at = cup.getBoundingClientRect();
+    el.style.setProperty('--cx', `${at.left - box.left + at.width / 2}px`);
+    el.style.setProperty('--cy', `${at.top - box.top + at.height / 2}px`);
+  }, []);
+  const caption = pourCaption(shot);
+
+  return (
+    <m.section
+      ref={card}
+      className="coach log-coach"
+      aria-label="What to change next"
+      data-revealing={revealing || undefined}
+      initial={move ? { '--reveal': '40px' } : false}
+      animate={{ '--reveal': '1000px' }}
+      exit={{ opacity: 0, transition: { duration: 0.15 } }}
+      transition={{ duration: 0.65, ease: REVEAL_EASE }}
+      onAnimationComplete={() => setRevealing(false)}
+    >
+      <ShotGlass
+        yieldG={shot.yieldG}
+        taste={shot.tasteBalance}
+        width={108}
+        className="coach-glass"
+        saucer
+        label={`This shot: ${fmt(shot.yieldG)} g out, ${tasteLabel(shot.tasteBalance).toLowerCase()}`}
+      />
+      <div>
+        <m.h2 className="coach-headline" {...rise(move, 0.2)}>
+          {baristaLine(suggestion)}
+        </m.h2>
+        <m.p className="coach-reason" {...rise(move, 0.28)}>
+          {suggestion.reason}
+        </m.p>
+        <m.div className="coach-meta" {...rise(move, 0.34)}>
+          <ShotFigures shot={shot} />
+          {caption ? <span>{caption}</span> : null}
+        </m.div>
+      </div>
+      <m.div
+        className="coach-actions"
+        initial={move ? { opacity: 0 } : false}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 0.45, duration: 0.35 }}
+      >
+        <button className="btn btn-primary" onClick={onNext}>
+          <Plus aria-hidden="true" />
+          Log the next shot
+        </button>
+        <button className="btn btn-ghost coach-pour" onClick={onPour}>
+          <Milk aria-hidden="true" />
+          {caption || shot.photoUrl ? 'Edit the pour' : 'Add your pour'}
+        </button>
+        <Link className="btn btn-ghost" to={doneTo}>
+          Done
+        </Link>
+        <Confidence level={suggestion.confidence} />
+      </m.div>
+    </m.section>
+  );
+}
+
 export default function LogShot() {
   const [params] = useSearchParams();
   const location = useLocation();
@@ -68,11 +167,16 @@ export default function LogShot() {
   // After a save: the coach's answer, then the next shot follows the saved one.
   const [saved, setSaved] = useState<{ shot: Shot; suggestion: Suggestion } | null>(null);
   const [following, setFollowing] = useState<Shot | null>(null);
+  const reduce = useReducedMotion() ?? false;
+  // Still, or with no engine yet, everything simply appears.
+  const move = motionReady() && !reduce;
+  // The pour is made right after the shot is logged, so it can be added here too.
+  const [pouring, setPouring] = useState(false);
+  const [pourSaving, setPourSaving] = useState(false);
 
   function logNext(shot: Shot) {
     setFollowing(shot);
     setSaved(null);
-    window.scrollTo({ top: 0 });
   }
 
   // The Log shot tab, tapped on this page, is a new location on the same route. After a save it
@@ -123,99 +227,133 @@ export default function LogShot() {
           <ArrowLeft aria-hidden="true" />
           {back.label}
         </Link>
-        <h1>{saved ? 'Shot logged' : 'Log a shot'}</h1>
-        <p>
-          {saved
-            ? saved.suggestion.direction === 'hold'
-              ? 'Nothing to change this time.'
-              : 'Here is the one thing to change.'
-            : basedOn
-              ? `Following your last shot${coffee ? ` of ${coffee.name}` : ''}. Change only what you changed.`
-              : 'Pull it, then write down what happened.'}
-        </p>
+        <AnimatePresence mode="wait" initial={false}>
+          <m.div
+            key={saved ? 'logged' : 'log'}
+            initial={move ? { opacity: 0, y: 6 } : false}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.12 } }}
+            transition={{ duration: 0.4, ease: EASE_OUT_QUINT }}
+          >
+            <h1 className={saved ? 'logged-title' : undefined}>
+              {saved ? (
+                <>
+                  <CheckMark className="logged-mark" draw={move} />
+                  Shot logged
+                </>
+              ) : (
+                'Log a shot'
+              )}
+            </h1>
+            <p>
+              {saved
+                ? saved.suggestion.direction === 'hold'
+                  ? 'Nothing to change this time.'
+                  : 'Here is the one thing to change.'
+                : basedOn
+                  ? `Following your last shot${coffee ? ` of ${coffee.name}` : ''}. Change only what you changed.`
+                  : 'Pull it, then write down what happened.'}
+            </p>
+          </m.div>
+        </AnimatePresence>
       </header>
 
       {loadError ? (
         <Banner kind="bad">Couldn't load what the form needs: {loadError}</Banner>
       ) : !ready ? (
         <p className="faint">Loading…</p>
-      ) : saved ? (
-        <section className="coach log-coach" aria-label="What to change next">
-          <ShotGlass
-            yieldG={saved.shot.yieldG}
-            taste={saved.shot.tasteBalance}
-            width={108}
-            className="coach-glass"
-            saucer
-            label={`This shot: ${fmt(saved.shot.yieldG)} g out, ${tasteLabel(saved.shot.tasteBalance).toLowerCase()}`}
-          />
-          <div>
-            <h2 className="coach-headline">{baristaLine(saved.suggestion)}</h2>
-            <p className="coach-reason">{saved.suggestion.reason}</p>
-            <div className="coach-meta">
-              <ShotFigures shot={saved.shot} />
-            </div>
-          </div>
-          <div className="coach-actions">
-            <button className="btn btn-primary" onClick={() => logNext(saved.shot)}>
-              <Plus aria-hidden="true" />
-              Log the next shot
-            </button>
-            <Link className="btn btn-ghost" to={back.to}>
-              Done
-            </Link>
-            <Confidence level={saved.suggestion.confidence} />
-          </div>
-        </section>
       ) : (
-        <>
-          {fromParam && !following && fromShot.error ? (
-            <div className="log-missing">
-              <Banner kind="warn">
-                Couldn't open the shot to repeat ({fromShot.error}), so this one starts fresh.
-              </Banner>
-            </div>
-          ) : null}
-          <div className="log-layout">
-            {basedOn && lastAdvice ? (
-              <aside className="log-last" aria-label="Your last shot">
-                <ShotGlass
-                  yieldG={basedOn.yieldG}
-                  taste={basedOn.tasteBalance}
-                  width={56}
-                  className="log-last-cup"
-                />
-                <div className="log-last-body">
-                  <h2>Last shot</h2>
-                  <div className="log-last-figures">
-                    <ShotFigures shot={basedOn} />
-                  </div>
-                  <p className="log-last-advice">
-                    The coach said <strong>{baristaLine(lastAdvice).toLowerCase()}</strong>.
-                  </p>
+        <AnimatePresence
+          mode="wait"
+          initial={false}
+          // Up to the top only once the old view has faded, so the jump is never seen.
+          onExitComplete={() => window.scrollTo({ top: 0 })}
+        >
+          {saved ? (
+            <LoggedCoach
+              key={saved.shot.id}
+              move={move}
+              shot={saved.shot}
+              suggestion={saved.suggestion}
+              onNext={() => logNext(saved.shot)}
+              onPour={() => setPouring(true)}
+              doneTo={back.to}
+            />
+          ) : (
+            <m.div
+              key="form"
+              initial={move ? { opacity: 0 } : false}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, y: -6, transition: { duration: 0.15, ease: 'easeIn' } }}
+              transition={{ duration: 0.25 }}
+            >
+              {fromParam && !following && fromShot.error ? (
+                <div className="log-missing">
+                  <Banner kind="warn">
+                    Couldn't open the shot to repeat ({fromShot.error}), so this one starts fresh.
+                  </Banner>
                 </div>
-              </aside>
-            ) : null}
-            <div className="card log-form">
-              <ShotLogForm
-                // A fresh form for each shot, so nothing measured carries over.
-                key={basedOn?.id ?? 'first'}
-                coffees={coffees.data ?? []}
-                grinders={grinders.data ?? []}
-                profiles={profiles.data ?? []}
-                // The link's coffee picks the first shot only; after that the followed shot's coffee leads.
-                defaultCoffeeId={following ? undefined : (coffeeParam ?? undefined)}
-                basedOn={basedOn}
-                onSaved={(shot, suggestion) => {
-                  setSaved({ shot, suggestion });
-                  void shots.reload();
-                  window.scrollTo({ top: 0 });
-                }}
-              />
-            </div>
-          </div>
-        </>
+              ) : null}
+              <div className="log-layout">
+                {basedOn && lastAdvice ? (
+                  <aside className="log-last" aria-label="Your last shot">
+                    <ShotGlass
+                      yieldG={basedOn.yieldG}
+                      taste={basedOn.tasteBalance}
+                      width={56}
+                      className="log-last-cup"
+                    />
+                    <div className="log-last-body">
+                      <h2>Last shot</h2>
+                      <div className="log-last-figures">
+                        <ShotFigures shot={basedOn} />
+                      </div>
+                      <p className="log-last-advice">
+                        The coach said <strong>{baristaLine(lastAdvice).toLowerCase()}</strong>.
+                      </p>
+                    </div>
+                  </aside>
+                ) : null}
+                <div className="card log-form">
+                  <ShotLogForm
+                    // A fresh form for each shot, so nothing measured carries over.
+                    key={basedOn?.id ?? 'first'}
+                    coffees={coffees.data ?? []}
+                    grinders={grinders.data ?? []}
+                    profiles={profiles.data ?? []}
+                    // The link's coffee picks the first shot only; after that the followed shot's coffee leads.
+                    defaultCoffeeId={following ? undefined : (coffeeParam ?? undefined)}
+                    basedOn={basedOn}
+                    onSaved={(shot, suggestion) => {
+                      setSaved({ shot, suggestion });
+                      void shots.reload();
+                    }}
+                  />
+                </div>
+              </div>
+            </m.div>
+          )}
+        </AnimatePresence>
       )}
+      <AnimatePresence>
+        {saved && pouring ? (
+          <Modal
+            key="pour"
+            title={
+              pourCaption(saved.shot) || saved.shot.photoUrl ? 'Edit the pour' : 'Add your pour'
+            }
+            dismissible={!pourSaving}
+            onClose={() => setPouring(false)}
+          >
+            <PourSheet
+              shot={saved.shot}
+              onSaved={(shot) => setSaved((prev) => prev && { ...prev, shot })}
+              onSavingChange={setPourSaving}
+              onDone={() => setPouring(false)}
+            />
+          </Modal>
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

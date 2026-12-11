@@ -1,8 +1,19 @@
 import { Router } from 'express';
-import { shotInputSchema, suggestNextShot } from '@brewlab/shared';
+import { pourInputSchema, shotInputSchema, suggestNextShot } from '@brewlab/shared';
 import { db, id } from '../lib/db';
 import { requireAuth, type AuthedRequest } from '../lib/auth';
-import { createShot, deleteShot, listShots, shotFor, shotLimit, updateShot } from '../lib/shots';
+import { readPhotoBody } from '../lib/photos';
+import {
+  createShot,
+  deleteShot,
+  listShots,
+  removeShotPhoto,
+  setShotPhoto,
+  setShotPour,
+  shotFor,
+  shotLimit,
+  updateShot,
+} from '../lib/shots';
 
 export const shotRouter: Router = Router();
 
@@ -60,6 +71,39 @@ shotRouter.delete('/:id', (req: AuthedRequest, res) => {
     return;
   }
   res.status(204).end();
+});
+
+shotRouter.put('/:id/pour', (req: AuthedRequest, res) => {
+  const parsed = pourInputSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid pour' });
+    return;
+  }
+  const shot = setShotPour(db, req.userId!, req.params.id, parsed.data);
+  if (!shot) {
+    res.status(404).json({ error: 'Shot not found' });
+    return;
+  }
+  res.json(shot);
+});
+
+// The cup's photo, as the raw image bytes (see readPhotoBody).
+shotRouter.put('/:id/photo', ...readPhotoBody, (req: AuthedRequest, res) => {
+  const shot = setShotPhoto(db, req.userId!, String(req.params.id), res.locals.photo);
+  if (!shot) {
+    res.status(404).json({ error: 'Shot not found' });
+    return;
+  }
+  res.json(shot);
+});
+
+shotRouter.delete('/:id/photo', (req: AuthedRequest, res) => {
+  const shot = removeShotPhoto(db, req.userId!, String(req.params.id));
+  if (!shot) {
+    res.status(404).json({ error: 'Shot not found' });
+    return;
+  }
+  res.json(shot);
 });
 
 // Headline numbers for the dashboard.

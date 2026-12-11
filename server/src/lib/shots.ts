@@ -1,12 +1,21 @@
+import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { grindSettingError, settingToMicrons, type Shot, type ShotInput } from '@brewlab/shared';
-import { bool, nowIso } from './db.ts';
+import {
+  grindSettingError,
+  settingToMicrons,
+  type PourInput,
+  type Shot,
+  type ShotInput,
+} from '@brewlab/shared';
+import { bool, inTransaction, nowIso } from './db.ts';
+import { deletePhotoObjects, putPhotoObject, type PhotoObject } from './photo-store.ts';
 import { required, toGrinder, toMachine, toShot } from './rows.ts';
 
 // Write rules for shots live here, not in the route, so they can be tested in memory.
 
 const SELECT = `
-  SELECT s.*, c.name AS coffee_name, g.name AS grinder_name, m.name AS machine_name, p.name AS profile_name
+  SELECT s.*, c.name AS coffee_name, g.name AS grinder_name, m.name AS machine_name, p.name AS profile_name,
+    (SELECT ph.id FROM shot_photos ph WHERE ph.shot_id = s.id) AS photo_id
   FROM shots s
   LEFT JOIN coffees c ON c.id = s.coffee_id
   LEFT JOIN grinders g ON g.id = s.grinder_id
@@ -231,9 +240,61 @@ export function updateShot(
   return { shot: required(shotFor(db, shotId, userId) ?? undefined, 'Shot') };
 }
 
+const photoIdsOf = (db: DatabaseSync, shotId: string) =>
+  (db.prepare('SELECT id FROM shot_photos WHERE shot_id = ?').all(shotId) as { id: string }[]).map(
+    (r) => r.id,
+  );
+
 // False when there was no such shot of this user's to delete.
 export function deleteShot(db: DatabaseSync, userId: string, shotId: string): boolean {
-  return (
-    db.prepare('DELETE FROM shots WHERE id = ? AND user_id = ?').run(shotId, userId).changes > 0
-  );
+  if (!shotFor(db, shotId, userId)) return false;
+  inTransaction(db, () => {
+    deletePhotoObjects(db, photoIdsOf(db, shotId));
+    db.prepare('DELETE FROM shots WHERE id = ? AND user_id = ?').run(shotId, userId);
+  });
+  return true;
+}
+
+// Sets the drink and pattern; both null clears them. Null when the shot isn't this user's.
+export function setShotPour(
+  db: DatabaseSync,
+  userId: string,
+  shotId: string,
+  pour: PourInput,
+): Shot | null {
+  const changed = db
+    .prepare('UPDATE shots SET milk_drink = ?, latte_art = ? WHERE id = ? AND user_id = ?')
+    .run(pour.milkDrink, pour.latteArt, shotId, userId).changes;
+  return changed > 0 ? shotFor(db, shotId, userId) : null;
+}
+
+// Replaces the shot's photo under a new id, so the new URL can be cached forever.
+export function setShotPhoto(
+  db: DatabaseSync,
+  userId: string,
+  shotId: string,
+  photo: PhotoObject,
+): Shot | null {
+  if (!shotFor(db, shotId, userId)) return null;
+  inTransaction(db, () => {
+    deletePhotoObjects(db, photoIdsOf(db, shotId));
+    db.prepare('DELETE FROM shot_photos WHERE shot_id = ?').run(shotId);
+    const photoId = randomUUID();
+    putPhotoObject(db, photoId, photo);
+    db.prepare('INSERT INTO shot_photos (id, shot_id, created_at) VALUES (?, ?, ?)').run(
+      photoId,
+      shotId,
+      nowIso(),
+    );
+  });
+  return shotFor(db, shotId, userId);
+}
+
+export function removeShotPhoto(db: DatabaseSync, userId: string, shotId: string): Shot | null {
+  if (!shotFor(db, shotId, userId)) return null;
+  inTransaction(db, () => {
+    deletePhotoObjects(db, photoIdsOf(db, shotId));
+    db.prepare('DELETE FROM shot_photos WHERE shot_id = ?').run(shotId);
+  });
+  return shotFor(db, shotId, userId);
 }

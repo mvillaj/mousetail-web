@@ -4,7 +4,14 @@ import { bool, db, id, nowIso } from '../lib/db';
 import { optionalAuth, requireAuth, type AuthedRequest } from '../lib/auth';
 import { toCoffee } from '../lib/rows';
 import { changeBag, coffeeFor, ownCoffee, pinCoffee, publicCoffees, shelfOf } from '../lib/coffees';
-import { copyPhoto, readPhotoBody, removePhoto, retirePhotoUrl, setPhoto } from '../lib/photos';
+import {
+  copyPhoto,
+  deleteCoffee,
+  readPhotoBody,
+  removePhoto,
+  retirePhotoUrl,
+  setPhoto,
+} from '../lib/photos';
 
 export const coffeeRouter: Router = Router();
 
@@ -120,7 +127,7 @@ coffeeRouter.patch('/:id', (req: AuthedRequest, res) => {
 });
 
 coffeeRouter.delete('/:id', (req: AuthedRequest, res) => {
-  db.prepare('DELETE FROM coffees WHERE id = ? AND owner_id = ?').run(req.params.id, req.userId!);
+  deleteCoffee(db, String(req.params.id), req.userId!);
   res.status(204).end();
 });
 

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -82,6 +82,11 @@ function serve(shot: Shot | null = SHOT) {
         return json(200, { ...SHOT, ...body });
       }
       return shot ? json(200, shot) : json(404, { error: 'Shot not found' });
+    }
+    if (pathname === '/api/shots/sht_1/pour') {
+      const body = JSON.parse(String(init?.body)) as Partial<Shot>;
+      writes.push({ method, body });
+      return json(200, { ...SHOT, ...body });
     }
     if (pathname === '/api/coffees')
       return json(200, [{ id: 'cof_a', name: 'Alpha', roaster: 'Sey' } as Coffee]);
@@ -237,5 +242,71 @@ describe('Edit shot page', () => {
       brewTempC: null,
       grindSetting: 10,
     });
+  });
+});
+
+describe('Shot page: the pour', () => {
+  it('shows the photo of the cup with its drink and pattern', async () => {
+    serve({
+      ...SHOT,
+      milkDrink: 'flat-white',
+      latteArt: 'tulip',
+      photoUrl: '/api/photos/p1',
+    });
+    renderAt('/shots/sht_1');
+    const cup = await screen.findByRole('img', { name: 'The cup: flat white · tulip' });
+    expect(cup).toHaveAttribute('src', '/api/photos/p1');
+    expect(screen.getByRole('region', { name: 'The shot' })).toHaveTextContent(
+      'Flat white · tulip',
+    );
+    expect(screen.queryByRole('button', { name: 'Add your pour' })).not.toBeInTheDocument();
+  });
+
+  it('asks for the drink when only a photo was added', async () => {
+    serve({ ...SHOT, milkDrink: null, latteArt: null, photoUrl: '/api/photos/p1' });
+    renderAt('/shots/sht_1');
+    expect(await screen.findByRole('img', { name: 'The cup' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add the drink' }));
+    expect(screen.getByRole('dialog', { name: 'Edit the pour' })).toBeInTheDocument();
+  });
+
+  it('adds a drink and pattern from the shot page', async () => {
+    const { writes } = serve();
+    renderAt('/shots/sht_1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add your pour' }));
+    const sheet = screen.getByRole('dialog', { name: 'Add your pour' });
+    expect(within(sheet).queryByRole('group', { name: 'Pattern' })).not.toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Cortado' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Heart' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Save pour' }));
+
+    expect(await screen.findByText('Cortado · heart')).toBeInTheDocument();
+    expect(writes).toEqual([{ method: 'PUT', body: { milkDrink: 'cortado', latteArt: 'heart' } }]);
+  });
+
+  it('stays open while the pour saves, so a failure is never hidden', async () => {
+    serve();
+    const answer = vi.mocked(globalThis.fetch).getMockImplementation();
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith('/pour')) await held;
+        return answer?.(url, init) ?? json(500, null);
+      }),
+    );
+    renderAt('/shots/sht_1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add your pour' }));
+    const sheet = screen.getByRole('dialog', { name: 'Add your pour' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Latte' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Save pour' }));
+
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('dialog', { name: 'Add your pour' })).toBeInTheDocument();
+
+    release();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByText('Latte')).toBeInTheDocument();
   });
 });
