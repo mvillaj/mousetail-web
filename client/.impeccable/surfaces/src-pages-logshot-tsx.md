@@ -2,7 +2,7 @@
 version: 1
 slug: "src-pages-logshot-tsx"
 primary_target: "src/pages/LogShot.tsx"
-related_targets: ["src/components/ShotLogForm.tsx","src/styles/app.css"]
+related_targets: ["src/components/ShotLogForm.tsx","src/styles/app/pages/log-shot.css","src/styles/app/components/grind-dial.css"]
 ---
 
 ## Scope

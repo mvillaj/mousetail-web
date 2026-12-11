@@ -2,7 +2,7 @@
 version: 1
 slug: "client-src-pages-coffeedetail-tsx"
 primary_target: "client/src/pages/CoffeeDetail.tsx"
-related_targets: ["client/src/styles/app.css","client/src/components/FreshnessDial.tsx"]
+related_targets: ["client/src/styles/app/pages/coffee.css","client/src/components/FreshnessDial.tsx"]
 ---
 
 ## Scope

@@ -1,0 +1,40 @@
+.banner {
+  border-radius: var(--radius-sm);
+  padding: 12px 16px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+}
+.banner.bad {
+  border-color: var(--banner-bad-border);
+  background: var(--banner-bad-bg);
+  color: var(--banner-bad-text);
+}
+.banner.good {
+  border-color: var(--banner-good-border);
+  background: var(--banner-good-bg);
+  color: var(--banner-good-text);
+}
+.banner.warn {
+  border-color: var(--banner-warn-border);
+  background: var(--banner-warn-bg);
+  color: var(--banner-warn-text);
+}
+.banner.with-icon {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.banner-icon {
+  flex: none;
+  margin-top: 1px;
+}
+.banner.warn .banner-icon {
+  color: var(--warn);
+}
+.banner.info {
+  border-color: var(--banner-info-border);
+  background: var(--banner-info-bg);
+  color: var(--banner-info-text);
+}

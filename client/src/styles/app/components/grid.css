@@ -1,0 +1,71 @@
+.grid {
+  display: grid;
+  gap: 18px;
+}
+.grid-2 {
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+}
+
+/* auto-fill, not auto-fit: a lone card keeps its width, so it can glide between groups. */
+.shelf-grid {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+.shelf-group + .shelf-group {
+  margin-top: 28px;
+}
+.banner + .shelf-group {
+  margin-top: 16px;
+}
+.shelf-label {
+  margin: 0 0 12px;
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-faint);
+}
+.pin-toggle[aria-pressed='true'] {
+  color: var(--action);
+}
+.pin-toggle[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.grid-3 {
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+.grid-4 {
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+}
+
+.stat {
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-card);
+}
+:root[data-theme='dark'] .stat {
+  border: 1px solid var(--border);
+}
+.stat-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.stat-value {
+  font-family: var(--mono);
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+  letter-spacing: -0.02em;
+}
+.stat-value .unit {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  color: var(--text-faint);
+  margin-left: 3px;
+}
+.stat-note {
+  font-size: 0.8rem;
+  color: var(--text-faint);
+  margin-top: 2px;
+}

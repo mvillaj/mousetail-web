@@ -1,0 +1,9 @@
+/* Modal header controls, beside the close button. */
+.modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.modal-slot:empty {
+  display: none;
+}

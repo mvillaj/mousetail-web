@@ -2,7 +2,7 @@
 version: 1
 slug: "src-pages-dashboard-tsx"
 primary_target: "src/pages/Dashboard.tsx"
-related_targets: ["src/App.tsx","src/styles/app.css","src/components/ui.tsx"]
+related_targets: ["src/App.tsx","src/styles/app/pages/dashboard.css","src/components/ui.tsx"]
 ---
 
 # Signed-in app (Dashboard + shell)

@@ -1,0 +1,255 @@
+/* Phone and tablet: a slim top bar, and a bottom tab bar with Log shot raised. */
+.topbar,
+.tabbar {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    /* Explicit, or a short page splits spare height and the bar sits mid-screen. */
+    grid-template-rows: auto 1fr;
+  }
+  .sidebar {
+    display: none;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    /* viewport-fit=cover: keep the bar clear of the status bar and corners. */
+    padding: calc(12px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) 12px
+      calc(18px + env(safe-area-inset-left));
+    background: color-mix(in oklab, var(--bg) 88%, transparent);
+    backdrop-filter: saturate(1.4) blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar .brand-lockup {
+    font-size: 1.3rem;
+  }
+
+  .tabbar {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: end;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    box-shadow: var(--shadow-bar);
+  }
+  /* Named, so a page transition captures the bars on their own, above the page; unnamed, the page's snapshot covers them. */
+  .topbar {
+    view-transition-name: topbar;
+  }
+  .tabbar {
+    view-transition-name: tabbar;
+  }
+  /* Safari stacks the incoming page's snapshot over them otherwise. */
+  ::view-transition-group(topbar),
+  ::view-transition-group(tabbar) {
+    z-index: 1;
+  }
+  /* Unanimated, both images would show at once and blend lighter: the new state alone, from the first frame. */
+  ::view-transition-old(topbar),
+  ::view-transition-old(tabbar) {
+    display: none;
+  }
+  /* A snapshot drops the bar's backdrop blur, so it goes opaque rather than showing the page through it. */
+  ::view-transition-new(topbar) {
+    background: var(--bg);
+  }
+  .tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    min-height: 52px;
+    padding: 6px 2px;
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-faint);
+    background: none;
+    border: none;
+    cursor: pointer;
+  }
+  .tab svg {
+    width: 22px;
+    height: 22px;
+  }
+  .tab.active {
+    color: var(--text);
+  }
+  .tab.active svg {
+    color: var(--action);
+  }
+  :root[data-theme='dark'][data-finish='black'] .tab.active svg {
+    color: var(--text);
+  }
+  .tab-log {
+    align-self: center;
+    justify-self: center;
+  }
+  .tab-log span.tab-log-disc {
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 58px;
+    margin-top: -26px;
+    border-radius: 50%;
+    background: var(--action);
+    color: var(--on-action);
+    box-shadow:
+      0 0 0 5px var(--surface),
+      var(--shadow-pop);
+    transition: transform 0.2s var(--spring);
+  }
+  .tab-log:active span.tab-log-disc {
+    transform: scale(0.92) translateY(1px);
+  }
+  .tab-log.active span.tab-log-disc {
+    background: var(--surface-2);
+    color: var(--text-dim);
+    box-shadow: 0 0 0 5px var(--surface);
+  }
+  .tab-log.active svg {
+    color: var(--text-dim) !important;
+  }
+  .tab-log svg {
+    width: 26px;
+    height: 26px;
+    color: var(--on-action) !important;
+  }
+
+  .main {
+    padding: 24px 18px calc(110px + env(safe-area-inset-bottom));
+  }
+  /* Phones use the tab bar's Log shot; a second one only pushes the coach down. */
+  .page-head .head-log {
+    display: none;
+  }
+}
+
+/* Height from the fixed overlay, not vh: iOS Safari's vh assumes collapsed toolbars and pushed the top out of reach. */
+.sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--scrim);
+  display: flex;
+  align-items: flex-end;
+  padding-top: calc(env(safe-area-inset-top) + 56px);
+  animation: fade-in 0.2s var(--ease-out);
+}
+.sheet {
+  width: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-radius: 24px 24px 0 0;
+  box-shadow: var(--shadow-pop);
+  animation: sheet-up 0.32s var(--ease-out);
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  padding: 12px 10px 6px 22px;
+}
+.sheet-head h2 {
+  font-size: 1.1rem;
+  margin: 0;
+}
+.sheet-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 4px 18px calc(18px + env(safe-area-inset-bottom));
+}
+/* Groups hold a link or two, so a two-up tile grid beats labelled groups. */
+.sheet .nav {
+  overflow: visible;
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+.sheet .nav-group {
+  display: contents;
+}
+.sheet .nav-label {
+  display: none;
+}
+.sheet .nav a {
+  min-height: 48px;
+  background: var(--surface-2);
+  min-width: 0;
+}
+.sheet .nav a.active {
+  background: color-mix(in oklab, var(--action) 18%, var(--surface));
+}
+.sheet .sidebar-foot {
+  padding: 14px 4px 0;
+  margin-top: 16px;
+}
+.sheet-overlay[data-closing] {
+  animation: fade-out 0.18s ease-in both;
+  pointer-events: none;
+}
+.sheet-overlay[data-closing] .sheet {
+  animation: sheet-down 0.18s ease-in both;
+}
+/* A link in the sheet starts a page transition, whose snapshots draw over the live page. Named, the sheet plays its exit above them; unnamed, the bars show unscrimmed while the sheet still fades beneath. */
+.sheet-overlay {
+  view-transition-name: more-sheet;
+}
+::view-transition-group(more-sheet) {
+  z-index: 2;
+}
+/* The new image is live and runs the exit; the old one is the open sheet frozen. */
+::view-transition-old(more-sheet) {
+  display: none;
+}
+@keyframes sheet-down {
+  to {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(40%);
+    opacity: 0.4;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

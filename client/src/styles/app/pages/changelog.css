@@ -1,0 +1,78 @@
+/* Changelog: a single reading column, not a card grid — entries are prose. */
+.changelog {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 72ch;
+}
+.changelog-entry h2 {
+  margin-top: 6px;
+}
+.changelog-build {
+  margin: 24px 0 0;
+}
+.changelog-changes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.changelog-changes li {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  align-items: baseline;
+  gap: 10px;
+}
+.changelog-changes .tag {
+  justify-content: center;
+}
+.changelog-changes .tag.good {
+  box-shadow: inset 0 0 0 1px var(--tint-good-border);
+}
+.changelog-changes .tag.cool {
+  box-shadow: inset 0 0 0 1px var(--tint-cool-border);
+}
+.changelog-body {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  line-height: 1.65;
+}
+.changelog-body p,
+.changelog-body ul {
+  margin: 0 0 0.9em;
+}
+.changelog-body p {
+  white-space: pre-line;
+}
+.changelog-body ul {
+  padding-left: 1.3em;
+}
+.changelog-body li + li {
+  margin-top: 0.25em;
+}
+.changelog-body > :last-child {
+  margin-bottom: 0;
+}
+.changelog-entry strong {
+  font-weight: 600;
+  color: var(--text);
+}
+.changelog-entry code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  padding: 0.05em 0.35em;
+  border-radius: 6px;
+  background: var(--wash);
+}
+.changelog-change-input select {
+  flex: 0 0 auto;
+  width: auto;
+}
+.changelog-change-input input {
+  flex: 1;
+  min-width: 0;
+}
