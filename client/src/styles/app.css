@@ -1182,6 +1182,8 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
 }
 
 .main {
+  /* The leaving page is held here, absolutely, while it fades. */
+  position: relative;
   padding: 36px 44px 88px;
   max-width: 1180px;
   width: 100%;
@@ -1265,27 +1267,6 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
     border-top: 1px solid var(--border);
     box-shadow: var(--shadow-bar);
   }
-  /* Named, so a page transition captures the bars on their own, above the page; unnamed, the page's snapshot covers them. */
-  .topbar {
-    view-transition-name: topbar;
-  }
-  .tabbar {
-    view-transition-name: tabbar;
-  }
-  /* Safari stacks the incoming page's snapshot over them otherwise. */
-  ::view-transition-group(topbar),
-  ::view-transition-group(tabbar) {
-    z-index: 1;
-  }
-  /* Unanimated, both images would show at once and blend lighter: the new state alone, from the first frame. */
-  ::view-transition-old(topbar),
-  ::view-transition-old(tabbar) {
-    display: none;
-  }
-  /* A snapshot drops the bar's backdrop blur, so it goes opaque rather than showing the page through it. */
-  ::view-transition-new(topbar) {
-    background: var(--bg);
-  }
   .tab {
     display: flex;
     flex-direction: column;
@@ -1301,10 +1282,19 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
     background: none;
     border: none;
     cursor: pointer;
+    /* iOS flashes a grey box on tap otherwise; the press shows on the icon instead. */
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.2s var(--ease-out);
   }
   .tab svg {
     width: 22px;
     height: 22px;
+    transition:
+      color 0.2s var(--ease-out),
+      transform 0.2s var(--spring);
+  }
+  .tab:active:not(.tab-log) svg {
+    transform: scale(0.88);
   }
   .tab.active {
     color: var(--text);
@@ -1431,17 +1421,6 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
 }
 .sheet-overlay[data-closing] .sheet {
   animation: sheet-down 0.18s ease-in both;
-}
-/* A link in the sheet starts a page transition, whose snapshots draw over the live page. Named, the sheet plays its exit above them; unnamed, the bars show unscrimmed while the sheet still fades beneath. */
-.sheet-overlay {
-  view-transition-name: more-sheet;
-}
-::view-transition-group(more-sheet) {
-  z-index: 2;
-}
-/* The new image is live and runs the exit; the old one is the open sheet frozen. */
-::view-transition-old(more-sheet) {
-  display: none;
 }
 @keyframes sheet-down {
   to {
@@ -4156,51 +4135,20 @@ button.list-item[aria-busy='true'] .working-bars {
   transform-origin: center;
   animation: pour 0.9s var(--ease-out) both;
 }
-/* No view transition animates unless a rule below names it; unsupported browsers skip it. */
-:root {
-  view-transition-name: none;
+/* Relative so App's page fade can move `top`. */
+.main > .page {
+  position: relative;
 }
-::view-transition-group(*),
-::view-transition-old(*),
-::view-transition-new(*) {
-  animation: none;
+/* popLayout's `top` counts the old scroll, which the new page resets: back to the flow position, lifted by that scroll. */
+.main > .page[inert] {
+  top: auto !important;
+  margin-top: var(--left-scroll, 0px);
+}
+/* A dialog left open goes with its page at once; inside the fading page it would sit under the bars. */
+.main > .page[inert] .overlay {
+  display: none;
 }
 
-/* Old page out in a blink, new eases in; never crossfaded, or the old title ghosts over the new. Pop navigation and reduced motion stay still. */
-@media (prefers-reduced-motion: no-preference) {
-  :root:not([data-navigation='pop'])::view-transition-old(.route-exit) {
-    animation: route-out 0.1s ease-in both;
-  }
-  :root:not([data-navigation='pop'])::view-transition-new(.route-enter) {
-    animation: route-in 0.22s var(--ease-out) 0.08s both;
-  }
-}
-@keyframes route-out {
-  to {
-    opacity: 0;
-  }
-}
-@keyframes route-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-/* Phones: a full-screen sliding snapshot stutters, so fade only. */
-@media (max-width: 860px) {
-  @keyframes route-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-}
 @keyframes pour {
   from {
     transform: scale(0.15);
@@ -4230,6 +4178,7 @@ button.list-item[aria-busy='true'] .working-bars {
   }
   .btn:active:not(:disabled),
   .tab-log:active span.tab-log-disc,
+  .tab:active svg,
   .finish-picker button:hover,
   .finish-picker button:active,
   a.list-item:active,

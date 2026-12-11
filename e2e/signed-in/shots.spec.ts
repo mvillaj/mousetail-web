@@ -63,6 +63,8 @@ test('a logged shot opens on its own page, can be corrected, and deleted', async
   await expect(page).toHaveURL(/\/shots\/[^/]+$/);
   const sheet = page.getByRole('region', { name: 'The shot' });
   await expect(sheet).toContainText('31s');
+  // The list fades out over the shot; Playwright's role queries still count it while it leaves.
+  await expect(page.getByRole('row')).toHaveCount(0);
 
   // Logging another like it weighs the yield again.
   await page.getByRole('link', { name: 'Log another like this' }).click();

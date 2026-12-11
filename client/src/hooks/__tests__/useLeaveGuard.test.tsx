@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Link, Route, Routes } from 'react-router-dom';
+import { AnimatePresence, LazyMotion, domMax } from 'motion/react';
+import * as m from 'motion/react-m';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useLeaveGuard } from '../useLeaveGuard';
 
@@ -45,6 +47,28 @@ describe('useLeaveGuard', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Away' }));
     expect(confirm).not.toHaveBeenCalled();
     expect(screen.getByText('Elsewhere')).toBeInTheDocument();
+  });
+
+  it('asks nothing once its page is leaving', async () => {
+    const confirm = vi.spyOn(window, 'confirm');
+    const tree = (shown: boolean) => (
+      <LazyMotion features={domMax}>
+        <MemoryRouter>
+          <AnimatePresence>
+            {shown ? (
+              // A long exit, so the page is still on screen while it leaves.
+              <m.div key="here" exit={{ opacity: 0, transition: { duration: 10 } }}>
+                <Page active />
+              </m.div>
+            ) : null}
+          </AnimatePresence>
+        </MemoryRouter>
+      </LazyMotion>
+    );
+    const { rerender } = render(tree(true));
+    rerender(tree(false));
+    await userEvent.click(screen.getByRole('link', { name: 'Away' }));
+    expect(confirm).not.toHaveBeenCalled();
   });
 
   describe('the browser back and forward buttons', () => {
