@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import { Camera, Coffee } from 'lucide-react';
 import { AnimatePresence, type Transition } from 'motion/react';
 import * as m from 'motion/react-m';
 import {
@@ -17,11 +18,10 @@ import {
   preparePhoto,
   type SquareCrop,
 } from '../lib/photo';
+import { Plus } from './NavIcons';
 import PhotoCrop from './PhotoCrop';
 import { Banner, Working } from './ui';
 
-// After animate-ui's Highlight: one surface springs to the chosen chip and fades when none is.
-const HIGHLIGHT: Transition = { type: 'spring', stiffness: 500, damping: 40 };
 // The pattern row grows in under the drinks rather than pushing Save down in one jump.
 const REVEAL: Transition = { duration: 0.28, ease: [0.25, 0.1, 0.35, 1] };
 
@@ -40,6 +40,23 @@ function Choices<T extends string>({
   onChange: (next: T | null) => void;
 }) {
   const id = useId();
+  // Where the last press landed, so the fill pours out from (and drains back to) that spot.
+  const [origin, setOrigin] = useState<{ option: T; x: number; y: number } | null>(null);
+
+  function press(option: T, e: React.MouseEvent<HTMLButtonElement>) {
+    const chip = e.currentTarget;
+    const box = chip.getBoundingClientRect();
+    // The box is shrunk by whileTap's scale; the fill is laid out on the chip's own size.
+    const scale = chip.offsetWidth ? box.width / chip.offsetWidth : 1;
+    // A key press reports no pointer (detail 0), so it pours from the centre.
+    setOrigin(
+      e.detail === 0
+        ? { option, x: chip.offsetWidth / 2, y: chip.offsetHeight / 2 }
+        : { option, x: (e.clientX - box.left) / scale, y: (e.clientY - box.top) / scale },
+    );
+    onChange(option === value ? null : option);
+  }
+
   return (
     <div className="stack-sm">
       <span className="field-label" id={`${id}-label`}>
@@ -48,6 +65,10 @@ function Choices<T extends string>({
       <div className="pour-choices" role="group" aria-labelledby={`${id}-label`}>
         {options.map((option) => {
           const on = option === value;
+          const style: (CSSProperties & Record<'--pour-x' | '--pour-y', string>) | undefined =
+            origin?.option === option
+              ? { '--pour-x': `${origin.x}px`, '--pour-y': `${origin.y}px` }
+              : undefined;
           return (
             <m.button
               key={option}
@@ -55,22 +76,11 @@ function Choices<T extends string>({
               className="toggle pour-choice"
               aria-pressed={on}
               data-pressed={on || undefined}
+              style={style}
               whileTap={{ scale: 0.97 }}
-              onClick={() => onChange(on ? null : option)}
+              onClick={(e) => press(option, e)}
             >
-              <AnimatePresence initial={false}>
-                {on ? (
-                  <m.span
-                    className="pour-highlight"
-                    layoutId={`${id}-highlight`}
-                    transition={HIGHLIGHT}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0, transition: { duration: 0.15 } }}
-                    aria-hidden="true"
-                  />
-                ) : null}
-              </AnimatePresence>
+              <span className="pour-highlight" aria-hidden="true" />
               <span className="pour-choice-label">{labels[option]}</span>
             </m.button>
           );
@@ -83,7 +93,16 @@ function Choices<T extends string>({
 // What saving does to the photo: leave it, put up the square `crop` of this file, or take it down.
 type PhotoChange =
   | { kind: 'keep' }
-  | { kind: 'set'; file: Blob; width: number; height: number; preview: string; crop: SquareCrop }
+  | {
+      kind: 'set';
+      file: Blob;
+      width: number;
+      height: number;
+      preview: string;
+      crop: SquareCrop;
+      // Set by the first crop change, so the drag hint goes however the photo was moved.
+      moved: boolean;
+    }
   | { kind: 'remove' };
 
 // The milk drink, pattern and cup photo that followed a shot. Shown inside a Modal.
@@ -106,6 +125,9 @@ export default function PourSheet({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  // The whole photo box, not just the small plus, plays the plus's turn.
+  const [photoHovered, setPhotoHovered] = useState(false);
+  const [photoFocused, setPhotoFocused] = useState(false);
 
   const preview = photo.kind === 'set' ? photo.preview : null;
   useEffect(() => () => (preview ? URL.revokeObjectURL(preview) : undefined), [preview]);
@@ -129,7 +151,12 @@ export default function PourSheet({
         height,
         preview: URL.createObjectURL(preview),
         crop: CENTRED,
+        moved: false,
       });
+      // The box under the pointer is about to give way to the crop window, so it never sees the
+      // pointer leave; reset here, or the plus is already "hovered" when Remove brings it back.
+      setPhotoHovered(false);
+      setPhotoFocused(false);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -138,7 +165,7 @@ export default function PourSheet({
   }
 
   function changeCrop(update: (crop: SquareCrop) => SquareCrop) {
-    setPhoto((p) => (p.kind === 'set' ? { ...p, crop: update(p.crop) } : p));
+    setPhoto((p) => (p.kind === 'set' ? { ...p, crop: update(p.crop), moved: true } : p));
   }
 
   function pickDrink(next: MilkDrink | null) {
@@ -190,6 +217,7 @@ export default function PourSheet({
               width={photo.width}
               height={photo.height}
               crop={photo.crop}
+              moved={photo.moved}
               onChange={changeCrop}
               // The square was read when the save began; moving it now would show one that isn't saved.
               disabled={saving}
@@ -203,12 +231,25 @@ export default function PourSheet({
             disabled={preparing || saving}
             aria-busy={preparing}
             aria-label={shownPhoto ? 'Replace the photo of the cup' : 'Add a photo of the cup'}
+            onPointerEnter={() => setPhotoHovered(true)}
+            onPointerLeave={() => setPhotoHovered(false)}
+            // Keyboard focus only, so a click doesn't replay the turn.
+            onFocus={(e) => setPhotoFocused(e.currentTarget.matches(':focus-visible'))}
+            onBlur={() => setPhotoFocused(false)}
           >
             {shownPhoto ? (
               <img className="pour-photo" src={shownPhoto} alt="" />
             ) : (
               <span className="pour-photo pour-photo-empty">
-                {preparing ? <Working label="Preparing" /> : 'Add a photo of the cup'}
+                {preparing ? (
+                  <Working label="Preparing" />
+                ) : (
+                  <span className="pour-photo-icons" aria-hidden="true">
+                    <Coffee />
+                    <Plus className="pour-photo-plus" animate={photoHovered || photoFocused} />
+                    <Camera />
+                  </span>
+                )}
               </span>
             )}
           </button>

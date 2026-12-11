@@ -92,6 +92,53 @@ describe('PourSheet', () => {
     ).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('pours the chosen chip from where it was pressed, or from its centre for a key', async () => {
+    open();
+    const latte = screen.getByRole('button', { name: 'Latte' });
+    // Mid-tap, whileTap has the 100×40 chip drawn at 80% of its size.
+    latte.getBoundingClientRect = () => DOMRect.fromRect({ x: 10, y: 20, width: 80, height: 32 });
+    Object.defineProperties(latte, {
+      offsetWidth: { value: 100 },
+      offsetHeight: { value: 40 },
+    });
+    fireEvent.click(latte, { detail: 1, clientX: 10 + 60, clientY: 20 + 8 });
+    expect(latte).toHaveAttribute('aria-pressed', 'true');
+    expect(parseFloat(latte.style.getPropertyValue('--pour-x'))).toBeCloseTo(75);
+    expect(parseFloat(latte.style.getPropertyValue('--pour-y'))).toBeCloseTo(10);
+
+    const cortado = screen.getByRole('button', { name: 'Cortado' });
+    Object.defineProperties(cortado, {
+      offsetWidth: { value: 120 },
+      offsetHeight: { value: 40 },
+    });
+    cortado.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(cortado).toHaveAttribute('aria-pressed', 'true');
+    expect(cortado.style.getPropertyValue('--pour-x')).toBe('60px');
+    expect(cortado.style.getPropertyValue('--pour-y')).toBe('20px');
+    // The chip left behind drains back to its centre.
+    expect(latte.style.getPropertyValue('--pour-x')).toBe('');
+  });
+
+  it('turns the plus while the photo box is hovered, starting fresh when the box comes back', async () => {
+    serve();
+    open();
+    const box = () => screen.getByRole('button', { name: 'Add a photo of the cup' });
+    const plus = () => box().querySelector('.pour-photo-plus');
+    await userEvent.hover(box());
+    expect(plus()).toHaveAttribute('data-animating', 'true');
+    await userEvent.unhover(box());
+    expect(plus()).not.toHaveAttribute('data-animating');
+
+    // Picked while hovered: the box gives way to the crop window and never sees the pointer go.
+    await userEvent.hover(box());
+    await pickPhoto();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(plus()).not.toHaveAttribute('data-animating');
+    await userEvent.hover(box());
+    expect(plus()).toHaveAttribute('data-animating', 'true');
+  });
+
   it('saves the pour, then uploads the photo, and closes', async () => {
     const { fetch } = serve();
     const { onSaved, onDone } = open();
@@ -144,6 +191,51 @@ describe('PourSheet', () => {
     expect(calls(fetch)).toEqual(['PUT /api/shots/sht_1/photo']);
     // Two steps left of 5% of the visible 600px square, on a 1600px-wide photo.
     expect(prepared.at(-1)).toEqual({ x: 0.5 - (2 * 0.05 * 600) / 1600, y: 0.5, zoom: 2 });
+  });
+
+  it('drops the drag hint once the photo is zoomed with the slider', async () => {
+    serve();
+    open();
+    await pickPhoto();
+    const frame = screen.getByRole('group', { name: /^Position the photo/ });
+    expect(frame).not.toHaveAttribute('data-moved');
+    fireEvent.change(screen.getByRole('slider', { name: 'Zoom' }), { target: { value: '1.5' } });
+    expect(frame).toHaveAttribute('data-moved', 'true');
+  });
+
+  it('leaves Cmd and Ctrl shortcuts to the browser', async () => {
+    serve();
+    const { onDone } = open();
+    await pickPhoto();
+    const frame = screen.getByRole('group', { name: /^Position the photo/ });
+    // fireEvent answers false when the handler called preventDefault.
+    expect(fireEvent.keyDown(frame, { key: '-', metaKey: true })).toBe(true);
+    expect(fireEvent.keyDown(frame, { key: '=', ctrlKey: true })).toBe(true);
+    expect(fireEvent.keyDown(frame, { key: 'ArrowLeft', metaKey: true })).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Save pour' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(prepared.at(-1)).toEqual({ x: 0.5, y: 0.5, zoom: 1 });
+  });
+
+  it('drags with one finger after a pointer was lost with no up or cancel', async () => {
+    serve();
+    const { onDone } = open();
+    await pickPhoto();
+    const frame = screen.getByRole('group', { name: /^Position the photo/ });
+    frame.setPointerCapture = () => {};
+    frame.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 200, height: 200 });
+    fireEvent.pointerDown(frame, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.lostPointerCapture(frame, { pointerId: 1 });
+    fireEvent.pointerDown(frame, { pointerId: 2, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(frame, { pointerId: 2, clientX: 80, clientY: 100 });
+    fireEvent.pointerUp(frame, { pointerId: 2 });
+    await userEvent.click(screen.getByRole('button', { name: 'Save pour' }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+
+    // 20px left on a 200px window showing the photo 4/3 as wide: a drag, not a pinch.
+    const saved = prepared.at(-1) as { x: number; y: number; zoom: number };
+    expect(saved.zoom).toBe(1);
+    expect(saved.x).toBeCloseTo(0.5 + 20 / (200 * (1600 / 1200)));
   });
 
   it('keeps a small photo from zooming in so far that it comes out blurry', async () => {

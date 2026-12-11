@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { clampCrop, type SquareCrop } from '../lib/photo';
 
 type Point = { x: number; y: number };
@@ -16,6 +16,7 @@ export default function PhotoCrop({
   width,
   height,
   crop,
+  moved,
   onChange,
   disabled = false,
   className,
@@ -24,18 +25,18 @@ export default function PhotoCrop({
   width: number;
   height: number;
   crop: SquareCrop;
+  // The photo has been moved or zoomed, from here or outside: the drag hint has done its job.
+  moved: boolean;
   onChange: (update: (crop: SquareCrop) => SquareCrop) => void;
   disabled?: boolean;
   className?: string;
 }) {
-  const [moved, setMoved] = useState(false);
   const frame = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, Point>());
 
   // Every change starts from the clamped crop, so zooming out never leaves a dead zone to drag through.
   function update(change: (c: SquareCrop) => SquareCrop) {
     if (disabled) return;
-    setMoved(true);
     onChange((c) => clampCrop(width, height, change(clampCrop(width, height, c))));
   }
 
@@ -87,6 +88,8 @@ export default function PhotoCrop({
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    // Cmd/Ctrl with + or - zooms the page, and Cmd+Arrow moves the caret: those stay the browser's.
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     // A step is a share of what's visible, so it feels the same at any zoom.
     const stepX = KEY_STEP / across(shown);
     const stepY = KEY_STEP / down(shown);
@@ -139,6 +142,9 @@ export default function PhotoCrop({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
+      // Capture can go with no up or cancel (the window loses focus mid-drag); a pointer left
+      // behind would turn the next one-finger drag into a pinch.
+      onLostPointerCapture={onPointerEnd}
       onKeyDown={onKeyDown}
     >
       <img
