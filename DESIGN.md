@@ -208,7 +208,7 @@ Density is calm and generous: 20px card radii, pill buttons, 15px body, one inst
 A warm neutral ground and ink, one finish-driven action colour, and a fixed set of coffee and status hues that never change with the finish.
 
 ### Primary
-- **Finish Body** (`--body`; default **Crema orange**, a burnt orange, `body-crema` with `on-body-espresso`, `#df6a31` in dark): the finish colour. Fills only the coach card, with `--on-body` text. Per theme and finish it is set in `app.css`; the machine bodies are `body-sesame`, `body-cherry`, `body-marine`, `body-woodland`, `body-chocolate`, `body-black` (dark-theme variants are slightly adjusted per finish).
+- **Finish Body** (`--body`; default **Crema orange**, a burnt orange, `body-crema` with `on-body-espresso`, `#df6a31` in dark): the finish colour. Fills only the coach card, with `--on-body` text. Per theme and finish it is set in `styles/app/tokens.css`; the machine bodies are `body-sesame`, `body-cherry`, `body-marine`, `body-woodland`, `body-chocolate`, `body-black` (dark-theme variants are slightly adjusted per finish).
 - **Action** (`--action`; default **Crema orange**, the same as its body (`#e3703a` in dark), with espresso-dark `on-body-espresso` text at 4.8:1; darker than about `#cc5a26`, neither dark nor white labels pass): fills primary buttons, the raised phone Log disc, focus outlines, active nav icons, sliders, checkboxes, the caret and the latest-shot marker. It equals the body except where the body cannot carry a label on its ground: Sesame in light uses walnut (`action-walnut` on `on-action-cream`); Sesame in dark uses the sesame body itself (`#e6d7bb` on `#2b1d12`); Black in dark uses an off-white button (`#f1ebe4` on `#1a1614`). Dark variants of Cherry, Marine, Woodland and Chocolate lift the action a step brighter than the body.
 - **Derived action tints** (all `color-mix in oklab`): hover = 86% action into text; soft = 12% action into surface (active nav pill, highlighted tag); line = 34% action into surface (tag ring, list-item hover border, selection); focus ring = 26% action over transparent (4px input halo).
 
@@ -392,7 +392,7 @@ The public front page opens on a photograph and then becomes one shot pulled acr
 - **Reuse:** one demo per section, each the dashboard's own component on sample inputs: the Dial-in Strip (alone, max 520px), the Coach Card (inverted primary, beside a "Your last shot" input card), and the Profile Chart beside three short facts. The close's CTAs are Create account (large primary) and Sign in (large secondary); Sign in is also a ghost pill in the splash bar. Who it is for lives in the pull's lead (the log and coach work with any machine), not a section of its own.
 
 ### Compatibility aliases
-`app.css` still defines the legacy aliases (`--crema`, `--crema-dim`, `--espresso`, `--on-accent`, `--accent-hover`, `--tint-accent-*`, `--banner-*`, `--shadow`). The landing and charts no longer read any of them; the only remaining reads are the `.banner` rules, which use `--banner-*`. New code reads the current token names.
+`styles/app/tokens.css` still defines the legacy aliases (`--crema`, `--crema-dim`, `--espresso`, `--on-accent`, `--accent-hover`, `--tint-accent-*`, `--banner-*`, `--shadow`). The landing and charts no longer read any of them; the only remaining reads are the `.banner` rules (`styles/app/components/banner.css`), which use `--banner-*`. New code reads the current token names.
 
 ## Do's and Don'ts
 

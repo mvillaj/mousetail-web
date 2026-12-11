@@ -1,0 +1,297 @@
+@media (max-width: 600px) {
+  .main {
+    padding-left: 14px;
+    padding-right: 14px;
+    padding-top: 20px;
+  }
+  .card {
+    padding: 16px;
+    border-radius: 18px;
+  }
+  .card.tight {
+    padding: 13px;
+  }
+
+  h1 {
+    font-size: 1.75rem;
+  }
+  h2 {
+    font-size: 1.18rem;
+  }
+  .page-head {
+    margin-bottom: 20px;
+  }
+
+  .row,
+  .spread {
+    flex-wrap: wrap;
+  }
+  .spread {
+    align-items: flex-start;
+  }
+
+  .grid-2,
+  .grid-3,
+  .fields-3,
+  .fields-2 {
+    grid-template-columns: 1fr;
+  }
+  .grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .grid {
+    gap: 12px;
+  }
+
+  .stat {
+    padding: 13px;
+  }
+  .stat-value {
+    font-size: 1.35rem;
+  }
+
+  /* The glass tucks into the corner so the instruction gets the full width. */
+  .coach {
+    padding: 20px 18px 18px;
+    border-radius: 20px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* A narrow card would put the rosetta behind the text; keep it in the corner. */
+  .coach::before {
+    height: 105%;
+    right: -16%;
+    bottom: -38%;
+  }
+  .coach-glass {
+    position: absolute;
+    top: 16px;
+    right: 14px;
+    width: 58px;
+    height: auto;
+  }
+  .coach > div:not(.coach-actions) {
+    padding-right: 64px;
+  }
+  .coach-headline {
+    font-size: 1.75rem;
+  }
+  .coach-actions .btn-ghost:not(.coach-pour) {
+    display: none;
+  }
+  /* Done gives way to the tab bar; the pour stays, stacked under the next shot. */
+  .coach-actions .coach-pour {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+  .dash-top > [aria-busy='true'] {
+    min-height: 265px;
+  }
+  .dialin-strip {
+    gap: 4px;
+  }
+  .dialin-shot {
+    min-width: 38px;
+  }
+  .coach-reason {
+    font-size: 0.92rem;
+  }
+  .coach-actions .btn-primary {
+    flex: 1;
+  }
+  .dash-summary {
+    gap: 4px 18px;
+    font-size: 0.86rem;
+  }
+
+  .segmented {
+    display: flex;
+    width: 100%;
+  }
+  .segmented button {
+    flex: 1;
+  }
+
+  .modal {
+    padding: 18px;
+    border-radius: 20px;
+  }
+  .overlay-scroll {
+    padding: 14px 8px;
+  }
+
+  .chart text {
+    font-size: 17px;
+  }
+}
+
+/* Touch targets: at least 44px on any touch device, touch laptops included. */
+@media (pointer: coarse) {
+  .btn {
+    --btn-h: 46px;
+    padding: 11px 20px;
+  }
+  .btn-sm {
+    min-height: 40px;
+    padding: 8px 14px;
+  }
+  .btn-icon {
+    width: 44px;
+    min-height: 44px;
+  }
+  .nav a,
+  .sidebar-toggle {
+    min-height: 48px;
+  }
+  /* Out to 44px around the circle, which stays the size it is. */
+  button.account-initial {
+    position: relative;
+  }
+  button.account-initial::after {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+  .nav-more {
+    height: 44px;
+    align-items: end;
+    padding-bottom: 2px;
+  }
+  /* Out over the control's 4px padding, so a tap target is the control's full height. */
+  .segmented button {
+    position: relative;
+  }
+  .segmented button::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+  .rating-input {
+    gap: 8px;
+  }
+  .rating-input button svg {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+/* Tables become one line per row when their card is too narrow for every column. Measured on the
+   card, not the window, because the sidebar takes the room at some window widths and not others. */
+.card:has(.table) {
+  container: table-card / inline-size;
+}
+@container table-card (max-width: 720px) {
+  .table thead {
+    display: none;
+  }
+  .table,
+  .table tbody {
+    display: block;
+    width: 100%;
+  }
+  /* One shot per row: the cup beside its coffee and rating, then when, then the figures. */
+  .table tr {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 12px;
+    padding: 14px 0 14px 42px;
+    border-top: 1px solid var(--border);
+  }
+  .table tbody tr:first-child {
+    border-top: none;
+    padding-top: 4px;
+  }
+  .table tbody tr:hover {
+    background: transparent;
+  }
+  /* Line breaks: after the coffee line, and after the "when" line. */
+  .table tr::before,
+  .table tr::after {
+    content: '';
+    flex-basis: 100%;
+  }
+  .table tr::before {
+    order: 4;
+  }
+  .table tr::after {
+    order: 6;
+  }
+  .table td {
+    display: block;
+    padding: 0;
+    border: none;
+  }
+  .table td[data-empty] {
+    display: none;
+  }
+  .table td.glass-cell {
+    position: absolute;
+    left: 0;
+    top: 14px;
+    width: auto;
+  }
+  .table tbody tr:first-child td.glass-cell {
+    top: 4px;
+  }
+  .table td[data-label='Coffee'] {
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+  }
+  .table td[data-label='Rating'] {
+    order: 2;
+  }
+  .table td:not([data-label]):not(.glass-cell) {
+    order: 3;
+    margin: -6px -8px -6px 0;
+  }
+  .table td[data-label='When'],
+  .table td[data-label='Grinder'] {
+    order: 5;
+    font-size: 0.84rem;
+    color: var(--text-dim);
+  }
+  .table td[data-label='Grinder']::before {
+    content: '· ';
+  }
+  .table td[data-label='When'] + td + td[data-label='Grinder'] {
+    margin-left: -6px;
+  }
+  .table td.num {
+    order: 7;
+    color: var(--text);
+  }
+  /* Microns are on the shot's own page; here they crowd the line. */
+  .table td.num .faint {
+    display: none;
+  }
+  .table td[data-label='Grind']::before,
+  .table td[data-label='Dose → Yield']::after {
+    font-family: var(--sans);
+    color: var(--text-dim);
+  }
+  .table td[data-label='Grind']::before {
+    content: 'grind ';
+  }
+  .table td[data-label='Dose → Yield']::after {
+    content: ' g';
+  }
+}
+
+/* Anything under 16px makes iOS Safari zoom the page on focus. */
+@media (max-width: 600px) {
+  :root {
+    --control-h: 2.9rem;
+  }
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

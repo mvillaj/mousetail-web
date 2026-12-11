@@ -1,0 +1,52 @@
+/* Relative so App's page fade can move `top`. */
+.main > .page {
+  position: relative;
+}
+/* popLayout's `top` counts the old scroll, which the new page resets: back to the flow position, lifted by that scroll. */
+.main > .page[inert] {
+  top: auto !important;
+  margin-top: var(--left-scroll, 0px);
+}
+/* A dialog left open goes with its page at once; inside the fading page it would sit under the bars. */
+.main > .page[inert] .overlay {
+  display: none;
+}
+
+@keyframes pour {
+  from {
+    transform: scale(0.15);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .working-bars i {
+    animation: none;
+    transform: scaleY(0.62);
+    opacity: 0.6;
+  }
+  button.list-item[aria-busy='true']::after {
+    display: none;
+  }
+  .coach-glass .liquid-group,
+  .brand-pour .brand-word,
+  .brand-pour .brand-drop,
+  .sheet,
+  .sheet-overlay,
+  .skel,
+  .shell-loading {
+    animation: none;
+  }
+  .btn:active:not(:disabled),
+  .tab-log:active span.tab-log-disc,
+  .tab:active svg,
+  .finish-picker button:hover,
+  .finish-picker button:active,
+  a.list-item:active,
+  button.list-item:active,
+  .rating-input button:active {
+    transform: none;
+  }
+}

@@ -1,0 +1,282 @@
+.shot-glass {
+  display: block;
+  overflow: visible;
+}
+/* Takes the card's ink; its SVG-filter shadow stays dark, since a light ink would glow. */
+.shot-glass .saucer {
+  fill: var(--on-body-line);
+}
+
+.dash-error {
+  margin-bottom: 18px;
+}
+.dash-top {
+  display: grid;
+  gap: 18px;
+  margin-bottom: 18px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+
+/* The one surface filled with the machine's colour. */
+.coach {
+  background: var(--body);
+  color: var(--on-body);
+  border-radius: 24px;
+  padding: 26px 26px 24px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 24px;
+  align-items: center;
+  position: relative;
+  /* clip, not hidden: hidden overflow can still scroll when focus reaches inside. */
+  overflow: clip;
+  /* Keeps the layers below behind the content but in front of the fill. */
+  isolation: isolate;
+}
+/* A rosetta mask filled with the card's ink so it follows every finish, over a powder-coat grain. */
+.coach::before,
+.coach::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+.coach::before {
+  height: 150%;
+  aspect-ratio: 640 / 626;
+  right: -26%;
+  bottom: -52%;
+  background: var(--on-body);
+  opacity: 0.2;
+  transform: rotate(-14deg);
+  mask: url('../../../assets/latte/rosetta-mask.webp') center / contain no-repeat;
+}
+.coach::after {
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px;
+  mix-blend-mode: soft-light;
+  opacity: 0.22;
+}
+/* Centred on the text beside it: the headline, reason and readings. */
+.coach-glass {
+  align-self: center;
+}
+.coach-headline {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(1.9rem, 3.2vw, 2.55rem);
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  font-variation-settings: 'opsz' 72;
+  text-wrap: balance;
+}
+.coach-reason {
+  margin: 10px 0 0;
+  font-size: 0.98rem;
+  line-height: 1.5;
+  color: var(--on-body-dim);
+  max-width: 46ch;
+}
+.coach-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 16px;
+  font-size: 0.85rem;
+  color: var(--on-body-dim);
+}
+.coach-meta .mono {
+  color: var(--on-body);
+}
+.coach-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--on-body-line);
+}
+.coach .btn-primary {
+  background: var(--on-body);
+  color: var(--body);
+}
+.coach .btn-primary:hover {
+  background: color-mix(in oklab, var(--on-body) 88%, var(--body));
+}
+.coach .btn-ghost {
+  color: var(--on-body-dim);
+}
+.coach .btn-ghost:hover {
+  background: var(--on-body-line);
+  color: var(--on-body);
+}
+/* The coffee link is a real, secondary button: an outline, not a bare label. */
+.coach .coach-actions .btn-ghost {
+  border-color: var(--on-body-line);
+  color: var(--on-body);
+}
+.confidence {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.confidence svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+/* Sized to the coach buttons so it reads as part of their row. */
+.coach .confidence {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--on-body-dim);
+}
+.coach .confidence svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.coach.is-empty {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.modal .coach-reason {
+  margin: 6px 0 0;
+  color: var(--text-dim);
+}
+.modal .coach-line {
+  font-size: 1.6rem;
+  letter-spacing: -0.015em;
+}
+.next-pull {
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  font-variation-settings: 'opsz' 48;
+}
+
+/* Oldest left. */
+.dialin-strip {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 4px 2px 2px;
+  margin: 0 -2px;
+  scrollbar-width: thin;
+}
+.dialin-shot {
+  flex: 1 1 0;
+  min-width: 44px;
+  max-width: 86px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.dialin-shot .shot-glass {
+  width: min(44px, 100%);
+  height: auto;
+}
+.dialin-time {
+  font-family: var(--mono);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+.dialin-time.on-target {
+  color: var(--good);
+  font-weight: 500;
+}
+.dialin-delta {
+  font-size: 0.74rem;
+  line-height: 1.25;
+  color: var(--text-faint);
+  min-height: 2.5em;
+}
+.dialin-shot.latest .dialin-time {
+  font-weight: 600;
+}
+/* Every column reserves the marker's space, so the glasses share a baseline. */
+.dialin-shot::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.dialin-shot.latest::after {
+  background: var(--action);
+}
+:root[data-theme='dark'][data-finish='black'] .dialin-shot.latest::after {
+  background: var(--text);
+}
+.dialin-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+  color: var(--text-faint);
+}
+.dialin-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Placeholders match the loaded cards' heights so Recent shots doesn't drop. */
+.dash-top > [aria-busy='true'] {
+  min-height: 290px;
+}
+
+/* The totals, demoted to one quiet line: context, not a hero. */
+.dash-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 28px;
+  margin: 0 4px 22px;
+  font-size: 0.92rem;
+  color: var(--text-dim);
+}
+.dash-summary b {
+  font-family: var(--mono);
+  font-weight: 500;
+  color: var(--text);
+  font-size: 1.05rem;
+  margin-right: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.dash-summary.is-pending b {
+  color: var(--text-faint);
+}
+.dash-summary b small {
+  font-family: var(--sans);
+  font-size: 0.8em;
+  color: var(--text-faint);
+  font-weight: 400;
+  margin-left: 2px;
+}
+
+@media (max-width: 1020px) {
+  .dash-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dash-top > [aria-busy='true'] {
+    min-height: 255px;
+  }
+}

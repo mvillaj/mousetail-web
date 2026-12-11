@@ -1,0 +1,194 @@
+/* Getting started: one reading column. Choices are big tap targets, not radio
+   dots, because each answer moves you on. */
+.wizard {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 760px;
+}
+.wizard .page-head {
+  margin-bottom: 4px;
+}
+.wizard h2 {
+  margin: 0;
+}
+.wizard-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.wizard-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+}
+.choice {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color 0.15s,
+    transform 0.22s var(--spring);
+}
+.choice strong {
+  font-size: 1.05rem;
+}
+.choice span {
+  color: var(--text-dim);
+  font-size: 0.9rem;
+}
+.choice:hover {
+  border-color: var(--action-line);
+}
+.choice:active {
+  transform: scale(0.985);
+}
+
+.basics-hero {
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+}
+.basics-recipe {
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+  margin-bottom: 4px;
+}
+.lessons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.lessons h3 {
+  margin: 0 0 6px;
+}
+.lessons p {
+  margin: 0 0 12px;
+  max-width: 64ch;
+  line-height: 1.55;
+}
+
+.rec-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.rec {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+.rec:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.rec:last-child {
+  padding-bottom: 0;
+}
+.rec h3 {
+  margin: 0;
+}
+.rec p {
+  margin: 6px 0 0;
+  max-width: 56ch;
+}
+.rec-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.rec-price {
+  font-size: 1.05rem;
+}
+.rec-side .tag svg {
+  width: 13px;
+  height: 13px;
+}
+
+.walkthrough {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.walkthrough li {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.walkthrough h3 {
+  margin: 4px 0 4px;
+}
+.walkthrough p {
+  margin: 0;
+  max-width: 64ch;
+}
+.walkthrough-n {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--action-soft);
+  box-shadow: inset 0 0 0 1px var(--action-line);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.coach-reason a {
+  color: var(--on-body);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .rec {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .rec-side {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .wizard-nav > .row-wrap {
+    width: 100%;
+  }
+  .wizard-nav > .row-wrap .btn {
+    flex: 1;
+  }
+}

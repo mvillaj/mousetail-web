@@ -1,0 +1,302 @@
+/* Tokens in three layers: theme (light base, dark override), finish (--body and --action per theme), and derived color-mix tints. */
+
+:root {
+  /* Theme: light. A morning counter, so light is the base. */
+  --ground: #f7f3ee;
+  --surface: #fffdfa;
+  --surface-2: #f3ede5;
+  --field: #faf6f1;
+  --border: #ebe3d9;
+  --border-strong: #d8cbbb;
+
+  --text: #2b211c;
+  --text-dim: #685a4f;
+  --text-faint: #8f8175;
+
+  --good: #3f7a3a;
+  --warn: #946510;
+  /* --warn is 4.4:1 on its own tint; text on that tint needs the deeper step. */
+  --warn-text: #80570d;
+  --bad: #b03c2a;
+  --cool: #33689a;
+  --star: #e3a21a;
+
+  --tint-good-bg: #e9f2e5;
+  --tint-good-border: #c6dcbd;
+  --tint-bad-bg: #fbe8e3;
+  --tint-bad-border: #f0c6bb;
+  --tint-cool-bg: #e5eef7;
+  --tint-cool-border: #c0d4e8;
+  --tint-warn-bg: #f8efd9;
+  --tint-warn-border: #e8d4a4;
+
+  --shadow-card: 0 1px 2px rgba(60, 40, 25, 0.05), 0 10px 28px -16px rgba(60, 40, 25, 0.18);
+  --shadow-pop: 0 2px 6px rgba(60, 40, 25, 0.08), 0 24px 48px -20px rgba(60, 40, 25, 0.32);
+  --scrim: rgba(43, 33, 28, 0.36);
+  --shadow-bar: 0 -8px 24px -18px rgba(40, 28, 20, 0.3);
+  --shadow-chip: 0 1px 3px rgba(40, 28, 20, 0.12);
+
+  /* Profile-chart stages: fixed brew colours, independent of the finish. */
+  --stage-pre: #5b8fc0;
+  --stage-infusion: #c4874a;
+  --stage-ramp: #8f552d;
+  --on-stage: #2a1408;
+
+  /* The pressure line is brew data, so like the stages it ignores the finish. */
+  --chart-pressure: #a5612c;
+  --chart-band-opacity: 0.1;
+  --chart-area-opacity: 0.22;
+
+  /* Roast colours, pale to dark, for a coffee card with no photo. */
+  --roast-light: #ecdba6;
+  --roast-medium-light: #ddb977;
+  --roast-medium: #c4874a;
+  --roast-medium-dark: #8f552d;
+  --roast-dark: #5a341d;
+  --roast-unknown: #cdb9a2;
+
+  --control-h: 2.75rem;
+  --radius: 20px;
+  --radius-md: 14px;
+  --radius-sm: 12px;
+
+  /* Spacing for one-off margins in page markup; components keep their own padding. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+
+  --sans: 'Figtree', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --display: 'Fraunces', Georgia, serif;
+  --mono: 'Red Hat Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Dark: warm charcoal, with clear steps between ground, cards and inner layers so panels need no borders. */
+:root[data-theme='dark'] {
+  --ground: #151211;
+  --surface: #211c1a;
+  --surface-2: #2c2623;
+  --field: #1a1615;
+  --border: #322b27;
+  --border-strong: #4a403a;
+
+  --text: #f6efe8;
+  --text-dim: #c2b4a8;
+  --text-faint: #8f8277;
+
+  --good: #86bb78;
+  --warn: #dcaa4c;
+  --warn-text: #dcaa4c;
+  --bad: #e47a64;
+  --cool: #7eaad6;
+  --star: #e8b24a;
+
+  --tint-good-bg: #1d2a1b;
+  --tint-good-border: #304a2c;
+  --tint-bad-bg: #2f1c18;
+  --tint-bad-border: #55302a;
+  --tint-cool-bg: #18222d;
+  --tint-cool-border: #2b3f52;
+  --tint-warn-bg: #2b2414;
+  --tint-warn-border: #4b3d1e;
+
+  --shadow-card: none;
+  --shadow-pop: 0 2px 6px rgba(0, 0, 0, 0.4), 0 24px 48px -20px rgba(0, 0, 0, 0.7);
+  --scrim: rgba(8, 6, 5, 0.66);
+  --shadow-bar: 0 -8px 24px -18px rgba(0, 0, 0, 0.6);
+  --shadow-chip: none;
+
+  /* The dark roasts lift so they stay apart from the card. */
+  --roast-medium-dark: #a8693c;
+  --roast-dark: #84512e;
+
+  --stage-pre: #7eaad6;
+  --stage-infusion: #d49a5c;
+  --stage-ramp: #a86a3e;
+
+  --chart-pressure: #e2a766;
+  --chart-band-opacity: 0.07;
+  --chart-area-opacity: 0.3;
+}
+
+/* --action differs from --body only where the body can't carry a label (Sesame light, Black dark); --*-on-dark is for fixed dark grounds. */
+
+/* Crema orange: just light enough for espresso-dark text (4.8:1); darker, no label passes. */
+:root,
+:root[data-finish='crema'] {
+  --body: #d9622b;
+  --on-body: #2a1408;
+  --action: #d9622b;
+  --on-action: #2a1408;
+  --action-on-dark: #e3703a;
+  --on-action-on-dark: #2a1408;
+}
+:root[data-theme='dark'],
+:root[data-theme='dark'][data-finish='crema'] {
+  --body: #df6a31;
+  --on-body: #2a1408;
+  --action: #e3703a;
+  --on-action: #2a1408;
+}
+/* Orange text on white fails contrast, so links take a burnt orange in light. */
+:root:not([data-theme='dark'])[data-finish='crema'] a.link {
+  color: #a8410f;
+}
+
+:root[data-finish='sesame-walnut'] {
+  --body: #ebdfc8;
+  --on-body: #3a2616;
+  --action: #7b4a2b;
+  --on-action: #fff8ef;
+  --action-on-dark: #e6d7bb;
+  --on-action-on-dark: #2b1d12;
+}
+/* A sesame-cast ground would melt into the coach card, so it stays near-neutral. */
+:root:not([data-theme='dark'])[data-finish='sesame-walnut'] {
+  --bg: #f4f2ee;
+}
+:root[data-theme='dark'][data-finish='sesame-walnut'] {
+  --body: #e6d7bb;
+  --on-body: #2b1d12;
+  --action: #e6d7bb;
+  --on-action: #2b1d12;
+}
+
+:root[data-finish='cherry-walnut'] {
+  --body: #c4302b;
+  --on-body: #fff6f2;
+  --action: #c4302b;
+  --on-action: #fff6f2;
+  --action-on-dark: #d23e36;
+  --on-action-on-dark: #fff6f2;
+}
+:root[data-theme='dark'][data-finish='cherry-walnut'] {
+  --body: #b93530;
+  --on-body: #fff6f2;
+  --action: #d23e36;
+  --on-action: #fff6f2;
+}
+
+:root[data-finish='marine-walnut'] {
+  --body: #2c5a9a;
+  --on-body: #f3f7fd;
+  --action: #2c5a9a;
+  --on-action: #f3f7fd;
+  --action-on-dark: #3d6db5;
+  --on-action-on-dark: #f3f7fd;
+}
+:root[data-theme='dark'][data-finish='marine-walnut'] {
+  --body: #2f5c9c;
+  --on-body: #f3f7fd;
+  --action: #3d6db5;
+  --on-action: #f3f7fd;
+}
+
+:root[data-finish='woodland-walnut'] {
+  --body: #3d6a4b;
+  --on-body: #f2f8f2;
+  --action: #3d6a4b;
+  --on-action: #f2f8f2;
+  --action-on-dark: #487a57;
+  --on-action-on-dark: #f2f8f2;
+}
+:root[data-theme='dark'][data-finish='woodland-walnut'] {
+  --body: #3a6447;
+  --on-body: #f2f8f2;
+  --action: #487a57;
+  --on-action: #f2f8f2;
+}
+
+:root[data-finish='chocolate-maple'] {
+  --body: #6a4635;
+  --on-body: #fbf3ea;
+  --action: #6a4635;
+  --on-action: #fbf3ea;
+  --action-on-dark: #8a5d47;
+  --on-action-on-dark: #fbf3ea;
+}
+:root[data-theme='dark'][data-finish='chocolate-maple'] {
+  --body: #6e4a39;
+  --on-body: #fbf3ea;
+  --action: #8a5d47;
+  --on-action: #fbf3ea;
+}
+
+:root[data-finish='black'] {
+  --body: #1f1c1b;
+  --on-body: #f6efe8;
+  --action: #1f1c1b;
+  --on-action: #f6efe8;
+  --action-on-dark: #f1ebe4;
+  --on-action-on-dark: #1a1614;
+}
+:root[data-theme='dark'][data-finish='black'] {
+  --body: #0b0a0a;
+  --on-body: #f6efe8;
+  --action: #f1ebe4;
+  --on-action: #1a1614;
+}
+
+:root[data-theme='dark'] {
+  --bg: color-mix(in oklab, var(--body) 11%, var(--ground));
+}
+:root {
+  /* A faint cast of the machine colour, never reading as a coloured background. */
+  --bg: color-mix(in oklab, var(--body) 7%, var(--ground));
+  --bg-raised: var(--surface);
+
+  /* An ink wash, not --surface-2 (which matches the light ground): it darkens whatever it sits on. */
+  --wash: color-mix(in oklab, var(--text) 8%, transparent);
+  --wash-strong: color-mix(in oklab, var(--text) 14%, transparent);
+
+  --action-hover: color-mix(in oklab, var(--action) 86%, var(--text));
+  --action-soft: color-mix(in oklab, var(--action) 12%, var(--surface));
+  --action-line: color-mix(in oklab, var(--action) 34%, var(--surface));
+  /* The action colour dark enough (or, in dark, light enough) to set text in. */
+  --action-ink: color-mix(in oklab, var(--action) 62%, var(--text));
+  --focus-ring: color-mix(in oklab, var(--action) 26%, transparent);
+  --on-body-dim: color-mix(in oklab, var(--on-body) 74%, var(--body));
+  --on-body-line: color-mix(in oklab, var(--on-body) 18%, var(--body));
+
+  /* Legacy names, still read by the landing page, charts and inline styles. */
+  --crema: var(--action);
+  --crema-dim: var(--action-line);
+  --espresso: var(--stage-ramp);
+  --on-accent: var(--on-action);
+  --accent-hover: var(--action-hover);
+  --tint-accent-bg: var(--action-soft);
+  --tint-accent-border: var(--action-line);
+  --banner-bad-bg: var(--tint-bad-bg);
+  --banner-bad-border: var(--tint-bad-border);
+  --banner-bad-text: var(--bad);
+  --banner-warn-bg: var(--tint-warn-bg);
+  --banner-warn-border: var(--tint-warn-border);
+  --banner-warn-text: var(--warn-text);
+  --banner-good-bg: var(--tint-good-bg);
+  --banner-good-border: var(--tint-good-border);
+  --banner-good-text: var(--good);
+  --banner-info-bg: var(--surface-2);
+  --banner-info-border: var(--border-strong);
+  --banner-info-text: var(--text);
+  --shadow: var(--shadow-pop);
+}
+/* Dark surfaces already step clearly off the ground, so dark keeps its fills. */
+:root[data-theme='dark'] {
+  --wash: var(--surface-2);
+  --wash-strong: color-mix(in oklab, var(--surface-2) 84%, var(--text));
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}

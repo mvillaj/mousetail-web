@@ -1,0 +1,293 @@
+/* Grind dial: a number to type or nudge, a slider, and grounds that grow with it. */
+.grind-dial {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  background: var(--field);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+}
+.grind-dial.bad {
+  border-color: var(--bad);
+}
+.grind-dial-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.grind-dial-stepper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.grind-dial-number {
+  max-width: 7.5rem;
+  text-align: center;
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--action-ink);
+}
+/* The digits overlay the input while unfocused; focused, it's a plain input. */
+.grind-dial-field {
+  position: relative;
+  max-width: 7.5rem;
+}
+.grind-dial-field.has-value:not(:focus-within) .grind-dial-number {
+  color: transparent;
+}
+.grind-dial-rolling {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--action-ink);
+  pointer-events: none;
+}
+.grind-dial-field:focus-within .grind-dial-rolling {
+  visibility: hidden;
+}
+/* Forced colours repaint the clear input text, so the digits would show twice. */
+@media (forced-colors: active) {
+  .grind-dial-rolling {
+    display: none;
+  }
+}
+
+/* A digit is a window one character tall onto a reel of 0–9. */
+.sliding-number {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2em;
+  white-space: nowrap;
+}
+.sliding-digit {
+  display: inline-block;
+  height: 1.2em;
+  line-height: 1.2em;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+.sliding-reel {
+  display: flex;
+  flex-direction: column;
+}
+.grind-dial-step {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  flex: none;
+  padding: 0;
+  color: var(--action);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    transform 0.22s var(--spring);
+}
+.grind-dial-step:hover {
+  border-color: var(--action);
+}
+.grind-dial-step:active {
+  transform: scale(0.9);
+}
+.grind-dial-step svg {
+  width: 22px;
+  height: 22px;
+}
+/* A tray of grounds in fixed coffee colours: fine is many small grains, coarse a few big chunks. */
+.grind-dial-grounds {
+  flex: 1;
+  min-width: 0;
+  height: 76px;
+  margin-left: auto;
+  max-width: 220px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  box-shadow: inset 0 1px 3px rgba(60, 40, 25, 0.12);
+  --ground-0: #5a341b;
+  --ground-1: #74431f;
+  --ground-2: #8e5a2c;
+  --ground-chaff: #cfae86;
+}
+:root[data-theme='dark'] .grind-dial-grounds {
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+  --ground-0: #8a5a35;
+  --ground-1: #a46d40;
+  --ground-2: #bd8550;
+  --ground-chaff: #e0c49e;
+}
+.grind-dial-grounds polygon {
+  transition:
+    transform 0.5s var(--spring) calc(var(--i) * 14ms),
+    opacity 0.3s var(--ease-out) calc(var(--i) * 14ms);
+}
+.grind-dial-grounds .t0 {
+  fill: var(--ground-0);
+}
+.grind-dial-grounds .t1 {
+  fill: var(--ground-1);
+}
+.grind-dial-grounds .t2 {
+  fill: var(--ground-2);
+}
+.grind-dial-grounds .chaff {
+  fill: var(--ground-chaff);
+}
+/* No setting yet: a quiet mid-size sample rather than a claim. */
+.grind-dial-grounds.resting polygon {
+  fill-opacity: 0.35;
+}
+
+/* The ruler: a native range over drawn marks. Thumb and marks share one geometry. */
+.grind-dial-ruler {
+  --thumb: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.grind-dial-track {
+  position: relative;
+  padding-top: 16px;
+}
+.grind-dial-track input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  height: var(--thumb);
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  --filled: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--fill));
+}
+.grind-dial-track input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--action) var(--filled),
+    var(--border-strong) var(--filled)
+  );
+}
+.grind-dial-track input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+.grind-dial-track input[type='range']::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--action);
+}
+.grind-dial-track input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc((6px - var(--thumb)) / 2);
+  border-radius: 50%;
+  background: var(--action);
+  border: 3px solid var(--surface);
+  box-shadow: 0 1px 4px rgba(40, 28, 20, 0.3);
+  transition: transform 0.2s var(--spring);
+}
+.grind-dial-track input[type='range']::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--action);
+  border: 3px solid var(--surface);
+  box-shadow: 0 1px 4px rgba(40, 28, 20, 0.3);
+}
+.grind-dial-track input[type='range']:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+.grind-dial-track input[type='range']:focus-visible {
+  outline: none;
+}
+.grind-dial-track input[type='range']:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+.grind-dial-track input.idle {
+  opacity: 0.5;
+}
+/* Where the last shot sat: a caret and a word above the track. */
+.grind-dial-last {
+  position: absolute;
+  top: 0;
+  left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--p));
+  transform: translateX(-50%);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-faint);
+  pointer-events: none;
+}
+.grind-dial-last::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 2px);
+  width: 2px;
+  height: 14px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--text-faint);
+}
+.grind-dial-marks {
+  position: relative;
+  height: 26px;
+}
+.grind-dial-marks span {
+  position: absolute;
+  top: 0;
+  left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--p));
+  width: 1px;
+  height: 5px;
+  background: var(--border-strong);
+}
+.grind-dial-marks span.major {
+  height: 9px;
+  background: var(--text-faint);
+}
+.grind-dial-marks em {
+  position: absolute;
+  top: 11px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--mono);
+  font-style: normal;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+}
+.grind-dial-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+@media (prefers-reduced-motion: reduce) {
+  .grind-dial-grounds polygon,
+  .grind-dial-track input[type='range']::-webkit-slider-thumb {
+    transition: none;
+  }
+}
+@media (max-width: 600px) {
+  .grind-dial-top {
+    flex-wrap: wrap;
+  }
+  .grind-dial-grounds {
+    flex-basis: 100%;
+    max-width: none;
+    height: 56px;
+  }
+}

@@ -1,0 +1,386 @@
+.bag-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-top: 10px;
+}
+.bag-head h1 {
+  margin: 0;
+}
+.bag-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Filled and stretched to the action's height, so it sits level with it rather than floating beside it. */
+.bag-head-actions .card-menu {
+  display: flex;
+}
+.bag-head-actions .card-menu .btn {
+  width: var(--btn-h);
+  background: var(--wash);
+  color: var(--text);
+}
+.bag-head-actions .card-menu .btn:hover {
+  background: var(--wash-strong);
+}
+.bag-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.bag-sheet {
+  display: grid;
+  grid-template-columns: minmax(200px, 300px) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+/* Room below and right for the dial, which hangs off the photo's corner. */
+.bag-photo-stage {
+  position: relative;
+}
+.bag-photo-stage:has(.fresh-dial) {
+  padding: 0 22px 22px 0;
+}
+.bag-photo {
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--wash);
+}
+.bag-label {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.fresh-dial {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 124px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  display: grid;
+  place-items: center;
+}
+:root[data-theme='dark'] .fresh-dial {
+  box-shadow:
+    var(--shadow-pop),
+    inset 0 0 0 1px var(--border-strong);
+}
+.fresh-dial svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-linecap: round;
+}
+.fresh-zone,
+.fresh-track {
+  stroke-width: 7;
+}
+.fresh-track {
+  stroke: var(--border);
+}
+/* Butt caps so the zone joins read as boundaries. */
+.fresh-zone {
+  stroke-linecap: butt;
+  opacity: 0.7;
+}
+.fresh-zone.zone-resting {
+  opacity: 0.45;
+}
+.zone-resting {
+  stroke: var(--text-faint);
+  color: var(--text-dim);
+}
+.zone-window {
+  stroke: var(--good);
+  color: var(--good);
+}
+.zone-past {
+  stroke: var(--bad);
+  color: var(--bad);
+}
+.fresh-marker {
+  fill: var(--text);
+  stroke: var(--surface);
+  stroke-width: 3;
+}
+.fresh-face {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  line-height: 1.05;
+  padding: 0 18px;
+}
+.fresh-days {
+  font-family: var(--mono);
+  font-size: 2.1rem;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.fresh-unit {
+  margin-top: 3px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-faint);
+}
+.fresh-word {
+  font-family: var(--display);
+  font-size: 1rem;
+  font-weight: 600;
+  font-variation-settings: 'opsz' 14;
+  color: var(--text-dim);
+}
+.fresh-reading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+/* A hairline notch in the surface colour, cut through the ring. */
+.fresh-tick {
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+/* Wider than the tick it names, so a pointer can find it. */
+.fresh-tick-hit {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  transform: translate(-50%, -50%);
+}
+
+.tooltip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-pop);
+  transform-origin: var(--transform-origin);
+}
+.tooltip b {
+  font-weight: 600;
+}
+.tooltip-meta {
+  font-size: 0.78rem;
+  color: var(--text-faint);
+}
+
+.bag-roasted {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+  color: var(--text-dim);
+}
+.bag-roasted b {
+  font-weight: 600;
+  color: var(--text);
+}
+.bag-zone {
+  font-weight: 600;
+}
+.bag-finish {
+  max-width: 440px;
+}
+.bag-finish-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bag-history {
+  margin: 0;
+}
+
+.bag-roaster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin: 6px 0 0;
+  font-size: 1.05rem;
+  color: var(--text-dim);
+}
+.bag-roaster a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+.bag-roaster a svg {
+  width: 14px;
+  height: 14px;
+}
+
+.spec-label {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  margin: 0;
+  border-top: 1px solid var(--border-strong);
+}
+.spec-label > div {
+  padding: 10px 14px 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.spec-label dt {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-faint);
+}
+.spec-label dd {
+  margin: 2px 0 0;
+  font-weight: 500;
+  color: var(--text);
+}
+.spec-label dd::first-letter {
+  text-transform: uppercase;
+}
+
+.bag-notes {
+  margin: 0;
+  max-width: 46ch;
+  font-family: var(--display);
+  font-size: 1.3rem;
+  font-weight: 500;
+  line-height: 1.3;
+  font-variation-settings: 'opsz' 24;
+  text-wrap: balance;
+}
+.bag-memo {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--text-dim);
+}
+.bag-summary {
+  margin: 0;
+  justify-content: flex-end;
+}
+
+.bag-dialin .next-pull {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.4vw, 1.9rem);
+  line-height: 1.1;
+  font-variation-settings: 'opsz' 48;
+  text-wrap: balance;
+}
+.bag-reason {
+  max-width: 46ch;
+  margin: 8px 0 0;
+}
+.bag-strip {
+  margin-top: 20px;
+}
+.bag-dialin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+.bag-dialin > .banner,
+.bag-dialin > p.faint {
+  margin-top: 14px;
+}
+
+.bag-group + .bag-group {
+  margin-top: 26px;
+}
+.bag-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0 0 6px;
+}
+.bag-shots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.bag-shot {
+  display: grid;
+  grid-template-columns: 40px 11rem minmax(0, 1fr) auto;
+  grid-template-areas: 'cup when figures rating' '. notes notes notes';
+  align-items: center;
+  gap: 2px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.bag-shot .shot-glass {
+  grid-area: cup;
+}
+.bag-shot-when {
+  grid-area: when;
+}
+.bag-shot-figures {
+  grid-area: figures;
+}
+.bag-shot-rating {
+  grid-area: rating;
+}
+.bag-shot-when,
+.bag-shot-figures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  min-width: 0;
+}
+.bag-shot-notes {
+  grid-area: notes;
+  margin: 2px 0 0;
+  max-width: 72ch;
+  font-size: 0.88rem;
+  color: var(--text-dim);
+}
+
+@media (max-width: 760px) {
+  .bag-sheet {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .bag-photo-stage {
+    max-width: 340px;
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+@media (max-width: 600px) {
+  .bag-photo {
+    aspect-ratio: 4 / 3;
+  }
+  .fresh-dial {
+    width: 104px;
+  }
+  .fresh-days {
+    font-size: 1.8rem;
+  }
+  .bag-shot {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    grid-template-areas: 'cup when rating' '. figures figures' '. notes notes';
+    align-items: start;
+  }
+}

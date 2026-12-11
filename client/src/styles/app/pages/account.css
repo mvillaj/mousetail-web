@@ -1,0 +1,56 @@
+/* My account: the same settings column as the Fellow page beside it. */
+.account-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 760px;
+}
+.account-page .page-head {
+  margin-bottom: 10px;
+}
+.account-page h3 {
+  font-family: var(--sans);
+  font-weight: 600;
+  margin: 0;
+}
+.account-email {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+}
+.account-email span {
+  overflow-wrap: anywhere;
+}
+.account-rows {
+  display: flex;
+  flex-direction: column;
+}
+.account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+.account-row:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+.account-row:last-child {
+  padding-bottom: 0;
+}
+.account-row p {
+  margin: 0;
+  max-width: 60ch;
+}
+.account-row .btn {
+  flex-shrink: 0;
+}
+.account-row-links {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+}

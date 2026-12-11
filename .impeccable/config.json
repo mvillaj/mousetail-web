@@ -19,7 +19,7 @@
         "rule": "bounce-easing",
         "value": "var(--spring)",
         "createdAt": "2026-11-25T01:01:46.142Z",
-        "reason": "Claude: --spring is cubic-bezier(0.22, 1, 0.36, 1) (app.css:87), an ease-out-quint with no overshoot; flagged by name only"
+        "reason": "Claude: --spring is cubic-bezier(0.22, 1, 0.36, 1) (client/src/styles/app/tokens.css:74), an ease-out-quint with no overshoot; flagged by name only"
       },
       {
         "rule": "broken-image",

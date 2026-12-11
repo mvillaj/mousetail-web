@@ -1,0 +1,24 @@
+.auth-wrap {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+}
+.auth-hero {
+  text-align: center;
+  margin-bottom: 24px;
+}
+.auth-hero .brand-lockup {
+  font-size: 3rem;
+  margin-bottom: 6px;
+}
+
+.auth-legal {
+  margin: 20px auto 0;
+  max-width: 340px;
+  text-align: center;
+}

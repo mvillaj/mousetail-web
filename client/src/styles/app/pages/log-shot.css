@@ -1,0 +1,319 @@
+/* Shot log page: what you measured leads, the repeated recipe folds into one line. */
+.log-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 18px;
+  align-items: start;
+  max-width: 980px;
+}
+.log-form {
+  grid-column: 1;
+  grid-row: 1;
+}
+.log-missing {
+  max-width: 980px;
+  margin-bottom: 18px;
+}
+/* The last shot and what the coach said about it: the instruction you are acting on. */
+.log-last {
+  grid-column: 2;
+  position: sticky;
+  top: 24px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  padding: 18px;
+  border-radius: var(--radius);
+  /* A wash takes the page's coffee tint; --surface-2 is a fixed beige that clashes with it. */
+  background: var(--wash);
+}
+.log-last-body h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 500;
+  line-height: 1.3;
+  font-variation-settings: 'opsz' 14;
+}
+.log-last-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 6px;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+.log-last-figures .mono {
+  color: var(--text);
+}
+.log-last-advice {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-strong);
+  font-size: 0.95rem;
+  color: var(--text-dim);
+  text-wrap: pretty;
+}
+.log-last-advice strong {
+  font-weight: 600;
+  color: var(--text);
+}
+.shot-log .nowrap {
+  white-space: nowrap;
+}
+.shot-log-missing {
+  color: var(--bad);
+  font-weight: 600;
+}
+.log-coach {
+  max-width: 760px;
+}
+/* Opens as a circle from the cup while it pours; LoggedCoach animates --reveal and sets the centre. */
+.log-coach[data-revealing] {
+  clip-path: circle(var(--reveal, 40px) at var(--cx, 50%) var(--cy, 50%));
+}
+.logged-title {
+  display: flex;
+  align-items: center;
+  gap: 0.28em;
+}
+.logged-mark {
+  flex: none;
+  width: 0.78em;
+  height: 0.78em;
+  color: var(--good);
+}
+
+.shot-log {
+  display: flex;
+  flex-direction: column;
+}
+.shot-log-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px 0;
+  border-top: 1px solid var(--border);
+}
+.shot-log-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.shot-log-section h2,
+.shot-log-head h2 {
+  margin: 0;
+  font-size: 1.3rem;
+  font-variation-settings: 'opsz' 24;
+}
+.shot-log-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.shot-log-section:first-child .field + .shot-log-head {
+  margin-top: 14px;
+}
+.shot-log-grinder {
+  width: auto;
+  max-width: 60%;
+}
+.shot-log-hint {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-dim);
+}
+.shot-log-figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.shot-log-figure {
+  height: 3.75rem;
+  font-size: 1.6rem;
+  letter-spacing: -0.02em;
+}
+
+/* Taste as the cups it would pour, mirrored about "just right" so the scale reads left to right. */
+.taste-cups {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.taste-cup {
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 4px 10px;
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  background: var(--field);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    color 0.15s,
+    opacity 0.15s,
+    transform 0.22s var(--spring);
+}
+.taste-cup:nth-child(n + 4) svg {
+  transform: scaleX(-1);
+}
+.taste-cup:hover {
+  border-color: var(--action-line);
+  color: var(--text);
+}
+.taste-cup:active {
+  transform: scale(0.95) translateY(1px);
+  transition-duration: 0.08s;
+}
+.taste-cup.on {
+  color: var(--text);
+  background: var(--action-soft);
+  border-color: var(--action);
+}
+.taste-cups:has(.on) .taste-cup:not(.on) {
+  opacity: 0.55;
+}
+.taste-cups:has(.on) .taste-cup:not(.on):hover,
+.taste-cups:has(.on) .taste-cup:not(.on):focus-visible {
+  opacity: 1;
+}
+.shot-log-rating {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 4px;
+}
+.shot-log-rating .rating-input button svg {
+  width: 34px;
+  height: 34px;
+}
+
+/* Recipe and notes: one line each until opened. */
+.shot-log-more {
+  border-top: 1px solid var(--border);
+}
+.shot-log-more summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 6px 0;
+  list-style: none;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.shot-log-more summary::-webkit-details-marker {
+  display: none;
+}
+.shot-log-more summary:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+.shot-log-more-title {
+  font-weight: 600;
+}
+.shot-log-more-summary {
+  overflow: hidden;
+  font-size: 0.9rem;
+  color: var(--text-dim);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.shot-log-more summary svg {
+  width: 18px;
+  height: 18px;
+  color: var(--text-faint);
+  transition: transform 0.2s var(--ease-out);
+}
+.shot-log-more summary:hover svg {
+  color: var(--text);
+}
+.shot-log-more[open] summary svg {
+  transform: rotate(180deg);
+}
+.shot-log-more-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 4px 0 22px;
+}
+.shot-log .banner {
+  margin-top: 8px;
+}
+.shot-log-submit {
+  align-self: flex-start;
+  margin-top: 18px;
+  min-width: 12rem;
+}
+/* The grind dial's typed number. */
+.simple-number {
+  min-height: 3.4rem;
+  max-width: 12rem;
+  font-size: 1.6rem;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .taste-cup,
+  .shot-log-more summary svg {
+    transition: none;
+  }
+  .taste-cup:active {
+    transform: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .log-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .log-last {
+    grid-column: 1;
+    grid-row: 1;
+    position: static;
+    padding: 14px 16px;
+  }
+  .log-form {
+    grid-row: 2;
+  }
+  .log-last-advice {
+    margin-top: 10px;
+    padding-top: 10px;
+  }
+}
+
+@media (max-width: 600px) {
+  .taste-cups {
+    gap: 4px;
+  }
+  .taste-cup {
+    padding: 10px 2px 8px;
+    font-size: 0.76rem;
+  }
+  .taste-cup svg {
+    width: 40px;
+    height: auto;
+  }
+  .shot-log-submit {
+    align-self: stretch;
+  }
+  /* Phones give the summary two lines rather than cut it off; long notes still end in an ellipsis. */
+  .shot-log-more-summary {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+  }
+}

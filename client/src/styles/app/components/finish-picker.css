@@ -1,0 +1,47 @@
+.theme-toggle {
+  display: flex;
+  width: 100%;
+}
+.theme-toggle button {
+  flex: 1;
+}
+
+.finish-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.finish-picker button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 1px solid var(--border-strong);
+  background: linear-gradient(135deg, var(--swatch-body) 52%, var(--swatch-wood) 52%);
+  transition:
+    transform 0.22s var(--spring),
+    box-shadow 0.15s;
+}
+.finish-picker button:hover {
+  transform: scale(1.08);
+}
+.finish-picker button:active {
+  transform: scale(0.92);
+}
+.finish-picker button.on {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--text);
+}
+.finish-name {
+  font-size: 0.8rem;
+  color: var(--text-faint);
+}
+/* The house colour stands apart from the machine colourways. */
+.finish-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 3px;
+  background: var(--border-strong);
+}
