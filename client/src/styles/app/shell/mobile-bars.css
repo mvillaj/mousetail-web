@@ -46,27 +46,6 @@
     border-top: 1px solid var(--border);
     box-shadow: var(--shadow-bar);
   }
-  /* Named, so a page transition captures the bars on their own, above the page; unnamed, the page's snapshot covers them. */
-  .topbar {
-    view-transition-name: topbar;
-  }
-  .tabbar {
-    view-transition-name: tabbar;
-  }
-  /* Safari stacks the incoming page's snapshot over them otherwise. */
-  ::view-transition-group(topbar),
-  ::view-transition-group(tabbar) {
-    z-index: 1;
-  }
-  /* Unanimated, both images would show at once and blend lighter: the new state alone, from the first frame. */
-  ::view-transition-old(topbar),
-  ::view-transition-old(tabbar) {
-    display: none;
-  }
-  /* A snapshot drops the bar's backdrop blur, so it goes opaque rather than showing the page through it. */
-  ::view-transition-new(topbar) {
-    background: var(--bg);
-  }
   .tab {
     display: flex;
     flex-direction: column;
@@ -82,10 +61,19 @@
     background: none;
     border: none;
     cursor: pointer;
+    /* iOS flashes a grey box on tap otherwise; the press shows on the icon instead. */
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.2s var(--ease-out);
   }
   .tab svg {
     width: 22px;
     height: 22px;
+    transition:
+      color 0.2s var(--ease-out),
+      transform 0.2s var(--spring);
+  }
+  .tab:active:not(.tab-log) svg {
+    transform: scale(0.88);
   }
   .tab.active {
     color: var(--text);
@@ -212,17 +200,6 @@
 }
 .sheet-overlay[data-closing] .sheet {
   animation: sheet-down 0.18s ease-in both;
-}
-/* A link in the sheet starts a page transition, whose snapshots draw over the live page. Named, the sheet plays its exit above them; unnamed, the bars show unscrimmed while the sheet still fades beneath. */
-.sheet-overlay {
-  view-transition-name: more-sheet;
-}
-::view-transition-group(more-sheet) {
-  z-index: 2;
-}
-/* The new image is live and runs the exit; the old one is the open sheet frozen. */
-::view-transition-old(more-sheet) {
-  display: none;
 }
 @keyframes sheet-down {
   to {

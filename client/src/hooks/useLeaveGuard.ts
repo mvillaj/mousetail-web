@@ -1,9 +1,13 @@
 import { useEffect } from 'react';
+import { useIsPresent } from 'motion/react';
 
 // BrowserRouter has no blocker, so links are caught at the document and popstate by a listener added before the router's. navigate() calls are not caught.
 export function useLeaveGuard(active: boolean, message: string) {
+  // A page that is fading out has been left already; it MUST NOT ask again.
+  const present = useIsPresent();
+  const guarding = active && present;
   useEffect(() => {
-    if (!active) return;
+    if (!guarding) return;
 
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
@@ -36,7 +40,7 @@ export function useLeaveGuard(active: boolean, message: string) {
       window.removeEventListener('beforeunload', onBeforeUnload);
       document.removeEventListener('click', onClick, true);
     };
-  }, [active, message]);
+  }, [guarding, message]);
 }
 
 interface HistoryGuard {

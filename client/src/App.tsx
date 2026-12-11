@@ -1,5 +1,4 @@
 import {
-  ViewTransition,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -8,6 +7,14 @@ import {
   type RefObject,
 } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
+import {
+  AnimatePresence,
+  useIsPresent,
+  useReducedMotion,
+  type Transition,
+  type Variants,
+} from 'motion/react';
+import * as m from 'motion/react-m';
 import {
   Bean,
   ChevronDown,
@@ -420,7 +427,7 @@ export function MoreSheet({
     .map((g) => ({ ...g, links: g.links.filter((l) => !IN_TAB_BAR.has(l.to)) }))
     .filter((g) => g.links.length > 0);
   const [opened] = useState(location.key);
-  // Play the sheet out before unmounting, or it hangs over the next page during the transition.
+  // Play the sheet out before unmounting, so it slides away rather than vanishing.
   const [closeTapped, setCloseTapped] = useState(false);
   const close = () => setCloseTapped(true);
   // Close on any navigation: at the tap below, and here for any other.
@@ -482,6 +489,33 @@ function SidebarBrand() {
   );
 }
 
+// Both pages fade at once, starting on the tap; the 8px drop keeps their titles from lining up.
+// The drop moves `top`, not a transform: a transform would pin a page's fixed bars and sheets to the page while it runs.
+const PAGE_FADE: Transition = { duration: 0.2, ease: [0.25, 0.1, 0.25, 1] };
+const PAGE: Variants = {
+  enter: (still: boolean) => (still ? { opacity: 1, top: 0 } : { opacity: 0, top: 8 }),
+  shown: { opacity: 1, top: 0, transition: PAGE_FADE },
+  leave: (still: boolean) => ({ opacity: 0, transition: still ? { duration: 0 } : PAGE_FADE }),
+};
+
+// The leaving page lies over the new one while it fades: inert, so taps and screen readers reach the new one.
+function Page({ still, children }: { still: boolean; children: React.ReactNode }) {
+  const present = useIsPresent();
+  return (
+    <m.div
+      className="page"
+      inert={!present}
+      custom={still}
+      variants={PAGE}
+      initial="enter"
+      animate="shown"
+      exit="leave"
+    >
+      {children}
+    </m.div>
+  );
+}
+
 function Shell({ children }: { children: React.ReactNode }) {
   const { capabilities } = useMachines();
   const nav = navFor(capabilities);
@@ -489,24 +523,27 @@ function Shell({ children }: { children: React.ReactNode }) {
 
   const sidebar = useSidebar();
   const aside = useRef<HTMLElement>(null);
-  const { pathname, key } = useLocation();
+  const { pathname } = useLocation();
   const navigationType = useNavigationType();
 
   // A replace keeps the page key, so swapping /profiles/new for /profiles/<id> doesn't remount the editor.
-  const [seen, setSeen] = useState({ pathname, page: 0 });
+  // Back and forward (popstate) stay still, as native back does: a new `backs` drops every leaving page at once.
+  // The scroll is read here, before the commit: by the scroll reset below, the leaving page is out of flow and the scroll clamped.
+  const [seen, setSeen] = useState({ pathname, page: 0, backs: 0, leftAt: 0 });
   if (seen.pathname !== pathname) {
-    setSeen({ pathname, page: navigationType === 'REPLACE' ? seen.page : seen.page + 1 });
+    setSeen({
+      pathname,
+      page: navigationType === 'REPLACE' ? seen.page : seen.page + 1,
+      backs: navigationType === 'POP' ? seen.backs + 1 : seen.backs,
+      leftAt: window.scrollY,
+    });
   }
   const page = seen.page;
 
-  // Back and forward (popstate) stay still, as native back does. Layout effect so it's set before animations start.
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    root.dataset.navigation = navigationType.toLowerCase();
-    return () => {
-      delete root.dataset.navigation;
-    };
-  }, [navigationType, key]);
+  const still = Boolean(useReducedMotion());
+  const leftScroll: CSSProperties & Record<'--left-scroll', string> = {
+    '--left-scroll': `${-seen.leftAt}px`,
+  };
 
   // The document scrolls on a phone, so reset to the top; back and forward are left to the browser.
   useLayoutEffect(() => {
@@ -545,11 +582,14 @@ function Shell({ children }: { children: React.ReactNode }) {
         <BrandLockup />
       </header>
 
-      <main className="main">
-        {/* A key per page makes navigation a view transition (BrowserRouter uses startTransition); the div gives it one element to capture. */}
-        <ViewTransition key={page} enter="route-enter" exit="route-exit" default="none">
-          <div>{children}</div>
-        </ViewTransition>
+      {/* The leaving page is lifted by the scroll it had, so it fades where it was on screen while the new page starts at the top. */}
+      <main className="main" style={leftScroll}>
+        {/* The old page is held in place over the new one and fades as it arrives. */}
+        <AnimatePresence key={seen.backs} mode="popLayout" initial={false}>
+          <Page key={page} still={still}>
+            {children}
+          </Page>
+        </AnimatePresence>
       </main>
 
       <TabBar onMore={() => setMore(true)} />
@@ -617,7 +657,8 @@ export function Loading({ shell }: { shell: boolean }) {
 export default function App() {
   const { user, ready, signedIn } = useAuth();
   const { capabilities, ready: benchReady } = useMachines();
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
   usePageTitle(pathname, user != null);
 
   // Readable before sign-in, during first-run onboarding, and while auth is still loading.
@@ -646,7 +687,8 @@ export default function App() {
 
   return (
     <Shell>
-      <Routes>
+      {/* Its own location, so the page that is fading out keeps drawing itself, not the new route. */}
+      <Routes location={location}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/getting-started" element={<GettingStarted />} />
         <Route path="/shots" element={<Shots />} />

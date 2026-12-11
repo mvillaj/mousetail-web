@@ -1,4 +1,6 @@
 .main {
+  /* The leaving page is held here, absolutely, while it fades. */
+  position: relative;
   padding: 36px 44px 88px;
   max-width: 1180px;
   width: 100%;

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Link, MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
+import { LazyMotion, domMax } from 'motion/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import App, { MoreSheet, navFor } from '../App';
 import { LOADING_DELAY_MS } from '../hooks/useDelayPassed';
@@ -240,7 +241,6 @@ describe('legal pages', () => {
   });
 });
 
-// jsdom has no view transitions; the real one is in e2e/signed-in/navigation.spec.ts.
 describe('page transitions', () => {
   function Back() {
     const navigate = useNavigate();
@@ -267,22 +267,71 @@ describe('page transitions', () => {
     expect(screen.queryByRole('heading', { name: 'Dashboard page' })).toBeNull();
   });
 
-  it('tells the CSS how each page arrived, so back and forward stay still', async () => {
+  it('holds the old page while the new one fades in, but swaps at once on back', async () => {
     authUser = { displayName: 'Old', onboardedAt: '2026-10-01T00:00:00.000Z' };
-    const { unmount } = renderApp();
-    const navigation = () => document.documentElement.dataset.navigation;
+    render(
+      <LazyMotion features={domMax}>
+        <MemoryRouter initialEntries={['/']}>
+          <ThemeProvider>
+            <App />
+            <Link to="/getting-started">Go</Link>
+            <Back />
+          </ThemeProvider>
+        </MemoryRouter>
+      </LazyMotion>,
+    );
 
     fireEvent.click(screen.getByRole('link', { name: 'Go' }));
     await screen.findByRole('heading', { name: 'Getting started page' });
-    expect(navigation()).toBe('push');
+    // The leaving page still draws its own route, not the new one, and is out of reach while it fades.
+    const leaving = screen.getByText('Dashboard page').closest('.page');
+    expect(leaving).toHaveAttribute('inert');
+    expect(screen.getByText('Getting started page').closest('.page')).not.toHaveAttribute('inert');
+    await waitFor(() => expect(screen.queryByText('Dashboard page')).toBeNull());
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await screen.findByRole('heading', { name: 'Dashboard page' });
-    expect(navigation()).toBe('pop');
+    // Gone in the same commit: nothing of the left page fades under the one restored.
+    expect(screen.queryByText('Getting started page')).toBeNull();
+    expect(document.querySelectorAll('.page')).toHaveLength(1);
+    expect(document.querySelector('.page')).toHaveStyle({ opacity: '1' });
+  });
 
-    // Signed out, there's no shell, and nothing left for the CSS to read.
-    unmount();
-    expect(navigation()).toBeUndefined();
+  it('drops a page still fading out when back is pressed', async () => {
+    authUser = { displayName: 'Old', onboardedAt: '2026-10-01T00:00:00.000Z' };
+    render(
+      <LazyMotion features={domMax}>
+        <MemoryRouter initialEntries={['/']}>
+          <ThemeProvider>
+            <App />
+            <Link to="/getting-started">Go</Link>
+            <Back />
+          </ThemeProvider>
+        </MemoryRouter>
+      </LazyMotion>,
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: 'Go' }));
+    await screen.findByRole('heading', { name: 'Getting started page' });
+    expect(screen.getByText('Dashboard page')).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    });
+    // One dashboard: the copy that was fading out went with the back press.
+    expect(screen.getAllByText('Dashboard page')).toHaveLength(1);
+    expect(screen.queryByText('Getting started page')).toBeNull();
+  });
+
+  it('lifts the leaving page by the scroll it had, as the new page starts at the top', async () => {
+    authUser = { displayName: 'Old', onboardedAt: '2026-10-01T00:00:00.000Z' };
+    window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+    vi.spyOn(window, 'scrollY', 'get').mockReturnValue(420);
+    renderApp();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Go' }));
+    await screen.findByRole('heading', { name: 'Getting started page' });
+    expect(document.querySelector('main')).toHaveStyle({ '--left-scroll': '-420px' });
   });
 
   it('starts a new page at the top, and leaves back and forward to the browser', async () => {
