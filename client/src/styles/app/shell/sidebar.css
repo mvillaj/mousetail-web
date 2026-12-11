@@ -623,14 +623,12 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
 }
 /* Held wide throughout, so it steps to the rail as the clip finishes closing. */
 @keyframes rail-close {
-  from,
-  to {
-    width: var(--rail-open);
-  }
   from {
+    width: var(--rail-open);
     clip-path: inset(0);
   }
   to {
+    width: var(--rail-open);
     clip-path: inset(0 var(--rail-travel) 0 0);
   }
 }
