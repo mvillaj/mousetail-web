@@ -1,0 +1,31 @@
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--wash);
+  color: var(--text-dim);
+}
+.tag.accent {
+  color: var(--text);
+  background: var(--action-soft);
+  box-shadow: inset 0 0 0 1px var(--action-line);
+}
+.tag.good {
+  color: var(--good);
+  background: var(--tint-good-bg);
+}
+.tag.bad {
+  color: var(--bad);
+  background: var(--tint-bad-bg);
+}
+.tag.cool {
+  color: var(--cool);
+  background: var(--tint-cool-bg);
+}
+.tag.mono {
+  font-weight: 500;
+}

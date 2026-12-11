@@ -1,0 +1,31 @@
+.card {
+  background: var(--surface);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  padding: 22px;
+  box-shadow: var(--shadow-card);
+}
+:root[data-theme='dark'] .card {
+  border-color: var(--border);
+}
+.card.tight {
+  padding: 16px;
+}
+.row-wrap.tight {
+  gap: var(--space-2);
+}
+.card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.card-head a {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.card-head a:hover {
+  color: var(--text);
+}

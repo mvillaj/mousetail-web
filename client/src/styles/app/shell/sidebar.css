@@ -1,0 +1,662 @@
+.shell {
+  display: grid;
+  grid-template-columns: 248px 1fr;
+  min-height: 100%;
+}
+
+/* Navigation, not a panel, so it shares the page's ground. */
+.sidebar {
+  padding: calc(22px + env(safe-area-inset-top)) 16px 16px calc(16px + env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  /* Fixed to the visible viewport: in Safari a sticky 100vh one ran under the toolbar and jumped as it showed or hid. */
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.brand {
+  padding: 0 10px;
+}
+
+/* The app icon's ring, off its tile: only the desktop rail shows it (below). */
+.brand-ring {
+  display: none;
+}
+.ring-ink {
+  fill: currentColor;
+}
+/* House orange and its light tint, like the wordmark's drop: the action colour changes with the finish. */
+.ring-caramel {
+  fill: #d9622b;
+}
+.ring-crema {
+  fill: #e3a471;
+}
+.ring-glint {
+  fill: #f5efe6;
+}
+
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  font-size: 1.7rem;
+  color: var(--text);
+}
+.brand-name {
+  margin: 0;
+  font-size: 1em;
+  line-height: 1;
+}
+/* Sized by height so it scales with font-size like the type it replaced. */
+.brand-mark {
+  display: block;
+  width: 6.18em;
+  height: 1.4em;
+}
+.brand-word {
+  fill: currentColor;
+}
+/* Always house orange: the action colour sinks into the ink on Sesame and Black. */
+.brand-drop {
+  fill: #d9622b;
+}
+/* Played once: the word writes in from the left, then the drop falls with an overshoot. */
+.brand-pour .brand-word {
+  animation: brand-write 0.9s cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+.brand-pour .brand-drop {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: brand-drop 0.45s 0.8s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+@keyframes brand-write {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes brand-drop {
+  from {
+    transform: scale(0.3, 0);
+  }
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The sidebar is the viewport's height, so on a short window the nav scrolls. */
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 -6px;
+  padding: 0 6px;
+}
+/* Fade lengths and scrollbar colour are registered so they can ease (useScrollEdges, useScrolling). */
+@property --fade-above {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-below {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+/* Inherited, which is how it reaches the scrollbar's own pseudo-elements. */
+@property --nav-thumb {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+.nav-frame {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 -6px;
+}
+.nav-frame .nav {
+  margin: 0;
+  scroll-padding-block: 52px;
+  /* Room for the 4px scrollbar always, so no pill changes width when it shows. */
+  scrollbar-gutter: stable;
+  /* Overlay scrollbars (Safari) reserve no gutter: SidebarNav measures it, so the pills stay centred. A gutter over 6px (Firefox's thin one) takes the excess from the left instead. */
+  padding-right: max(0px, 6px - var(--nav-gutter, 4px));
+  padding-left: min(6px, 12px - var(--nav-gutter, 4px));
+  /* Any value here disables the custom scrollbar rules below. */
+  scrollbar-color: auto;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--fade-above),
+    #000 calc(100% - var(--fade-below)),
+    transparent calc(100% - var(--fade-below) * 0.36)
+  );
+  transition:
+    --fade-above 0.2s var(--ease-out),
+    --fade-below 0.2s var(--ease-out),
+    --nav-thumb 0.2s var(--ease-out);
+}
+.nav-frame[data-scrolling] .nav {
+  --nav-thumb: var(--border-strong);
+}
+.nav-frame[data-more-above] .nav {
+  --fade-above: 40px;
+}
+.nav-frame[data-more-below] .nav {
+  --fade-below: 52px;
+}
+.nav-frame .nav::-webkit-scrollbar {
+  width: 4px;
+}
+.nav-frame .nav::-webkit-scrollbar-track {
+  background: none;
+}
+.nav-frame .nav::-webkit-scrollbar-thumb {
+  border-radius: 2px;
+  background: var(--nav-thumb);
+}
+/* Firefox, which has no pseudo-element for it. */
+@supports not selector(::-webkit-scrollbar) {
+  .nav-frame .nav {
+    scrollbar-width: thin;
+    scrollbar-color: var(--nav-thumb) transparent;
+  }
+}
+/* In the icons' column, so it stays put whether the sidebar is open or not. */
+.nav-more {
+  position: absolute;
+  bottom: 0;
+  left: 6px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.2s var(--ease-out),
+    color 0.15s;
+}
+.nav-more svg {
+  width: 16px;
+  height: 16px;
+}
+.nav-more:hover {
+  color: var(--text);
+}
+.nav-frame[data-more-below] .nav-more {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-frame .nav,
+  .nav-more {
+    transition: none;
+  }
+}
+.nav-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-faint);
+  padding: 12px 12px 4px;
+}
+.nav-group:first-child .nav-label {
+  padding-top: 0;
+}
+.nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 38px;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
+  font-size: 0.95rem;
+  font-weight: 500;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.nav a:hover {
+  background: var(--wash);
+  color: var(--text);
+}
+/* Mixed into the ground, not --surface: --action-soft on the tinted ground would vanish. */
+.nav a.active {
+  background: color-mix(in oklab, var(--action) 18%, var(--bg));
+  color: var(--text);
+  font-weight: 600;
+}
+.nav a.active .nav-icon {
+  color: var(--action);
+}
+:root[data-theme='dark'][data-finish='black'] .nav a.active .nav-icon {
+  color: var(--text);
+}
+.nav-icon {
+  width: 19px;
+  height: 19px;
+  flex: none;
+}
+
+.sidebar-foot {
+  margin-top: auto;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 4px 0 10px;
+  border-top: 1px solid var(--border);
+}
+.account {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+}
+.account-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.account-name + .btn {
+  margin-left: 4px;
+}
+.account-name {
+  flex: 1;
+}
+.settings-pop {
+  position: absolute;
+  left: -6px;
+  width: 272px;
+  bottom: calc(100% + 10px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  box-shadow: var(--shadow-pop);
+  animation: modal-in 0.22s var(--ease-out);
+}
+:root[data-theme='dark'] .settings-pop {
+  border: 1px solid var(--border-strong);
+}
+.settings-pop h3 {
+  font-size: 0.85rem;
+  font-family: var(--sans);
+  color: var(--text-dim);
+}
+.sheet .settings-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.account-name {
+  font-size: 0.88rem;
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Who's signed in, as an initial. In the rail it's the button for all of it. */
+.account-initial {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: var(--wash);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+button.account-initial {
+  cursor: pointer;
+  transition: background 0.15s;
+}
+button.account-initial:is(:hover, [aria-expanded='true']) {
+  background: color-mix(in oklab, var(--text) 18%, transparent);
+}
+.settings-name {
+  font-size: 0.95rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.settings-sign-out {
+  align-self: flex-start;
+}
+.sidebar-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  min-height: 38px;
+  padding: 7px 12px;
+  border: none;
+  border-radius: var(--radius-sm);
+  /* Close to the nav and the footer rule, so it costs the nav little room. */
+  margin: -10px 0 -8px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.sidebar-toggle:hover {
+  background: var(--wash);
+  color: var(--text);
+}
+
+/* Never animates layout: widths step once, then a clip reveals the sidebar. data-moved lasts one toggle; data-turned reverses mid-slide. */
+@media (min-width: 861px) {
+  :root {
+    /* Beyond a notch, when a phone this wide is on its side. */
+    --rail: calc(72px + env(safe-area-inset-left));
+    --rail-open: calc(248px + env(safe-area-inset-left));
+    --rail-travel: 176px;
+    --rail-ease: cubic-bezier(0.45, 0, 0.2, 1);
+  }
+  .shell {
+    grid-template-columns: var(--rail) 1fr;
+    /* clip, unlike hidden, leaves sticky elements in the page alone. */
+    overflow-x: clip;
+  }
+  /* The sidebar is fixed, out of the grid's flow, so the page names its column. */
+  .main {
+    grid-column: 2;
+  }
+  .shell[data-sidebar='open'] {
+    grid-template-columns: var(--rail-open) 1fr;
+  }
+  .shell {
+    --slide-ease: var(--rail-ease);
+  }
+  .shell[data-turned] {
+    --slide-ease: cubic-bezier(0.8, 0, 0.55, 1);
+  }
+  .sidebar {
+    width: var(--rail);
+    padding-left: calc(14px + env(safe-area-inset-left));
+    padding-right: 14px;
+    z-index: 20;
+    background: var(--bg);
+  }
+  .shell[data-sidebar='open'] .sidebar {
+    width: var(--rail-open);
+  }
+
+  /* Anything wider than the rail is cut at its own edge, not spilled. */
+  .sidebar .nav a,
+  .sidebar .nav-label,
+  .sidebar-toggle,
+  .sidebar .account-line {
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .sidebar .account-line > .btn {
+    flex-shrink: 0;
+  }
+  .sidebar .sidebar-foot {
+    padding-left: 8px;
+  }
+  .sidebar .settings-pop {
+    white-space: normal;
+  }
+  /* Inside the row: the scrolling nav would clip a ring around it. */
+  .sidebar .nav a {
+    outline-offset: -2px;
+  }
+  /* The name of the icon under keyboard focus (RailLabel). */
+  .rail-label {
+    position: absolute;
+    left: calc(100% - 4px);
+    transform: translateY(-50%);
+    padding: 6px 10px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-pop);
+    pointer-events: none;
+  }
+
+  /* A short rule stands where each group's heading will be. */
+  .sidebar .nav-group {
+    position: relative;
+  }
+  .sidebar .nav-group + .nav-group::before {
+    content: '';
+    position: absolute;
+    top: 17px;
+    left: 12px;
+    width: 20px;
+    height: 1px;
+    background: var(--border-strong);
+  }
+  .shell[data-sidebar='open'] .sidebar .nav-group + .nav-group::before,
+  .shell[data-sidebar='rail'] .sidebar :is(.nav-text, .nav-label, .account-line) {
+    opacity: 0;
+  }
+
+  /* Wider than the rail, so it mustn't catch pointer events meant for the page. */
+  .sidebar .brand {
+    position: relative;
+    pointer-events: none;
+  }
+  .sidebar .brand-ring {
+    display: block;
+    position: absolute;
+    top: 50%;
+    left: 4px;
+    width: 36px;
+    height: 36px;
+    margin-top: -18px;
+    color: var(--text);
+  }
+  /* About the ring's own centre, and the drop's, in the 36px drawing. */
+  .sidebar .ring-round {
+    transform-origin: 16.25px 18px;
+  }
+  .sidebar .ring-drop {
+    transform-origin: 31.4px 20.5px;
+  }
+  .sidebar .brand-word {
+    /* Stated, not none: only an inset can animate into another. */
+    clip-path: inset(0 0 0 0);
+  }
+  .shell[data-sidebar='rail'] .sidebar .brand-word {
+    clip-path: inset(0 100% 0 0);
+  }
+  .shell[data-sidebar='rail'] .sidebar .brand-drop {
+    opacity: 0;
+  }
+  .shell[data-sidebar='open'] .sidebar .ring-round {
+    opacity: 0;
+    transform: rotate(80deg) scale(0.82);
+  }
+  /* The ring's drop lets go in place; the wordmark's drop then falls from its tail. */
+  .shell[data-sidebar='open'] .sidebar .ring-drop {
+    opacity: 0;
+  }
+  .sidebar .brand-drop {
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+  }
+
+  /* Placeholder rows match the real ones' heights, so the sidebar only ever adds rows. */
+  .shell-loading[data-sidebar='rail'] .sidebar .nav-group {
+    display: flex;
+    flex-direction: column;
+  }
+  .shell-loading[data-sidebar='rail'] .sidebar .skel-label {
+    visibility: hidden;
+    height: 19px;
+    margin: 12px 12px 4px;
+  }
+  .shell-loading[data-sidebar='rail'] .sidebar .nav-group:first-child .skel-label {
+    margin-top: 0;
+  }
+  .shell-loading[data-sidebar='rail'] .sidebar .skel-link {
+    width: 19px;
+    height: 19px;
+    margin: 9.5px 12px;
+  }
+  .shell-loading[data-sidebar='rail'] .sidebar .skel-account {
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+  }
+}
+
+@media (min-width: 861px) and (prefers-reduced-motion: no-preference) {
+  .shell[data-moved] :is(.sidebar, .main),
+  .shell[data-moved] .sidebar :is(.nav a, .sidebar-toggle, .sidebar-foot) {
+    animation-duration: 0.32s;
+    animation-timing-function: var(--slide-ease);
+    animation-delay: calc(var(--slide-from, 0) * -0.32s);
+  }
+  .shell[data-moved] .sidebar {
+    animation-name: rail-close;
+  }
+  .shell[data-moved][data-sidebar='open'] .sidebar {
+    animation-name: rail-open;
+  }
+  /* Each row is cut on its own rounded edge, so a pill shrinks to its icon. */
+  .shell[data-moved] .sidebar :is(.nav a, .sidebar-toggle, .sidebar-foot) {
+    animation-name: row-close;
+  }
+  .shell[data-moved][data-sidebar='open'] .sidebar :is(.nav a, .sidebar-toggle, .sidebar-foot) {
+    animation-name: row-open;
+  }
+  .shell[data-moved] .main {
+    animation-name: page-after-close;
+  }
+  .shell[data-moved][data-sidebar='open'] .main {
+    animation-name: page-after-open;
+  }
+  .sidebar .nav-group + .nav-group::before,
+  .sidebar :is(.nav-text, .nav-label, .account-line) {
+    transition: opacity 0.18s var(--ease-out);
+  }
+
+  /* Closing: in step with the sidebar's edge, so the drop stays inside it. */
+  .sidebar .brand-word {
+    transition: clip-path 0.3s var(--rail-ease);
+  }
+  .sidebar .brand-drop {
+    transition: opacity 0.06s linear;
+  }
+  .sidebar .ring-drop {
+    transition: opacity 0.16s linear 0.22s;
+  }
+  .sidebar .ring-round {
+    transition:
+      opacity 0.16s linear 0.22s,
+      transform 0.3s var(--ease-out) 0.16s;
+  }
+  /* Opening: the word writes in, then the drop falls with an overshoot. */
+  .shell[data-sidebar='open'] .sidebar .brand-word {
+    transition: clip-path 0.52s var(--rail-ease);
+  }
+  .shell[data-sidebar='open'] .sidebar .brand-drop {
+    transition: none;
+  }
+  .shell[data-moved][data-sidebar='open'] .sidebar .brand-drop {
+    animation: brand-drop 0.45s 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  }
+  .shell[data-sidebar='open'] .sidebar .ring-drop {
+    transition: opacity 0.1s linear;
+  }
+  .shell[data-sidebar='open'] .sidebar .ring-round {
+    transition:
+      opacity 0.24s var(--ease-out),
+      transform 0.4s var(--ease-out);
+  }
+}
+@keyframes rail-open {
+  from {
+    clip-path: inset(0 var(--rail-travel) 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+/* Held wide throughout, so it steps to the rail as the clip finishes closing. */
+@keyframes rail-close {
+  from,
+  to {
+    width: var(--rail-open);
+  }
+  from {
+    clip-path: inset(0);
+  }
+  to {
+    clip-path: inset(0 var(--rail-travel) 0 0);
+  }
+}
+@keyframes row-open {
+  from {
+    clip-path: inset(0 var(--rail-travel) 0 0 round var(--radius-sm));
+  }
+  to {
+    clip-path: inset(0 round var(--radius-sm));
+  }
+}
+@keyframes row-close {
+  from {
+    clip-path: inset(0 round var(--radius-sm));
+  }
+  to {
+    clip-path: inset(0 var(--rail-travel) 0 0 round var(--radius-sm));
+  }
+}
+@keyframes page-after-open {
+  from {
+    transform: translateX(calc(-1 * var(--rail-travel)));
+  }
+}
+@keyframes page-after-close {
+  from {
+    transform: translateX(var(--rail-travel));
+  }
+}

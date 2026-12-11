@@ -1,0 +1,123 @@
+/* Action-tinted so it reads as the app speaking, not a status message. */
+.suggestion-note {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px 40px;
+  background: var(--action-soft);
+  border: 1px solid var(--action-line);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+}
+/* The numbers take the space the text would leave empty. */
+@media (min-width: 960px) {
+  .suggestion-note {
+    grid-template-columns: minmax(0, 72ch) auto;
+    justify-content: space-between;
+  }
+  .suggestion-numbers {
+    align-self: start;
+    padding-left: 32px;
+    border-left: 1px solid var(--action-line);
+  }
+}
+.note-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.note-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--action);
+  color: var(--on-action);
+}
+.note-eyebrow {
+  margin: 0 0 2px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.note-reason {
+  margin: 14px 0 0;
+  font-size: 1rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.suggestion-numbers dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  margin: 8px 0 0;
+}
+.suggestion-numbers .note-eyebrow {
+  margin: 0;
+}
+@media (min-width: 960px) {
+  .suggestion-numbers dl {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+}
+.suggestion-numbers dt {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.suggestion-numbers dd {
+  margin: 2px 0 0;
+  font-family: var(--mono);
+  font-size: 1.3rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.suggestion-numbers .unit {
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  letter-spacing: 0;
+  color: var(--text-dim);
+  margin-left: 4px;
+}
+.suggestion-changes {
+  margin-top: 16px;
+}
+.suggestion-changes ul {
+  margin: 6px 0 0;
+  padding-left: 1.2em;
+  font-size: 0.92rem;
+  line-height: 1.6;
+}
+.suggestion-changes p:not(.note-eyebrow) {
+  margin: 6px 0 0;
+  font-size: 0.92rem;
+  color: var(--text-dim);
+}
+.suggestion-goal {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.suggestion-goal legend {
+  float: left;
+  margin: 0;
+  padding: 0;
+}
+.suggestion-foot {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--action-line);
+  font-size: 0.88rem;
+  color: var(--text-dim);
+}

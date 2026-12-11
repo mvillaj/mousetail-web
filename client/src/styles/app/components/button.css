@@ -1,0 +1,85 @@
+/* Every button gives under the thumb like a tamp; transform only, so layout never shifts. */
+.btn {
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  --btn-h: 40px;
+  min-height: var(--btn-h);
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: var(--wash);
+  color: var(--text);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s,
+    opacity 0.15s,
+    transform 0.22s var(--spring);
+}
+.btn svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.btn:hover {
+  background: var(--wash-strong);
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.95) translateY(1px);
+  transition-duration: 0.08s;
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: var(--action);
+  color: var(--on-action);
+}
+.btn-primary:hover {
+  background: var(--action-hover);
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--text-dim);
+}
+.btn-ghost:hover {
+  background: var(--wash);
+  color: var(--text);
+}
+/* Filled like a plain button so it sits level with its neighbour. */
+.btn-danger {
+  background: var(--tint-bad-bg);
+  color: var(--bad);
+}
+.btn-danger:hover {
+  background: color-mix(in oklab, var(--tint-bad-bg) 82%, var(--bad));
+}
+.btn-ghost.btn-danger {
+  background: transparent;
+}
+.btn-ghost.btn-danger:hover {
+  background: var(--tint-bad-bg);
+}
+.btn-sm {
+  min-height: 32px;
+  padding: 5px 13px;
+  font-size: 0.84rem;
+}
+.btn-lg {
+  min-height: 50px;
+  padding: 12px 24px;
+  font-size: 1rem;
+}
+.btn-icon {
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+}

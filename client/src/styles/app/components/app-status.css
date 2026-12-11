@@ -1,0 +1,51 @@
+/* Floats above the page and tab bar rather than shifting the layout. */
+.app-status {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 70;
+  display: grid;
+  gap: 8px;
+  /* Even padding; longer messages wrap at the cap. */
+  width: max-content;
+  max-width: min(480px, calc(100% - 32px));
+  pointer-events: none;
+}
+.app-status > * {
+  pointer-events: auto;
+  margin: 0;
+  box-shadow: 0 10px 28px -14px rgba(20, 12, 7, 0.45);
+}
+/* A wrapping message wraps beside the action, never pushing it under. */
+.app-status .banner.with-icon {
+  align-items: center;
+}
+.app-status .banner-icon {
+  margin-top: 0;
+}
+.app-status .banner.with-icon > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.app-status .banner.with-icon > div > span {
+  flex: 1;
+  text-wrap: pretty;
+}
+/* Not --wash: in dark that is the banner's own fill, and the button would vanish. */
+.app-status .btn {
+  flex: none;
+  background: color-mix(in oklab, var(--text) 8%, transparent);
+}
+.app-status .btn:hover {
+  background: color-mix(in oklab, var(--text) 14%, transparent);
+}
+@media (max-width: 860px) {
+  .app-status {
+    /* Clear the fixed tab bar, which is about 64px tall plus its own inset. */
+    bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+}

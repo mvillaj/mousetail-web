@@ -703,7 +703,7 @@
       }
     ],
     "legacyAliases": {
-      "note": "Compatibility only. The landing and charts no longer read any alias; the only remaining reads are the .banner rules in app.css (--banner-*). Do not add new reads.",
+      "note": "Compatibility only. The landing and charts no longer read any alias; the only remaining reads are the .banner rules in styles/app/components/banner.css (--banner-*). Do not add new reads.",
       "map": {
         "--crema": "--action",
         "--crema-dim": "--action-line",

@@ -1,0 +1,26 @@
+/* The photo picker at the top of the coffee form. */
+.photo-field {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.photo-field-frame {
+  flex: none;
+  width: 152px;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--wash);
+}
+.photo-field-frame .coffee-photo-empty span {
+  font-size: 2.5rem;
+}
+.field-label {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.photo-field .hint {
+  font-size: 0.8rem;
+  color: var(--text-faint);
+}

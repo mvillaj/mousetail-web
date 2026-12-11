@@ -1,0 +1,142 @@
+/* One column; hairlines divide rows rather than nested cards. */
+.fellow {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 760px;
+}
+.fellow .page-head {
+  margin-bottom: 10px;
+}
+/* The page is already capped at 760px; the intro runs to the cards' edge. */
+.fellow .page-head p {
+  max-width: none;
+}
+/* Shares the .note-* parts with the profile editor's suggestion note, tinted as a warning. */
+.fellow-warning {
+  background: var(--banner-warn-bg);
+  border: 1px solid var(--banner-warn-border);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+}
+/* Focused only to keep keyboard users in place after the note is dismissed. */
+.fellow h1:focus {
+  outline: none;
+}
+.fellow-warning-dismiss {
+  margin-left: auto;
+  align-self: flex-start;
+}
+.fellow-warning .note-mark {
+  background: var(--warn);
+  color: var(--surface);
+}
+.fellow-note {
+  margin: -6px 0 16px;
+  max-width: 72ch;
+}
+.modal .fellow-note {
+  margin: 0;
+}
+.fellow-rows {
+  display: flex;
+  flex-direction: column;
+}
+.fellow-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+.fellow-row:first-child {
+  border-top: 0;
+  padding-top: 2px;
+}
+.fellow-row:last-child {
+  padding-bottom: 0;
+}
+.fellow-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.fellow-device {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.fellow-device-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+.fellow-form {
+  max-width: 420px;
+}
+
+.fellow-risks {
+  margin: 0;
+  padding-left: 1.15em;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--text-dim);
+  max-width: 68ch;
+}
+.fellow-risks li::marker {
+  color: var(--text-faint);
+}
+.fellow-accept {
+  align-items: flex-start;
+  margin-top: 20px;
+  padding: 14px 16px;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-weight: 500;
+}
+.fellow-accept input {
+  flex-shrink: 0;
+  margin: 1px 0 0;
+}
+.fellow-actions {
+  margin-top: 18px;
+}
+
+.fellow-off {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.fellow-off p {
+  margin: 4px 0 0;
+  max-width: 60ch;
+}
+
+@media (max-width: 600px) {
+  .fellow-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .fellow-row-actions {
+    flex-wrap: wrap;
+  }
+  .fellow-off {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .fellow-actions .btn {
+    width: 100%;
+  }
+}

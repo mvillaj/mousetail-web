@@ -1,0 +1,58 @@
+.legal-wrap {
+  max-width: 68ch;
+  margin: 0 auto;
+  padding: 28px 24px 40px;
+}
+.legal-head {
+  margin-bottom: 36px;
+}
+.legal-head .brand-lockup {
+  font-size: 1.8rem;
+}
+.legal,
+.about {
+  line-height: 1.65;
+}
+.legal h1 + p {
+  margin-top: 8px;
+  color: var(--text-faint);
+}
+.legal h2,
+.about h2 {
+  margin: 2em 0 0.5em;
+}
+.legal p,
+.legal ul,
+.about p,
+.about ul {
+  margin: 0 0 0.9em;
+  color: var(--text-dim);
+}
+.legal ul,
+.about ul {
+  padding-left: 1.3em;
+}
+.legal li + li,
+.about li + li {
+  margin-top: 0.4em;
+}
+.legal strong,
+.about strong {
+  font-weight: 600;
+  color: var(--text);
+}
+/* About reads like the legal pages, but inside the app shell. */
+.about {
+  max-width: 68ch;
+}
+.about h2:first-child {
+  margin-top: 0;
+}
+.legal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}

@@ -1,0 +1,82 @@
+/* No view transition animates unless a rule below names it; unsupported browsers skip it. */
+:root {
+  view-transition-name: none;
+}
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation: none;
+}
+
+/* Old page out in a blink, new eases in; never crossfaded, or the old title ghosts over the new. Pop navigation and reduced motion stay still. */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-navigation='pop'])::view-transition-old(.route-exit) {
+    animation: route-out 0.1s ease-in both;
+  }
+  :root:not([data-navigation='pop'])::view-transition-new(.route-enter) {
+    animation: route-in 0.22s var(--ease-out) 0.08s both;
+  }
+}
+@keyframes route-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes route-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Phones: a full-screen sliding snapshot stutters, so fade only. */
+@media (max-width: 860px) {
+  @keyframes route-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+@keyframes pour {
+  from {
+    transform: scale(0.15);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .working-bars i {
+    animation: none;
+    transform: scaleY(0.62);
+    opacity: 0.6;
+  }
+  button.list-item[aria-busy='true']::after {
+    display: none;
+  }
+  .coach-glass .liquid-group,
+  .brand-pour .brand-word,
+  .brand-pour .brand-drop,
+  .sheet,
+  .sheet-overlay,
+  .skel,
+  .shell-loading {
+    animation: none;
+  }
+  .btn:active:not(:disabled),
+  .tab-log:active span.tab-log-disc,
+  .finish-picker button:hover,
+  .finish-picker button:active,
+  a.list-item:active,
+  button.list-item:active,
+  .rating-input button:active {
+    transform: none;
+  }
+}

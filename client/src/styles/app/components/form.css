@@ -1,0 +1,207 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.field > label {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.field .hint {
+  font-size: 0.8rem;
+  color: var(--text-faint);
+}
+/* Sizes to its options; phones make it full width (responsive.css). */
+.field > .segmented {
+  align-self: flex-start;
+}
+
+.fields-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+}
+.fields-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+input:not([type='checkbox']):not([type='radio']):not([type='range']),
+select,
+textarea {
+  font: inherit;
+  font-size: 0.95rem;
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  width: 100%;
+  min-height: var(--control-h);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+textarea.short {
+  min-height: 78px;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-faint);
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--action);
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+/* A NumberInput holding a number outside its limits, until blur brings it back. */
+input[data-out-of-range],
+input[data-out-of-range]:focus {
+  border-color: var(--bad);
+}
+input[type='number'],
+.numeric {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+textarea {
+  resize: vertical;
+  min-height: 76px;
+  line-height: 1.5;
+}
+select {
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text-faint) 50%),
+    linear-gradient(135deg, var(--text-faint) 50%, transparent 50%);
+  background-position:
+    right 16px center,
+    right 11px center;
+  background-size:
+    5px 5px,
+    5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 34px;
+}
+
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--action);
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 0.92rem;
+}
+.checkbox input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--action);
+}
+
+/* An ink wash, not --surface-2, which left no visible edge off a card. */
+.segmented {
+  display: inline-flex;
+  /* The fields' height, so it lines up beside them; the buttons stretch to fill it. */
+  min-height: var(--control-h);
+  background: color-mix(in oklab, var(--text) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--text) 6%, transparent);
+  border-radius: 999px;
+  padding: 4px;
+  gap: 2px;
+}
+.segmented button {
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
+}
+/* A pill the fields' height, like .segmented; pressed, it takes the action colour. */
+.toggle {
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  min-height: var(--control-h);
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--field);
+  color: var(--text-dim);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.toggle svg {
+  width: 16px;
+  height: 16px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .eye-blink {
+    transform-box: view-box;
+    transform-origin: 50% 12px;
+    animation: eye-blink 0.3s ease-in-out;
+  }
+}
+@keyframes eye-blink {
+  50% {
+    transform: scaleY(0.1);
+  }
+}
+.toggle:hover {
+  color: var(--text);
+}
+.toggle[data-pressed] {
+  background: color-mix(in oklab, var(--action) 14%, var(--field));
+  border-color: var(--action);
+  color: var(--text);
+}
+.toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+
+.segmented button svg {
+  width: 16px;
+  height: 16px;
+}
+.segmented button:hover {
+  color: var(--text);
+}
+.segmented button.on {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    var(--shadow-chip);
+}
+:root[data-theme='dark'] .segmented {
+  background: var(--surface-2);
+  box-shadow: none;
+}
+:root[data-theme='dark'] .segmented button.on {
+  background: var(--border-strong);
+}

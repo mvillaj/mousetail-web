@@ -1,0 +1,63 @@
+.stars {
+  display: inline-flex;
+  gap: 1px;
+  color: var(--star);
+  vertical-align: middle;
+}
+.stars svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+  stroke: none;
+}
+.stars .off {
+  color: var(--border-strong);
+}
+
+.rating-input {
+  display: inline-flex;
+  gap: 4px;
+}
+.rating-input button {
+  position: relative;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 2px;
+  color: var(--border-strong);
+  transition:
+    color 0.12s,
+    transform 0.22s var(--spring);
+}
+.rating-input button svg {
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+  stroke: none;
+  display: block;
+}
+.rating-input button:active {
+  transform: scale(0.85);
+}
+.rating-input button.on {
+  color: var(--star);
+}
+.rating-star {
+  display: block;
+}
+/* The burst when a click raises the rating (RatingInput in ui.tsx). */
+.rating-sparks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.rating-spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: 50%;
+  background: var(--star);
+}

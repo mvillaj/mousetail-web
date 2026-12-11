@@ -1,0 +1,59 @@
+/* Placeholders sized to what they replace, so nothing jumps. */
+.boot {
+  min-height: 100vh;
+}
+.shell-loading {
+  animation: fade-in 0.2s var(--ease-out);
+}
+.skel {
+  display: block;
+  border-radius: 6px;
+  background: var(--surface-2);
+  animation: skel-pulse 1.6s ease-in-out infinite;
+}
+.skel-label {
+  width: 64px;
+  height: 10px;
+  margin: 16px 12px 10px;
+}
+.nav-group:first-child .skel-label {
+  margin-top: 2px;
+}
+.skel-link {
+  height: 14px;
+  margin: 12px;
+  width: 62%;
+}
+.skel-link:nth-child(odd) {
+  width: 48%;
+}
+.skel-account {
+  height: 14px;
+  width: 50%;
+  margin: 6px 0 10px;
+}
+.skel-title {
+  height: 32px;
+  width: min(260px, 70%);
+  border-radius: 8px;
+}
+.skel-line {
+  height: 14px;
+  width: min(420px, 90%);
+  margin-top: 14px;
+}
+.skel-card {
+  height: 200px;
+  border-radius: var(--radius-md);
+}
+.tabbar .skel-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  margin-top: 8px;
+}
+@keyframes skel-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
