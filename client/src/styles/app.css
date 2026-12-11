@@ -6003,6 +6003,23 @@ button.list-item[aria-busy='true'] .working-bars {
   font-size: 0.9rem;
   font-weight: 600;
   text-align: center;
+  transition: color 0.25s ease-out;
+}
+.pour-photo-icons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pour-photo-icons svg {
+  width: 28px;
+  height: 28px;
+}
+.pour-photo-icons .pour-photo-plus {
+  width: 18px;
+  height: 18px;
+  color: var(--action);
+  /* Drawn at 18px on a 24px grid, a 2 stroke looks thin next to the 28px icons. */
+  stroke-width: 2.75;
 }
 .pour-photo-target:hover .pour-photo-empty {
   color: var(--text);
@@ -6064,7 +6081,7 @@ button.list-item[aria-busy='true'] .working-bars {
   flex-wrap: wrap;
   gap: 8px;
 }
-/* The chosen chip's fill is the sliding highlight, so the chip itself stays plain. */
+/* The chosen chip's fill is the poured highlight, so the chip itself stays plain. */
 .pour-choice {
   position: relative;
   isolation: isolate;
@@ -6073,6 +6090,7 @@ button.list-item[aria-busy='true'] .working-bars {
   background: var(--field);
   border-color: var(--border-strong);
 }
+/* Unset, --pour-x/y fall back to the centre: a chip chosen before the sheet opened, or one left when another is pressed. */
 .pour-highlight {
   position: absolute;
   inset: -1px;
@@ -6080,6 +6098,23 @@ button.list-item[aria-busy='true'] .working-bars {
   border-radius: inherit;
   border: 1px solid var(--action);
   background: color-mix(in oklab, var(--action) 14%, var(--field));
+  opacity: 0;
+  /* 150% of a chip's reference radius reaches its far corner from any point inside it. */
+  clip-path: circle(0 at var(--pour-x, 50%) var(--pour-y, 50%));
+}
+.pour-choice[data-pressed] .pour-highlight {
+  opacity: 1;
+  clip-path: circle(150% at var(--pour-x, 50%) var(--pour-y, 50%));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pour-highlight {
+    transition:
+      clip-path 0.16s ease-in,
+      opacity 0.16s linear;
+  }
+  .pour-choice[data-pressed] .pour-highlight {
+    transition: clip-path 0.42s cubic-bezier(0.25, 0.1, 0.35, 1);
+  }
 }
 .pour-choice-label {
   position: relative;

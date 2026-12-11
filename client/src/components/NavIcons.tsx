@@ -230,3 +230,17 @@ export const MessageCircleCode: NavIcon = (p) => (
     </m.g>
   </Svg>
 );
+
+// Add: both strokes turn a quarter, the upright a beat behind (after animate-ui's Plus).
+// Unlike the wiggles, the turn holds while hovered and turns back on leave.
+const turn = (delay: number): Variants => ({
+  rest: { rotate: 0, transition: { duration: 0.25, ease: 'easeOut', delay } },
+  hover: { rotate: 90, transition: { duration: 0.25, ease: 'easeOut', delay } },
+});
+const plusCentre = { originX: '12px', originY: '12px', transformBox: 'view-box' } as const;
+export const Plus: NavIcon = (p) => (
+  <Svg {...p}>
+    <m.path variants={turn(0.06)} style={plusCentre} d="M12 5v14" />
+    <m.path variants={turn(0)} style={plusCentre} d="M5 12h14" />
+  </Svg>
+);
