@@ -11,7 +11,6 @@ export interface FellowSession {
 export interface PushResult {
   ok: boolean;
   fellowProfileId?: string;
-  shareLink?: string;
   // Raw response body, surfaced in the UI so you can see exactly what Fellow returned.
   raw?: unknown;
   message: string;
@@ -41,5 +40,7 @@ export interface FellowClient {
     profile: Es1Profile,
     preserved?: PreservedWireFields | null,
   ): Promise<PushResult>;
+  // A new brew.link for the machine's copy on every call.
+  shareProfile(session: FellowSession, deviceId: string, fellowProfileId: string): Promise<string>;
   deleteProfile(session: FellowSession, deviceId: string, fellowProfileId: string): Promise<void>;
 }

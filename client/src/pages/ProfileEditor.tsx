@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, useReducedMotion } from 'motion/react';
-import * as m from 'motion/react-m';
-import { ArrowDown, ArrowUp, CircleX, Copy, Plus, Send, Sparkles, X } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import { ArrowDown, ArrowUp, Copy, Plus, QrCode, Send, Sparkles, X } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   DEFAULT_TRANSITION,
@@ -25,6 +24,7 @@ import {
   type Transition,
 } from '@brewlab/shared';
 import { api, ApiError, useApi } from '../lib/api';
+import { useAuth } from '../lib/auth';
 import { useDelayPassed } from '../hooks/useDelayPassed';
 import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import { useElapsed } from '../hooks/useElapsed';
@@ -41,8 +41,8 @@ import {
   timeTicks,
 } from '../components/charts';
 import { fmt, fToC, roundF } from '../lib/format';
-import { EASE_OUT_QUINT, motionReady } from '../lib/motion';
-import CheckMark from '../components/CheckMark';
+import { SendResult, SendSteps, type SendOutcome } from '../components/SendFlow';
+import BrewLink from '../components/BrewLink';
 
 const BLANK: Es1Profile = {
   id: 'new',
@@ -73,9 +73,7 @@ const TRANSITION_OPTIONS: readonly { value: Transition; label: string }[] = [
 ];
 
 // What /fellow/push answers, whether Fellow took the profile or not.
-interface PushResult {
-  ok: boolean;
-  message: string;
+interface PushResult extends SendOutcome {
   warnings?: string[];
   // FELLOW_SESSION_EXPIRED when Fellow refused the stored token; FELLOW_NAME_TAKEN when the machine has the name.
   code?: string;
@@ -93,67 +91,11 @@ const doneWith = (result: PushResult): SendFlow => ({
   title: result.ok ? 'Sent' : result.code === FELLOW_NAME_TAKEN ? 'Not sent' : 'Fellow said no',
   result,
 });
-const SEND_STEPS = [
-  { step: 'confirm', label: 'Confirm' },
-  { step: 'sending', label: 'Send' },
-  { step: 'done', label: 'Done' },
-] as const;
-
-function SendSteps({ flow }: { flow: SendFlow }) {
-  const at = SEND_STEPS.findIndex((s) => s.step === flow.step);
-  return (
-    <ol className="send-steps" aria-label="Sending to Fellow">
-      {SEND_STEPS.map(({ step, label }, i) => (
-        <li
-          key={step}
-          className={`send-step ${i < at ? 'past' : i === at ? 'now' : 'next'}`}
-          data-result={
-            step === 'done' && flow.step === 'done' ? (flow.result.ok ? 'good' : 'bad') : undefined
-          }
-          aria-current={i === at ? 'step' : undefined}
-        >
-          <span
-            className={`send-dot${step === 'sending' && flow.step === 'sending' ? ' pulse' : ''}`}
-            aria-hidden="true"
-          />
-          {label}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-// The tint opens as a circle from the icon, the message rises after it, and a success draws its check.
-function SendResult({ result }: { result: PushResult }) {
-  const reduce = useReducedMotion() ?? false;
-  const move = motionReady() && !reduce;
-  const fade = motionReady() && reduce;
-  return (
-    <m.div
-      className={`send-result ${result.ok ? 'good' : 'bad'}`}
-      initial={move ? { clipPath: 'circle(20px at 50% 42px)' } : fade ? { opacity: 0 } : false}
-      animate={{
-        clipPath: 'circle(260px at 50% 42px)',
-        opacity: 1,
-        transitionEnd: { clipPath: 'none' },
-      }}
-      transition={{ duration: move ? 0.55 : 0.2, ease: [0.33, 1, 0.68, 1] }}
-    >
-      {result.ok ? (
-        <CheckMark className="send-mark" draw={move} />
-      ) : (
-        <CircleX className="send-mark" strokeWidth={2} aria-hidden="true" />
-      )}
-      <m.p
-        initial={move ? { opacity: 0, y: 6 } : false}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.18, duration: 0.4, ease: EASE_OUT_QUINT }}
-      >
-        {result.message}
-      </m.p>
-    </m.div>
-  );
-}
+// The share dialog: asking Fellow for a link, then the link or why there isn't one.
+type ShareFlow =
+  | { step: 'making' }
+  | { step: 'ready'; link: string }
+  | { step: 'failed'; message: string; expired: boolean };
 
 // Stages compared as the editor writes them, so a phase toggled off and on is no change.
 const snapshotOf = (profile: Es1Profile, description: string, isPublic: boolean) =>
@@ -189,6 +131,7 @@ export default function ProfileEditor() {
 
   const record = useApi<BrewProfileRecord>(id ? `/profiles/${id}` : null);
   const fellow = useApi<FellowConnectionStatus>('/fellow/status');
+  const { user } = useAuth();
 
   const [profile, setProfile] = useState<Es1Profile>(draft?.draft ?? BLANK);
   const [isPublic, setIsPublic] = useState(false);
@@ -200,6 +143,7 @@ export default function ProfileEditor() {
       : null,
   );
   const [sendFlow, setSendFlow] = useState<SendFlow | null>(null);
+  const [shareFlow, setShareFlow] = useState<ShareFlow | null>(null);
   // The result replaces the focused Send button, so focus moves to what to do next.
   const doneActions = useRef<HTMLDivElement>(null);
   const sendStep = sendFlow?.step;
@@ -495,6 +439,41 @@ export default function ProfileEditor() {
     }
   }
 
+  // A link loads the machine's copy, so it only stands for the profile while that copy is unedited.
+  const savedLink = edited ? null : (record.data?.shareLink ?? null);
+  // Mirrors shareTarget on the server: only the owner can ask Fellow, through a working connection.
+  const canMakeLink =
+    record.data?.userId === user?.id &&
+    fellow.data?.optedIn === true &&
+    fellow.data.connected &&
+    !fellow.data.expired &&
+    origin === 'custom' &&
+    record.data?.syncState === 'pushed' &&
+    Boolean(record.data.fellowProfileId) &&
+    Boolean(record.data.sourceDeviceId) &&
+    !edited;
+  const shareable = Boolean(savedLink) || canMakeLink;
+
+  async function shareViaFellow() {
+    if (savedLink) {
+      setShareFlow({ step: 'ready', link: savedLink });
+      return;
+    }
+    setShareFlow({ step: 'making' });
+    try {
+      const res = await api<{ shareLink: string }>(`/fellow/share/${id}`, { method: 'POST' });
+      setShareFlow({ step: 'ready', link: res.shareLink });
+      await record.reload();
+    } catch (err) {
+      const body = err instanceof ApiError ? (err.body as { code?: string } | null) : null;
+      setShareFlow({
+        step: 'failed',
+        message: (err as Error).message,
+        expired: body?.code === FELLOW_SESSION_EXPIRED,
+      });
+    }
+  }
+
   // Fellow gets the saved record, never the form, so save first or "Sent" would be a lie.
   async function pushToFellow() {
     if (isNew) {
@@ -554,6 +533,18 @@ export default function ProfileEditor() {
           <Send size={16} aria-hidden="true" />
           {/* Phones show just the icon: the bar has room for one word. */}
           <span className="profile-send-text">{sendLabel}</span>
+        </button>
+      ) : null}
+      {shareable ? (
+        <button
+          className="btn profile-send"
+          onClick={shareViaFellow}
+          disabled={busy}
+          aria-label="Share via Fellow"
+          title="Share via Fellow"
+        >
+          <QrCode size={16} aria-hidden="true" />
+          <span className="profile-send-text">Share</span>
         </button>
       ) : null}
       <button
@@ -1245,6 +1236,44 @@ export default function ProfileEditor() {
                       disabled={sendFlow.step === 'sending'}
                     >
                       Cancel
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </Modal>
+        ) : null}
+        {shareFlow ? (
+          <Modal
+            key="share"
+            title={shareFlow.step === 'failed' ? 'No link' : 'Share via Fellow'}
+            narrow
+            onClose={() => setShareFlow(null)}
+          >
+            <div className="send-flow">
+              {shareFlow.step === 'making' ? (
+                <p role="status">
+                  <Working label="Asking Fellow for a link" />
+                </p>
+              ) : shareFlow.step === 'ready' ? (
+                <>
+                  <p className="m-0">
+                    Anyone with this link can load “{profile.name}” in the Fellow app.
+                    {isPublic ? ' It’s also on Explore, since this profile is shared.' : ''}
+                  </p>
+                  <BrewLink link={shareFlow.link} name={profile.name} />
+                </>
+              ) : (
+                <>
+                  <Banner kind="bad">{shareFlow.message}</Banner>
+                  <div className="send-actions fill">
+                    {shareFlow.expired ? (
+                      <Link className="btn btn-primary" to="/fellow">
+                        Sign in to Fellow again
+                      </Link>
+                    ) : null}
+                    <button className="btn" onClick={() => setShareFlow(null)}>
+                      Close
                     </button>
                   </div>
                 </>

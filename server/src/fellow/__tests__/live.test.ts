@@ -469,3 +469,24 @@ test('a name already on the machine clashes, except the profile being replaced',
   assert.equal(machineNameClash('Medium Roast', onMachine), null);
   assert.equal(machineNameClash('Gone', onMachine), null);
 });
+
+test('sharing posts to the profile and returns the brew.link Fellow made', async (t) => {
+  const fetch = fellowAnswers(201, { link: 'https://brew.link/p/tOgFKQHSPZ/espresso' });
+  t.after(() => fetch.mock.restore());
+
+  const link = await liveFellowClient.shareProfile(SESSION, 'FS_1', 'fp_1');
+  assert.equal(link, 'https://brew.link/p/tOgFKQHSPZ/espresso');
+  const [url, init] = fetch.mock.calls[0]!.arguments as [string, RequestInit];
+  assert.match(url, /\/v2\/solo\/devices\/FS_1\/profiles\/fp_1\/share$/);
+  assert.equal(init.method, 'POST');
+});
+
+test('a share answer that is not a brew.link is refused, not passed on', async (t) => {
+  const fetch = fellowAnswers(201, { link: 'https://example.com/p/1' });
+  t.after(() => fetch.mock.restore());
+
+  await assert.rejects(
+    liveFellowClient.shareProfile(SESSION, 'FS_1', 'fp_1'),
+    /without a brew\.link/,
+  );
+});

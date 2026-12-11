@@ -43,4 +43,19 @@ describe('NavIcons', () => {
     const { container } = render(<Icon animate />);
     expect(container.querySelector('svg')).not.toHaveAttribute('data-animating');
   });
+
+  it('clips each Send to its own box, so two on a page keep their own flight path', () => {
+    const { container } = render(
+      <>
+        <NavIcons.SendHorizontal animate={false} />
+        <NavIcons.SendHorizontal animate={false} />
+      </>,
+    );
+    const ids = [...container.querySelectorAll('clipPath')].map((c) => c.id);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+    container.querySelectorAll('svg').forEach((svg, i) => {
+      expect(svg.querySelector('g[clip-path]')).toHaveAttribute('clip-path', `url(#${ids[i]})`);
+    });
+  });
 });

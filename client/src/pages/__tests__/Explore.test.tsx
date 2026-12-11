@@ -50,6 +50,7 @@ const profile = (id: string, name: string, userId: string, ownerName: string) =>
     profile: { ...stock, id, name },
     syncState: 'local',
     fellowProfileId: null,
+    shareLink: null,
     lastPushedAt: null,
     origin: 'local',
     sourceDeviceId: null,
@@ -165,4 +166,182 @@ it('says why when published coffees could not be loaded', async () => {
     await screen.findByText(/Couldn't load published coffees: The server fell over/),
   ).toBeTruthy();
   expect(screen.queryByText('Nothing published yet')).toBeNull();
+});
+
+const LINK = 'https://brew.link/p/tOgFKQHSPZ/espresso';
+const ES1 = {
+  id: 'FS_1',
+  displayName: 'Kitchen ES1',
+  model: 'ES1',
+  supportsEspressoProfiles: true,
+};
+
+// Answers by method and path; anything unlisted is a 404 so a stray call shows up.
+function serve(routes: Record<string, unknown>, failing: Record<string, string> = {}) {
+  const calls: { key: string; body: unknown }[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const key = `${init?.method ?? 'GET'} ${url.split('?')[0]}`;
+      calls.push({ key, body: init?.body ? JSON.parse(String(init.body)) : null });
+      if (key in failing) {
+        return new Response(JSON.stringify({ error: failing[key] }), { status: 502 });
+      }
+      if (!(key in routes)) return new Response('{"error":"Not found"}', { status: 404 });
+      return new Response(JSON.stringify(routes[key]), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }),
+  );
+  return calls;
+}
+
+const shared = {
+  ...profile('prf_theirs', 'Their Bloom', 'usr_them', 'Grace Hopper'),
+  shareLink: LINK,
+};
+const copy = { ...profile('prf_copy', 'Their Bloom', 'usr_me', 'Ada Lovelace'), isPublic: false };
+
+async function openProfiles() {
+  renderExplore();
+  await userEvent.click(await screen.findByRole('button', { name: 'Profiles' }));
+  await screen.findByRole('link', { name: 'Their Bloom' });
+}
+
+it('offers no Get profile without a link or a Fellow connection', async () => {
+  serve({
+    'GET /api/coffees/public': [],
+    'GET /api/profiles/public': [profile('prf_theirs', 'Their Bloom', 'usr_them', 'Grace Hopper')],
+    'GET /api/fellow/status': { optedIn: false, connected: false, devices: [] },
+  });
+  await openProfiles();
+  expect(within(card('Their Bloom')).queryByRole('button', { name: 'Get profile' })).toBeNull();
+});
+
+it('without the integration, Get profile shows the brew.link and saves a copy only when asked', async () => {
+  const calls = serve({
+    'GET /api/coffees/public': [],
+    'GET /api/profiles/public': [shared],
+    'GET /api/fellow/status': { optedIn: false, connected: false, devices: [] },
+    'POST /api/profiles/prf_theirs/clone': copy,
+  });
+  await openProfiles();
+  await userEvent.click(within(card('Their Bloom')).getByRole('button', { name: 'Get profile' }));
+
+  const dialog = await screen.findByRole('dialog');
+  expect(within(dialog).getByRole('link', { name: /Open in Fellow app/ })).toHaveAttribute(
+    'href',
+    LINK,
+  );
+  expect(within(dialog).getByTitle(/QR code for Their Bloom/)).toBeTruthy();
+  expect(calls.some((c) => c.key.endsWith('/clone'))).toBe(false);
+
+  await userEvent.click(within(dialog).getByRole('button', { name: /save a copy/i }));
+  expect(await within(dialog).findByRole('link', { name: 'Open your copy' })).toHaveAttribute(
+    'href',
+    '/profiles/prf_copy',
+  );
+});
+
+it('with the integration, Get profile copies the profile and sends the copy to the machine', async () => {
+  const calls = serve({
+    'GET /api/coffees/public': [],
+    'GET /api/profiles/public': [shared],
+    'GET /api/fellow/status': { optedIn: true, connected: true, devices: [ES1] },
+    'POST /api/profiles/prf_theirs/clone': copy,
+    'POST /api/fellow/push/prf_copy': { ok: true, message: 'Pushed "Their Bloom" to Fellow.' },
+  });
+  await openProfiles();
+  await userEvent.click(within(card('Their Bloom')).getByRole('button', { name: 'Get profile' }));
+
+  const dialog = await screen.findByRole('dialog', { name: 'Send to Fellow?' });
+  // The same three steps as Send to Fellow on the profile page.
+  expect(within(dialog).getByRole('list', { name: 'Sending to Fellow' })).toBeTruthy();
+  expect(within(dialog).getByText(/custom folder on Kitchen ES1/)).toBeTruthy();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }));
+
+  await screen.findByRole('dialog', { name: 'Sent' });
+  expect(within(dialog).getByRole('status')).toHaveTextContent(
+    'Sent. Pushed "Their Bloom" to Fellow. A copy is in your profiles.',
+  );
+  expect(calls.find((c) => c.key === 'POST /api/fellow/push/prf_copy')?.body).toEqual({
+    deviceId: 'FS_1',
+  });
+});
+
+it('keeps the copy and says so when Fellow refuses it', async () => {
+  serve(
+    {
+      'GET /api/coffees/public': [],
+      'GET /api/profiles/public': [shared],
+      'GET /api/fellow/status': { optedIn: true, connected: true, devices: [ES1] },
+      'POST /api/profiles/prf_theirs/clone': copy,
+    },
+    {
+      'POST /api/fellow/push/prf_copy':
+        'Your Kitchen ES1 already has a profile named “Their Bloom”.',
+    },
+  );
+  await openProfiles();
+  await userEvent.click(within(card('Their Bloom')).getByRole('button', { name: 'Get profile' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Send' }));
+
+  const dialog = await screen.findByRole('dialog', { name: 'Saved, not sent' });
+  expect(within(dialog).getByRole('status')).toHaveTextContent(
+    /in your profiles, but Fellow didn’t take it: .*already has a profile named/,
+  );
+  expect(within(dialog).getByRole('link', { name: 'Open your copy' })).toHaveAttribute(
+    'href',
+    '/profiles/prf_copy',
+  );
+});
+
+it('sends the same copy again when the first send was refused', async () => {
+  const failing = { 'POST /api/fellow/push/prf_copy': 'Fellow is down.' };
+  const calls = serve(
+    {
+      'GET /api/coffees/public': [],
+      'GET /api/profiles/public': [shared],
+      'GET /api/fellow/status': { optedIn: true, connected: true, devices: [ES1] },
+      'POST /api/profiles/prf_theirs/clone': copy,
+      'POST /api/fellow/push/prf_copy': { ok: true, message: 'Pushed "Their Bloom" to Fellow.' },
+    },
+    failing,
+  );
+  await openProfiles();
+  await userEvent.click(within(card('Their Bloom')).getByRole('button', { name: 'Get profile' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Send' }));
+  await screen.findByRole('dialog', { name: 'Saved, not sent' });
+  await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+  delete (failing as Record<string, string>)['POST /api/fellow/push/prf_copy'];
+  await userEvent.click(within(card('Their Bloom')).getByRole('button', { name: 'Get profile' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Send to Fellow?' });
+  expect(within(dialog).getByText(/Sends your copy of “Their Bloom”/)).toBeTruthy();
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }));
+
+  await screen.findByRole('dialog', { name: 'Sent' });
+  expect(calls.filter((c) => c.key === 'POST /api/profiles/prf_theirs/clone')).toHaveLength(1);
+  expect(calls.filter((c) => c.key === 'POST /api/fellow/push/prf_copy')).toHaveLength(2);
+});
+
+it('says why a copy could not be saved', async () => {
+  serve(
+    {
+      'GET /api/coffees/public': [],
+      'GET /api/profiles/public': [shared],
+      'GET /api/fellow/status': { optedIn: false, connected: false, devices: [] },
+    },
+    { 'POST /api/profiles/prf_theirs/clone': 'You have too many profiles.' },
+  );
+  await openProfiles();
+  await userEvent.click(within(card('Their Bloom')).getByRole('button', { name: 'Get profile' }));
+  const dialog = await screen.findByRole('dialog');
+  await userEvent.click(within(dialog).getByRole('button', { name: /save a copy/i }));
+
+  expect(
+    await within(dialog).findByText(/Couldn’t save a copy: You have too many profiles\./),
+  ).toBeTruthy();
+  expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeTruthy();
 });

@@ -16,6 +16,10 @@ import ProfileEditor from '../ProfileEditor';
 import type { SuggestionState } from '../../hooks/useSuggestProfile';
 import { ToastProvider } from '../../components/Toast';
 
+// The records below belong to usr_1, so the page is viewed by their owner unless a test says otherwise.
+const auth = vi.hoisted(() => ({ viewer: 'usr_1' }));
+vi.mock('../../lib/auth', () => ({ useAuth: () => ({ user: { id: auth.viewer } }) }));
+
 const record = (id: string, stock: string): BrewProfileRecord => {
   const s = STOCK_PROFILES.find((p) => p.name === stock)!;
   return {
@@ -27,6 +31,7 @@ const record = (id: string, stock: string): BrewProfileRecord => {
     profile: { ...s, id },
     syncState: 'local',
     fellowProfileId: null,
+    shareLink: null,
     lastPushedAt: null,
     origin: 'local',
     sourceDeviceId: null,
@@ -974,5 +979,98 @@ describe('Profile editor curve notes', () => {
     expect(screen.queryByText(/cools through the shot/)).not.toBeInTheDocument();
     await userEvent.click(within(group).getByRole('button', { name: 'On' }));
     expect(screen.getByText(/cools through the shot/)).toBeInTheDocument();
+  });
+});
+
+describe('sharing through Fellow', () => {
+  const LINK = 'https://brew.link/p/tOgFKQHSPZ/espresso';
+
+  // Records every call; the profile and Fellow's share answer are the test's to set.
+  const serve = (over: Partial<BrewProfileRecord>) => {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push(`${init?.method ?? 'GET'} ${url}`);
+        if (url === '/api/fellow/status') return json(200, { optedIn: true, connected: true });
+        if (url === '/api/fellow/share/prf_lever') return json(200, { shareLink: LINK });
+        return json(200, { ...record('prf_lever', 'Lever'), ...over });
+      }),
+    );
+    return calls;
+  };
+  const sent = {
+    origin: 'custom',
+    syncState: 'pushed',
+    fellowProfileId: 'fp_1',
+    sourceDeviceId: 'FS_1',
+  } as const;
+
+  afterEach(() => {
+    auth.viewer = 'usr_1';
+  });
+
+  it("doesn't offer to make a link for someone else's profile", async () => {
+    auth.viewer = 'usr_2';
+    serve(sent);
+    renderAt('/profiles/prf_lever');
+    await screen.findByRole('group', { name: 'Transitions' });
+    expect(screen.queryByRole('button', { name: 'Share via Fellow' })).toBeNull();
+  });
+
+  it("shows someone else's profile's saved link without asking Fellow", async () => {
+    auth.viewer = 'usr_2';
+    const calls = serve({ ...sent, shareLink: LINK });
+    renderAt('/profiles/prf_lever');
+    await userEvent.click(await screen.findByRole('button', { name: 'Share via Fellow' }));
+    expect(within(await screen.findByRole('dialog')).getByText(LINK)).toBeTruthy();
+    expect(calls.some((c) => c.includes('/fellow/share'))).toBe(false);
+  });
+
+  it('offers no Share when the server would not know which machine holds the copy', async () => {
+    serve({ ...sent, sourceDeviceId: null });
+    renderAt('/profiles/prf_lever');
+    await screen.findByRole('group', { name: 'Transitions' });
+    expect(screen.queryByRole('button', { name: 'Share via Fellow' })).toBeNull();
+  });
+
+  it('offers Share only for our own profile while the machine has it as it is here', async () => {
+    serve({ ...sent, syncState: 'stale' });
+    const { unmount } = renderAt('/profiles/prf_lever');
+    await screen.findByRole('button', { name: 'Send to Fellow' });
+    expect(screen.queryByRole('button', { name: 'Share via Fellow' })).toBeNull();
+    unmount();
+
+    serve(sent);
+    renderAt('/profiles/prf_lever');
+    expect(await screen.findByRole('button', { name: 'Share via Fellow' })).toBeInTheDocument();
+    // An unsaved edit means the machine's copy is no longer the one on screen.
+    const group = screen.getByRole('group', { name: 'Transitions' });
+    await userEvent.click(within(group).getByRole('button', { name: 'Fast' }));
+    expect(screen.queryByRole('button', { name: 'Share via Fellow' })).toBeNull();
+  });
+
+  it('asks Fellow for a link and shows it with a QR code', async () => {
+    const calls = serve(sent);
+    renderAt('/profiles/prf_lever');
+    await userEvent.click(await screen.findByRole('button', { name: 'Share via Fellow' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByRole('link', { name: /Open in Fellow app/ })).toHaveAttribute(
+      'href',
+      LINK,
+    );
+    expect(within(dialog).getByTitle(/QR code for Lever/)).toBeTruthy();
+    expect(calls).toContain('POST /api/fellow/share/prf_lever');
+  });
+
+  it('reuses the link it already has instead of making another', async () => {
+    const calls = serve({ ...sent, shareLink: LINK });
+    renderAt('/profiles/prf_lever');
+    await userEvent.click(await screen.findByRole('button', { name: 'Share via Fellow' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(LINK)).toBeTruthy();
+    expect(calls.some((c) => c.includes('/fellow/share'))).toBe(false);
   });
 });
