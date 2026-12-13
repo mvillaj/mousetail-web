@@ -357,7 +357,7 @@ export default function CoffeeForm({
       {error ? <Banner kind="bad">{error}</Banner> : null}
 
       <div>
-        <button className="btn btn-primary" disabled={busy}>
+        <button type="submit" className="btn btn-primary" disabled={busy}>
           {busy ? 'Saving…' : existing ? 'Save changes' : 'Add coffee'}
         </button>
       </div>

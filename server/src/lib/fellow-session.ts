@@ -110,7 +110,7 @@ function failureKind(err: unknown): string {
 }
 
 function describeAge(connectedAt: string | undefined, now: Date): string {
-  const since = connectedAt ? Date.parse(connectedAt) : NaN;
+  const since = connectedAt ? Date.parse(connectedAt) : Number.NaN;
   return Number.isNaN(since)
     ? 'at an unknown time after sign-in'
     : `${formatSpan(now.getTime() - since)} after sign-in`;

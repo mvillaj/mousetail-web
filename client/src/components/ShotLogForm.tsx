@@ -548,6 +548,7 @@ export default function ShotLogForm(props: Props) {
       {error ? <Banner kind="bad">{error}</Banner> : null}
 
       <button
+        type="submit"
         className="btn btn-primary btn-lg shot-log-submit"
         disabled={busy || grindProblem != null}
       >
