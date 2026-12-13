@@ -256,6 +256,9 @@
 .shot-row-actions {
   white-space: nowrap;
 }
+.shot-row-slot {
+  visibility: hidden;
+}
 .shot-taste {
   margin: 0;
   font-family: var(--display);

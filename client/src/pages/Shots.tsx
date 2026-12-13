@@ -16,6 +16,7 @@ export default function Shots() {
   const coffees = useApi<Coffee[]>('/coffees');
   const navigate = useNavigate();
   const [viewing, setViewing] = useState<Shot | null>(null);
+  const anyPhoto = shots.data?.some((s) => s.photoUrl) ?? false;
 
   return (
     <>
@@ -134,6 +135,11 @@ export default function Shots() {
                       >
                         <ImageIcon aria-hidden="true" />
                       </button>
+                    ) : anyPhoto ? (
+                      // Holds the photo button's place so every row's actions and stars line up.
+                      <span className="btn btn-ghost btn-sm shot-row-slot" aria-hidden="true">
+                        <ImageIcon />
+                      </span>
                     ) : null}
                     <Link
                       className="btn btn-ghost btn-sm"
