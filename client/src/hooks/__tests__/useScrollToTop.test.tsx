@@ -106,6 +106,22 @@ describe('useScrollToTop', () => {
     expect(scrollTo).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps watching the toolbar through a replace that keeps the page', () => {
+    const { result } = renderAt('/a');
+    act(() => result.current('/b'));
+    act(() => result.current('/b', { replace: true, state: { cleared: true } }));
+    settle({ height: 780, scrollY: 20 });
+    window.dispatchEvent(new Event('resize'));
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts the open page at the top when it is pushed again after going back', () => {
+    const { result } = renderAt('/a');
+    act(() => result.current(-1));
+    act(() => result.current('/elsewhere'));
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith(TOP);
+  });
+
   it('starts a replaced page at the top', () => {
     const { result } = renderAt('/a');
     act(() => result.current('/b', { replace: true }));

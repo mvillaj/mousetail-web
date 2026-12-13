@@ -1,5 +1,5 @@
-import { useEffectEvent, useLayoutEffect } from 'react';
-import { useNavigationType } from 'react-router-dom';
+import { useEffectEvent, useLayoutEffect, useState } from 'react';
+import { useLocation, useNavigationType } from 'react-router-dom';
 
 // Once the user acts, a moved toolbar is theirs.
 const INTERACTIONS = ['touchstart', 'pointerdown', 'wheel', 'keydown'] as const;
@@ -12,7 +12,11 @@ const toTop = () => window.scrollTo?.({ top: 0, left: 0, behavior: 'instant' });
 // Safari may send that scroll before the height changes, so a scroll is judged a frame later.
 export function useScrollToTop(page: unknown) {
   const navigationType = useNavigationType();
-  // A REPLACE that keeps the page, such as clearing location state, is not a new page.
+  const { key } = useLocation();
+  // Every PUSH is a new page, even to the page already open. A REPLACE that keeps the page, such as
+  // clearing location state, is not, and MUST NOT restart the effect: that would end the watch.
+  const [pushKey, setPushKey] = useState(key);
+  if (navigationType === 'PUSH' && key !== pushKey) setPushKey(key);
   const isPop = useEffectEvent(() => navigationType === 'POP');
   useLayoutEffect(() => {
     if (isPop()) return;
@@ -41,5 +45,5 @@ export function useScrollToTop(page: unknown) {
     window.addEventListener('scroll', scrolled, listen);
     for (const type of INTERACTIONS) window.addEventListener(type, done, listen);
     return done;
-  }, [page]);
+  }, [page, pushKey]);
 }
