@@ -67,6 +67,15 @@ describe('Getting started', () => {
     expect(screen.getByRole('heading', { name: 'Do you have an espresso machine?' })).toBeTruthy();
   });
 
+  // A step keeps the path, so the shell's reset doesn't run for it.
+  it('opens each step at the top', () => {
+    stubFetch();
+    renderPage();
+    vi.mocked(window.scrollTo).mockClear();
+    fireEvent.click(screen.getByRole('button', { name: /I'm new to it/ }));
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' });
+  });
+
   it('takes someone who has pulled shots straight to their gear', () => {
     stubFetch();
     renderPage();

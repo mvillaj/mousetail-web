@@ -25,6 +25,7 @@ import { BASICS, FIRST_SHOT, NO_GRINDER_NOTE, STARTER } from '../lib/onboarding-
 import { Banner, Field, Segmented } from '../components/ui';
 import ShotLogForm from '../components/ShotLogForm';
 import ShotGlass from '../components/ShotGlass';
+import { useScrollToTop } from '../hooks/useScrollToTop';
 
 type Step = 'welcome' | 'basics' | 'gear' | 'shop' | 'shot';
 const STEPS: Step[] = ['welcome', 'basics', 'gear', 'shop', 'shot'];
@@ -60,12 +61,13 @@ export default function GettingStarted() {
     STEPS.includes(params.get('step') as Step) ? params.get('step') : 'welcome'
   ) as Step;
   const isNew = params.get('new') === '1';
+  // A step keeps the path, so the shell's reset doesn't see it.
+  useScrollToTop(step);
 
   function go(next: Step, opts: { isNew?: boolean } = {}) {
     const p = new URLSearchParams({ step: next });
     if (opts.isNew ?? isNew) p.set('new', '1');
     setParams(p);
-    window.scrollTo?.({ top: 0 });
   }
 
   async function finish(state?: unknown) {

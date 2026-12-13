@@ -1,7 +1,8 @@
-import { useLayoutEffect, type ReactNode } from 'react';
-import { Link, useNavigationType } from 'react-router-dom';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import BrandLockup from './BrandLockup';
+import { useScrollToTop } from '../hooks/useScrollToTop';
 
 export const CONTACT_EMAIL = 'hello@mousetail.app';
 // The AGPL obliges a network service to offer its source.
@@ -26,11 +27,8 @@ export const ContactLink = () => (
 
 // Outside the app shell, so the pages read the same signed in, signed out or mid-onboarding.
 export default function LegalPage({ title, children }: { title: string; children: ReactNode }) {
-  const navigationType = useNavigationType();
-  // Outside the shell, so its scroll reset doesn't reach here. Back and forward are left to the browser.
-  useLayoutEffect(() => {
-    if (navigationType !== 'POP') window.scrollTo?.({ top: 0, left: 0, behavior: 'instant' });
-  }, [title, navigationType]);
+  // Outside the shell, so its scroll reset doesn't reach here.
+  useScrollToTop(title);
 
   return (
     <div className="legal-wrap">
