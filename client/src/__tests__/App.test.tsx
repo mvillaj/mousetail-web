@@ -371,6 +371,57 @@ describe('page transitions', () => {
   });
 });
 
+describe('the tab bar', () => {
+  const renderAt = (path: string) => {
+    authUser = { displayName: 'Ada', onboardedAt: '2026-10-01T00:00:00.000Z' };
+    const { container } = render(
+      <MemoryRouter initialEntries={[path]}>
+        <ThemeProvider>
+          <App />
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+    return container.querySelector('nav.tabbar') as HTMLElement;
+  };
+  const highlight = (bar: HTMLElement) => bar.querySelector('.tab-highlight') as HTMLElement;
+  const tabIndex = (bar: HTMLElement) => highlight(bar).style.getPropertyValue('--tab-index');
+
+  it('puts the highlight under the active destination, and moves it when another is tapped', () => {
+    const bar = renderAt('/');
+    expect(tabIndex(bar)).toBe('0');
+    expect(highlight(bar)).not.toHaveAttribute('data-hidden');
+
+    fireEvent.click(within(bar).getByRole('link', { name: 'Coffees' }));
+    expect(tabIndex(bar)).toBe('2');
+  });
+
+  it('keeps the highlight on a destination for the pages under it', () => {
+    const bar = renderAt('/shots/12');
+    expect(within(bar).getByRole('link', { name: 'Shots' })).toHaveClass('active');
+    expect(tabIndex(bar)).toBe('1');
+  });
+
+  it('fades out where it was on a page with no tab, and comes back under the new tab without sliding', () => {
+    const bar = renderAt('/coffees');
+    fireEvent.click(within(bar).getByRole('link', { name: 'Log shot' }));
+    expect(highlight(bar)).toHaveAttribute('data-hidden', 'true');
+    expect(tabIndex(bar)).toBe('2');
+
+    fireEvent.click(within(bar).getByRole('link', { name: 'Shots' }));
+    expect(tabIndex(bar)).toBe('1');
+    expect(highlight(bar)).toHaveAttribute('data-jump', 'true');
+
+    fireEvent.click(within(bar).getByRole('link', { name: 'Home' }));
+    expect(highlight(bar)).not.toHaveAttribute('data-jump');
+  });
+
+  it('hides the highlight on Log shot’s own page, and keeps its name for screen readers', () => {
+    const bar = renderAt('/log');
+    expect(within(bar).getByRole('link', { name: 'Log shot' })).toHaveClass('active');
+    expect(highlight(bar)).toHaveAttribute('data-hidden', 'true');
+  });
+});
+
 describe('the sidebar', () => {
   afterEach(() => {
     localStorage.clear();

@@ -231,6 +231,17 @@ export const MessageCircleCode: NavIcon = (p) => (
   </Svg>
 );
 
+// Menu: the lines slide out and back in turn, top to bottom.
+const line = (i: number): Variants =>
+  wiggle({ x: [0, 3, 0] }, { ...quick, duration: 0.35, delay: i * 0.06 });
+export const Menu: NavIcon = (p) => (
+  <Svg {...p}>
+    <m.path variants={line(0)} d="M4 5h16" />
+    <m.path variants={line(1)} d="M4 12h16" />
+    <m.path variants={line(2)} d="M4 19h16" />
+  </Svg>
+);
+
 // Add: both strokes turn a quarter, the upright a beat behind (after animate-ui's Plus).
 // Unlike the wiggles, the turn holds while hovered and turns back on leave.
 const turn = (delay: number): Variants => ({

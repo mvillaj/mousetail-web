@@ -109,7 +109,7 @@ pnpm test:e2e      # Browser tests
 
 End-to-end tests require a Clerk development instance and Chromium (`pnpm exec playwright install chromium`). They run against a separate database and disable AI features.
 
-See [DEVELOPMENT.md](DEVELOPMENT.md) for additional setup, testing, migrations, release procedures, and implementation notes. [PRODUCT.md](PRODUCT.md) and [DESIGN.md](DESIGN.md) cover product and design decisions.
+See [DEVELOPMENT.md](DEVELOPMENT.md) for additional setup, testing, migrations, release procedures, and implementation notes.
 
 ## Fellow disclaimer
 

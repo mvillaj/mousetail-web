@@ -40,3 +40,26 @@ test('a phone tab lights up when tapped', async ({ page }) => {
   await expect(shots).toHaveClass(/active/);
   await expect(tabs.getByRole('link', { name: 'Home' })).not.toHaveClass(/active/);
 });
+
+test('the phone tab bar folds to icons on the way down, and opens on the way back up', async ({
+  page,
+}) => {
+  // Short enough that even an empty dashboard has room to scroll.
+  await page.setViewportSize({ width: 390, height: 480 });
+  await page.goto('/');
+  const bar = page.locator('nav.tabbar');
+  await expect(bar.getByRole('link', { name: 'Home' })).toHaveClass(/active/);
+  await expect(bar).not.toHaveAttribute('data-minimized');
+  const room = await page.evaluate(
+    () => document.documentElement.scrollHeight - window.innerHeight,
+  );
+  expect(room).toBeGreaterThan(300);
+
+  await page.mouse.wheel(0, 300);
+  await expect(bar).toHaveAttribute('data-minimized', 'true');
+  // Folded labels still name the tabs.
+  await expect(bar.getByRole('link', { name: 'Shots' })).toBeVisible();
+
+  await page.mouse.wheel(0, -100);
+  await expect(bar).not.toHaveAttribute('data-minimized');
+});
