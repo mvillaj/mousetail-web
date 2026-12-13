@@ -18,7 +18,7 @@ import BrewLink from '../components/BrewLink';
 import Tooltip from '../components/Tooltip';
 import { Copy as CopyIcon, SendHorizontal, type NavIcon } from '../components/NavIcons';
 import { SendResult, SendSteps, type SendOutcome } from '../components/SendFlow';
-import CoffeeCard from '../components/CoffeeCard';
+import CoffeeCard, { EAGER_CARDS } from '../components/CoffeeCard';
 import Toggle from '../components/Toggle';
 import { ProfileCurve } from '../components/charts';
 import { ROAST_LEVELS, tempF } from '../lib/format';
@@ -410,10 +410,11 @@ export default function Explore() {
           )
         ) : coffees.data.length ? (
           <div className="grid grid-2 shelf-grid">
-            {coffees.data.map((c) => (
+            {coffees.data.map((c, i) => (
               <CoffeeCard
                 key={c.id}
                 coffee={c}
+                eager={i < EAGER_CARDS}
                 byline
                 action={
                   c.ownerId === user?.id ? null : (

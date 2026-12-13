@@ -260,6 +260,33 @@ describe('My coffees: the more menu', () => {
 });
 
 describe('My coffees: loading', () => {
+  it('loads the first screenful of photos at once and the rest lazily', async () => {
+    const withPhoto = (c: Coffee) => ({ ...c, photoUrl: `/api/photos/${c.id}` });
+    serve([
+      withPhoto(coffee('cof_a', 'Kenya', '2026-01-01', '2026-04-01')),
+      withPhoto(coffee('cof_b', 'Peru', '2026-02-01')),
+      withPhoto(coffee('cof_c', 'Ethiopia', '2026-03-01')),
+      withPhoto(coffee('cof_d', 'Colombia', '2026-03-02')),
+      withPhoto(coffee('cof_e', 'Brazil', '2026-01-15', null, '2026-03-10')),
+    ]);
+    const { container } = renderShelf();
+    await screen.findByRole('region', { name: 'Pinned' });
+    const loading = Object.fromEntries(
+      [...container.querySelectorAll('img.coffee-photo')].map((img) => [
+        img.getAttribute('src'),
+        img.getAttribute('loading'),
+      ]),
+    );
+    // Pinned first, then the shelf newest first, then finished: the finished bag is fifth.
+    expect(loading).toEqual({
+      '/api/photos/cof_a': 'eager',
+      '/api/photos/cof_d': 'eager',
+      '/api/photos/cof_c': 'eager',
+      '/api/photos/cof_b': 'eager',
+      '/api/photos/cof_e': 'lazy',
+    });
+  });
+
   it('does not call the shelf empty before the coffees arrive', () => {
     vi.stubGlobal(
       'fetch',

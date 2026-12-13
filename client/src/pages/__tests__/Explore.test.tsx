@@ -110,6 +110,29 @@ it("offers Clone on other people's profiles but not on your own", async () => {
   expect(within(card('My Lever')).queryByRole('button', { name: 'Clone' })).toBeNull();
 });
 
+it('loads the first screenful of coffee photos at once and the rest lazily', async () => {
+  const coffees = Array.from({ length: 5 }, (_, i) => ({
+    ...coffee(`cof_${i}`, `Coffee ${i}`, 'usr_them', 'Grace Hopper'),
+    photoUrl: `/api/photos/${i}`,
+  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify(coffees), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    ),
+  );
+  renderExplore();
+  await screen.findByRole('link', { name: 'Coffee 4' });
+  const loading = [...document.querySelectorAll('img.coffee-photo')].map((img) =>
+    img.getAttribute('loading'),
+  );
+  expect(loading).toEqual(['eager', 'eager', 'eager', 'eager', 'lazy']);
+});
+
 it('asks the server to leave out your own coffees once you turn on Hide mine', async () => {
   renderExplore();
   await screen.findByRole('link', { name: 'Their Ethiopia' });
