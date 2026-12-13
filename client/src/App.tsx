@@ -37,6 +37,7 @@ import { usePageScrollLock } from './hooks/usePageScrollLock';
 import { usePageTitle } from './hooks/usePageTitle';
 import { useScrollEdges } from './hooks/useScrollEdges';
 import { useScrolling } from './hooks/useScrolling';
+import { useScrollToTop } from './hooks/useScrollToTop';
 import AuthPage from './pages/Auth';
 import Landing from './pages/Landing';
 import Dashboard from './pages/Dashboard';
@@ -545,10 +546,8 @@ function Shell({ children }: { children: React.ReactNode }) {
     '--left-scroll': `${-seen.leftAt}px`,
   };
 
-  // The document scrolls on a phone, so reset to the top; back and forward are left to the browser.
-  useLayoutEffect(() => {
-    if (navigationType !== 'POP') window.scrollTo?.({ top: 0, left: 0, behavior: 'instant' });
-  }, [pathname, navigationType]);
+  // The document scrolls on a phone.
+  useScrollToTop(pathname);
 
   return (
     <div
