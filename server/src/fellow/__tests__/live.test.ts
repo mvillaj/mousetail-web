@@ -481,6 +481,16 @@ test('sharing posts to the profile and returns the brew.link Fellow made', async
   assert.equal(init.method, 'POST');
 });
 
+test('ids from the route stay inside their path segment', async (t) => {
+  const fetch = fellowAnswers(200, []);
+  t.after(() => fetch.mock.restore());
+
+  await liveFellowClient.listProfiles(SESSION, 'FS_1/../../../v1/devices');
+  const [url] = fetch.mock.calls[0]!.arguments as [string];
+  assert.match(url, /\/v2\/solo\/devices\/FS_1%2F..%2F..%2F..%2Fv1%2Fdevices\/profiles$/);
+  assert.equal(new URL(url).pathname.split('/').length, 6);
+});
+
 test('a share answer that is not a brew.link is refused, not passed on', async (t) => {
   const fetch = fellowAnswers(201, { link: 'https://example.com/p/1' });
   t.after(() => fetch.mock.restore());

@@ -24,13 +24,20 @@ function DialedInChip({ to, count, steaming }: { to: string; count: number; stea
     if (window.matchMedia?.('(hover: hover)').matches) navigate(to);
   };
   return (
-    <span className="dialed-chip" tabIndex={0} aria-describedby={tip} onClick={open}>
+    // The label keeps the tooltip out of the name; it is the description instead.
+    <button
+      type="button"
+      className="dialed-chip"
+      aria-label="Dialed in"
+      aria-describedby={tip}
+      onClick={open}
+    >
       <SteamingCup animate={steaming} className="dialed-chip-cup" />
       Dialed in
       <span className="dialed-chip-tip" role="tooltip" id={tip}>
         {count} shots rated {DIALED_IN_MIN_RATING} stars or more
       </span>
-    </span>
+    </button>
   );
 }
 
