@@ -1,18 +1,18 @@
 import { setupClerkTestingToken } from '@clerk/testing/playwright';
 import { expect, test } from '@playwright/test';
+import { E2E_LAST_NAME } from '../constants';
 
 test.beforeEach(async ({ page }) => {
   await setupClerkTestingToken({ page });
 });
 
-// Shared Clerk user: change only the last name (setup greets by first) and always put it back.
+// Shared Clerk user: change only the last name (setup greets by first) and always put the known one back.
 test('renaming on the account page reaches Clerk and the sidebar', async ({ page }) => {
   await page.goto('/account');
   await expect(page.getByRole('heading', { level: 1, name: 'My account' })).toBeVisible();
 
   const last = page.getByLabel('Last name');
   const save = page.getByRole('button', { name: 'Save changes' });
-  const original = await last.inputValue();
   const renamed = `Tester ${Date.now().toString(36)}`;
 
   try {
@@ -25,7 +25,7 @@ test('renaming on the account page reaches Clerk and the sidebar', async ({ page
     await page.reload();
     await expect(page.getByLabel('Last name')).toHaveValue(renamed);
   } finally {
-    await page.getByLabel('Last name').fill(original);
+    await page.getByLabel('Last name').fill(E2E_LAST_NAME);
     if (await save.isEnabled()) {
       await save.click();
       await expect(page.getByText('Saved.')).toBeVisible();
@@ -33,7 +33,7 @@ test('renaming on the account page reaches Clerk and the sidebar', async ({ page
   }
 });
 
-// Shared Clerk user: clear only the last name (setup greets by first) and always put it back.
+// Shared Clerk user: clear only the last name (setup greets by first) and always put the known one back.
 test('a cleared name is saved to Clerk, not refilled from the old one', async ({ page }) => {
   await page.goto('/account');
   // The form seeds its names on first render; read them only once the page is up.
@@ -52,7 +52,7 @@ test('a cleared name is saved to Clerk, not refilled from the old one', async ({
     await page.reload();
     await expect(page.getByLabel('Last name')).toHaveValue('');
   } finally {
-    await page.getByLabel('Last name').fill(original);
+    await page.getByLabel('Last name').fill(E2E_LAST_NAME);
     if (await save.isEnabled()) {
       await save.click();
       await expect(page.getByText('Saved.')).toBeVisible();

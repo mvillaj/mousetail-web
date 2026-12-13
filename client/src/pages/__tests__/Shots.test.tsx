@@ -1,9 +1,9 @@
-import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LOADING_DELAY_MS } from '../../hooks/useDelayPassed';
-import { useApi } from '../../lib/api';
+import { clearPrefetched, useApi } from '../../lib/api';
 import { DASHBOARD } from '../dashboardRequests';
 import Shots from '../Shots';
 
@@ -120,5 +120,40 @@ describe('Shot log: poured shots', () => {
       'href',
       '/shots/shot_1',
     );
+  });
+});
+
+describe('Shot log: before a shot is opened', () => {
+  afterEach(() => clearPrefetched());
+
+  it("starts loading the shot's page and its cup photo when the row is pressed", async () => {
+    const fetch = serve(json(200, [{ ...shot, photoUrl: '/api/photos/p1' }]));
+    const preloaded: string[] = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        set src(url: string) {
+          preloaded.push(url);
+        }
+      },
+    );
+    renderPage();
+    const link = await screen.findByRole('link', { name: 'Kenya' });
+    const row = link.closest('tr');
+    if (!row) throw new Error('No row');
+    fireEvent.pointerDown(row);
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/shots/shot_1', expect.anything()));
+    expect(preloaded).toEqual(['/api/photos/p1']);
+  });
+
+  it('starts loading the shot from the pour window, before Open the shot is clicked', async () => {
+    const fetch = serve(json(200, [{ ...shot, milkDrink: 'latte', photoUrl: '/api/photos/p1' }]));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'See the pour' }));
+    // Pressing See the pour pressed its row too: start from nothing loaded, so only the link counts.
+    clearPrefetched();
+    fetch.mockClear();
+    fireEvent.focus(screen.getByRole('link', { name: 'Open the shot' }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/shots/shot_1', expect.anything()));
   });
 });

@@ -1,9 +1,11 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILT_IN_MACHINES, type Coffee, type Grinder, type Shot } from '@brewlab/shared';
-import { clearCache } from '../../lib/api';
+import { LOADING_DELAY_MS } from '../../hooks/useDelayPassed';
+import { clearCache, prefetch } from '../../lib/api';
+import { shotRequest } from '../shotRequests';
 import { ToastProvider } from '../../components/Toast';
 import ShotDetail from '../ShotDetail';
 import EditShot from '../EditShot';
@@ -197,6 +199,33 @@ describe('Shot page', () => {
   });
 });
 
+describe('Shot page: loading', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('holds a page-shaped placeholder back, then shows it while the shot is still coming', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    const { container } = renderAt('/shots/sht_1');
+    expect(screen.queryByText('Loading shot')).toBeNull();
+    act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
+    expect(screen.getByText('Loading shot')).toBeInTheDocument();
+    expect(container.querySelector('.shot-skeleton-cup')).toBeInTheDocument();
+  });
+
+  it('draws the shot at once when the log loaded it ahead', async () => {
+    serve();
+    prefetch([shotRequest('sht_1')]);
+    // Let the answer land, as it does while the row's click becomes a navigation.
+    await new Promise((r) => setTimeout(r, 0));
+    renderAt('/shots/sht_1');
+    expect(screen.getByRole('heading', { level: 1, name: 'Alpha' })).toBeInTheDocument();
+    expect(screen.queryByText('Loading shot')).toBeNull();
+  });
+});
+
 describe('Edit shot page', () => {
   it('opens with everything the shot says and saves it in place', async () => {
     const { writes } = serve();
@@ -271,6 +300,15 @@ describe('Shot page: the pour', () => {
       'Flat white · tulip',
     );
     expect(screen.queryByRole('button', { name: 'Add your pour' })).not.toBeInTheDocument();
+  });
+
+  it('holds the photo of the cup back until it loads, so it fades in rather than pops', async () => {
+    serve({ ...SHOT, milkDrink: null, latteArt: null, photoUrl: '/api/photos/p1' });
+    renderAt('/shots/sht_1');
+    const cup = await screen.findByRole('img', { name: 'The cup' });
+    expect(cup).toHaveAttribute('data-pending');
+    fireEvent.load(cup);
+    expect(cup).not.toHaveAttribute('data-pending');
   });
 
   it('asks for the drink when only a photo was added', async () => {

@@ -71,6 +71,26 @@ test('the extract is bounded', () => {
   assert.ok(t.length <= 120);
 });
 
+// A page is untrusted and up to 2 MB; markup built to make a pattern backtrack must not stall the server.
+test('hostile markup is read in linear time', () => {
+  for (const html of [
+    '<a'.repeat(200_000),
+    `<div class="${'a'.repeat(400_000)}`,
+    '<nav role="navigation">x'.repeat(20_000),
+  ]) {
+    const started = performance.now();
+    extractReadable(html);
+    assert.ok(performance.now() - started < 500, `took too long on ${html.slice(0, 24)}…`);
+  }
+});
+
+test('a labelled region is dropped up to its closing tag, and the rest kept', () => {
+  const t = extractReadable(
+    '<p>Before</p><div class="x site-nav">Other bag</div><div role="banner">Sale</div><p>After</p>',
+  );
+  assert.deepEqual(t.split('\n'), ['Before', 'After']);
+});
+
 test('a bare link is recognised, prose is not', () => {
   assert.equal(
     asUrl('https://perccoffee.com/products/outpost-coffee'),
