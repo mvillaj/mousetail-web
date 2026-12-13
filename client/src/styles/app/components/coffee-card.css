@@ -119,9 +119,12 @@ img.coffee-photo[data-pending] {
   align-items: center;
   gap: 6px;
   padding: 4px 12px 4px 8px;
+  border: 0;
   border-radius: 999px;
+  font-family: inherit;
   font-size: 0.78rem;
   font-weight: 700;
+  line-height: inherit;
   color: var(--text);
   cursor: pointer;
 }

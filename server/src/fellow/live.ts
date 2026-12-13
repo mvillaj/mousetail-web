@@ -23,13 +23,15 @@ const API = {
   // Needs the expired access token as bearer, or Fellow answers 401; returns a new 15-minute token, no new refresh token.
   refresh: '/v2/auth/refresh-token',
   devices: '/v1/devices?dataType=real',
+  // Ids arrive from route params; encoding keeps a `../` in one from reaching another Fellow endpoint.
   profiles: (deviceId: string) =>
     isEspressoId(deviceId)
-      ? `/v2/solo/devices/${deviceId}/profiles`
-      : `/v1/devices/${deviceId}/profiles`,
-  profile: (deviceId: string, profileId: string) => `${API.profiles(deviceId)}/${profileId}`,
+      ? `/v2/solo/devices/${encodeURIComponent(deviceId)}/profiles`
+      : `/v1/devices/${encodeURIComponent(deviceId)}/profiles`,
+  profile: (deviceId: string, profileId: string) =>
+    `${API.profiles(deviceId)}/${encodeURIComponent(profileId)}`,
   profileShare: (deviceId: string, profileId: string) =>
-    `${API.profiles(deviceId)}/${profileId}/share`,
+    `${API.profile(deviceId, profileId)}/share`,
 } as const;
 const BREW_LINK_ORIGIN = 'https://brew.link/';
 const USER_AGENT = process.env.FELLOW_USER_AGENT ?? 'Fellow/5 CFNetwork/1568.300.101 Darwin/24.2.0';
