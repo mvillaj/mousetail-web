@@ -45,7 +45,6 @@
 }
 @media (max-width: 860px) {
   .app-status {
-    /* Clear the fixed tab bar, which is about 64px tall plus its own inset. */
-    bottom: calc(80px + env(safe-area-inset-bottom));
+    bottom: calc(var(--tabbar-top) + 12px);
   }
 }

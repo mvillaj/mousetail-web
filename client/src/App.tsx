@@ -6,7 +6,15 @@ import {
   type CSSProperties,
   type RefObject,
 } from 'react';
-import { NavLink, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
+import {
+  NavLink,
+  Navigate,
+  Route,
+  Routes,
+  matchPath,
+  useLocation,
+  useNavigationType,
+} from 'react-router-dom';
 import {
   AnimatePresence,
   useIsPresent,
@@ -15,19 +23,7 @@ import {
   type Variants,
 } from 'motion/react';
 import * as m from 'motion/react-m';
-import {
-  Bean,
-  ChevronDown,
-  LayoutGrid,
-  LogOut,
-  Menu,
-  Palette,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-  Timer,
-  X,
-} from 'lucide-react';
+import { ChevronDown, LogOut, Palette, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { NO_MACHINE_CAPABILITIES, type MachineCapabilities } from '@brewlab/shared';
 import { useAuth } from './lib/auth';
 import { useMachines } from './lib/machines';
@@ -38,6 +34,7 @@ import { usePageTitle } from './hooks/usePageTitle';
 import { useScrollEdges } from './hooks/useScrollEdges';
 import { useScrolling } from './hooks/useScrolling';
 import { useScrollToTop } from './hooks/useScrollToTop';
+import { useBarMinimized } from './hooks/useBarMinimized';
 import AuthPage from './pages/Auth';
 import Landing from './pages/Landing';
 import Dashboard from './pages/Dashboard';
@@ -377,35 +374,71 @@ function Settings({ inline = false, rail = false }: { inline?: boolean; rail?: b
   );
 }
 
-// Phone navigation: four destinations and Log shot, raised, under the thumb.
-function TabBar({ onMore }: { onMore: () => void }) {
-  const tab = ({ isActive }: { isActive: boolean }) => `tab${isActive ? ' active' : ''}`;
+const DESTINATION_TABS = [
+  { to: '/', end: true, icon: NavIcons.LayoutGrid, label: 'Home' },
+  { to: '/shots', end: false, icon: NavIcons.Timer, label: 'Shots' },
+  { to: '/coffees', end: false, icon: NavIcons.Bean, label: 'Coffees' },
+] as const;
+
+// Phone navigation: a floating pill of destinations, with Log shot on its own beside it, under the thumb.
+// It folds to icons while the page scrolls down; a tap or keyboard focus opens it again.
+function TabBar({ moreOpen, onMore }: { moreOpen: boolean; onMore: () => void }) {
+  const [minimized, expand] = useBarMinimized();
+  const { pathname } = useLocation();
+  const active = DESTINATION_TABS.findIndex((t) => matchPath({ path: t.to, end: t.end }, pathname));
+  // While no tab is active the highlight fades out where it was; coming back, it fades in under the new tab rather than sliding there.
+  const [spot, setSpot] = useState({ active, index: Math.max(active, 0), jump: true });
+  if (active !== spot.active) {
+    setSpot({ active, index: active < 0 ? spot.index : active, jump: spot.active < 0 });
+  }
+  // One highlight placed by CSS, not one per tab: a motion layout move fought the bar unfolding under it.
+  const highlight: CSSProperties & Record<'--tab-index', number> = { '--tab-index': spot.index };
   return (
-    <nav className="tabbar" aria-label="Main">
-      <NavLink to="/" end className={tab}>
-        <LayoutGrid aria-hidden="true" />
-        Home
-      </NavLink>
-      <NavLink to="/shots" className={tab}>
-        <Timer aria-hidden="true" />
-        Shots
-      </NavLink>
+    <nav
+      className="tabbar"
+      aria-label="Main"
+      data-minimized={minimized || undefined}
+      onClickCapture={expand}
+      onFocus={expand}
+    >
+      <div className="tabbar-pill">
+        <span
+          className="tab-highlight"
+          style={highlight}
+          data-hidden={active < 0 || undefined}
+          data-jump={spot.jump || undefined}
+          aria-hidden="true"
+        />
+        {DESTINATION_TABS.map(({ to, end, icon: Icon, label }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={({ isActive }) => `tab${isActive ? ' active' : ''}`}
+          >
+            {({ isActive }) => (
+              <>
+                <Icon animate={isActive} />
+                <span className="tab-label">{label}</span>
+              </>
+            )}
+          </NavLink>
+        ))}
+        <button type="button" className="tab" onClick={onMore} aria-haspopup="dialog">
+          <NavIcons.Menu animate={moreOpen} />
+          <span className="tab-label">More</span>
+        </button>
+      </div>
       {/* A link, not a button, so a page guarding unsaved work can ask first. */}
-      {/* On /log the form's own Log shot is the one press, so the disc goes quiet. */}
-      <NavLink to="/log" className={({ isActive }) => `tab tab-log${isActive ? ' active' : ''}`}>
-        <span className="tab-log-disc">
-          <Plus aria-hidden="true" />
-        </span>
-        Log shot
+      {/* On /log the form's own Log shot is the one press, so the button goes quiet. */}
+      <NavLink to="/log" className={({ isActive }) => `tab-log${isActive ? ' active' : ''}`}>
+        {({ isActive }) => (
+          <span className="tab-log-disc">
+            <NavIcons.Plus animate={isActive} />
+            <span className="sr-only">Log shot</span>
+          </span>
+        )}
       </NavLink>
-      <NavLink to="/coffees" className={tab}>
-        <Bean aria-hidden="true" />
-        Coffees
-      </NavLink>
-      <button type="button" className="tab" onClick={onMore} aria-haspopup="dialog">
-        <Menu aria-hidden="true" />
-        More
-      </button>
     </nav>
   );
 }
@@ -591,7 +624,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         </AnimatePresence>
       </main>
 
-      <TabBar onMore={() => setMore(true)} />
+      <TabBar moreOpen={more} onMore={() => setMore(true)} />
       {more ? <MoreSheet groups={nav} onClose={() => setMore(false)} /> : null}
     </div>
   );
@@ -643,11 +676,14 @@ export function Loading({ shell }: { shell: boolean }) {
       </main>
 
       <div className="tabbar" aria-hidden="true">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <span className="tab" key={i}>
-            <span className="skel skel-dot" />
-          </span>
-        ))}
+        <span className="tabbar-pill">
+          {[0, 1, 2, 3].map((i) => (
+            <span className="tab" key={i}>
+              <span className="skel skel-dot" />
+            </span>
+          ))}
+        </span>
+        <span className="tab-log" />
       </div>
     </div>
   );

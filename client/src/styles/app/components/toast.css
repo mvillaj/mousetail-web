@@ -133,9 +133,8 @@
 }
 @media (max-width: 860px) {
   .toast-viewport {
-    /* Clear the fixed tab bar, as .app-status does. */
     left: 16px;
     width: auto;
-    bottom: calc(80px + env(safe-area-inset-bottom));
+    bottom: calc(var(--tabbar-top) + 12px);
   }
 }

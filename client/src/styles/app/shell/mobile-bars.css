@@ -1,4 +1,4 @@
-/* Phone and tablet: a slim top bar, and a bottom tab bar with Log shot raised. */
+/* Phone and tablet: a slim top bar, and a floating tab bar with Log shot beside it. */
 .topbar,
 .tabbar {
   display: none;
@@ -32,30 +32,67 @@
     font-size: 1.3rem;
   }
 
+  :root {
+    /* Floats inside the home indicator's inset rather than stacking on top of it. */
+    --tabbar-gap: max(12px, env(safe-area-inset-bottom) - 14px);
+    --tabbar-height: 62px;
+    /* Where the bar's top edge sits; anything fixed above the bar clears this. */
+    --tabbar-top: calc(var(--tabbar-gap) + var(--tabbar-height));
+  }
+
   .tabbar {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    align-items: end;
+    --tabbar-fold: 0.4s var(--spring);
+    --tab-size: var(--tabbar-height);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
     position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    left: calc(12px + env(safe-area-inset-left));
+    right: calc(12px + env(safe-area-inset-right));
+    bottom: var(--tabbar-gap);
     z-index: 45;
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-    box-shadow: var(--shadow-bar);
+    /* The gap between pill and button lets taps through to the page. */
+    pointer-events: none;
+  }
+  .tabbar[data-minimized] {
+    --tab-size: 48px;
+  }
+  /* One material for both: translucent so the page shows as it scrolls under the floating bar. */
+  .tabbar-pill,
+  .tab-log {
+    pointer-events: auto;
+    height: var(--tab-size);
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--surface) 84%, transparent);
+    backdrop-filter: saturate(1.5) blur(16px);
+    box-shadow: var(--shadow-pop);
+    transition:
+      height var(--tabbar-fold),
+      width var(--tabbar-fold);
+  }
+  .tabbar-pill {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    width: calc(100% - var(--tab-size) - 10px);
+  }
+  /* Folded: icon-sized tabs, so the pill pulls in to the left and the page shows beside it. */
+  .tabbar[data-minimized] .tabbar-pill {
+    width: calc(4 * 46px + 10px);
   }
   .tab {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
-    min-height: 52px;
-    padding: 6px 2px;
-    border-radius: var(--radius-sm);
+    justify-content: center;
+    min-width: 0;
+    padding: 0 2px;
+    border-radius: 999px;
     font: inherit;
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     font-weight: 600;
     color: var(--text-faint);
     background: none;
@@ -65,15 +102,45 @@
     -webkit-tap-highlight-color: transparent;
     transition: color 0.2s var(--ease-out);
   }
+  /* Reach over the pill's padding, so a folded tab still takes a 44px-tall tap. */
+  .tab::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+  .tab:focus-visible,
+  .tab-log:focus-visible {
+    outline: 2px solid var(--action);
+    outline-offset: -2px;
+  }
   .tab svg {
+    flex: none;
     width: 22px;
     height: 22px;
     transition:
       color 0.2s var(--ease-out),
-      transform 0.2s var(--spring);
+      scale 0.2s var(--spring);
   }
-  .tab:active:not(.tab-log) svg {
-    transform: scale(0.88);
+  .tab:active svg {
+    scale: 0.88;
+  }
+  .tab-label {
+    max-height: 1.3em;
+    margin-top: 2px;
+    overflow: hidden;
+    white-space: nowrap;
+    transition:
+      max-height var(--tabbar-fold),
+      margin var(--tabbar-fold),
+      opacity 0.2s var(--ease-out),
+      filter 0.2s var(--ease-out);
+  }
+  /* Folded labels leave the screen, not the accessibility tree, so each tab keeps its name. */
+  .tabbar[data-minimized] .tab-label {
+    max-height: 0;
+    margin-top: 0;
+    opacity: 0;
+    filter: blur(4px);
   }
   .tab.active {
     color: var(--text);
@@ -84,43 +151,81 @@
   :root[data-theme='dark'][data-finish='black'] .tab.active svg {
     color: var(--text);
   }
-  .tab-log {
-    align-self: center;
-    justify-self: center;
+  /* The active state, shared by the tab highlight and the Log shot disc on its own page. */
+  .tabbar {
+    --tab-tint: color-mix(in oklab, var(--action) 14%, var(--surface));
   }
-  .tab-log span.tab-log-disc {
+  :root[data-theme='dark'] .tabbar {
+    --tab-tint: color-mix(in oklab, var(--action) 22%, var(--surface));
+  }
+  /* Sized in the pill's padding box, so it tracks the pill through a fold as well as between tabs. */
+  .tab-highlight {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / 4);
+    border-radius: 999px;
+    background: var(--tab-tint);
+    translate: calc(var(--tab-index) * 100%) 0;
+    transition:
+      translate 0.45s var(--spring),
+      opacity 0.2s var(--ease-out);
+  }
+  .tab-highlight[data-hidden] {
+    opacity: 0;
+  }
+  .tab-highlight[data-jump] {
+    transition: opacity 0.2s var(--ease-out);
+  }
+  /* The pill's material around a Crema disc, inset as far as the highlight is in the pill. */
+  .tab-log {
+    flex: none;
+    width: var(--tab-size);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tab-log-disc {
     display: grid;
     place-items: center;
-    width: 58px;
-    height: 58px;
-    margin-top: -26px;
+    height: 100%;
     border-radius: 50%;
     background: var(--action);
     color: var(--on-action);
     box-shadow:
-      0 0 0 5px var(--surface),
-      var(--shadow-pop);
-    transition: transform 0.2s var(--spring);
+      inset 0 1px 0 rgb(255 255 255 / 0.22),
+      0 1px 3px rgb(40 20 8 / 0.25);
+    transition:
+      background-color 0.2s var(--ease-out),
+      color 0.2s var(--ease-out),
+      scale 0.2s var(--spring);
   }
-  .tab-log:active span.tab-log-disc {
-    transform: scale(0.92) translateY(1px);
-  }
-  .tab-log.active span.tab-log-disc {
-    background: var(--surface-2);
-    color: var(--text-dim);
-    box-shadow: 0 0 0 5px var(--surface);
-  }
-  .tab-log.active svg {
-    color: var(--text-dim) !important;
+  .tab-log:active .tab-log-disc {
+    scale: 0.92;
   }
   .tab-log svg {
-    width: 26px;
-    height: 26px;
-    color: var(--on-action) !important;
+    width: 24px;
+    height: 24px;
+    stroke-width: 2.4;
+  }
+  .tab-log.active .tab-log-disc {
+    background: var(--tab-tint);
+    color: var(--action);
+    box-shadow: none;
+  }
+  :root[data-theme='dark'][data-finish='black'] .tab-log.active .tab-log-disc {
+    color: var(--text);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tabbar {
+      --tabbar-fold: 0s linear;
+    }
+    .tab-highlight {
+      transition: opacity 0.2s var(--ease-out);
+    }
   }
 
   .main {
-    padding: 24px 18px calc(110px + env(safe-area-inset-bottom));
+    padding: 24px 18px calc(var(--tabbar-top) + 28px);
   }
   /* Phones use the tab bar's Log shot; a second one only pushes the coach down. */
   .page-head .head-log {
