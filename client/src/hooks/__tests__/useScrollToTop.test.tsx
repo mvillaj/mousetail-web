@@ -30,11 +30,13 @@ function renderAt(path: string) {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
   vi.stubGlobal('scrollTo', scrollTo);
   settle();
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   scrollTo.mockClear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -77,9 +79,37 @@ describe('useScrollToTop', () => {
     act(() => result.current('/b'));
     settle({ scrollY: 300 });
     window.dispatchEvent(new Event('scroll'));
+    vi.advanceTimersToNextFrame();
     settle({ height: 740, scrollY: 300 });
     window.dispatchEvent(new Event('resize'));
     expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  // Safari may send its compensating scroll before the new height shows.
+  it('keeps watching when the height changes in the frame after a scroll', () => {
+    const { result } = renderAt('/a');
+    act(() => result.current('/b'));
+    settle({ scrollY: 20 });
+    window.dispatchEvent(new Event('scroll'));
+    settle({ height: 780, scrollY: 20 });
+    vi.advanceTimersToNextFrame();
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    settle({ height: 760, scrollY: 20 });
+    window.dispatchEvent(new Event('resize'));
+    expect(scrollTo).toHaveBeenCalledTimes(3);
+  });
+
+  it('leaves a replace that keeps the page alone', () => {
+    const { result } = renderAt('/a');
+    act(() => result.current('/b'));
+    act(() => result.current('/b', { replace: true, state: { cleared: true } }));
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts a replaced page at the top', () => {
+    const { result } = renderAt('/a');
+    act(() => result.current('/b', { replace: true }));
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith(TOP);
   });
 
   it.each(['touchstart', 'pointerdown', 'wheel', 'keydown'])(
