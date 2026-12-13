@@ -170,11 +170,11 @@ importers:
   .:
     devDependencies:
       '@clerk/backend':
-        specifier: ^3.35.1
-        version: 3.35.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^3.37.0
+        version: 3.37.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@clerk/testing':
-        specifier: ^2.3.12
-        version: 2.3.12(@playwright/test@1.65.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^2.3.16
+        version: 2.3.16(@playwright/test@1.65.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@eslint/js':
         specifier: ^9.39.5
         version: 9.39.5
@@ -188,8 +188,8 @@ importers:
         specifier: ^10.16.0
         version: 10.16.0(jiti@2.7.0)(supports-color@11.0.0)
       eslint-config-prettier:
-        specifier: ^10.1.9
-        version: 10.1.9(eslint@10.16.0(jiti@2.7.0)(supports-color@11.0.0))
+        specifier: ^10.2.0
+        version: 10.2.0(eslint@10.16.0(jiti@2.7.0)(supports-color@11.0.0))
       eslint-plugin-react-hooks:
         specifier: ^7.1.1
         version: 7.1.1(eslint@10.16.0(jiti@2.7.0)(supports-color@11.0.0))(supports-color@11.0.0)
@@ -197,8 +197,8 @@ importers:
         specifier: ^17.15.0
         version: 17.15.0
       prettier:
-        specifier: ^3.10.1
-        version: 3.10.1
+        specifier: ^3.10.2
+        version: 3.10.2
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
@@ -218,8 +218,8 @@ importers:
         specifier: ^5.61.9
         version: 5.61.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react:
-        specifier: ^1.86.0
-        version: 1.86.0(@types/react@19.3.3)(react@19.3.1)
+        specifier: ^1.89.0
+        version: 1.89.0(@types/react@19.3.3)(react@19.3.1)
       motion:
         specifier: ^14.14.0
         version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -298,8 +298,8 @@ importers:
         specifier: workspace:*
         version: link:../packages/shared
       '@clerk/express':
-        specifier: ^2.1.102
-        version: 2.1.102(express@4.22.3(supports-color@11.0.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^2.1.106
+        version: 2.1.106(express@4.22.3(supports-color@11.0.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       cors:
         specifier: ^2.8.5
         version: 2.8.6
@@ -937,8 +937,8 @@ packages:
   '@canvas/image-data@1.1.0':
     resolution: {integrity: sha512-QdObRRjRbcXGmM1tmJ+MrHcaz1MftF2+W7YI+MsphnsCrmtyfS0d5qJbk0MeSbUeyM/jCb0hmnkXPsy026L7dA==}
 
-  '@clerk/backend@3.35.1':
-    resolution: {integrity: sha512-023lIczf4iwralH7QVkT0Mf0fRl+/YgaJ//malLp42k+7CuUE1vIA3qmLFqKQzqKGaa+Thw744woaxmiGi/aVA==}
+  '@clerk/backend@3.37.0':
+    resolution: {integrity: sha512-XrC1mU6YpTd/GR/0wC80x8Z+WSFqdmo2mysIWe5OS4pdXH3U+l/PrCTdLNKp2ffATg+vAeOX19epeqtr+xJWjA==}
     engines: {node: '>=20.9.0'}
 
   '@clerk/clerk-react@5.61.10':
@@ -949,8 +949,8 @@ packages:
       react: ^18.0.0 || ~19.0.3 || ~19.1.4 || ~19.2.3 || ~19.3.0-0
       react-dom: ^18.0.0 || ~19.0.3 || ~19.1.4 || ~19.2.3 || ~19.3.0-0
 
-  '@clerk/express@2.1.102':
-    resolution: {integrity: sha512-5xg7F9iw7mZMX9I38GZ28wKPtDwAdDx1ZE1Khr+cCWnbj/KEnegYS/9e9rn7UwiJUBkca71dLJu2cbM2Kbri+w==}
+  '@clerk/express@2.1.106':
+    resolution: {integrity: sha512-S3VLk1B2YprO//kP6E2e506LTXj43c/GuaFrNK2E5Ewyo04oa0rxl9MpM95bYTKm5xlwyz7k8UjgykKqWWa+KA==}
     engines: {node: '>=20.9.0'}
     peerDependencies:
       express: ^4.17.0 || ^5.0.0
@@ -967,8 +967,8 @@ packages:
       react-dom:
         optional: true
 
-  '@clerk/shared@4.52.0':
-    resolution: {integrity: sha512-hqM11dso8P/b7cplXSogbQcNBJrjKoeGFO+s7KTMjslH3WBYIVL4W+1aWvemUqaL63AeR6M1gCUlbLCo9kixRw==}
+  '@clerk/shared@4.53.0':
+    resolution: {integrity: sha512-fbpVahNF7PS3qx6j0YNnQMFrplhty1w0xjcRxI9OVJ4pwPyYT1DwXTYxtxKveHouYrtCC19eOc/zcJy52eCG3w==}
     engines: {node: '>=20.9.0'}
     peerDependencies:
       react: ^18.0.0 || ~19.0.3 || ~19.1.4 || ~19.2.3 || ~19.3.0-0
@@ -979,8 +979,8 @@ packages:
       react-dom:
         optional: true
 
-  '@clerk/testing@2.3.12':
-    resolution: {integrity: sha512-bbXCNSVZegXyAa1RbaJmKe5YyB9GN41g1z+CiIXWWbyYZD6TFQepGNNDl8DMY3f3ke8OlaShR/ZreS+3Ti2Fug==}
+  '@clerk/testing@2.3.16':
+    resolution: {integrity: sha512-LRwgbbb8jt00+/LMKhaWQmQQ/cEOBm53lJOb2uPGDNfXd1zyNXSHoO72DMoSyJzbgkaNK5kcGGoGnKMsZZkWWA==}
     engines: {node: '>=20.9.0'}
     peerDependencies:
       '@playwright/test': ^1
@@ -2392,8 +2392,8 @@ packages:
     resolution: {integrity: sha512-TtpcNJ3XAzx3Gq8sWRzJaVajRs0uVxA2YAkdb1jm2YkPz4G6egUFAyA3n5vtEIZefPk5Wa4UXbKuS5fKkJWdgA==}
     engines: {node: '>=10'}
 
-  eslint-config-prettier@10.1.9:
-    resolution: {integrity: sha512-JnOR0K4u67CWOiSS3vaduGlLUWS32lGiyglMIV6AyvK9DBRpS+QhR2ESKaUe2eWGRsdVmrxy77yaOk2hzDa4Bg==}
+  eslint-config-prettier@10.2.0:
+    resolution: {integrity: sha512-cHIX3FC55lfB6ZTW6Gim/z4/y5kXu+GMGvlU8TJ6QzZFMs3M4SPiUvTx1jp8F7lE/hPv0pXAB3J7AcBo/DINvA==}
     hasBin: true
     peerDependencies:
       eslint: '>=7.0.0'
@@ -3002,8 +3002,8 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
-  lucide-react@1.86.0:
-    resolution: {integrity: sha512-sz3CEWXJFforErVZRHQ6mRG0v7DNHt/mW9eFwb+aURJQN963zxloYr+Qeqr2yQJeKopxVPZHQmAb2esyXG05Fw==}
+  lucide-react@1.89.0:
+    resolution: {integrity: sha512-yBHSg1Axuap6ebaiCNd88ZRE8hEIGyRYiX/4WdXf4bTT5kx/OkDyoILBpB1HaNuA5YvrZXH3A42aeK85mAxV9A==}
     peerDependencies:
       '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
@@ -3237,8 +3237,8 @@ packages:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
     engines: {node: '>= 0.8.0'}
 
-  prettier@3.10.1:
-    resolution: {integrity: sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==}
+  prettier@3.10.2:
+    resolution: {integrity: sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -4811,9 +4811,9 @@ snapshots:
 
   '@canvas/image-data@1.1.0': {}
 
-  '@clerk/backend@3.35.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@clerk/backend@3.37.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@clerk/shared': 4.52.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@clerk/shared': 4.53.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       standardwebhooks: 1.1.1
     transitivePeerDependencies:
       - react
@@ -4826,10 +4826,10 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
       tslib: 2.8.1
 
-  '@clerk/express@2.1.102(express@4.22.3(supports-color@11.0.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@clerk/express@2.1.106(express@4.22.3(supports-color@11.0.0))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@clerk/backend': 3.35.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@clerk/shared': 4.52.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@clerk/backend': 3.37.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@clerk/shared': 4.53.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       express: 4.22.3(supports-color@11.0.0)
     transitivePeerDependencies:
       - react
@@ -4847,7 +4847,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@clerk/shared@4.52.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@clerk/shared@4.53.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@tanstack/query-core': 5.104.1
       dequal: 2.0.3
@@ -4857,10 +4857,10 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@clerk/testing@2.3.12(@playwright/test@1.65.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@clerk/testing@2.3.16(@playwright/test@1.65.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@clerk/backend': 3.35.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@clerk/shared': 4.52.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@clerk/backend': 3.37.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@clerk/shared': 4.53.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       dotenv: 17.2.2
     optionalDependencies:
       '@playwright/test': 1.65.2
@@ -6125,7 +6125,7 @@ snapshots:
 
   escape-string-regexp@4.0.0: {}
 
-  eslint-config-prettier@10.1.9(eslint@10.16.0(jiti@2.7.0)(supports-color@11.0.0)):
+  eslint-config-prettier@10.2.0(eslint@10.16.0(jiti@2.7.0)(supports-color@11.0.0)):
     dependencies:
       eslint: 10.16.0(jiti@2.7.0)(supports-color@11.0.0)
 
@@ -6751,7 +6751,7 @@ snapshots:
     dependencies:
       yallist: 3.1.1
 
-  lucide-react@1.86.0(@types/react@19.3.3)(react@19.3.1):
+  lucide-react@1.89.0(@types/react@19.3.3)(react@19.3.1):
     dependencies:
       react: 19.3.1
     optionalDependencies:
@@ -6962,7 +6962,7 @@ snapshots:
 
   prelude-ls@1.2.1: {}
 
-  prettier@3.10.1: {}
+  prettier@3.10.2: {}
 
   pretty-bytes@5.6.0: {}
 

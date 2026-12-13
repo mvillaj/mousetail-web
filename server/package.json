@@ -13,7 +13,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.132.1",
     "@brewlab/shared": "workspace:*",
-    "@clerk/express": "^2.1.102",
+    "@clerk/express": "^2.1.106",
     "cors": "^2.8.5",
     "express": "^4.21.2",
     "express-rate-limit": "^8.7.5",

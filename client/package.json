@@ -16,7 +16,7 @@
     "@base-ui/react": "^1.9.0",
     "@brewlab/shared": "workspace:*",
     "@clerk/clerk-react": "^5.61.9",
-    "lucide-react": "^1.86.0",
+    "lucide-react": "^1.89.0",
     "motion": "^14.14.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
