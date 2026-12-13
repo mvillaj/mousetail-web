@@ -1,13 +1,28 @@
 # Contributing
 
-Thanks for helping with Mousetail. Run `pnpm test`, `pnpm lint` and `pnpm format` before opening a PR.
+Contributions to Mousetail are welcome.
+
+## Getting started
+
+See the [README](README.md) for local setup instructions.
+
+- For bugs, open an issue with enough detail to reproduce the problem.
+- For larger features or changes, open an issue before starting work.
+- Keep pull requests focused on a single change.
+
+Before submitting a pull request, run:
+
+```bash
+pnpm test
+pnpm typecheck
+pnpm lint
+pnpm format:check
+```
+
+Report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ## License of contributions
 
-The project is licensed under the [AGPL-3.0](LICENSE). By submitting a contribution you agree that:
+Mousetail is licensed under the [AGPL-3.0](LICENSE).
 
-- you wrote it, or have the right to submit it;
-- it is licensed to the project under the AGPL-3.0; and
-- you also grant the maintainer a perpetual, worldwide, non-exclusive, royalty-free license to use, modify and relicense your contribution, including under other terms (for example a commercial license or a different open source license).
-
-If you aren't comfortable with that, please open an issue instead of a PR.
+By submitting a contribution, you confirm that you have the right to submit it and agree to license it under the AGPL-3.0. You also grant the maintainer a perpetual, worldwide, non-exclusive, royalty-free license to use, modify, and relicense your contribution under other terms, including commercial licenses.

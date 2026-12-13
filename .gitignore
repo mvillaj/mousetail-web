@@ -49,5 +49,9 @@ playwright-report/
 # TypeScript incremental build state.
 *.tsbuildinfo
 
-# Local Claude Code tooling (Impeccable skill, dev-server launch configs)
-.claude/
+# Local development and AI tooling
+/CLAUDE.md
+/PRODUCT.md
+/DESIGN.md
+/.impeccable/
+/.claude/
