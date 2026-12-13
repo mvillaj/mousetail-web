@@ -56,6 +56,8 @@
   font-size: 0.85rem;
   color: var(--text-dim);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .profile-actions {
   margin-left: auto;
@@ -338,11 +340,17 @@
   }
   .profile-strip > .back,
   .profile-strip .profile-shape,
+  .profile-strip-temp,
   .profile-send-text {
     display: none;
   }
-  .profile-send {
-    padding-inline: 12px;
+  .profile-actions {
+    gap: 8px;
+  }
+  /* Icon only: square, and specific enough to beat the touch padding on .btn. */
+  .profile-strip .profile-send {
+    width: var(--btn-h);
+    padding-inline: 0;
   }
   .profile-strip-what {
     opacity: 1;

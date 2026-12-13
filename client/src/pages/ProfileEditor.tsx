@@ -1011,7 +1011,8 @@ export default function ProfileEditor() {
             <div className="profile-strip-text">
               <span className="profile-strip-name">{profile.name || 'Untitled'}</span>
               <span className="profile-strip-figures mono">
-                {total} s · {profile.doseG}→{yieldG(profile)} g · {roundF(profile.brewTempC)} °F
+                {total} s · {profile.doseG}→{yieldG(profile)} g
+                <span className="profile-strip-temp"> · {roundF(profile.brewTempC)} °F</span>
               </span>
             </div>
           </div>
