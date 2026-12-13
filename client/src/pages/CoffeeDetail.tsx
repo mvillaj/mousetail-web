@@ -18,6 +18,7 @@ import {
   Stars,
   Working,
 } from '../components/ui';
+import { useDelayPassed } from '../hooks/useDelayPassed';
 import { useElapsed } from '../hooks/useElapsed';
 import CardMenu from '../components/CardMenu';
 import CoffeeForm from '../components/CoffeeForm';
@@ -36,6 +37,7 @@ import {
 } from '../lib/bags';
 import { daysOffRoast, fmt, ratio, relativeDate, shortDate } from '../lib/format';
 import { baristaLine } from '../lib/coach';
+import { coffeeRequests } from './coffeeRequests';
 
 const STRIP_MAX = 8;
 
@@ -212,6 +214,31 @@ function ShotRow({ shot, bag }: { shot: Shot; bag: Bag | null }) {
   );
 }
 
+// Shaped like the page, so the coffee lands in place rather than pushing in. Held back like Skeleton,
+// so a quick load shows nothing.
+function CoffeeSkeleton() {
+  const show = useDelayPassed();
+  if (!show) return <div role="status" />;
+  return (
+    <div role="status">
+      <p className="sr-only">Loading coffee</p>
+      <div className="bag-page" aria-hidden="true">
+        <span className="skeleton-line bag-skeleton-title" />
+        <section className="card bag-sheet">
+          <div className="bag-photo-stage">
+            <div className="bag-photo" />
+          </div>
+          <div className="skeleton">
+            {Array.from({ length: 5 }, (_, i) => (
+              <span key={i} className="skeleton-line" />
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
 export default function CoffeeDetail() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
@@ -221,14 +248,15 @@ export default function CoffeeDetail() {
   const suggesting = suggestingFor != null;
   // The call can take tens of seconds; real elapsed time beats a fake progress bar.
   const designingFor = useElapsed(suggesting);
-  const coffee = useApi<Coffee>(`/coffees/${id}`);
-  const shots = useApi<Shot[]>(`/shots?coffeeId=${id}`);
+  const requests = coffeeRequests(id ?? '');
+  const coffee = useApi<Coffee>(requests.coffee);
+  const shots = useApi<Shot[]>(requests.shots);
   const coffees = useApi<Coffee[]>('/coffees');
   const [editing, setEditing] = useState(false);
   const [bagging, setBagging] = useState(false);
 
   if (coffee.error) return <Banner kind="bad">{coffee.error}</Banner>;
-  if (!coffee.data) return <p className="faint">Loading…</p>;
+  if (!coffee.data) return <CoffeeSkeleton />;
 
   const c = coffee.data;
   const mine = c.ownerId === user?.id;

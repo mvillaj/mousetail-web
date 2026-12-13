@@ -1,9 +1,12 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Coffee, Shot } from '@brewlab/shared';
+import { LOADING_DELAY_MS } from '../../hooks/useDelayPassed';
+import { clearCache, prefetch } from '../../lib/api';
 import CoffeeDetail from '../CoffeeDetail';
+import { coffeeRequests } from '../coffeeRequests';
 
 vi.mock('../../lib/auth', () => ({
   useAuth: () => ({ user: { id: 'usr_1', displayName: 'Ada Lovelace' } }),
@@ -103,7 +106,38 @@ const renderPage = () =>
   );
 
 beforeEach(() => vi.stubGlobal('scrollTo', vi.fn()));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  clearCache();
+  vi.unstubAllGlobals();
+});
+
+describe('Coffee page: loading', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('holds a page-shaped placeholder back, then shows it while the coffee is still coming', () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    const { container } = renderPage();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
+    expect(screen.getByRole('status')).toHaveTextContent('Loading coffee');
+    expect(container.querySelector('.bag-photo')).toBeInTheDocument();
+  });
+
+  it('draws the whole page at once when it was loaded ahead, as a card does', async () => {
+    serve(coffee(), [shot('s_1', daysAgo(2))]);
+    prefetch(Object.values(coffeeRequests('cof_1')));
+    // Let both answers land, as they do while the card's click becomes a navigation.
+    await new Promise((r) => setTimeout(r, 0));
+    renderPage();
+    expect(screen.getByRole('heading', { name: 'Kenya Kiambu' })).toBeInTheDocument();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  });
+});
 
 describe('Coffee page', () => {
   it("shows how fresh the bag is and reads the roaster's label", async () => {

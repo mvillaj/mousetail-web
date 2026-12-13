@@ -1,0 +1,9 @@
+/* Held back until it has loaded, so it fades in over its frame instead of popping. */
+.fade-in-photo[data-pending] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fade-in-photo {
+    transition: opacity 0.25s var(--ease-out);
+  }
+}

@@ -25,15 +25,6 @@
   height: 100%;
   object-fit: cover;
 }
-/* Held back until it has loaded, so it fades in over the frame's wash instead of popping. */
-img.coffee-photo[data-pending] {
-  opacity: 0;
-}
-@media (prefers-reduced-motion: no-preference) {
-  img.coffee-photo {
-    transition: opacity 0.25s var(--ease-out);
-  }
-}
 /* A solid roast-coloured block, like a label. --tile is roast strength (dimmer in dark); --ink is the initial's colour. */
 .coffee-photo-empty {
   --roast: var(--roast-unknown);
@@ -119,9 +110,12 @@ img.coffee-photo[data-pending] {
   align-items: center;
   gap: 6px;
   padding: 4px 12px 4px 8px;
+  border: 0;
   border-radius: 999px;
+  font-family: inherit;
   font-size: 0.78rem;
   font-weight: 700;
+  line-height: inherit;
   color: var(--text);
   cursor: pointer;
 }
