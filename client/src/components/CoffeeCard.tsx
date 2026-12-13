@@ -34,17 +34,23 @@ function DialedInChip({ to, count, steaming }: { to: string; count: number; stea
   );
 }
 
+// About the first screenful of a card grid, which runs up to four across: their photos load eagerly.
+export const EAGER_CARDS = 4;
+
 // `corner` sits over the photo's top right, `action` at the card's foot, `byline` names who shared it.
+// `eager` loads the photo at once, for cards in the first screenful.
 export default function CoffeeCard({
   coffee,
   corner,
   action,
   byline = false,
+  eager = false,
 }: {
   coffee: Coffee;
   corner?: React.ReactNode;
   action?: React.ReactNode;
   byline?: boolean;
+  eager?: boolean;
 }) {
   const daysOff = coffee.finishedAt ? null : daysOffRoast(coffee.roastDate);
   // A roast date ahead of today reads as roasted today.
@@ -68,6 +74,7 @@ export default function CoffeeCard({
             src={coffee.photoUrl}
             roaster={coffee.roaster}
             roastLevel={coffee.roastLevel}
+            eager={eager}
           />
         </Link>
         {coffee.isPublic ? <span className="coffee-card-badge">Shared</span> : null}

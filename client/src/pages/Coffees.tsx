@@ -6,7 +6,7 @@ import * as m from 'motion/react-m';
 import { splitShelf, type Coffee } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
 import { Banner, Empty, Modal, Skeleton } from '../components/ui';
-import CoffeeCard from '../components/CoffeeCard';
+import CoffeeCard, { EAGER_CARDS } from '../components/CoffeeCard';
 import CardMenu from '../components/CardMenu';
 import CoffeeForm from '../components/CoffeeForm';
 
@@ -75,12 +75,16 @@ export default function Coffees() {
 
   const { pinned, rest, finished } = splitShelf(coffees.data ?? []);
   const labelRest = pinned.length > 0 || finished.length > 0;
+  const firstScreen = new Set(
+    [...pinned, ...rest, ...finished].slice(0, EAGER_CARDS).map((c) => c.id),
+  );
 
   const card = (c: Coffee) => (
     // Keyed by coffee so cards glide between groups rather than jump.
     <m.div key={c.id} layoutId={`shelf-${c.id}`} layout="position" transition={SHELF_MOVE}>
       <CoffeeCard
         coffee={c}
+        eager={firstScreen.has(c.id)}
         corner={
           <>
             {c.finishedAt ? null : (

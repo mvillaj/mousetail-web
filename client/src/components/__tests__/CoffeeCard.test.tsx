@@ -38,10 +38,67 @@ const show = (c: Coffee, props: { byline?: boolean } = {}) =>
     </MemoryRouter>,
   );
 
+function photoIn(container: HTMLElement): HTMLImageElement {
+  const img = container.querySelector<HTMLImageElement>('img.coffee-photo');
+  if (!img) throw new Error('No photo');
+  return img;
+}
+
 describe('CoffeeCard', () => {
   it('leads with the bag photo when there is one', () => {
     const { container } = show(coffee({ photoUrl: '/api/photos/abc' }));
     expect(container.querySelector('img.coffee-photo')).toHaveAttribute('src', '/api/photos/abc');
+  });
+
+  it('holds the photo back until it loads, so it fades in rather than pops', () => {
+    const { container } = show(coffee({ photoUrl: '/api/photos/abc' }));
+    const img = photoIn(container);
+    expect(img).toHaveAttribute('data-pending');
+    fireEvent.load(img);
+    expect(img).not.toHaveAttribute('data-pending');
+  });
+
+  it('shows a photo that failed to load rather than an empty frame', () => {
+    const { container } = show(coffee({ photoUrl: '/api/photos/abc' }));
+    const img = photoIn(container);
+    fireEvent.error(img);
+    expect(img).not.toHaveAttribute('data-pending');
+  });
+
+  it('holds a replaced photo back again until the new one loads', () => {
+    const { container, rerender } = show(coffee({ photoUrl: '/api/photos/abc' }));
+    fireEvent.load(photoIn(container));
+    rerender(
+      <MemoryRouter>
+        <CoffeeCard coffee={coffee({ photoUrl: '/api/photos/def' })} />
+      </MemoryRouter>,
+    );
+    expect(container.querySelector('img.coffee-photo')).toHaveAttribute('data-pending');
+  });
+
+  describe('with the photo already in the cache', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('shows it at once, with no fade', () => {
+      vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
+      vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(800);
+      const { container } = show(coffee({ photoUrl: '/api/photos/abc' }));
+      expect(photoIn(container)).not.toHaveAttribute('data-pending');
+    });
+  });
+
+  it('loads the photo lazily unless asked to load it at once', () => {
+    const lazy = show(coffee({ photoUrl: '/api/photos/abc' }));
+    expect(lazy.container.querySelector('img')).toHaveAttribute('loading', 'lazy');
+    lazy.unmount();
+    const { container } = render(
+      <MemoryRouter>
+        <CoffeeCard coffee={coffee({ photoUrl: '/api/photos/abc' })} eager />
+      </MemoryRouter>,
+    );
+    const img = container.querySelector('img');
+    expect(img).toHaveAttribute('loading', 'eager');
+    expect(img).toHaveAttribute('fetchpriority', 'high');
   });
 
   it("stands in a tile in the roast's colour, with the roaster's initial, when there isn't", () => {
