@@ -3,9 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import { ImageIcon, RotateCcw } from 'lucide-react';
 import ShotGlass from '../components/ShotGlass';
+import FadeInPhoto from '../components/FadeInPhoto';
 import type { Coffee, Shot } from '@brewlab/shared';
 import { useApi } from '../lib/api';
+import { usePrefetchOnIntent } from '../hooks/usePrefetchOnIntent';
 import { DASHBOARD } from './dashboardRequests';
+import { prefetchShot } from './shotRequests';
 import { Banner, Empty, Modal, Skeleton, Stars } from '../components/ui';
 import { fmt, pourCaption, relativeDate } from '../lib/format';
 
@@ -15,6 +18,7 @@ export default function Shots() {
   const shots = useApi<Shot[]>(coffeeFilter ? `/shots?coffeeId=${coffeeFilter}` : DASHBOARD.shots);
   const coffees = useApi<Coffee[]>('/coffees');
   const navigate = useNavigate();
+  const prefetchOnIntent = usePrefetchOnIntent();
   const [viewing, setViewing] = useState<Shot | null>(null);
 
   return (
@@ -77,6 +81,7 @@ export default function Shots() {
                   key={s.id}
                   // The coffee cell's link is the keyboard way in; the row is a bigger target for a pointer.
                   onClick={() => navigate(`/shots/${s.id}`)}
+                  {...prefetchOnIntent(() => prefetchShot(s))}
                 >
                   <td className="glass-cell">
                     <ShotGlass yieldG={s.yieldG} taste={s.tasteBalance} width={26} />
@@ -166,12 +171,16 @@ export default function Shots() {
             onClose={() => setViewing(null)}
           >
             <div className="stack pour-view">
-              <img
+              <FadeInPhoto
                 className="pour-photo"
                 src={viewing.photoUrl}
                 alt={`The cup from ${relativeDate(viewing.brewedAt)}`}
               />
-              <Link className="btn" to={`/shots/${viewing.id}`}>
+              <Link
+                className="btn"
+                to={`/shots/${viewing.id}`}
+                {...prefetchOnIntent(() => prefetchShot(viewing))}
+              >
                 Open the shot
               </Link>
             </div>

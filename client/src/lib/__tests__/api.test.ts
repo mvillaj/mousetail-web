@@ -171,6 +171,42 @@ describe('prefetch', () => {
     const { result } = renderHook(() => useApi<string[]>('/shots'));
     await waitFor(() => expect(result.current.data).toEqual(['mine']));
   });
+
+  it('asks again when a prefetch failed, rather than showing its error', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(respond(500, { error: 'Blip' }));
+    vi.stubGlobal('fetch', fetch);
+    prefetch(['/shots']);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 0));
+    fetch.mockResolvedValueOnce(respond(200, [1]));
+    const { result } = renderHook(() => useApi<number[]>('/shots'));
+    await waitFor(() => expect(result.current.data).toEqual([1]));
+    expect(result.current.error).toBeNull();
+  });
+
+  it('asks again when a prefetch still in flight fails', async () => {
+    let fail!: (r: Response) => void;
+    const fetch = vi.fn(() => new Promise<Response>((r) => (fail = r)));
+    vi.stubGlobal('fetch', fetch);
+    prefetch(['/shots']);
+    const { result } = renderHook(() => useApi<number[]>('/shots'));
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    fetch.mockResolvedValueOnce(respond(200, [1]));
+    fail(respond(500, { error: 'Blip' }));
+    await waitFor(() => expect(result.current.data).toEqual([1]));
+    expect(result.current.error).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops a prefetch on any write, so a page never draws what the write changed', async () => {
+    const fetch = serve({ name: 'Before' });
+    prefetch(['/coffees/cof_1']);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    await api('/coffees/cof_1', { method: 'PUT', body: { name: 'After' } });
+    fetch.answer({ name: 'After' });
+    const { result } = renderHook(() => useApi<{ name: string }>('/coffees/cof_1'));
+    await waitFor(() => expect(result.current.data).toEqual({ name: 'After' }));
+  });
 });
 
 // A page you come back to draws what it showed last, then refreshes.

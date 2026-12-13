@@ -36,6 +36,7 @@
 @import './app/pages/log-shot.css';
 @import './app/components/grind-dial.css';
 @import './app/components/modal-actions.css';
+@import './app/components/fade-in-photo.css';
 @import './app/components/coffee-card.css';
 @import './app/pages/coffee.css';
 @import './app/components/photo-field.css';
