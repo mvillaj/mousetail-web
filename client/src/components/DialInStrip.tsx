@@ -3,9 +3,12 @@ import ShotGlass, { QualityLegend, tasteLabel } from './ShotGlass';
 import { fmt, relativeDate } from '../lib/format';
 
 export const TARGET_S = 28;
+// Phones show only the newest few; responsive.css hides the `.older` columns.
+const PHONE_SHOTS = 6;
 
-function Delta({ shot, prev }: { shot: Shot; prev: Shot | undefined }) {
-  if (!prev) return <>first</>;
+// Only a change gets a label, so a run on the same recipe reads quiet and the change stands out.
+function delta(shot: Shot, prev: Shot | undefined) {
+  if (!prev) return null;
   const n = (d: number) => (
     <span className="mono">{`${d > 0 ? '+' : '−'}${fmt(Math.abs(d))}`}</span>
   );
@@ -23,19 +26,23 @@ function Delta({ shot, prev }: { shot: Shot; prev: Shot | undefined }) {
   }
   if (shot.yieldG !== prev.yieldG) return <>{n(shot.yieldG - prev.yieldG)} g</>;
   if (shot.doseG !== prev.doseG) return <>{n(shot.doseG - prev.doseG)} g dose</>;
-  return <>same</>;
+  return null;
 }
 
 export default function DialInStrip({ shots }: { shots: readonly Shot[] }) {
+  const deltas = shots.map((s, i) => delta(s, shots[i - 1]));
+  const anyChange = deltas.some((d) => d != null);
+  const firstOnPhone = Math.max(0, shots.length - PHONE_SHOTS);
+  const phoneChange = deltas.slice(firstOnPhone).some((d) => d != null);
   return (
     <>
-      <div className="dialin-strip">
+      <div className={`dialin-strip${phoneChange ? '' : ' phone-quiet'}`}>
         {shots.map((s, i) => {
           const onTarget = Math.abs(s.shotTimeS - TARGET_S) <= 4;
           return (
             <div
               key={s.id}
-              className={`dialin-shot${i === shots.length - 1 ? ' latest' : ''}`}
+              className={`dialin-shot${i < firstOnPhone ? ' older' : ''}${i === shots.length - 1 ? ' latest' : ''}`}
               title={`${relativeDate(s.brewedAt)} · ${fmt(s.doseG)} → ${fmt(s.yieldG)} g · ${tasteLabel(s.tasteBalance)}`}
             >
               <ShotGlass
@@ -47,9 +54,7 @@ export default function DialInStrip({ shots }: { shots: readonly Shot[] }) {
               <span className={`dialin-time${onTarget ? ' on-target' : ''}`}>
                 {fmt(s.shotTimeS)}s
               </span>
-              <span className="dialin-delta">
-                <Delta shot={s} prev={shots[i - 1]} />
-              </span>
+              {anyChange ? <span className="dialin-delta">{deltas[i]}</span> : null}
             </div>
           );
         })}

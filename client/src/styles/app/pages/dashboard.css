@@ -173,13 +173,14 @@
   align-items: flex-end;
   gap: 6px;
   overflow-x: auto;
-  padding: 4px 2px 2px;
-  margin: 0 -2px;
+  /* Room below for the latest shot's underline, and right for the last cup's shifted handle. */
+  padding: 4px 4px 8px 2px;
+  margin: 0 -4px 0 -2px;
   scrollbar-width: thin;
 }
 .dialin-shot {
   flex: 1 1 0;
-  min-width: 44px;
+  min-width: 38px;
   max-width: 86px;
   display: flex;
   flex-direction: column;
@@ -190,6 +191,8 @@
 .dialin-shot .shot-glass {
   width: min(44px, 100%);
   height: auto;
+  /* Centre the cup, not its handle, over the time. */
+  translate: var(--cup-centre-shift) 0;
 }
 .dialin-time {
   font-family: var(--mono);
@@ -207,19 +210,22 @@
   min-height: 2.5em;
 }
 .dialin-shot.latest .dialin-time {
+  position: relative;
   font-weight: 600;
 }
-/* Every column reserves the marker's space, so the glasses share a baseline. */
-.dialin-shot::after {
+/* Absolute, so marking the latest shot shifts nothing. */
+.dialin-shot.latest .dialin-time::after {
   content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-.dialin-shot.latest::after {
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  translate: -50% 0;
   background: var(--action);
 }
-:root[data-theme='dark'][data-finish='black'] .dialin-shot.latest::after {
+:root[data-theme='dark'][data-finish='black'] .dialin-shot.latest .dialin-time::after {
   background: var(--text);
 }
 .dialin-legend {
@@ -278,5 +284,9 @@
   }
   .dash-top > [aria-busy='true'] {
     min-height: 255px;
+  }
+  /* Stacked, the dial-in card stands alone; this is its height with no change row. */
+  .dash-top > .dialin-card[aria-busy='true'] {
+    min-height: 216px;
   }
 }

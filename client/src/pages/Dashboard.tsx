@@ -204,7 +204,11 @@ export default function Dashboard() {
               </section>
             )}
 
-            <section className="card" aria-label="Dial-in progress" aria-busy={loadingShots}>
+            <section
+              className="card dialin-card"
+              aria-label="Dial-in progress"
+              aria-busy={loadingShots}
+            >
               <div className="card-head">
                 <h2>{latest?.coffeeName ? `Dialing in ${latest.coffeeName}` : 'Dial-in'}</h2>
                 {latest?.coffeeId ? <Link to={`/coffees/${latest.coffeeId}`}>Details</Link> : null}
