@@ -13,6 +13,18 @@
 .shot-page {
   max-width: 880px;
 }
+/* Stand-ins for the name, under the back link the loading page already has, and for the cup. */
+.shot-skeleton-title {
+  width: min(40%, 320px);
+  height: 32px;
+  border-radius: var(--radius-md);
+}
+.shot-skeleton-cup {
+  width: 116px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--surface-2);
+}
 .shot-page {
   display: flex;
   flex-direction: column;
@@ -398,6 +410,7 @@
     translate: none;
   }
   /* The 92px glass's saucer. */
+  .shot-skeleton-cup,
   .shot-cupstand-pour {
     flex: none;
     width: calc(92px * 116 / 132);

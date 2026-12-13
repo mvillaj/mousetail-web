@@ -1,6 +1,9 @@
 import { useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { DIALED_IN_MIN_RATING, isDialedIn, type Coffee } from '@brewlab/shared';
+import { usePrefetchOnIntent } from '../hooks/usePrefetchOnIntent';
+import { prefetch } from '../lib/api';
+import { coffeeRequests } from '../pages/coffeeRequests';
 import { freshness, peakWindow, type Freshness } from '../lib/bags';
 import { daysOffRoast, shortDate } from '../lib/format';
 import CoffeePhoto from './CoffeePhoto';
@@ -59,6 +62,9 @@ export default function CoffeeCard({
   const to = `/coffees/${coffee.id}`;
   // Always tracked, so the steam can't stick on if the chip comes and goes mid-hover.
   const [steaming, setSteaming] = useState(false);
+  // On the links only: the card's own actions, such as pin, write and would throw the load away.
+  const prefetchOnIntent = usePrefetchOnIntent();
+  const intent = prefetchOnIntent(() => prefetch(Object.values(coffeeRequests(coffee.id))));
   return (
     <article
       className="coffee-card"
@@ -69,7 +75,7 @@ export default function CoffeeCard({
     >
       <div className="coffee-card-media">
         {/* A bigger pointer target; the title below is the link keyboards and screen readers use. */}
-        <Link to={to} tabIndex={-1} aria-hidden="true" className="coffee-card-photo">
+        <Link to={to} tabIndex={-1} aria-hidden="true" className="coffee-card-photo" {...intent}>
           <CoffeePhoto
             src={coffee.photoUrl}
             roaster={coffee.roaster}
@@ -85,7 +91,7 @@ export default function CoffeeCard({
       </div>
 
       <div className="coffee-card-body">
-        <Link className="item-title coffee-card-title" to={to}>
+        <Link className="item-title coffee-card-title" to={to} {...intent}>
           {coffee.name}
         </Link>
         <p className="coffee-card-meta">{coffeeMeta(coffee)}</p>

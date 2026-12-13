@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Coffee } from '@brewlab/shared';
+import { clearPrefetched } from '../../lib/api';
 import CoffeeCard from '../CoffeeCard';
 
 const coffee = (over: Partial<Coffee>): Coffee => ({
@@ -45,6 +46,43 @@ function photoIn(container: HTMLElement): HTMLImageElement {
 }
 
 describe('CoffeeCard', () => {
+  describe('before it is opened', () => {
+    afterEach(() => {
+      clearPrefetched();
+      vi.unstubAllGlobals();
+    });
+
+    it.each([
+      ['it takes focus', (el: Element) => fireEvent.focus(el)],
+      ['it is pressed', (el: Element) => fireEvent.pointerDown(el)],
+    ])("starts loading the coffee's page when its link %s", (_, intend) => {
+      const fetch = vi.fn(async (_url: string) => new Response('{}', { status: 200 }));
+      vi.stubGlobal('fetch', fetch);
+      show(coffee({ id: 'cof_9' }));
+      intend(screen.getByRole('link', { name: 'Ethiopia Guji' }));
+      return vi.waitFor(() =>
+        expect(fetch.mock.calls.map(([url]) => url).sort()).toEqual([
+          '/api/coffees/cof_9',
+          '/api/shots?coffeeId=cof_9',
+        ]),
+      );
+    });
+
+    it('loads nothing for its own actions, which would throw the load away', () => {
+      const fetch = vi.fn(async (_url: string) => new Response('{}', { status: 200 }));
+      vi.stubGlobal('fetch', fetch);
+      render(
+        <MemoryRouter>
+          <CoffeeCard coffee={coffee({ id: 'cof_9' })} corner={<button>Pin</button>} />
+        </MemoryRouter>,
+      );
+      const pin = screen.getByRole('button', { name: 'Pin' });
+      fireEvent.focus(pin);
+      fireEvent.pointerDown(pin);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+  });
+
   it('leads with the bag photo when there is one', () => {
     const { container } = show(coffee({ photoUrl: '/api/photos/abc' }));
     expect(container.querySelector('img.coffee-photo')).toHaveAttribute('src', '/api/photos/abc');

@@ -19,6 +19,7 @@ import {
   type SquareCrop,
 } from '../lib/photo';
 import { Plus } from './NavIcons';
+import FadeInPhoto from './FadeInPhoto';
 import PhotoCrop from './PhotoCrop';
 import { Banner, Working } from './ui';
 
@@ -238,7 +239,7 @@ export default function PourSheet({
             onBlur={() => setPhotoFocused(false)}
           >
             {shownPhoto ? (
-              <img className="pour-photo" src={shownPhoto} alt="" />
+              <FadeInPhoto className="pour-photo" src={shownPhoto} alt="" />
             ) : (
               <span className="pour-photo pour-photo-empty">
                 {preparing ? (

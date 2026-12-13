@@ -107,7 +107,8 @@ export function clearPrefetched() {
   prefetched.clear();
 }
 
-// Per-path last answers so a revisited page draws at once and refreshes. Any write clears them all: the one rule that can't miss a page.
+// Per-path last answers so a revisited page draws at once and refreshes. Any write clears them all, and
+// every prefetch with them: the one rule that can't miss a page.
 const answers = new Map<string, unknown>();
 
 // A read only remembers its answer if no write happened while it was out.
@@ -116,6 +117,7 @@ let generation = 0;
 function forgetAnswers() {
   generation += 1;
   answers.clear();
+  clearPrefetched();
 }
 
 function remember(path: string, data: unknown, since: number) {
@@ -128,7 +130,6 @@ const recalled = (path: string | null) =>
 // Everything this module holds for the signed-in account. Sign-out calls it.
 export function clearCache() {
   forgetAnswers();
-  clearPrefetched();
 }
 
 function peekPrefetched(path: string | null): Prefetched | undefined {
@@ -181,18 +182,16 @@ export function useApi<T>(path: string | null) {
     const since = generation;
     const ahead = first.current ? takePrefetched(path) : undefined;
     first.current = false;
-    if (ahead?.settled) {
+    if (ahead?.settled && 'data' in ahead.settled) {
       // Already landed: on screen from the first render, so no loading flicker.
-      if ('data' in ahead.settled) {
-        setData(ahead.settled.data as T);
-        setError(null);
-        remember(path, ahead.settled.data, since);
-      } else {
-        setError(ahead.settled.error);
-      }
+      setData(ahead.settled.data as T);
+      setError(null);
+      remember(path, ahead.settled.data, since);
       setLoading(false);
       return;
     }
+    // A prefetch that failed is not the page's answer, however it ends: the page asks again.
+    const pending = ahead && !ahead.settled ? ahead.promise.catch(() => api<T>(path)) : null;
     // Seen before: show it while refreshing; on failure it stays up.
     const known = recalled(path);
     if (known) {
@@ -202,7 +201,7 @@ export function useApi<T>(path: string | null) {
       setLoading(true);
     }
     try {
-      const fresh = (await (ahead?.promise ?? api<T>(path))) as T;
+      const fresh = (await (pending ?? api<T>(path))) as T;
       remember(path, fresh, since);
       if (ticket !== latest.current) return;
       setData(fresh);
