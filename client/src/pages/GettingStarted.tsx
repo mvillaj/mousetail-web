@@ -343,7 +343,7 @@ function BenchForm({ onSaved, onCancel }: { onSaved: () => void; onCancel: () =>
         <button type="button" className="btn btn-ghost" onClick={onCancel}>
           <ArrowLeft aria-hidden="true" /> Back
         </button>
-        <button className="btn btn-primary" disabled={busy || grinders.data == null}>
+        <button type="submit" className="btn btn-primary" disabled={busy || grinders.data == null}>
           Add to my bench
         </button>
       </div>

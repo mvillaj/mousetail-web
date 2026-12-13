@@ -171,7 +171,7 @@ function ReconnectCard({ email, onReconnected }: { email: string; onReconnected:
         </Field>
         {error ? <Banner kind="bad">{error}</Banner> : null}
         <div>
-          <button className="btn btn-primary" disabled={busy}>
+          <button type="submit" className="btn btn-primary" disabled={busy}>
             {busy ? 'Signing in…' : 'Sign in'}
           </button>
         </div>
@@ -548,7 +548,7 @@ export default function Fellow() {
             </Field>
             {error ? <Banner kind="bad">{error}</Banner> : null}
             <div>
-              <button className="btn btn-primary" disabled={busy}>
+              <button type="submit" className="btn btn-primary" disabled={busy}>
                 {busy ? 'Connecting…' : 'Connect'}
               </button>
             </div>

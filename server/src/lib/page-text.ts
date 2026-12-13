@@ -42,8 +42,8 @@ function decode(s: string): string {
   return s.replace(
     /&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi,
     (whole, dec?: string, hex?: string, name?: string) => {
-      if (dec !== undefined) return codePoint(parseInt(dec, 10)) ?? '';
-      if (hex !== undefined) return codePoint(parseInt(hex, 16)) ?? '';
+      if (dec !== undefined) return codePoint(Number.parseInt(dec, 10)) ?? '';
+      if (hex !== undefined) return codePoint(Number.parseInt(hex, 16)) ?? '';
       return NAMED_ENTITIES[name!.toLowerCase()] ?? whole;
     },
   );
@@ -165,7 +165,7 @@ function ipv6Groups(ip: string): number[] {
   }
   const [head, tail] = s.split('::');
   const parse = (part: string | undefined) =>
-    part ? part.split(':').map((g) => parseInt(g, 16)) : [];
+    part ? part.split(':').map((g) => Number.parseInt(g, 16)) : [];
   const h = parse(head);
   const t = parse(tail);
   const fill = tail === undefined ? [] : new Array(8 - h.length - t.length).fill(0);
