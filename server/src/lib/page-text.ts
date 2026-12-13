@@ -8,11 +8,55 @@ import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 
 // A shop page is mostly other coffees' nav links, so strip regions first and lead with the product's own JSON-LD.
 
-const STRIP_ELEMENTS =
-  /<(script|style|svg|noscript|head|nav|header|footer|form|iframe|template)\b[^>]*>.*?<\/\1>/gis;
+// Tags are found first and the closing tag searched for apart, so no pattern backtracks across the page.
+const STRIPPED_ELEMENT =
+  /<(script|style|svg|noscript|head|nav|header|footer|form|iframe|template)\b[^<>]*>/gi;
+const elementClose = new Map<string, RegExp>();
+function closeOfElement(open: RegExpExecArray): RegExp {
+  const name = open[1].toLowerCase();
+  let close = elementClose.get(name);
+  if (!close) elementClose.set(name, (close = new RegExp(`</${name}>`, 'gi')));
+  return close;
+}
+
 // Shopify and most themes label these regions even when the tag is a plain div.
-const STRIP_REGIONS =
-  /<[^>]+(?:role="(?:navigation|banner|contentinfo|search)"|class="[^"]*(?:site-nav|header__|footer__|breadcrumb|menu-drawer|cart-drawer|announcement)[^"]*")[^>]*>.*?<\/[a-z]+>/gis;
+const OPEN_TAG = /<[a-z][^<>]*>/gi;
+const CLOSE_TAG = /<\/[a-z]+>/gi;
+const REGION_ROLE = /\brole="(?:navigation|banner|contentinfo|search)"/i;
+const CLASS_ATTR = /\bclass="([^"]*)"/i;
+const REGION_CLASS = /site-nav|header__|footer__|breadcrumb|menu-drawer|cart-drawer|announcement/i;
+function closeOfRegion(open: RegExpExecArray): RegExp | undefined {
+  const chrome =
+    REGION_ROLE.test(open[0]) || REGION_CLASS.test(CLASS_ATTR.exec(open[0])?.[1] ?? '');
+  return chrome ? CLOSE_TAG : undefined;
+}
+
+const ANY_TAG = /<[^<>]+>/g;
+
+// Cuts from each opening tag to the first closing tag `closeOf` names for it.
+// A close that is missing once is missing for every later tag too, so it is never searched for twice.
+function cutRegions(
+  html: string,
+  open: RegExp,
+  closeOf: (open: RegExpExecArray) => RegExp | undefined,
+): string {
+  const missing = new Set<RegExp>();
+  let out = '';
+  let from = 0;
+  for (const tag of html.matchAll(open)) {
+    const close = closeOf(tag);
+    if (tag.index < from || !close || missing.has(close)) continue;
+    close.lastIndex = tag.index + tag[0].length;
+    const end = close.exec(html);
+    if (!end) {
+      missing.add(close);
+      continue;
+    }
+    out += html.slice(from, tag.index) + ' ';
+    from = end.index + end[0].length;
+  }
+  return out + html.slice(from);
+}
 
 const NAMED_ENTITIES: Record<string, string> = {
   nbsp: ' ',
@@ -69,7 +113,7 @@ function productFacts(html: string): string[] {
       if (brand) out.push(`Brand: ${brand}`);
       if (d.description) {
         out.push(
-          `Description: ${decode(String(d.description).replace(/<[^>]+>/g, ' '))
+          `Description: ${decode(String(d.description).replace(ANY_TAG, ' '))
             .replace(/\s+/g, ' ')
             .trim()}`,
         );
@@ -82,11 +126,15 @@ function productFacts(html: string): string[] {
 export function extractReadable(html: string, limit = 7000): string {
   const facts = productFacts(html);
 
-  let body = html.replace(STRIP_ELEMENTS, ' ').replace(STRIP_REGIONS, ' ');
+  let body = cutRegions(
+    cutRegions(html, STRIPPED_ELEMENT, closeOfElement),
+    OPEN_TAG,
+    closeOfRegion,
+  );
   const main = /<(main|article)\b[^>]*>([\s\S]*?)<\/\1>/is.exec(body);
   if (main) body = main[2];
 
-  const lines = decode(body.replace(/<[^>]+>/g, '\n'))
+  const lines = decode(body.replace(ANY_TAG, '\n'))
     .split('\n')
     .map((l) => l.replace(/\s+/g, ' ').trim())
     .filter((l) => l.length > 1);

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Coffee } from '@brewlab/shared';
@@ -200,9 +201,12 @@ describe('CoffeeCard dialed-in chip', () => {
     expect(container.querySelector('.coffee-card-foot')).toBeNull();
   });
 
-  it('can be reached by keyboard, to read why', () => {
+  it('is a button, so a keyboard reaches and presses it', () => {
     show(coffee({ shotCount: 5, wellRatedShotCount: 4 }));
-    expect(screen.getByText('Dialed in')).toHaveAttribute('tabindex', '0');
+    const chip = screen.getByRole('button', { name: 'Dialed in' });
+    expect(chip).toHaveAttribute('type', 'button');
+    chip.focus();
+    expect(chip).toHaveFocus();
   });
 
   it('lets the steam rise while the card is hovered', () => {
@@ -273,6 +277,14 @@ describe('CoffeeCard dialed-in chip', () => {
       withHover(true);
       showRoutes();
       fireEvent.click(screen.getByText('Dialed in'));
+      expect(screen.getByText('Coffee page')).toBeInTheDocument();
+    });
+
+    it('opens the coffee from the keyboard too', async () => {
+      withHover(true);
+      showRoutes();
+      screen.getByRole('button', { name: 'Dialed in' }).focus();
+      await userEvent.keyboard('{Enter}');
       expect(screen.getByText('Coffee page')).toBeInTheDocument();
     });
 
