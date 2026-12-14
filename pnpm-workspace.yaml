@@ -4,8 +4,10 @@ packages:
   - client
 
 # esbuild needs its install script; Clerk's only prints a telemetry notice.
+# Sass's @parcel/watcher only serves the sass CLI's --watch, which Vite doesn't use.
 allowBuilds:
   '@clerk/shared': false
+  '@parcel/watcher': false
   esbuild: true
 
 # workbox-build 7.4.1 (latest) still asks for glob ^11, which has open advisories.
