@@ -10,8 +10,9 @@ const ALWAYS_REVALIDATE = new Set([
   '/index.html',
 ]);
 
-// Paths the SPA fallback must never answer with index.html.
-const NO_FALLBACK = /^\/(api\/|sw\.js$|registerSW\.js$|workbox-[\w-]+\.js$|manifest\.webmanifest$)/;
+// Paths the SPA fallback must never answer with index.html. A missing /assets file is a chunk from another build.
+const NO_FALLBACK =
+  /^\/(api\/|assets\/|sw\.js$|registerSW\.js$|workbox-[\w-]+\.js$|manifest\.webmanifest$)/;
 
 // /assets is fingerprinted, so cached for good; the shell and service worker are not.
 export function serveClient(app: Express, dist: string) {
@@ -30,7 +31,7 @@ export function serveClient(app: Express, dist: string) {
       },
     }),
   );
-  // Deep links get index.html; /api and worker files 404 so the browser never runs HTML as script.
+  // Deep links get index.html; /api, assets and worker files 404 so the browser never runs HTML as script.
   app.use((req, res, next) => {
     if (NO_FALLBACK.test(req.path)) return next();
     res.setHeader('Cache-Control', 'no-cache');

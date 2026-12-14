@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { ReactNode } from 'react';
 import { BrowserRouter, useNavigate } from 'react-router-dom';
@@ -6,8 +6,9 @@ import { ClerkProvider } from '@clerk/clerk-react';
 import { LazyMotion, MotionConfig } from 'motion/react';
 // Its history listener must be on the window before the router adds its own.
 import './hooks/useLeaveGuard';
-import App from './App';
+import App, { Loading } from './App';
 import AppStatus from './components/AppStatus';
+import PageErrorBoundary from './components/PageErrorBoundary';
 import { AuthProvider } from './lib/auth';
 import { MachineProvider } from './lib/machines';
 import { loadMotionFeatures } from './lib/motion';
@@ -36,6 +37,7 @@ if (!publishableKey) {
 function ClerkWithRouter({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   return (
+    // vite.config.ts preloads clerk-js from the key and version; a script option added here MUST be added there.
     <ClerkProvider
       publishableKey={publishableKey}
       clerkJSVersion={__CLERK_JS_VERSION__ || undefined}
@@ -60,7 +62,12 @@ createRoot(document.getElementById('root')!).render(
                 <MachineProvider>
                   <AiProvider>
                     <ToastProvider>
-                      <App />
+                      {/* For pages outside the shell: sign-in, privacy and terms. */}
+                      <PageErrorBoundary standalone>
+                        <Suspense fallback={<Loading shell={false} />}>
+                          <App />
+                        </Suspense>
+                      </PageErrorBoundary>
                       <AppStatus />
                     </ToastProvider>
                   </AiProvider>

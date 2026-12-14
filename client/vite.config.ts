@@ -92,9 +92,57 @@ function preloadFonts(): Plugin {
   };
 }
 
+// ClerkProvider only adds the clerk-js script after the app bundle runs; preloading it lets both download at once.
+// The URL and crossorigin MUST match what Clerk inserts, or the browser fetches it twice.
+function preloadClerkJs(version: string): Plugin {
+  let href = '';
+  return {
+    name: 'mousetail:preload-clerk-js',
+    configResolved(config) {
+      href = clerkJsUrl(config.env.VITE_CLERK_PUBLISHABLE_KEY, version);
+    },
+    transformIndexHtml() {
+      if (!href) return [];
+      return [
+        {
+          tag: 'link',
+          // Clerk loads the script with crossOrigin "anonymous".
+          attrs: { rel: 'preload', as: 'script', href, crossorigin: 'anonymous' },
+          injectTo: 'head',
+        },
+      ];
+    },
+  };
+}
+
+// Asks Clerk's own URL builder, given the same options main.tsx passes ClerkProvider. Options added there MUST be added here.
+function clerkJsUrl(publishableKey: unknown, version: string): string {
+  if (typeof publishableKey !== 'string' || !publishableKey || !version) return '';
+  try {
+    const require = createRequire(import.meta.url);
+    const react = dirname(require.resolve('@clerk/clerk-react/package.json'));
+    const shared: unknown = createRequireFrom(react)('@clerk/shared/loadClerkJsScript');
+    if (
+      shared &&
+      typeof shared === 'object' &&
+      'clerkJsScriptUrl' in shared &&
+      typeof shared.clerkJsScriptUrl === 'function'
+    ) {
+      const url: unknown = shared.clerkJsScriptUrl({ publishableKey, clerkJSVersion: version });
+      if (typeof url === 'string') return url;
+    }
+  } catch {
+    // Fall through to the warning.
+  }
+  console.warn('[mousetail] Could not build the clerk-js URL; it will not be preloaded.');
+  return '';
+}
+
+const CLERK_JS_VERSION = clerkJsVersion();
+
 export default defineConfig({
   define: {
-    __CLERK_JS_VERSION__: JSON.stringify(clerkJsVersion()),
+    __CLERK_JS_VERSION__: JSON.stringify(CLERK_JS_VERSION),
     __APP_VERSION__: JSON.stringify(appVersion()),
     __APP_COMMIT__: JSON.stringify(appCommit()),
   },
@@ -102,6 +150,7 @@ export default defineConfig({
     // The React Compiler memoizes at build time, so the app writes no useMemo, useCallback or memo.
     react({ babel: { plugins: ['babel-plugin-react-compiler'] } }),
     preloadFonts(),
+    preloadClerkJs(CLERK_JS_VERSION),
     VitePWA({
       // Prompt, not auto: a reload mid-form throws the shot away.
       registerType: 'prompt',
