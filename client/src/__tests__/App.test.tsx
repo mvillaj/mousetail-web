@@ -164,11 +164,11 @@ describe('first-run redirect', () => {
       </MemoryRouter>,
     );
 
-  it('sends a user who has not finished getting started there first', () => {
+  it('sends a user who has not finished getting started there first', async () => {
     authUser = { displayName: 'New', onboardedAt: null };
     renderAt('/shots');
+    expect(await screen.findByRole('heading', { name: 'Getting started page' })).toBeTruthy();
     expect(screen.getByTestId('where').textContent).toBe('/getting-started');
-    expect(screen.getByRole('heading', { name: 'Getting started page' })).toBeTruthy();
   });
 
   it('leaves an onboarded user where they asked to go', () => {
@@ -202,40 +202,40 @@ describe('legal pages', () => {
       </MemoryRouter>,
     );
 
-  it('shows the privacy policy before anyone is known to be signed in', () => {
+  it('shows the privacy policy before anyone is known to be signed in', async () => {
     authReady = false;
     signedIn = false;
     renderAt('/privacy');
-    expect(screen.getByRole('heading', { level: 1, name: 'Privacy policy' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Privacy policy' })).toBeTruthy();
     // /account would bounce a signed-out reader to the landing page.
     for (const link of screen.getAllByRole('link', { name: 'My account' })) {
       expect(link).toHaveAttribute('href', '/sign-in');
     }
   });
 
-  it('shows the terms to a user who has not finished getting started', () => {
+  it('shows the terms to a user who has not finished getting started', async () => {
     authUser = { displayName: 'New', onboardedAt: null };
     renderAt('/terms');
-    expect(screen.getByRole('heading', { level: 1, name: 'Terms of service' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Terms of service' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Getting started page' })).toBeNull();
   });
 
-  it('names the contact address and links each page to the other', () => {
+  it('names the contact address and links each page to the other', async () => {
     renderAt('/privacy');
-    expect(screen.getAllByRole('link', { name: 'hello@mousetail.app' })[0]).toHaveAttribute(
-      'href',
-      'mailto:hello@mousetail.app',
-    );
+    expect(
+      (await screen.findAllByRole('link', { name: 'hello@mousetail.app' }))[0],
+    ).toHaveAttribute('href', 'mailto:hello@mousetail.app');
     expect(screen.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms');
   });
 
-  it('opens the other page at the top, since the shell is not there to reset it', () => {
+  it('opens the other page at the top, since the shell is not there to reset it', async () => {
     const scrollTo = vi.fn();
     vi.stubGlobal('scrollTo', scrollTo);
     renderAt('/privacy');
+    const terms = await screen.findByRole('link', { name: 'Terms' });
     scrollTo.mockClear();
-    fireEvent.click(screen.getByRole('link', { name: 'Terms' }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Terms of service' })).toBeTruthy();
+    fireEvent.click(terms);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Terms of service' })).toBeTruthy();
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' });
     vi.unstubAllGlobals();
   });
@@ -363,7 +363,7 @@ describe('page transitions', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Saved.')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('link', { name: 'Other coffee' }));
@@ -386,13 +386,14 @@ describe('the tab bar', () => {
   const highlight = (bar: HTMLElement) => bar.querySelector('.tab-highlight') as HTMLElement;
   const tabIndex = (bar: HTMLElement) => highlight(bar).style.getPropertyValue('--tab-index');
 
-  it('puts the highlight under the active destination, and moves it when another is tapped', () => {
+  it('puts the highlight under the active destination, and moves it when another is tapped', async () => {
     const bar = renderAt('/');
     expect(tabIndex(bar)).toBe('0');
     expect(highlight(bar)).not.toHaveAttribute('data-hidden');
 
     fireEvent.click(within(bar).getByRole('link', { name: 'Coffees' }));
-    expect(tabIndex(bar)).toBe('2');
+    // The navigation waits for the page's code, so the highlight moves when it lands.
+    await waitFor(() => expect(tabIndex(bar)).toBe('2'));
   });
 
   it('keeps the highlight on a destination for the pages under it', () => {
@@ -401,18 +402,18 @@ describe('the tab bar', () => {
     expect(tabIndex(bar)).toBe('1');
   });
 
-  it('fades out where it was on a page with no tab, and comes back under the new tab without sliding', () => {
+  it('fades out where it was on a page with no tab, and comes back under the new tab without sliding', async () => {
     const bar = renderAt('/coffees');
     fireEvent.click(within(bar).getByRole('link', { name: 'Log shot' }));
-    expect(highlight(bar)).toHaveAttribute('data-hidden', 'true');
+    await waitFor(() => expect(highlight(bar)).toHaveAttribute('data-hidden', 'true'));
     expect(tabIndex(bar)).toBe('2');
 
     fireEvent.click(within(bar).getByRole('link', { name: 'Shots' }));
-    expect(tabIndex(bar)).toBe('1');
+    await waitFor(() => expect(tabIndex(bar)).toBe('1'));
     expect(highlight(bar)).toHaveAttribute('data-jump', 'true');
 
     fireEvent.click(within(bar).getByRole('link', { name: 'Home' }));
-    expect(highlight(bar)).not.toHaveAttribute('data-jump');
+    await waitFor(() => expect(highlight(bar)).not.toHaveAttribute('data-jump'));
   });
 
   it('hides the highlight on Log shot’s own page, and keeps its name for screen readers', () => {
