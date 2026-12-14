@@ -2,7 +2,9 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { Link, MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { LazyMotion, domMax } from 'motion/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import App, { MoreSheet, navFor } from '../App';
+import App from '../App';
+import MoreSheet from '../shell/MoreSheet';
+import { navFor } from '../shell/navLinks';
 import { LOADING_DELAY_MS } from '../hooks/useDelayPassed';
 import { ThemeProvider } from '../lib/theme';
 
