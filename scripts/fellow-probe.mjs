@@ -116,7 +116,10 @@ console.log(dim(`  token fields: ${Object.keys(loginBody).join(', ')}`));
 
 const devices = await call('/devices?dataType=real');
 if (!devices.ok || !Array.isArray(devices.body)) {
-  console.error(`\n✗ Could not list devices (${devices.status}):`, devices.body);
+  console.error(
+    `\n✗ Could not list devices (${devices.status}):`,
+    JSON.stringify(devices.body, null, 2),
+  );
   process.exit(1);
 }
 
