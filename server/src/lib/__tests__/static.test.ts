@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { brotliCompressSync } from 'node:zlib';
 import { after, before, test } from 'node:test';
 import express from 'express';
 import { serveClient } from '../static.ts';
@@ -18,6 +19,8 @@ before(async () => {
   writeFileSync(join(dist, 'sw.js'), 'self.addEventListener("fetch", () => {});');
   writeFileSync(join(dist, 'manifest.webmanifest'), '{"name":"Mousetail"}');
   writeFileSync(join(dist, 'assets', 'index-abc123.js'), 'console.log(1)');
+  writeFileSync(join(dist, 'assets', 'index-abc123.js.br'), brotliCompressSync('console.log(1)'));
+  writeFileSync(join(dist, 'assets', 'plain-def456.js'), 'console.log(2)');
 
   const app = express();
   serveClient(app, dist);
@@ -48,6 +51,44 @@ test('the manifest revalidates and carries its own media type', async () => {
 test('fingerprinted assets are cached for good', async () => {
   const res = await fetch(`${base}/assets/index-abc123.js`);
   assert.equal(res.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+});
+
+test('a browser that takes Brotli gets the file compressed at build time', async () => {
+  const res = await fetch(`${base}/assets/index-abc123.js`, {
+    headers: { 'accept-encoding': 'gzip, deflate, br' },
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-encoding'), 'br');
+  assert.match(res.headers.get('content-type') ?? '', /^(text|application)\/javascript/);
+  assert.equal(res.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+  assert.match(res.headers.get('vary') ?? '', /accept-encoding/i);
+  // fetch decodes it; the bytes on disk are the .br file.
+  assert.equal(await res.text(), 'console.log(1)');
+});
+
+test('a browser without Brotli gets the plain file', async () => {
+  const res = await fetch(`${base}/assets/index-abc123.js`, {
+    headers: { 'accept-encoding': 'gzip' },
+  });
+  assert.equal(res.headers.get('content-encoding'), null);
+  assert.match(res.headers.get('vary') ?? '', /accept-encoding/i);
+  assert.equal(await res.text(), 'console.log(1)');
+});
+
+test('an asset built without a .br is served plain', async () => {
+  const res = await fetch(`${base}/assets/plain-def456.js`, {
+    headers: { 'accept-encoding': 'br' },
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-encoding'), null);
+  assert.equal(await res.text(), 'console.log(2)');
+});
+
+test('a .br file is never reachable outside /assets', async () => {
+  const res = await fetch(`${base}/assets/..%2Findex.html`, {
+    headers: { 'accept-encoding': 'br' },
+  });
+  assert.notEqual(res.headers.get('content-encoding'), 'br');
 });
 
 test('deep links get the shell, never a cached copy of it', async () => {
