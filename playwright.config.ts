@@ -13,12 +13,13 @@ const E2E_DB = resolve('server/data/e2e.db');
 
 export default defineConfig({
   testDir: './e2e',
-  // One worker: tests share one Clerk user and database.
+  // One worker: tests share one Clerk user and database (per CI run; see e2e/constants.ts).
   workers: 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   globalSetup: './e2e/global.setup.ts',
+  globalTeardown: './e2e/global.teardown.ts',
   use: {
     baseURL: `http://localhost:${WEB_PORT}`,
     trace: 'retain-on-failure',
