@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Link, MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { LazyMotion, domMax } from 'motion/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import App, { MoreSheet, navFor } from '../App';
 import { LOADING_DELAY_MS } from '../hooks/useDelayPassed';
 import { ThemeProvider } from '../lib/theme';
@@ -372,6 +372,15 @@ describe('page transitions', () => {
 });
 
 describe('the tab bar', () => {
+  // A cold page import can take a second on CI, past waitFor's limit. These tests are about the bar, not the download.
+  beforeAll(async () => {
+    await Promise.all([
+      import('../pages/Coffees'),
+      import('../pages/LogShot'),
+      import('../pages/Shots'),
+    ]);
+  });
+
   const renderAt = (path: string) => {
     authUser = { displayName: 'Ada', onboardedAt: '2026-10-01T00:00:00.000Z' };
     const { container } = render(
