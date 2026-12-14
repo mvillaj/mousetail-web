@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import express from 'express';
 import type { Express } from 'express';
+import { assetLimiter } from './limits.ts';
 
 // A cached service worker or manifest would pin clients to an old build.
 const ALWAYS_REVALIDATE = new Set([
@@ -14,14 +15,44 @@ const ALWAYS_REVALIDATE = new Set([
 const NO_FALLBACK =
   /^\/(api\/|assets\/|sw\.js$|registerSW\.js$|workbox-[\w-]+\.js$|manifest\.webmanifest$)/;
 
+const IMMUTABLE = 'public, max-age=31536000, immutable';
+
+// The build writes a maximum-strength .br beside each script and stylesheet; Cloudflare's own Brotli is weaker than its gzip.
+const PRECOMPRESSED_TYPES: Record<string, string> = {
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+};
+
 // /assets is fingerprinted, so cached for good; the shell and service worker are not.
 export function serveClient(app: Express, dist: string) {
+  // The limiter runs first for every asset, so it covers the plain files next() falls through to as well.
+  app.use('/assets', assetLimiter, (req, res, next) => {
+    const type = PRECOMPRESSED_TYPES[req.path.slice(req.path.lastIndexOf('.'))];
+    if (!type || !req.acceptsEncodings('br')) return next();
+    res.sendFile(
+      `${req.path.slice(1)}.br`,
+      {
+        // root makes send refuse a path that climbs out of /assets.
+        root: join(dist, 'assets'),
+        cacheControl: false,
+        headers: {
+          'Content-Type': type,
+          'Content-Encoding': 'br',
+          'Cache-Control': IMMUTABLE,
+          Vary: 'Accept-Encoding',
+        },
+      },
+      // No .br for this file: the plain one below answers.
+      (err) => (err && !res.headersSent ? next() : undefined),
+    );
+  });
   app.use(
     express.static(dist, {
       setHeaders(res, path) {
         const rel = path.slice(dist.length).replaceAll('\\', '/');
         if (rel.startsWith('/assets/')) {
-          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          res.setHeader('Cache-Control', IMMUTABLE);
+          res.setHeader('Vary', 'Accept-Encoding');
         } else if (ALWAYS_REVALIDATE.has(rel)) {
           res.setHeader('Cache-Control', 'no-cache');
         }

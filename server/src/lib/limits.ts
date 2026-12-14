@@ -50,6 +50,16 @@ export const photoLimiter = rateLimit({
   message: message('Too many requests. Try again shortly.'),
 });
 
+// Cloudflare answers most asset requests; a service worker install fetches every file at once, so the budget is wide.
+export const assetLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 3000,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: keyByIp,
+  message: message('Too many requests. Try again shortly.'),
+});
+
 // Unlimited, this route would be a credential-stuffing relay against Fellow from our IP.
 export const fellowConnectLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
