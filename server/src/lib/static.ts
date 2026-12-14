@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import express from 'express';
 import type { Express } from 'express';
+import { assetLimiter } from './limits.ts';
 
 // A cached service worker or manifest would pin clients to an old build.
 const ALWAYS_REVALIDATE = new Set([
@@ -24,7 +25,8 @@ const PRECOMPRESSED_TYPES: Record<string, string> = {
 
 // /assets is fingerprinted, so cached for good; the shell and service worker are not.
 export function serveClient(app: Express, dist: string) {
-  app.use('/assets', (req, res, next) => {
+  // The limiter runs first for every asset, so it covers the plain files next() falls through to as well.
+  app.use('/assets', assetLimiter, (req, res, next) => {
     const type = PRECOMPRESSED_TYPES[req.path.slice(req.path.lastIndexOf('.'))];
     if (!type || !req.acceptsEncodings('br')) return next();
     res.sendFile(

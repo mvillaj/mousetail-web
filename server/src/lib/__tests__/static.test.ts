@@ -91,6 +91,15 @@ test('a .br file is never reachable outside /assets', async () => {
   assert.notEqual(res.headers.get('content-encoding'), 'br');
 });
 
+test('assets are rate limited, compressed or plain', async () => {
+  for (const encoding of ['br', 'gzip']) {
+    const res = await fetch(`${base}/assets/index-abc123.js`, {
+      headers: { 'accept-encoding': encoding },
+    });
+    assert.match(res.headers.get('ratelimit-policy') ?? '', /^\d+;w=900/);
+  }
+});
+
 test('deep links get the shell, never a cached copy of it', async () => {
   const res = await fetch(`${base}/shots`);
   assert.equal(res.status, 200);
