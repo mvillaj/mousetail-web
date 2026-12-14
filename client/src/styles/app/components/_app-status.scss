@@ -1,3 +1,5 @@
+@use '../breakpoints' as bp;
+
 /* Floats above the page and tab bar rather than shifting the layout. */
 .app-status {
   position: fixed;
@@ -43,7 +45,7 @@
 .app-status .btn:hover {
   background: color-mix(in oklab, var(--text) 14%, transparent);
 }
-@media (max-width: 860px) {
+@include bp.mobile {
   .app-status {
     bottom: calc(var(--tabbar-top) + 12px);
   }

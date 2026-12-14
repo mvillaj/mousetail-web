@@ -1,3 +1,5 @@
+@use '../breakpoints' as bp;
+
 /* Shot log page: what you measured leads, the repeated recipe folds into one line. */
 .log-layout {
   display: grid;
@@ -274,7 +276,7 @@
   }
 }
 
-@media (max-width: 860px) {
+@include bp.mobile {
   .log-layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -293,7 +295,7 @@
   }
 }
 
-@media (max-width: 600px) {
+@include bp.phone {
   .taste-cups {
     gap: 4px;
   }

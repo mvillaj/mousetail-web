@@ -1,3 +1,5 @@
+@use '../breakpoints' as bp;
+
 /* Shot page: one pull as the cup on its saucer, its four numbers, and what the coach made of it. */
 .row-link {
   color: inherit;
@@ -386,7 +388,7 @@
 }
 
 /* On phones the tab bar's Log shot carries the one press, so this steps back to secondary. */
-@media (max-width: 860px) {
+@include bp.mobile {
   .shot-log-another {
     background: var(--wash);
     color: var(--text);
@@ -396,7 +398,7 @@
   }
 }
 
-@media (max-width: 760px) {
+@include bp.narrow {
   .shot-sheet {
     grid-template-columns: minmax(0, 1fr);
     gap: 18px;

@@ -1,3 +1,5 @@
+@use '../breakpoints' as bp;
+
 /* Motion handles positions, fan-out and exits; this is the look, timer bar and tucked state. */
 .toast-viewport {
   position: fixed;
@@ -131,7 +133,7 @@
     transform: scaleX(0);
   }
 }
-@media (max-width: 860px) {
+@include bp.mobile {
   .toast-viewport {
     left: 16px;
     width: auto;

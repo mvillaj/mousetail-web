@@ -16,7 +16,7 @@ import { ThemeProvider, applyTheme, storedPref } from './lib/theme';
 import { AiProvider } from './lib/ai';
 import { ToastProvider } from './components/Toast';
 import './styles/fonts.css';
-import './styles/app.css';
+import './styles/app.scss';
 
 // Before render: child effects run before the parent's, and this avoids a wrong-theme flash.
 applyTheme(storedPref());

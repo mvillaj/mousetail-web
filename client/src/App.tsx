@@ -161,7 +161,7 @@ function NavItem({ link, rail, short }: { link: NavLinkDef; rail: boolean; short
   );
 }
 
-// How far in from an edge the sidebar's nav fades; .nav-frame in styles/app/shell/sidebar.css.
+// How far in from an edge the sidebar's nav fades; .nav-frame in styles/app/shell/_sidebar.scss.
 const NAV_FADE = 52;
 
 function Nav({
@@ -474,7 +474,7 @@ export function MoreSheet({
   const closing = closeTapped || location.key !== opened;
   useEffect(() => {
     if (!closing) return;
-    // Matches the exit in styles/app/shell/mobile-bars.css; also covers reduced motion, which has none.
+    // Matches the exit in styles/app/shell/_mobile-bars.scss; also covers reduced motion, which has none.
     const t = window.setTimeout(onClose, SHEET_OUT_MS);
     return () => window.clearTimeout(t);
   }, [closing, onClose]);

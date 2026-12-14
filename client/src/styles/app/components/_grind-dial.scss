@@ -1,3 +1,5 @@
+@use '../breakpoints' as bp;
+
 /* Grind dial: a number to type or nudge, a slider, and grounds that grow with it. */
 .grind-dial {
   display: flex;
@@ -281,7 +283,7 @@
     transition: none;
   }
 }
-@media (max-width: 600px) {
+@include bp.phone {
   .grind-dial-top {
     flex-wrap: wrap;
   }

@@ -1,0 +1,31 @@
+// Layout breakpoints. One-off content breakpoints stay as plain @media where they're used.
+
+$phone-max: 600px;
+// Detail pages (shot, coffee) stack their two columns.
+$narrow-max: 760px;
+// The tab-bar layout; `desktop` starts one pixel above it, so the two never overlap or leave a gap.
+$mobile-max: 860px;
+
+@mixin phone {
+  @media (max-width: $phone-max) {
+    @content;
+  }
+}
+
+@mixin narrow {
+  @media (max-width: $narrow-max) {
+    @content;
+  }
+}
+
+@mixin mobile {
+  @media (max-width: $mobile-max) {
+    @content;
+  }
+}
+
+@mixin desktop {
+  @media (min-width: $mobile-max + 1) {
+    @content;
+  }
+}

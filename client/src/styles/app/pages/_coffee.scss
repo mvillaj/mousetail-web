@@ -1,3 +1,5 @@
+@use '../breakpoints' as bp;
+
 .bag-head-row {
   display: flex;
   flex-wrap: wrap;
@@ -364,7 +366,7 @@
   color: var(--text-dim);
 }
 
-@media (max-width: 760px) {
+@include bp.narrow {
   .bag-sheet {
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
@@ -375,7 +377,7 @@
     margin: 0 auto;
   }
 }
-@media (max-width: 600px) {
+@include bp.phone {
   .bag-photo {
     aspect-ratio: 4 / 3;
   }

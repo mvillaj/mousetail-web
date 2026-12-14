@@ -1,4 +1,6 @@
-@media (max-width: 600px) {
+@use 'breakpoints' as bp;
+
+@include bp.phone {
   .main {
     padding-left: 14px;
     padding-right: 14px;
@@ -290,7 +292,7 @@
 }
 
 /* Anything under 16px makes iOS Safari zoom the page on focus. */
-@media (max-width: 600px) {
+@include bp.phone {
   :root {
     --control-h: 2.9rem;
   }
