@@ -3,7 +3,7 @@
 $phone-max: 600px;
 // Detail pages (shot, coffee) stack their two columns.
 $narrow-max: 760px;
-// The tab-bar layout; `desktop` starts one pixel above it, so the two never overlap or leave a gap.
+// The tab-bar layout; `desktop` starts one pixel above it. A fractional width between the two (browser zoom) matches neither.
 $mobile-max: 860px;
 
 @mixin phone {
