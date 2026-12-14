@@ -36,15 +36,24 @@ ENV NODE_ENV=production
 
 # Without Litestream, the Fly volume is the only copy of the brew log.
 ARG LITESTREAM_VERSION=0.5.19
+# From the release's checksums.txt. A version bump MUST update both.
+ARG LITESTREAM_SHA256_X86_64=e4c559b13bee2e722e4acb7e18f2c967f73463c1675ae3a77ec8d85fdf0f21d8
+ARG LITESTREAM_SHA256_ARM64=f208c711a68452076b3c48a842db02b637b4843fb1b38ba7204ce586782f9d5c
 ARG TARGETARCH
 # 0.5 release assets name amd64 as x86_64.
+# GitHub redirects release downloads to its CDN; --proto keeps every hop on HTTPS.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates wget \
- && ARCH="$( [ "$TARGETARCH" = amd64 ] && echo x86_64 || echo "$TARGETARCH" )" \
- && wget -q "https://github.com/benbjohnson/litestream/releases/download/v${LITESTREAM_VERSION}/litestream-${LITESTREAM_VERSION}-linux-${ARCH}.deb" -O /tmp/litestream.deb \
+ && apt-get install -y --no-install-recommends ca-certificates curl \
+ && case "$TARGETARCH" in \
+      amd64) ARCH=x86_64 SHA256="$LITESTREAM_SHA256_X86_64" ;; \
+      arm64) ARCH=arm64 SHA256="$LITESTREAM_SHA256_ARM64" ;; \
+      *) echo "No Litestream checksum for TARGETARCH=$TARGETARCH" >&2; exit 1 ;; \
+    esac \
+ && curl --proto '=https' --tlsv1.2 -fsSL "https://github.com/benbjohnson/litestream/releases/download/v${LITESTREAM_VERSION}/litestream-${LITESTREAM_VERSION}-linux-${ARCH}.deb" -o /tmp/litestream.deb \
+ && echo "$SHA256  /tmp/litestream.deb" | sha256sum -c - \
  && dpkg -i /tmp/litestream.deb \
  && rm /tmp/litestream.deb \
- && apt-get purge -y wget \
+ && apt-get purge -y curl \
  && apt-get autoremove -y \
  && rm -rf /var/lib/apt/lists/*
 
