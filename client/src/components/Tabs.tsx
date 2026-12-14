@@ -1,5 +1,11 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { AnimatePresence, useReducedMotion, type Transition, type Variants } from 'motion/react';
+import {
+  AnimatePresence,
+  useIsPresent,
+  useReducedMotion,
+  type Transition,
+  type Variants,
+} from 'motion/react';
 import * as m from 'motion/react-m';
 import { useHeight } from '../hooks/useHeight';
 
@@ -13,6 +19,9 @@ export interface Tab<T extends string> {
 
 // After animate-ui's tabs. With reduced motion, pill and height jump and panels only fade.
 const PILL: Transition = { type: 'spring', stiffness: 300, damping: 30 };
+// A leaving page is lifted while the window scrolls to the top, which reads as the pill moving by the scroll.
+// The pill MUST NOT glide then: it would slide through the screen as the page fades.
+const PILL_STILL: Transition = { type: false };
 const HEIGHT: Transition = { duration: 0.45, ease: [0.4, 0, 0.1, 1] };
 
 const panel = (reduce: boolean): Variants => ({
@@ -44,6 +53,7 @@ export function Tabs<T extends string>({
 }) {
   const id = useId();
   const reduce = useReducedMotion() ?? false;
+  const pill = useIsPresent() ? PILL : PILL_STILL;
   const [value, setValue] = useState<T>(defaultValue ?? tabs[0].value);
   // Which way the panels slide: toward the side the new tab is on.
   const [dir, setDir] = useState(1);
@@ -113,7 +123,7 @@ export function Tabs<T extends string>({
                 <m.span
                   className="tabs-pill"
                   layoutId={`${id}-pill`}
-                  transition={PILL}
+                  transition={pill}
                   aria-hidden="true"
                 />
               ) : null}
