@@ -6,7 +6,8 @@ import { ClerkProvider } from '@clerk/clerk-react';
 import { LazyMotion, MotionConfig } from 'motion/react';
 // Its history listener must be on the window before the router adds its own.
 import './hooks/useLeaveGuard';
-import App, { Loading } from './App';
+import App from './App';
+import Loading from './shell/Loading';
 import AppStatus from './components/AppStatus';
 import PageErrorBoundary from './components/PageErrorBoundary';
 import { AuthProvider } from './lib/auth';
