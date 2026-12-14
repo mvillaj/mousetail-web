@@ -64,6 +64,11 @@ test('a missing worker script is a 404, not the shell served as script', async (
   writeFileSync(join(dist, 'sw.js'), '');
 });
 
+test('a missing asset is a 404, so a removed page chunk fails to load instead of running the shell', async () => {
+  const res = await fetch(`${base}/assets/Coffees-gone.js`);
+  assert.equal(res.status, 404);
+});
+
 test('unknown API paths fall through to the JSON 404', async () => {
   const res = await fetch(`${base}/api/nope`);
   assert.equal(res.status, 404);

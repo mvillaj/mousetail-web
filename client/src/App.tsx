@@ -1,4 +1,5 @@
 import {
+  Suspense,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -35,32 +36,37 @@ import { useScrollEdges } from './hooks/useScrollEdges';
 import { useScrolling } from './hooks/useScrolling';
 import { useScrollToTop } from './hooks/useScrollToTop';
 import { useBarMinimized } from './hooks/useBarMinimized';
-import AuthPage from './pages/Auth';
+// The two pages a visit opens on ship in the main bundle; the rest load on first visit.
 import Landing from './pages/Landing';
 import Dashboard from './pages/Dashboard';
-import Shots from './pages/Shots';
-import LogShot from './pages/LogShot';
-import ShotDetail from './pages/ShotDetail';
-import EditShot from './pages/EditShot';
-import Coffees from './pages/Coffees';
-import CoffeeDetail from './pages/CoffeeDetail';
-import Explore from './pages/Explore';
-import Grinders from './pages/Grinders';
-import Machines from './pages/Machines';
-import Profiles from './pages/Profiles';
-import ProfileEditor from './pages/ProfileEditor';
-import Fellow from './pages/Fellow';
-import Changelog from './pages/Changelog';
-import About from './pages/About';
-import Account from './pages/Account';
-import GettingStarted from './pages/GettingStarted';
-import Privacy from './pages/Privacy';
-import Terms from './pages/Terms';
 import BrandLockup from './components/BrandLockup';
 import BrandRing from './components/BrandRing';
 import RailLabel from './components/RailLabel';
 import * as NavIcons from './components/NavIcons';
 import { FinishPicker, ThemeToggle } from './components/Appearance';
+import PageErrorBoundary from './components/PageErrorBoundary';
+import { Skeleton } from './components/ui';
+import { lazyPage } from './lib/lazyPage';
+
+const AuthPage = lazyPage(() => import('./pages/Auth'));
+const Shots = lazyPage(() => import('./pages/Shots'));
+const LogShot = lazyPage(() => import('./pages/LogShot'));
+const ShotDetail = lazyPage(() => import('./pages/ShotDetail'));
+const EditShot = lazyPage(() => import('./pages/EditShot'));
+const Coffees = lazyPage(() => import('./pages/Coffees'));
+const CoffeeDetail = lazyPage(() => import('./pages/CoffeeDetail'));
+const Explore = lazyPage(() => import('./pages/Explore'));
+const Grinders = lazyPage(() => import('./pages/Grinders'));
+const Machines = lazyPage(() => import('./pages/Machines'));
+const Profiles = lazyPage(() => import('./pages/Profiles'));
+const ProfileEditor = lazyPage(() => import('./pages/ProfileEditor'));
+const Fellow = lazyPage(() => import('./pages/Fellow'));
+const Changelog = lazyPage(() => import('./pages/Changelog'));
+const About = lazyPage(() => import('./pages/About'));
+const Account = lazyPage(() => import('./pages/Account'));
+const GettingStarted = lazyPage(() => import('./pages/GettingStarted'));
+const Privacy = lazyPage(() => import('./pages/Privacy'));
+const Terms = lazyPage(() => import('./pages/Terms'));
 
 interface NavLinkDef {
   to: string;
@@ -617,11 +623,16 @@ function Shell({ children }: { children: React.ReactNode }) {
       {/* The leaving page is lifted by the scroll it had, so it fades where it was on screen while the new page starts at the top. */}
       <main className="main" style={leftScroll}>
         {/* The old page is held in place over the new one and fades as it arrives. */}
-        <AnimatePresence key={seen.backs} mode="popLayout" initial={false}>
-          <Page key={page} still={still}>
-            {children}
-          </Page>
-        </AnimatePresence>
+        <PageErrorBoundary>
+          {/* Navigations are transitions, so this holds the current page while the next one's code loads; the fallback is for a page opened directly. */}
+          <Suspense fallback={<Skeleton label="Loading page" className="card" />}>
+            <AnimatePresence key={seen.backs} mode="popLayout" initial={false}>
+              <Page key={page} still={still}>
+                {children}
+              </Page>
+            </AnimatePresence>
+          </Suspense>
+        </PageErrorBoundary>
       </main>
 
       <TabBar moreOpen={more} onMore={() => setMore(true)} />
