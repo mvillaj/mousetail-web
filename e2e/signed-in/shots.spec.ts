@@ -59,7 +59,11 @@ test('a logged shot opens on its own page, can be corrected, and deleted', async
   await expect(page.getByRole('heading', { level: 1, name: 'Shot logged' })).toBeVisible();
 
   await page.goto('/shots');
-  await page.getByRole('row').nth(1).click();
+  await page
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell') })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/shots\/[^/]+$/);
   const sheet = page.getByRole('region', { name: 'The shot' });
   await expect(sheet).toContainText('31s');

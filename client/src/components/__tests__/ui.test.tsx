@@ -14,6 +14,7 @@ import {
   NumberInput,
   RatingInput,
   Skeleton,
+  RatingScore,
   Stars,
   Working,
 } from '../ui';
@@ -48,6 +49,19 @@ describe('Field', () => {
       </Field>,
     );
     expect(screen.getByRole('group', { name: 'Rating' })).toBeInTheDocument();
+  });
+});
+
+describe('RatingScore', () => {
+  it('gives the whole rating to screen readers, and shows only the number', () => {
+    render(<RatingScore value={4} />);
+    const score = screen.getByRole('img', { name: '4 of 5 stars' });
+    expect(score).toHaveTextContent(/^4$/);
+  });
+
+  it('shows a dash for a shot nobody rated, and says so', () => {
+    render(<RatingScore value={null} />);
+    expect(screen.getByRole('img', { name: 'Unrated' })).toHaveTextContent('—');
   });
 });
 

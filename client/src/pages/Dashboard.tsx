@@ -8,7 +8,7 @@ import { DASHBOARD } from './dashboardRequests';
 import { useAuth } from '../lib/auth';
 import { useDelayPassed } from '../hooks/useDelayPassed';
 import { baristaLine } from '../lib/coach';
-import { Banner, Confidence, Empty, Modal, Stars } from '../components/ui';
+import { Banner, Confidence, Empty, Modal, RatingScore } from '../components/ui';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
 import DialInStrip from '../components/DialInStrip';
 import { fmt, relativeDate } from '../lib/format';
@@ -324,8 +324,8 @@ export default function Dashboard() {
                       <td data-label="Time" className="num">
                         {fmt(s.shotTimeS)}s
                       </td>
-                      <td data-label="Rating" data-empty={s.rating == null || undefined}>
-                        <Stars value={s.rating} />
+                      <td data-label="Rating">
+                        <RatingScore value={s.rating} />
                       </td>
                     </tr>
                   ))}

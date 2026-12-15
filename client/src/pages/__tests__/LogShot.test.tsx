@@ -152,6 +152,21 @@ describe('Log a shot page', () => {
     expect(await screen.findByRole('link', { name: 'Shot log' })).toHaveAttribute('href', '/shots');
   });
 
+  it('goes back to the shot log as it was filtered', async () => {
+    serve();
+    renderAt({ pathname: '/log', state: { back: '/shots?coffee=cof_a' } });
+    expect(await screen.findByRole('link', { name: 'Shot log' })).toHaveAttribute(
+      'href',
+      '/shots?coffee=cof_a',
+    );
+  });
+
+  it('takes no path but the shot log from link state', async () => {
+    serve();
+    renderAt({ pathname: '/log', state: { back: '/shotsevil' } });
+    expect(await screen.findByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+  });
+
   it('keeps the next shot on the coffee that was actually brewed', async () => {
     const { posted } = serve({ list: [], byId: { sht_a: shot('sht_a') } });
     renderAt('/log?coffee=cof_a');

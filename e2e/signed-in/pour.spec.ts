@@ -29,7 +29,11 @@ test('a pour is added to a logged shot and found again from the shot log', async
   });
 
   await page.goto('/shots');
-  await page.getByRole('row').nth(1).click();
+  await page
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell') })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/shots\/[^/]+$/);
   await page.getByRole('button', { name: 'Add your pour' }).click();
 
@@ -53,7 +57,12 @@ test('a pour is added to a logged shot and found again from the shot log', async
   await expect.poll(() => cup.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1200);
 
   await page.goto('/shots');
-  await page.getByRole('row').nth(1).getByRole('button', { name: 'See the pour' }).click();
+  await page
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell') })
+    .first()
+    .getByRole('button', { name: 'See the pour' })
+    .click();
   const view = page.getByRole('dialog', { name: 'Flat white · tulip' });
   await expect(view.getByRole('img')).toHaveAttribute('src', /^\/api\/photos\//);
   await expect(page).toHaveURL(/\/shots$/);
@@ -75,7 +84,11 @@ test('a pour can be added straight from the Shot logged page', async ({ page }) 
   await expect(coach).toContainText('Cortado · heart');
 
   await page.goto('/shots');
-  await page.getByRole('row').nth(1).click();
+  await page
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell') })
+    .first()
+    .click();
   await expect(page.getByRole('region', { name: 'The shot' })).toContainText('Cortado · heart');
 });
 

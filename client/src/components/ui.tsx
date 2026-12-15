@@ -156,6 +156,29 @@ export function Stars({ value }: { value: number | null }) {
   );
 }
 
+// A rating in a dense, read-only list of shots: one star and the number, or a dash. Forms and a
+// shot's own page keep the five stars.
+export function RatingScore({ value }: { value: number | null }) {
+  if (value == null) {
+    return (
+      <span className="rating-score unrated" title="Unrated" role="img" aria-label="Unrated">
+        —
+      </span>
+    );
+  }
+  return (
+    <span
+      className="rating-score"
+      title={`${value} of 5`}
+      role="img"
+      aria-label={`${value} of 5 stars`}
+    >
+      <Star aria-hidden="true" />
+      {value}
+    </span>
+  );
+}
+
 // Where the burst's sparks fly, in degrees around the star.
 const SPARKS = [0, 60, 120, 180, 240, 300];
 // Starts at the star's edge: they share its colour and would be lost against it from the centre.

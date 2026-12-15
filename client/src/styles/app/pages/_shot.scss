@@ -267,9 +267,515 @@
 .pour-view .pour-photo {
   width: min(360px, 100%);
 }
-.shot-row-actions {
+/* Shot log: a sheet of the brewing journal laid on the page ground. A serif date over each day,
+   hairlines between pulls, and the figures as the loudest thing in a row. */
+.logbook-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+.logbook-tools select {
+  /* Sized to a usual name; a long one ends in an ellipsis here and reads whole in the open list. */
+  width: min(100%, 19rem);
+}
+.logbook-count {
+  font-size: 0.84rem;
+  color: var(--text-dim);
+}
+.logbook {
+  /* The rule between pulls, a step lighter than the one under each date. */
+  --rule: color-mix(in oklab, var(--border) 65%, var(--surface));
+  container: logbook / inline-size;
+  padding: 4px 12px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.logbook .empty {
+  color: var(--text-dim);
+}
+.logbook-table {
+  font-size: 0.9rem;
+}
+.logbook-table thead th {
+  padding: 12px 8px 9px;
+  border-bottom: 1px solid var(--border-strong);
+  font-size: 0.74rem;
+  letter-spacing: 0.02em;
+  color: var(--text-faint);
+}
+.logbook-table .num {
+  text-align: right;
+}
+.logbook-table td {
+  padding: 8px;
+  border-top: 1px solid var(--rule);
+}
+.logbook-day th {
+  padding: 22px 8px 7px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-family: var(--display);
+  font-size: 1.08rem;
+  font-weight: 600;
+  font-variation-settings: 'opsz' 24;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.logbook-table tbody:first-of-type .logbook-day th {
+  padding-top: 16px;
+}
+/* The figures get set widths, so the table's spare width goes to them before the coffee: grind
+   (with microns), dose → yield, ratio, time, rating. */
+.logbook-table th.logbook-col-grind {
+  width: 6.25rem;
+}
+.logbook-table th.logbook-col-dose {
+  width: 8.5rem;
+}
+.logbook-table th.logbook-col-ratio {
+  width: 5.25rem;
+}
+.logbook-table th.logbook-col-time {
+  width: 4.5rem;
+}
+/* The score is a figure too: right-aligned like the others, against the actions rather than adrift
+   in the middle of its column. */
+.logbook-table th.logbook-col-rating,
+.logbook-table td.logbook-rating {
+  padding-right: 0;
+  text-align: right;
+}
+.logbook-table th.logbook-col-rating {
+  width: 4.25rem;
+}
+.logbook-near {
+  margin-left: 8px;
+  font-family: var(--sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--action-ink);
+}
+.logbook-table tbody tr.logbook-day:hover {
+  background: none;
+}
+/* The date's rule stands in for the first pull's hairline. */
+.logbook-day + tr td {
+  border-top: none;
+}
+.logbook-table tbody tr.clickable:hover,
+.logbook-table tbody tr.clickable:has(:focus-visible) {
+  background: color-mix(in oklab, var(--text) 4%, transparent);
+}
+/* --text-faint holds 4.5:1 on the sheet but not on the tint, so a marked row lifts its quiet text. */
+.logbook-table
+  tbody
+  tr.clickable:is(:hover, :has(:focus-visible))
+  :is(.logbook-pulled, .logbook-arrow, .logbook-unit, .logbook-microns, .logbook-rating .faint) {
+  color: var(--text-dim);
+}
+.logbook-table tbody tr.clickable:hover td:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.logbook-table tbody tr.clickable:hover td:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.logbook-pulled {
+  width: 5.5rem;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  color: var(--text-faint);
   white-space: nowrap;
 }
+.logbook-coffee {
+  min-width: 10rem;
+  text-wrap: balance;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.logbook-taste {
+  white-space: nowrap;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+}
+/* A button only so the taste tooltip can be reached by keyboard; a press opens the shot, like the row. */
+.logbook-cup {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  cursor: inherit;
+}
+.logbook-taste .shot-glass {
+  display: inline-block;
+  margin: -4px 8px -4px 0;
+  vertical-align: middle;
+}
+.logbook-grinder {
+  min-width: 7.5rem;
+  max-width: 10rem;
+  font-size: 0.82rem;
+  line-height: 1.3;
+  color: var(--text-dim);
+}
+.logbook-table td.num {
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.logbook-pad {
+  visibility: hidden;
+}
+.logbook-arrow,
+.logbook-unit {
+  font-weight: 400;
+  color: var(--text-faint);
+}
+.logbook-microns {
+  display: inline-block;
+  min-width: 5.5ch;
+  margin-left: 6px;
+  font-size: 0.74rem;
+  font-weight: 400;
+  color: var(--text-faint);
+}
+.logbook-rating {
+  white-space: nowrap;
+}
+.logbook-actions {
+  width: 1%;
+  padding-left: 0;
+  padding-right: 4px;
+  white-space: nowrap;
+  text-align: right;
+}
+.logbook-actions .btn {
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--text-faint);
+}
+.logbook-actions .btn svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.32s var(--ease-out);
+}
+.logbook-table tr.clickable:is(:hover, :has(:focus-visible)) .logbook-actions .btn {
+  color: var(--text-dim);
+}
+/* No wash behind the icon: it turns the action orange and moves the way it means. The repeat arrow
+   turns back; the camera clicks, its body giving a little and the lens closing and opening (after
+   animate-ui's Lucide camera). */
+.logbook-table tr.clickable .logbook-actions .btn:is(:hover, :focus-visible) {
+  background: transparent;
+  color: var(--action);
+}
+.logbook-actions a.btn:is(:hover, :focus-visible) svg {
+  transform: rotate(-50deg);
+}
+.logbook-actions button.btn:is(:hover, :focus-visible) svg {
+  animation: logbook-camera-body 0.4s ease-in-out;
+}
+.logbook-actions button.btn:is(:hover, :focus-visible) svg circle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: logbook-camera-lens 0.5s ease-in-out;
+}
+@keyframes logbook-camera-body {
+  50% {
+    transform: scale(0.94);
+  }
+}
+@keyframes logbook-camera-lens {
+  33% {
+    transform: scale(0.7);
+  }
+  67% {
+    transform: scale(1.1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logbook-actions .btn svg,
+  .logbook-actions .btn svg circle {
+    transition: none;
+    animation: none !important;
+  }
+  .logbook-actions .btn:is(:hover, :focus-visible) svg {
+    transform: none;
+  }
+}
+
+/* The table's quieter register: one continuous record, not sections competing. The figures stay in
+   ink and mono but drop a size and some weight; the dates step back; and the sheet gets a margin
+   that doesn't touch row height. Only the table: the entries below keep their own scale. */
+@container logbook (width > 1000px) {
+  .logbook-table td.num {
+    font-size: 0.88rem;
+    font-weight: 450;
+    letter-spacing: 0;
+  }
+  .logbook-day th {
+    padding-top: 17px;
+    padding-bottom: 6px;
+    font-size: 0.98rem;
+    font-weight: 560;
+  }
+  .logbook-table tbody:first-of-type .logbook-day th {
+    padding-top: 12px;
+  }
+  /* Only the cup, leading the row, its left edge on the date's: its word is in its label and
+     tooltip. Bitter cups face the other way, as in the taste picker, so sour and bitter read apart
+     at a glance. */
+  .logbook-table th.logbook-col-taste {
+    width: 3.25rem;
+  }
+  .logbook-taste-word {
+    display: none;
+  }
+  .logbook-cup {
+    margin: -4px 0;
+    vertical-align: middle;
+  }
+  .logbook-taste .shot-glass {
+    margin: 0;
+  }
+  /* A mirrored cup carries its handle on the left: the cup, not the handle, keeps the edge. */
+  .logbook-cup[data-bitter] .shot-glass {
+    transform: scaleX(-1);
+    translate: calc(var(--cup-centre-shift) * -2) 0;
+  }
+  .logbook-table thead th {
+    padding-top: 15px;
+  }
+  /* Two even slots, the photo's held open when a shot has none, so the repeat button keeps one
+     place; set further off the score than the icons are from each other. Taller targets borrow
+     the cell's padding, so the row stays the height it was. */
+  .logbook-table th.logbook-col-actions {
+    width: 6.875rem;
+  }
+  .logbook-table td.logbook-actions {
+    padding-left: 22px;
+  }
+  .logbook-actions .btn {
+    width: 36px;
+    min-height: 36px;
+    margin: -3px 0;
+    vertical-align: middle;
+  }
+  .logbook-actions .btn + .btn {
+    margin-left: 6px;
+  }
+  .logbook-table tr > :first-child {
+    padding-left: 14px;
+  }
+  .logbook-table tr > :last-child {
+    padding-right: 10px;
+  }
+  .logbook-table {
+    margin-bottom: 6px;
+  }
+}
+
+/* Under the table's width, each pull is a journal entry over an instrument readout: the coffee, then
+   when and on what grinder, with the actions; the cup, taste and score; then the four figures on a
+   strip the figure cells draw between them. */
+@container logbook (max-width: 1000px) {
+  .logbook-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .logbook-table,
+  .logbook-table tbody,
+  .logbook-day,
+  .logbook-day th {
+    display: block;
+  }
+  .logbook-day th {
+    padding: 18px 0 6px;
+    font-size: 1.04rem;
+  }
+  .logbook-table tbody:first-of-type .logbook-day th {
+    padding-top: 10px;
+  }
+  .logbook-table tr.clickable {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    padding: 11px 0 12px;
+    border-top: 1px solid var(--rule);
+  }
+  .logbook-day + tr.clickable {
+    border-top: none;
+  }
+  /* A tap leaves :hover behind on touch screens; only keyboard focus marks an entry here. */
+  .logbook-table tbody tr.clickable:hover {
+    background: transparent;
+  }
+  .logbook-table tbody tr.clickable:has(:focus-visible) {
+    background: color-mix(in oklab, var(--text) 4%, transparent);
+  }
+  /* Line breaks: after when/grinder, and after taste/score. */
+  .logbook-table tr.clickable::before,
+  .logbook-table tr.clickable::after {
+    content: '';
+    flex-basis: 100%;
+  }
+  .logbook-table tr.clickable::before {
+    order: 4;
+  }
+  .logbook-table tr.clickable::after {
+    order: 7;
+  }
+  .logbook-table td {
+    display: block;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: none;
+  }
+
+  /* The actions sit over the top-right corner, outside the flow, so a photo button never narrows
+     the figures. The name keeps clear of them; the when/grinder line already runs below the icons. */
+  .logbook-table td.logbook-actions {
+    position: absolute;
+    top: 0;
+    right: -9px;
+    display: flex;
+  }
+  /* Full height to tap, a little narrower so a pair of icons reads as a pair. */
+  .logbook-actions .btn {
+    width: 38px;
+    min-height: 44px;
+  }
+  .logbook-table tr.clickable {
+    --clear-actions: 42px;
+  }
+  .logbook-table tr.clickable:has(.logbook-actions > :nth-child(2)) {
+    --clear-actions: 80px;
+  }
+
+  .logbook-coffee {
+    order: 1;
+    flex: 0 0 100%;
+    padding-right: var(--clear-actions);
+    font-size: 0.95rem;
+    line-height: 1.3;
+  }
+  .logbook-pulled,
+  .logbook-grinder {
+    order: 2;
+    margin-top: 1px;
+    font-size: 0.74rem;
+    line-height: 1.4;
+  }
+  .logbook-pulled {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  /* A long grinder wraps inside its own box, hanging beside the time rather than under it. */
+  .logbook-table td.logbook-grinder {
+    order: 3;
+    flex: 1 1 0;
+    display: flex;
+  }
+  .logbook-grinder::before {
+    content: '·';
+    flex: none;
+    margin: 0 6px;
+    color: var(--text-faint);
+  }
+  .logbook-grinder[data-empty] {
+    display: none;
+  }
+
+  .logbook-table td.logbook-taste {
+    order: 5;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    font-size: 0.82rem;
+  }
+  .logbook-taste .shot-glass {
+    margin: 0;
+  }
+  .logbook-table td.logbook-rating {
+    order: 6;
+    display: flex;
+    align-items: center;
+    align-self: center;
+    margin-top: 8px;
+    font-size: 0.82rem;
+  }
+  .logbook-rating::before {
+    content: '·';
+    margin: 0 7px;
+    color: var(--text-faint);
+  }
+
+  /* The readout: four cells in slots that add up to the line, so grind sits over grind from one
+     entry to the next, and their shared fill makes one strip. */
+  .logbook-table td.num {
+    order: 8;
+    flex: 0 0 auto;
+    margin-top: 9px;
+    padding: 7px 0 8px;
+    background: var(--surface-2);
+    text-align: left;
+    font-size: 0.95rem;
+    line-height: 1.25;
+  }
+  .logbook-table td[data-label='Grind'] {
+    width: 19%;
+    padding-left: 10px;
+    border-radius: 4px 0 0 4px;
+  }
+  .logbook-table td[data-label='Dose → Yield'] {
+    width: 41%;
+  }
+  .logbook-table td[data-label='Ratio'] {
+    width: 22%;
+  }
+  .logbook-table td[data-label='Time'] {
+    width: 18%;
+    padding-right: 10px;
+    border-radius: 0 4px 4px 0;
+  }
+  .logbook-table td.num::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 1px;
+    font-family: var(--sans);
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--text-dim);
+  }
+  /* --text-faint falls under 4.5:1 on the strip. */
+  .logbook-table td.num :is(.logbook-arrow, .logbook-unit) {
+    color: var(--text-dim);
+  }
+  /* Left-aligned slots need no placeholder decimals; microns are on the shot's own page. */
+  .logbook-pad,
+  .logbook-microns {
+    display: none;
+  }
+}
+
 .shot-row-slot {
   visibility: hidden;
 }

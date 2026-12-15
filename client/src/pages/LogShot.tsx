@@ -20,14 +20,15 @@ import { Banner, Confidence, Modal } from '../components/ui';
 import PourSheet from '../components/PourSheet';
 import ShotLogForm from '../components/ShotLogForm';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
+import { shotLogFrom } from './shotRequests';
 
 // Where Done and the back link go. Only in-app paths are taken from link state.
 function backTarget(
   state: unknown,
   coffee: { id: string; name: string } | null,
 ): { to: string; label: string } {
-  const back = (state as { back?: unknown } | null)?.back;
-  if (back === '/shots') return { to: '/shots', label: 'Shot log' };
+  const log = shotLogFrom(state);
+  if (log) return { to: log, label: 'Shot log' };
   if (coffee) return { to: `/coffees/${coffee.id}`, label: coffee.name };
   return { to: '/', label: 'Home' };
 }
