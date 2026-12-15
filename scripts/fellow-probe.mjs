@@ -22,6 +22,12 @@ const dim = (s) => `\x1b[2m${s}\x1b[0m`;
 const bold = (s) => `\x1b[1m${s}\x1b[0m`;
 const amber = (s) => `\x1b[33m${s}\x1b[0m`;
 
+// Fellow's error bodies can echo the account or its tokens: keys like these are masked, and the rest
+// is printed as escaped JSON.
+const SECRET_KEY = /token|secret|password|email|authorization|cookie|session/i;
+const redacted = (body) =>
+  JSON.stringify(body, (key, value) => (SECRET_KEY.test(key) ? '[redacted]' : value), 2);
+
 let token = null;
 
 async function call(path, { method = 'GET' } = {}) {
@@ -107,7 +113,7 @@ const loginRes = await fetch(`${BASE_URL}/auth/login`, {
 const loginBody = await loginRes.json().catch(() => null);
 
 if (!loginRes.ok || !loginBody?.accessToken) {
-  console.error(`\n✗ Login failed (${loginRes.status}):`, JSON.stringify(loginBody, null, 2));
+  console.error(`\n✗ Login failed (${loginRes.status}):`, redacted(loginBody));
   process.exit(1);
 }
 token = loginBody.accessToken;
@@ -116,10 +122,7 @@ console.log(dim(`  token fields: ${Object.keys(loginBody).join(', ')}`));
 
 const devices = await call('/devices?dataType=real');
 if (!devices.ok || !Array.isArray(devices.body)) {
-  console.error(
-    `\n✗ Could not list devices (${devices.status}):`,
-    JSON.stringify(devices.body, null, 2),
-  );
+  console.error(`\n✗ Could not list devices (${devices.status}):`, redacted(devices.body));
   process.exit(1);
 }
 
