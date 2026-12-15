@@ -22,6 +22,12 @@ const bold = (s) => `\x1b[1m${s}\x1b[0m`;
 const green = (s) => `\x1b[32m${s}\x1b[0m`;
 const amber = (s) => `\x1b[33m${s}\x1b[0m`;
 
+// Fellow's error bodies can echo the account or its tokens: keys like these are masked, and the rest
+// is printed as escaped JSON.
+const SECRET_KEY = /token|secret|password|email|authorization|cookie|session/i;
+const redacted = (body) =>
+  JSON.stringify(body, (key, value) => (SECRET_KEY.test(key) ? '[redacted]' : value), 2);
+
 let token = null;
 
 // GET an absolute URL and classify it with the oracle above.
@@ -85,7 +91,7 @@ const loginRes = await fetch(`${HOST}${STAGE}/auth/login`, {
 });
 const loginBody = await loginRes.json().catch(() => null);
 if (!loginRes.ok || !loginBody?.accessToken) {
-  console.error(`✗ Login failed (${loginRes.status})`, JSON.stringify(loginBody, null, 2));
+  console.error(`✗ Login failed (${loginRes.status})`, redacted(loginBody));
   process.exit(1);
 }
 token = loginBody.accessToken;
