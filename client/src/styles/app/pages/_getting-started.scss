@@ -1,3 +1,5 @@
+@use '../breakpoints' as bp;
+
 /* Getting started: one reading column. Choices are big tap targets, not radio
    dots, because each answer moves you on. */
 .wizard {
@@ -174,7 +176,7 @@
   text-underline-offset: 3px;
 }
 
-@media (max-width: 600px) {
+@include bp.phone {
   .rec {
     flex-direction: column;
     gap: 10px;

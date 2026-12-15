@@ -1,3 +1,5 @@
+@use '../breakpoints' as bp;
+
 .shell {
   display: grid;
   grid-template-columns: 248px 1fr;
@@ -385,7 +387,7 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
 }
 
 /* Never animates layout: widths step once, then a clip reveals the sidebar. data-moved lasts one toggle; data-turned reverses mid-slide. */
-@media (min-width: 861px) {
+@include bp.desktop {
   :root {
     /* Beyond a notch, when a phone this wide is on its side. */
     --rail: calc(72px + env(safe-area-inset-left));
@@ -548,69 +550,71 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
   }
 }
 
-@media (min-width: 861px) and (prefers-reduced-motion: no-preference) {
-  .shell[data-moved] :is(.sidebar, .main),
-  .shell[data-moved] .sidebar :is(.nav a, .sidebar-toggle, .sidebar-foot) {
-    animation-duration: 0.32s;
-    animation-timing-function: var(--slide-ease);
-    animation-delay: calc(var(--slide-from, 0) * -0.32s);
-  }
-  .shell[data-moved] .sidebar {
-    animation-name: rail-close;
-  }
-  .shell[data-moved][data-sidebar='open'] .sidebar {
-    animation-name: rail-open;
-  }
-  /* Each row is cut on its own rounded edge, so a pill shrinks to its icon. */
-  .shell[data-moved] .sidebar :is(.nav a, .sidebar-toggle, .sidebar-foot) {
-    animation-name: row-close;
-  }
-  .shell[data-moved][data-sidebar='open'] .sidebar :is(.nav a, .sidebar-toggle, .sidebar-foot) {
-    animation-name: row-open;
-  }
-  .shell[data-moved] .main {
-    animation-name: page-after-close;
-  }
-  .shell[data-moved][data-sidebar='open'] .main {
-    animation-name: page-after-open;
-  }
-  .sidebar .nav-group + .nav-group::before,
-  .sidebar :is(.nav-text, .nav-label, .account-line) {
-    transition: opacity 0.18s var(--ease-out);
-  }
+@include bp.desktop {
+  @media (prefers-reduced-motion: no-preference) {
+    .shell[data-moved] :is(.sidebar, .main),
+    .shell[data-moved] .sidebar :is(.nav a, .sidebar-toggle, .sidebar-foot) {
+      animation-duration: 0.32s;
+      animation-timing-function: var(--slide-ease);
+      animation-delay: calc(var(--slide-from, 0) * -0.32s);
+    }
+    .shell[data-moved] .sidebar {
+      animation-name: rail-close;
+    }
+    .shell[data-moved][data-sidebar='open'] .sidebar {
+      animation-name: rail-open;
+    }
+    /* Each row is cut on its own rounded edge, so a pill shrinks to its icon. */
+    .shell[data-moved] .sidebar :is(.nav a, .sidebar-toggle, .sidebar-foot) {
+      animation-name: row-close;
+    }
+    .shell[data-moved][data-sidebar='open'] .sidebar :is(.nav a, .sidebar-toggle, .sidebar-foot) {
+      animation-name: row-open;
+    }
+    .shell[data-moved] .main {
+      animation-name: page-after-close;
+    }
+    .shell[data-moved][data-sidebar='open'] .main {
+      animation-name: page-after-open;
+    }
+    .sidebar .nav-group + .nav-group::before,
+    .sidebar :is(.nav-text, .nav-label, .account-line) {
+      transition: opacity 0.18s var(--ease-out);
+    }
 
-  /* Closing: in step with the sidebar's edge, so the drop stays inside it. */
-  .sidebar .brand-word {
-    transition: clip-path 0.3s var(--rail-ease);
-  }
-  .sidebar .brand-drop {
-    transition: opacity 0.06s linear;
-  }
-  .sidebar .ring-drop {
-    transition: opacity 0.16s linear 0.22s;
-  }
-  .sidebar .ring-round {
-    transition:
-      opacity 0.16s linear 0.22s,
-      transform 0.3s var(--ease-out) 0.16s;
-  }
-  /* Opening: the word writes in, then the drop falls with an overshoot. */
-  .shell[data-sidebar='open'] .sidebar .brand-word {
-    transition: clip-path 0.52s var(--rail-ease);
-  }
-  .shell[data-sidebar='open'] .sidebar .brand-drop {
-    transition: none;
-  }
-  .shell[data-moved][data-sidebar='open'] .sidebar .brand-drop {
-    animation: brand-drop 0.45s 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) both;
-  }
-  .shell[data-sidebar='open'] .sidebar .ring-drop {
-    transition: opacity 0.1s linear;
-  }
-  .shell[data-sidebar='open'] .sidebar .ring-round {
-    transition:
-      opacity 0.24s var(--ease-out),
-      transform 0.4s var(--ease-out);
+    /* Closing: in step with the sidebar's edge, so the drop stays inside it. */
+    .sidebar .brand-word {
+      transition: clip-path 0.3s var(--rail-ease);
+    }
+    .sidebar .brand-drop {
+      transition: opacity 0.06s linear;
+    }
+    .sidebar .ring-drop {
+      transition: opacity 0.16s linear 0.22s;
+    }
+    .sidebar .ring-round {
+      transition:
+        opacity 0.16s linear 0.22s,
+        transform 0.3s var(--ease-out) 0.16s;
+    }
+    /* Opening: the word writes in, then the drop falls with an overshoot. */
+    .shell[data-sidebar='open'] .sidebar .brand-word {
+      transition: clip-path 0.52s var(--rail-ease);
+    }
+    .shell[data-sidebar='open'] .sidebar .brand-drop {
+      transition: none;
+    }
+    .shell[data-moved][data-sidebar='open'] .sidebar .brand-drop {
+      animation: brand-drop 0.45s 0.4s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+    }
+    .shell[data-sidebar='open'] .sidebar .ring-drop {
+      transition: opacity 0.1s linear;
+    }
+    .shell[data-sidebar='open'] .sidebar .ring-round {
+      transition:
+        opacity 0.24s var(--ease-out),
+        transform 0.4s var(--ease-out);
+    }
   }
 }
 @keyframes rail-open {

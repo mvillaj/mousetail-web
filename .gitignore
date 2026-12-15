@@ -28,8 +28,6 @@ NOTES.md
 .github/hooks/impeccable.json
 .impeccable/config.local.json
 # Its working files: review screenshots, decision-page logs, caches, build state.
-# Surface briefs (*/.impeccable/surfaces/) stay tracked: they are the per-page
-# design contract later sessions reload.
 **/.impeccable/review/
 **/.impeccable/questions/
 **/.impeccable/live/
@@ -54,4 +52,5 @@ playwright-report/
 /PRODUCT.md
 /DESIGN.md
 /.impeccable/
+/client/.impeccable/
 /.claude/

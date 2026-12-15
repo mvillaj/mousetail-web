@@ -31,7 +31,7 @@ export default function MoreSheet({
   const closing = closeTapped || location.key !== opened;
   useEffect(() => {
     if (!closing) return;
-    // Matches the exit in styles/app/shell/mobile-bars.css; also covers reduced motion, which has none.
+    // Matches the exit in styles/app/shell/_mobile-bars.scss; also covers reduced motion, which has none.
     const t = window.setTimeout(onClose, SHEET_OUT_MS);
     return () => window.clearTimeout(t);
   }, [closing, onClose]);

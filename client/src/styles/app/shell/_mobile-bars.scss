@@ -1,10 +1,12 @@
+@use '../breakpoints' as bp;
+
 /* Phone and tablet: a slim top bar, and a floating tab bar with Log shot beside it. */
 .topbar,
 .tabbar {
   display: none;
 }
 
-@media (max-width: 860px) {
+@include bp.mobile {
   .shell {
     grid-template-columns: minmax(0, 1fr);
     /* Explicit, or a short page splits spare height and the bar sits mid-screen. */

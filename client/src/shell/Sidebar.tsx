@@ -18,7 +18,7 @@ export function SidebarBrand() {
   );
 }
 
-// How far in from an edge the sidebar's nav fades; .nav-frame in styles/app/shell/sidebar.css.
+// How far in from an edge the sidebar's nav fades; .nav-frame in styles/app/shell/_sidebar.scss.
 const NAV_FADE = 52;
 
 // Scrolls on a short window, with edge fades and a pointer-only chevron; the scrollbar shows only while scrolling.
