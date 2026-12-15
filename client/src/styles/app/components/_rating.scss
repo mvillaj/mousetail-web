@@ -13,6 +13,27 @@
 .stars .off {
   color: var(--border-strong);
 }
+/* RatingScore: the number in ink, the star in the rating colour, sized to the text beside it. */
+.rating-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+}
+.rating-score svg {
+  width: 0.8em;
+  height: 0.8em;
+  fill: var(--star);
+  stroke: none;
+}
+.rating-score.unrated {
+  font-weight: 400;
+  color: var(--text-faint);
+}
 
 .rating-input {
   display: inline-flex;

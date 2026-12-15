@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import { ArrowLeft, Milk, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { suggestNextShot, type Shot } from '@brewlab/shared';
@@ -13,7 +13,7 @@ import ShotGlass, { tasteLabel } from '../components/ShotGlass';
 import PourSheet from '../components/PourSheet';
 import FadeInPhoto from '../components/FadeInPhoto';
 import { useDelayPassed } from '../hooks/useDelayPassed';
-import { shotRequest } from './shotRequests';
+import { shotLogFrom, shotRequest } from './shotRequests';
 
 const tastedOf = new Intl.ListFormat('en', { type: 'conjunction' });
 
@@ -27,9 +27,14 @@ function pulledAt(iso: string) {
   });
 }
 
+// Back to the log as it was left, filter and all, when the shot was opened from it.
+function useShotLog() {
+  return shotLogFrom(useLocation().state) ?? '/shots';
+}
+
 function BackLink() {
   return (
-    <Link className="back small dim" to="/shots">
+    <Link className="back small dim" to={useShotLog()}>
       <ArrowLeft aria-hidden="true" />
       Shot log
     </Link>
@@ -90,6 +95,7 @@ export default function ShotDetail() {
 function ShotSheet({ shot: s, onChange }: { shot: Shot; onChange: (shot: Shot) => void }) {
   const navigate = useNavigate();
   const toast = useToast();
+  const shotLog = useShotLog();
   // The sheet's title, set when it opens: it MUST NOT change while a save is under way.
   const [pourTitle, setPourTitle] = useState<string | null>(null);
   const [pourSaving, setPourSaving] = useState(false);
@@ -104,7 +110,7 @@ function ShotSheet({ shot: s, onChange }: { shot: Shot; onChange: (shot: Shot) =
     try {
       await api(`/shots/${encodeURIComponent(s.id)}`, { method: 'DELETE' });
       toast({ kind: 'success', title: 'Shot deleted' });
-      navigate('/shots', { replace: true });
+      navigate(shotLog, { replace: true });
     } catch (err) {
       setDeleteError((err as Error).message);
       setDeleting(false);
@@ -138,7 +144,7 @@ function ShotSheet({ shot: s, onChange }: { shot: Shot; onChange: (shot: Shot) =
             <Link
               className="btn btn-primary shot-log-another"
               to={`/log?from=${s.id}`}
-              state={{ back: '/shots' }}
+              state={{ back: shotLog }}
             >
               <RotateCcw aria-hidden="true" />
               Log another like this

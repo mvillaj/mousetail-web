@@ -1,6 +1,6 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LOADING_DELAY_MS } from '../../hooks/useDelayPassed';
 import { clearPrefetched, useApi } from '../../lib/api';
@@ -25,21 +25,26 @@ const shot = {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-// `shots` answers the shots list; null holds it in flight.
-function serve(shots: Response | null) {
+// `shots` answers the shots list; null holds it in flight. `coffees` answers the filter's list, or
+// is a Response to stand for a failure. `stats` answers the totals.
+function serve(shots: Response | null, coffees: unknown[] | Response = [], stats: unknown = {}) {
   const fetch = vi.fn((url: string) => {
-    if (url.startsWith('/api/shots')) {
-      return shots ? Promise.resolve(shots) : new Promise<Response>(() => {});
+    if (url === '/api/shots/meta/stats') return Promise.resolve(json(200, stats));
+    if (url.startsWith('/api/coffees') && coffees instanceof Response) {
+      return Promise.resolve(coffees.clone());
     }
-    return Promise.resolve(json(200, []));
+    if (url.startsWith('/api/shots')) {
+      return shots ? Promise.resolve(shots.clone()) : new Promise<Response>(() => {});
+    }
+    return Promise.resolve(json(200, url.startsWith('/api/coffees') ? coffees : []));
   });
   vi.stubGlobal('fetch', fetch);
   return fetch;
 }
 
-const renderPage = () =>
+const renderPage = (url = '/shots') =>
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[url]}>
       <Shots />
     </MemoryRouter>,
   );
@@ -106,7 +111,7 @@ describe('Shot log: poured shots', () => {
         </Routes>
       </MemoryRouter>,
     );
-    const buttons = await screen.findAllByRole('button', { name: 'See the pour' });
+    const buttons = await screen.findAllByRole('button', { name: /^See the pour/ });
     expect(buttons).toHaveLength(1);
     await userEvent.click(buttons[0]);
 
@@ -149,7 +154,7 @@ describe('Shot log: before a shot is opened', () => {
   it('starts loading the shot from the pour window, before Open the shot is clicked', async () => {
     const fetch = serve(json(200, [{ ...shot, milkDrink: 'latte', photoUrl: '/api/photos/p1' }]));
     renderPage();
-    await userEvent.click(await screen.findByRole('button', { name: 'See the pour' }));
+    await userEvent.click(await screen.findByRole('button', { name: /^See the pour/ }));
     // Pressing See the pour pressed its row too: start from nothing loaded, so only the link counts.
     clearPrefetched();
     fetch.mockClear();
@@ -157,3 +162,165 @@ describe('Shot log: before a shot is opened', () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/shots/shot_1', expect.anything()));
   });
 });
+
+const at = (y: number, m: number, d: number, h: number, min = 0) =>
+  new Date(y, m, d, h, min).toISOString();
+
+describe('Shot log: the logbook', () => {
+  it('puts each local day under its own heading, with the time on every pull', async () => {
+    serve(
+      json(200, [
+        { ...shot, id: 'a', brewedAt: at(2025, 2, 9, 9, 5) },
+        { ...shot, id: 'b', brewedAt: at(2025, 2, 9, 7, 40) },
+        { ...shot, id: 'c', brewedAt: at(2025, 2, 7, 8, 15) },
+      ]),
+    );
+    renderPage();
+    const days = await screen.findAllByRole('rowheader');
+    expect(days.map((d) => d.textContent)).toEqual([
+      expect.stringMatching(/Sunday.*9/),
+      expect.stringMatching(/Friday.*7/),
+    ]);
+    expect(screen.getAllByRole('row').filter((r) => r.className === 'clickable')).toHaveLength(3);
+    expect(screen.getByText(/9:05/)).toBeInTheDocument();
+  });
+
+  it('says the taste in words, and names each row action after its shot', async () => {
+    serve(json(200, [{ ...shot, tasteBalance: -1, photoUrl: '/api/photos/p1' }]));
+    renderPage();
+    expect(await screen.findByText('Leaning sour')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^See the pour: Kenya, Today at / })).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /^Log another like this: Kenya, Today at / }),
+    ).toBeTruthy();
+  });
+
+  it('counts one shot as one shot', async () => {
+    serve(json(200, [shot]));
+    renderPage();
+    expect(await screen.findByText('1 shot')).toBeInTheDocument();
+  });
+
+  it('says when the list stops at the limit rather than giving a count it cannot know', async () => {
+    serve(
+      json(
+        200,
+        Array.from({ length: 200 }, (_, i) => ({ ...shot, id: `s${i}` })),
+      ),
+    );
+    renderPage();
+    expect(await screen.findByText('Your latest 200 shots')).toBeInTheDocument();
+  });
+
+  it('gives the whole count when the list stops short of it', async () => {
+    const full = Array.from({ length: 200 }, (_, i) => ({ ...shot, id: `s${i}` }));
+    serve(json(200, full), [], { total: 216 });
+    renderPage();
+    expect(await screen.findByText('Latest 200 of 216 shots')).toBeInTheDocument();
+  });
+
+  it('does not call a complete list of exactly the limit cut short', async () => {
+    const full = Array.from({ length: 200 }, (_, i) => ({ ...shot, id: `s${i}` }));
+    serve(json(200, full), [], { total: 200 });
+    renderPage();
+    expect(await screen.findByText('200 shots')).toBeInTheDocument();
+  });
+
+  it('moves Today to Yesterday at midnight on a log left open', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(2026, 11, 14, 23, 59));
+    serve(json(200, [{ ...shot, brewedAt: new Date(2026, 11, 14, 9, 5).toISOString() }]));
+    renderPage();
+    expect(await screen.findByText('Today')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(2 * 60_000));
+    expect(await screen.findByText('Yesterday')).toBeInTheDocument();
+  });
+});
+
+describe('Shot log: the coffee filter', () => {
+  const kenya = { id: 'cof_1', name: 'Kenya', roaster: 'Prodigal' };
+
+  it('keeps the chosen coffee in the address, so coming back keeps it', async () => {
+    const fetch = serve(json(200, [shot]), [kenya]);
+    render(
+      <MemoryRouter initialEntries={['/shots']}>
+        <Routes>
+          <Route
+            path="/shots"
+            element={
+              <>
+                <Shots />
+                <LocationProbe />
+              </>
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const filter = await screen.findByRole('combobox', { name: 'Filter by coffee' });
+    await screen.findByRole('option', { name: 'Kenya · Prodigal' });
+    await userEvent.selectOptions(filter, 'cof_1');
+    expect(screen.getByTestId('location')).toHaveTextContent('?coffee=cof_1');
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith('/api/shots?coffeeId=cof_1&limit=200', expect.anything()),
+    );
+  });
+
+  it('says a filtered coffee has no shots, not that the log is empty, and offers the rest', async () => {
+    serve(json(200, []), [kenya]);
+    renderPage('/shots?coffee=cof_1');
+    expect(await screen.findByText('No shots of Kenya yet')).toBeInTheDocument();
+    expect(screen.queryByText('No shots here yet')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Show all coffees' }));
+    expect(screen.getByRole('combobox', { name: 'Filter by coffee' })).toHaveValue('');
+  });
+
+  it('can still be cleared when the coffees fail to load', async () => {
+    serve(json(200, [shot]), json(500, { error: 'down' }));
+    render(
+      <MemoryRouter initialEntries={['/shots?coffee=cof_1']}>
+        <Shots />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+    const filter = await screen.findByRole('combobox', { name: 'Filter by coffee' });
+    await screen.findByText('Kenya');
+    expect(filter).toHaveValue('cof_1');
+    expect(screen.getByRole('option', { name: 'Selected coffee' })).toBeInTheDocument();
+    await userEvent.selectOptions(filter, '');
+    expect(screen.getByTestId('location')).toBeEmptyDOMElement();
+  });
+
+  it('opens a shot with the filtered log to come back to', async () => {
+    serve(json(200, [shot]), [kenya]);
+    render(
+      <MemoryRouter initialEntries={['/shots?coffee=cof_1']}>
+        <Routes>
+          <Route path="/shots" element={<Shots />} />
+          <Route path="/shots/:id" element={<BackProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await userEvent.click(await screen.findByRole('link', { name: 'Kenya' }));
+    expect(screen.getByTestId('back')).toHaveTextContent('/shots?coffee=cof_1');
+  });
+
+  it('shows the whole log for a coffee that is not on the shelf', async () => {
+    const fetch = serve(json(200, [shot]), [kenya]);
+    renderPage('/shots?coffee=cof_gone');
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith('/api/shots?limit=200', expect.anything()),
+    );
+    expect(screen.getByRole('combobox', { name: 'Filter by coffee' })).toHaveValue('');
+  });
+});
+
+function BackProbe() {
+  const { state } = useLocation();
+  return <p data-testid="back">{(state as { back?: string } | null)?.back}</p>;
+}
+
+function LocationProbe() {
+  const location = useLocation();
+  return <p data-testid="location">{location.search}</p>;
+}

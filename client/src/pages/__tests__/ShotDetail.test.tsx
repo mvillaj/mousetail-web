@@ -190,6 +190,19 @@ describe('Shot page', () => {
     expect(writes).toEqual([{ method: 'DELETE', body: null }]);
   });
 
+  it('goes back to the shot log as it was filtered', async () => {
+    serve();
+    renderAt({ pathname: '/shots/sht_1', state: { back: '/shots?coffee=cof_a' } });
+    expect(await screen.findByRole('link', { name: 'Shot log' })).toHaveAttribute(
+      'href',
+      '/shots?coffee=cof_a',
+    );
+    expect(screen.getByRole('link', { name: 'Log another like this' })).toHaveAttribute(
+      'href',
+      '/log?from=sht_1',
+    );
+  });
+
   it('says so when the shot is not there', async () => {
     serve(null);
     renderAt('/shots/sht_1');

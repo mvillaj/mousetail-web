@@ -15,7 +15,7 @@ import {
   Field,
   Modal,
   Skeleton,
-  Stars,
+  RatingScore,
   Working,
 } from '../components/ui';
 import { useDelayPassed } from '../hooks/useDelayPassed';
@@ -207,7 +207,7 @@ function ShotRow({ shot, bag }: { shot: Shot; bag: Bag | null }) {
         ) : null}
       </div>
       <div className="bag-shot-rating">
-        <Stars value={shot.rating} />
+        <RatingScore value={shot.rating} />
       </div>
       {shot.notes ? <p className="bag-shot-notes">{shot.notes}</p> : null}
     </li>
