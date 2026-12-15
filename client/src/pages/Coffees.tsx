@@ -1,7 +1,12 @@
 import { useNavigate } from 'react-router-dom';
 import { Pencil, Pin, Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { AnimatePresence, LayoutGroup, useIsPresent } from 'motion/react';
+import {
+  AnimatePresence,
+  LayoutGroup,
+  useInstantLayoutTransition,
+  useIsPresent,
+} from 'motion/react';
 import * as m from 'motion/react-m';
 import { splitShelf, type Coffee } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
@@ -12,9 +17,6 @@ import CoffeeForm from '../components/CoffeeForm';
 
 // How a card moves when pinning shifts the shelf.
 const SHELF_MOVE = { type: 'spring', stiffness: 320, damping: 30 } as const;
-// A leaving page is lifted while the window scrolls to the top, which reads as every card moving by the scroll.
-// The cards MUST NOT glide then: they would slide through the screen as the page fades.
-const SHELF_STILL = { type: false } as const;
 
 // After every existing pin regardless of this device's clock, so it stays on top once the server's time returns.
 function pinStamp(shelf: readonly Coffee[]): string {
@@ -28,7 +30,11 @@ function pinStamp(shelf: readonly Coffee[]): string {
 export default function Coffees() {
   const navigate = useNavigate();
   const coffees = useApi<Coffee[]>('/coffees');
-  const shelfMove = useIsPresent() ? SHELF_MOVE : SHELF_STILL;
+  // A leaving page is lifted while the window scrolls to the top, which reads to Motion as every card moving by the scroll.
+  // Even an instant layout transition paints one frame at the old scroll, so the leaving render MUST skip layout animation.
+  // Motion lifts the block once this commit's layout nodes have updated.
+  const instantLayout = useInstantLayoutTransition();
+  if (!useIsPresent()) instantLayout();
   const [editing, setEditing] = useState<Coffee | null | undefined>(undefined);
   const [pinError, setPinError] = useState<string | null>(null);
   // Said out loud by screen readers: a card moving groups isn't otherwise.
@@ -85,7 +91,7 @@ export default function Coffees() {
 
   const card = (c: Coffee) => (
     // Keyed by coffee so cards glide between groups rather than jump.
-    <m.div key={c.id} layoutId={`shelf-${c.id}`} layout="position" transition={shelfMove}>
+    <m.div key={c.id} layoutId={`shelf-${c.id}`} layout="position" transition={SHELF_MOVE}>
       <CoffeeCard
         coffee={c}
         eager={firstScreen.has(c.id)}
@@ -150,7 +156,7 @@ export default function Coffees() {
               className="shelf-group"
               aria-labelledby="shelf-pinned"
               layout="position"
-              transition={shelfMove}
+              transition={SHELF_MOVE}
             >
               <h2 className="shelf-label" id="shelf-pinned">
                 Pinned
@@ -164,7 +170,7 @@ export default function Coffees() {
               aria-labelledby={labelRest ? 'shelf-rest' : undefined}
               aria-label={labelRest ? undefined : 'Shelf'}
               layout="position"
-              transition={shelfMove}
+              transition={SHELF_MOVE}
             >
               {labelRest ? (
                 <h2 className="shelf-label" id="shelf-rest">
@@ -179,7 +185,7 @@ export default function Coffees() {
               className="shelf-group shelf-finished"
               aria-labelledby="shelf-finished"
               layout="position"
-              transition={shelfMove}
+              transition={SHELF_MOVE}
             >
               <h2 className="shelf-label" id="shelf-finished">
                 Finished
