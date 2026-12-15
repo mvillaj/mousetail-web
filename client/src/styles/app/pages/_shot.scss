@@ -403,9 +403,15 @@
   font-size: 0.82rem;
   color: var(--text-dim);
 }
+/* A button only so the taste tooltip can be reached by keyboard; a press opens the shot, like the row. */
 .logbook-cup {
   display: inline-flex;
+  padding: 0;
+  border: 0;
   border-radius: 4px;
+  background: none;
+  color: inherit;
+  cursor: inherit;
 }
 .logbook-taste .shot-glass {
   display: inline-block;

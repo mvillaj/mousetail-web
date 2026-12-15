@@ -201,15 +201,14 @@ export default function Shots() {
                         {/* The cup carries the taste for every reader; the table shows only the cup, so
                             it names it on hover and focus. The word is for the entries' eyes only. */}
                         <Tooltip content={tasteLabel(s.tasteBalance)}>
-                          <span
+                          <button
+                            type="button"
                             className="logbook-cup"
-                            tabIndex={0}
-                            role="img"
                             aria-label={tasteLabel(s.tasteBalance)}
                             data-bitter={(s.tasteBalance ?? 0) > 0 || undefined}
                           >
                             <ShotGlass yieldG={s.yieldG} taste={s.tasteBalance} width={26} />
-                          </span>
+                          </button>
                         </Tooltip>
                         <span className="logbook-taste-word" aria-hidden="true">
                           {tasteLabel(s.tasteBalance)}

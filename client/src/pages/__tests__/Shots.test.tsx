@@ -199,7 +199,7 @@ describe('Shot log: the logbook', () => {
     const user = userEvent.setup();
     serve(json(200, [{ ...shot, tasteBalance: 1 }]));
     renderPage();
-    await user.hover(await screen.findByRole('img', { name: 'Leaning bitter' }));
+    await user.hover(await screen.findByRole('button', { name: 'Leaning bitter' }));
     await waitFor(() =>
       expect(document.querySelector('.tooltip')).toHaveTextContent('Leaning bitter'),
     );
