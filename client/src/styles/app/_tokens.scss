@@ -1,17 +1,19 @@
 /* Tokens in three layers: theme (light base, dark override), finish (--body and --action per theme), and derived color-mix tints. */
 
 :root {
-  /* Theme: light. A morning counter, so light is the base. */
-  --ground: #f7f3ee;
-  --surface: #fffdfa;
-  --surface-2: #f3ede5;
-  --field: #faf6f1;
-  --border: #ebe3d9;
-  --border-strong: #d8cbbb;
+  /* Theme: light. A morning counter, so light is the base: neutral paper under espresso ink. */
+  --ground: #f2efe8;
+  --surface: #fcfaf6;
+  --surface-2: #ece8e0;
+  --field: #f8f6f1;
+  --border: #dcd5ca;
+  --border-strong: #c9c1b4;
 
   --text: #2b211c;
-  --text-dim: #685a4f;
-  --text-faint: #8f8175;
+  /* Holds 4.5:1 on --wash over the darkest finish-cast ground, where tags set it. */
+  --text-dim: #665d51;
+  /* 4.5:1 on cards and fields; on the page ground it is for secondary labels only. */
+  --text-faint: #7a7064;
 
   --good: #3f7a3a;
   --warn: #946510;
@@ -153,9 +155,9 @@
   --action-on-dark: #e6d7bb;
   --on-action-on-dark: #2b1d12;
 }
-/* A sesame-cast ground would melt into the coach card, so it stays near-neutral. */
+/* A sesame-cast ground would melt into the coach card, so it stays neutral. */
 :root:not([data-theme='dark'])[data-finish='sesame-walnut'] {
-  --bg: #f4f2ee;
+  --bg: var(--ground);
 }
 :root[data-theme='dark'][data-finish='sesame-walnut'] {
   --body: #e6d7bb;
@@ -169,13 +171,14 @@
   --on-body: #fff6f2;
   --action: #c4302b;
   --on-action: #fff6f2;
-  --action-on-dark: #d23e36;
+  /* Lighter than the body to read on dark grounds; any lighter and the cream label drops under 4.5:1. */
+  --action-on-dark: #cd3b34;
   --on-action-on-dark: #fff6f2;
 }
 :root[data-theme='dark'][data-finish='cherry-walnut'] {
   --body: #b93530;
   --on-body: #fff6f2;
-  --action: #d23e36;
+  --action: #cd3b34;
   --on-action: #fff6f2;
 }
 
@@ -244,7 +247,7 @@
 }
 :root {
   /* A faint cast of the machine colour, never reading as a coloured background. */
-  --bg: color-mix(in oklab, var(--body) 7%, var(--ground));
+  --bg: color-mix(in oklab, var(--body) 3%, var(--ground));
   --bg-raised: var(--surface);
 
   /* An ink wash, not --surface-2 (which matches the light ground): it darkens whatever it sits on. */
@@ -257,7 +260,8 @@
   /* The action colour dark enough (or, in dark, light enough) to set text in. */
   --action-ink: color-mix(in oklab, var(--action) 62%, var(--text));
   --focus-ring: color-mix(in oklab, var(--action) 26%, transparent);
-  --on-body-dim: color-mix(in oklab, var(--on-body) 74%, var(--body));
+  /* Crema leaves almost no headroom over 4.5:1, so this barely dims; the coach's hierarchy comes from type scale. */
+  --on-body-dim: color-mix(in oklab, var(--on-body) 95%, var(--body));
   --on-body-line: color-mix(in oklab, var(--on-body) 18%, var(--body));
 
   /* Legacy names, still read by the landing page, charts and inline styles. */
