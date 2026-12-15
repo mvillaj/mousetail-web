@@ -1,8 +1,9 @@
 /// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react';
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { brotliCompressSync, constants as zlib } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -138,6 +139,31 @@ function clerkJsUrl(publishableKey: unknown, version: string): string {
   return '';
 }
 
+// Cloudflare's own Brotli sends the main bundle larger than its gzip would. The server sends these instead.
+function precompressAssets(): Plugin {
+  let outDir = '';
+  return {
+    name: 'mousetail:precompress-assets',
+    apply: 'build',
+    configResolved(config) {
+      outDir = join(config.root, config.build.outDir);
+    },
+    writeBundle(_options, bundle) {
+      for (const fileName of Object.keys(bundle)) {
+        if (!/^assets\/.+\.(js|css)$/.test(fileName)) continue;
+        const path = join(outDir, fileName);
+        const compressed = brotliCompressSync(readFileSync(path), {
+          params: {
+            [zlib.BROTLI_PARAM_QUALITY]: zlib.BROTLI_MAX_QUALITY,
+            [zlib.BROTLI_PARAM_MODE]: zlib.BROTLI_MODE_TEXT,
+          },
+        });
+        writeFileSync(`${path}.br`, compressed);
+      }
+    },
+  };
+}
+
 const CLERK_JS_VERSION = clerkJsVersion();
 
 export default defineConfig({
@@ -151,6 +177,7 @@ export default defineConfig({
     react({ babel: { plugins: ['babel-plugin-react-compiler'] } }),
     preloadFonts(),
     preloadClerkJs(CLERK_JS_VERSION),
+    precompressAssets(),
     VitePWA({
       // Prompt, not auto: a reload mid-form throws the shot away.
       registerType: 'prompt',

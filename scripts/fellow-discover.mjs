@@ -85,7 +85,7 @@ const loginRes = await fetch(`${HOST}${STAGE}/auth/login`, {
 });
 const loginBody = await loginRes.json().catch(() => null);
 if (!loginRes.ok || !loginBody?.accessToken) {
-  console.error(`✗ Login failed (${loginRes.status})`, loginBody);
+  console.error(`✗ Login failed (${loginRes.status})`, JSON.stringify(loginBody, null, 2));
   process.exit(1);
 }
 token = loginBody.accessToken;
