@@ -342,8 +342,8 @@
 .logbook-table th.logbook-col-time {
   width: 4.5rem;
 }
-/* The score is a figure too: right-aligned like the others, it sits against the actions at the
-   same spacing as the two icons, rather than adrift in the middle of its column. */
+/* The score is a figure too: right-aligned like the others, against the actions rather than adrift
+   in the middle of its column. */
 .logbook-table th.logbook-col-rating,
 .logbook-table td.logbook-rating {
   padding-right: 0;
@@ -402,6 +402,10 @@
   white-space: nowrap;
   font-size: 0.82rem;
   color: var(--text-dim);
+}
+.logbook-cup {
+  display: inline-flex;
+  border-radius: 4px;
 }
 .logbook-taste .shot-glass {
   display: inline-block;
@@ -501,6 +505,77 @@
   }
   .logbook-actions .btn:is(:hover, :focus-visible) svg {
     transform: none;
+  }
+}
+
+/* The table's quieter register: one continuous record, not sections competing. The figures stay in
+   ink and mono but drop a size and some weight; the dates step back; and the sheet gets a margin
+   that doesn't touch row height. Only the table: the entries below keep their own scale. */
+@container logbook (width > 1000px) {
+  .logbook-table td.num {
+    font-size: 0.88rem;
+    font-weight: 450;
+    letter-spacing: 0;
+  }
+  .logbook-day th {
+    padding-top: 17px;
+    padding-bottom: 6px;
+    font-size: 0.98rem;
+    font-weight: 560;
+  }
+  .logbook-table tbody:first-of-type .logbook-day th {
+    padding-top: 12px;
+  }
+  /* Only the cup, leading the row, its left edge on the date's: its word is in its label and
+     tooltip. Bitter cups face the other way, as in the taste picker, so sour and bitter read apart
+     at a glance. */
+  .logbook-table th.logbook-col-taste {
+    width: 3.25rem;
+  }
+  .logbook-taste-word {
+    display: none;
+  }
+  .logbook-cup {
+    margin: -4px 0;
+    vertical-align: middle;
+  }
+  .logbook-taste .shot-glass {
+    margin: 0;
+  }
+  /* A mirrored cup carries its handle on the left: the cup, not the handle, keeps the edge. */
+  .logbook-cup[data-bitter] .shot-glass {
+    transform: scaleX(-1);
+    translate: calc(var(--cup-centre-shift) * -2) 0;
+  }
+  .logbook-table thead th {
+    padding-top: 15px;
+  }
+  /* Two even slots, the photo's held open when a shot has none, so the repeat button keeps one
+     place; set further off the score than the icons are from each other. Taller targets borrow
+     the cell's padding, so the row stays the height it was. */
+  .logbook-table th.logbook-col-actions {
+    width: 6.875rem;
+  }
+  .logbook-table td.logbook-actions {
+    padding-left: 22px;
+  }
+  .logbook-actions .btn {
+    width: 36px;
+    min-height: 36px;
+    margin: -3px 0;
+    vertical-align: middle;
+  }
+  .logbook-actions .btn + .btn {
+    margin-left: 6px;
+  }
+  .logbook-table tr > :first-child {
+    padding-left: 14px;
+  }
+  .logbook-table tr > :last-child {
+    padding-right: 10px;
+  }
+  .logbook-table {
+    margin-bottom: 6px;
   }
 }
 

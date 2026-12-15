@@ -4,6 +4,7 @@ import { AnimatePresence } from 'motion/react';
 import { Camera, RotateCcw } from 'lucide-react';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
 import FadeInPhoto from '../components/FadeInPhoto';
+import Tooltip from '../components/Tooltip';
 import type { Coffee, Shot } from '@brewlab/shared';
 import { useApi } from '../lib/api';
 import { usePrefetchOnIntent } from '../hooks/usePrefetchOnIntent';
@@ -161,16 +162,18 @@ export default function Shots() {
           <table className="table logbook-table">
             <thead>
               <tr>
+                <th className="logbook-col-taste">
+                  <span className="sr-only">Taste</span>
+                </th>
                 <th>Pulled</th>
                 <th>Coffee</th>
-                <th>Taste</th>
                 <th>Grinder</th>
                 <th className="num logbook-col-grind">Grind</th>
                 <th className="num logbook-col-dose">Dose → Yield</th>
                 <th className="num logbook-col-ratio">Ratio</th>
                 <th className="num logbook-col-time">Time</th>
                 <th className="logbook-col-rating">Rating</th>
-                <th>
+                <th className="logbook-col-actions">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
@@ -194,6 +197,24 @@ export default function Shots() {
                       onClick={() => navigate(`/shots/${s.id}`, { state: back })}
                       {...prefetchOnIntent(() => prefetchShot(s))}
                     >
+                      <td data-label="Taste" className="logbook-taste">
+                        {/* The cup carries the taste for every reader; the table shows only the cup, so
+                            it names it on hover and focus. The word is for the entries' eyes only. */}
+                        <Tooltip content={tasteLabel(s.tasteBalance)}>
+                          <span
+                            className="logbook-cup"
+                            tabIndex={0}
+                            role="img"
+                            aria-label={tasteLabel(s.tasteBalance)}
+                            data-bitter={(s.tasteBalance ?? 0) > 0 || undefined}
+                          >
+                            <ShotGlass yieldG={s.yieldG} taste={s.tasteBalance} width={26} />
+                          </span>
+                        </Tooltip>
+                        <span className="logbook-taste-word" aria-hidden="true">
+                          {tasteLabel(s.tasteBalance)}
+                        </span>
+                      </td>
                       <td data-label="Pulled" className="logbook-pulled">
                         <time dateTime={s.brewedAt}>{pulled}</time>
                       </td>
@@ -206,10 +227,6 @@ export default function Shots() {
                         >
                           {coffeeOf(s)}
                         </Link>
-                      </td>
-                      <td data-label="Taste" className="logbook-taste">
-                        <ShotGlass yieldG={s.yieldG} taste={s.tasteBalance} width={26} />
-                        <span>{tasteLabel(s.tasteBalance)}</span>
                       </td>
                       <td
                         data-label="Grinder"

@@ -195,6 +195,16 @@ describe('Shot log: the logbook', () => {
     ).toBeTruthy();
   });
 
+  it('names the taste on the cup itself, and in a tooltip where only the cup shows', async () => {
+    const user = userEvent.setup();
+    serve(json(200, [{ ...shot, tasteBalance: 1 }]));
+    renderPage();
+    await user.hover(await screen.findByRole('img', { name: 'Leaning bitter' }));
+    await waitFor(() =>
+      expect(document.querySelector('.tooltip')).toHaveTextContent('Leaning bitter'),
+    );
+  });
+
   it('counts one shot as one shot', async () => {
     serve(json(200, [shot]));
     renderPage();
