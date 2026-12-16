@@ -185,7 +185,7 @@ describe('Dashboard coach and finished bags', () => {
           tasteBalance: 1,
         },
       ],
-      '/coffees': [{ id: 'cof_open', finishedAt: null }],
+      '/coffees': [{ id: 'cof_open', finishedAt: null, freezer: [] }],
     };
     renderPage();
     const coach = screen.getByRole('region', { name: 'What to change next' });
@@ -207,7 +207,7 @@ describe('Dashboard coach and finished bags', () => {
       '/shots?limit=200': [
         { ...pull('s_fast', 'cof_open', 'Open Bag', 1), shotTimeS: 16, tasteBalance: -2 },
       ],
-      '/coffees': [{ id: 'cof_open', finishedAt: null }],
+      '/coffees': [{ id: 'cof_open', finishedAt: null, freezer: [] }],
     };
     renderPage();
     const coach = screen.getByRole('region', { name: 'What to change next' });
@@ -223,7 +223,7 @@ describe('Dashboard coach and finished bags', () => {
       ...loaded,
       '/shots/meta/stats': stats,
       '/shots?limit=200': [pull('s_hold', 'cof_open', 'Open Bag', 1)],
-      '/coffees': [{ id: 'cof_open', finishedAt: null }],
+      '/coffees': [{ id: 'cof_open', finishedAt: null, freezer: [] }],
     };
     renderPage();
     const coach = screen.getByRole('region', { name: 'What to change next' });
@@ -241,7 +241,7 @@ describe('Dashboard coach and finished bags', () => {
       ...loaded,
       '/shots/meta/stats': stats,
       '/shots?limit=200': [{ ...pull('s_hold', 'cof_open', 'Open Bag', 1), grindSetting: null }],
-      '/coffees': [{ id: 'cof_open', finishedAt: null }],
+      '/coffees': [{ id: 'cof_open', finishedAt: null, freezer: [] }],
     };
     renderPage();
     const coach = screen.getByRole('region', { name: 'What to change next' });
