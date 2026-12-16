@@ -11,8 +11,15 @@ import {
 } from '@brewlab/shared';
 import { useApi } from '../lib/api';
 import { DASHBOARD } from './dashboardRequests';
-import { useAuth } from '../lib/auth';
-import { useDelayPassed } from '../hooks/useDelayPassed';
+import { Placeholder } from '../components/Skeletons';
+import { usePlaceholderDelay } from '../hooks/useDelayPassed';
+import {
+  DashboardBodySkeleton,
+  DashboardHead,
+  PendingSummary,
+  RECENT_SHOTS,
+  RecentShotsColumns,
+} from './PageSkeleton';
 import { baristaLine } from '../lib/coach';
 import { Banner, Confidence, Empty, Modal, RatingScore } from '../components/ui';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
@@ -32,7 +39,6 @@ interface Stats {
 const STRIP_MAX = 8;
 
 export default function Dashboard() {
-  const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const shots = useApi<Shot[]>(DASHBOARD.shots);
@@ -75,47 +81,36 @@ export default function Dashboard() {
           .reverse()
       : [];
 
-  const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening';
-  const firstName = user?.displayName?.split(' ')[0];
-
   // First load only: a reload after logging keeps the old data on screen.
   const loadingShots = shots.data == null && !shots.error;
-  // A quick first load waits for the data so cards don't grow and push the page; a slow one gets placeholders.
   const loadingStats = stats.data == null && !stats.error;
-  const slow = useDelayPassed();
-  const holding = (loadingShots || loadingStats) && !slow;
+  // A quick first load waits for the stats too, so the page lands in one piece; a slow one draws what's in.
+  const slow = usePlaceholderDelay();
+  const waiting = loadingShots || (loadingStats && !slow);
   const loadError = shots.error ?? stats.error;
   // Hold the strip's place unless the shots show there's nothing to total.
-  const statsPending = loadingStats && (loadingShots || Boolean(shots.data?.length));
+  const statsPending = loadingStats && Boolean(shots.data?.length);
   const unavailable = <p className="faint small">Unavailable until your shots load.</p>;
 
   return (
     <>
-      <div className="page-head spread">
-        <div>
-          <h1>
-            {greeting}
-            {firstName ? `, ${firstName}` : ''}
-          </h1>
-          <p>
-            {loadingShots || shots.error
-              ? ' '
-              : lastPull
-                ? `Last pull ${relativeDate(lastPull.brewedAt)}: ${lastPull.coffeeName ?? 'unnamed coffee'}.`
-                : 'Nothing logged yet. Pull a shot and write it down.'}
-          </p>
-        </div>
-        {/* With a coach card showing, a second primary would split the action. */}
-        {holding || (latest && suggestion) ? null : (
-          <Link className="btn btn-primary btn-lg head-log" to="/log">
-            <Plus aria-hidden="true" />
-            Log a shot
-          </Link>
-        )}
-      </div>
+      <DashboardHead
+        line={
+          loadingShots || shots.error
+            ? undefined
+            : lastPull
+              ? `Last pull ${relativeDate(lastPull.brewedAt)}: ${lastPull.coffeeName ?? 'unnamed coffee'}.`
+              : 'Nothing logged yet. Pull a shot and write it down.'
+        }
+        // With a coach card showing, a second primary would split the action.
+        log={!waiting && !(latest && suggestion)}
+      />
 
-      {holding ? null : (
+      {waiting ? (
+        <Placeholder label="Loading your shots">
+          <DashboardBodySkeleton />
+        </Placeholder>
+      ) : (
         <>
           {loadError ? (
             <div className="dash-error">
@@ -124,12 +119,7 @@ export default function Dashboard() {
           ) : null}
 
           <div className="dash-top">
-            {loadingShots ? (
-              <section className="coach is-empty" aria-busy="true">
-                <ShotGlass yieldG={0} width={108} className="coach-glass" saucer />
-                <p className="coach-reason">Loading your last shot…</p>
-              </section>
-            ) : latest && suggestion ? (
+            {latest && suggestion ? (
               <section className="coach" aria-label="What to change next" key={latest.id}>
                 {/* The cup is the last shot's recorded taste; like the shot log's, it names it on hover,
                     focus or a tap. */}
@@ -280,18 +270,12 @@ export default function Dashboard() {
               </section>
             )}
 
-            <section
-              className="card dialin-card"
-              aria-label="Dial-in progress"
-              aria-busy={loadingShots}
-            >
+            <section className="card dialin-card" aria-label="Dial-in progress">
               <div className="card-head">
                 <h2>{latest?.coffeeName ? `Dialing in ${latest.coffeeName}` : 'Dial-in'}</h2>
                 {latest?.coffeeId ? <Link to={`/coffees/${latest.coffeeId}`}>Details</Link> : null}
               </div>
-              {loadingShots ? (
-                <p className="faint small">Loading…</p>
-              ) : activeCoffeeShots.length >= 2 ? (
+              {activeCoffeeShots.length >= 2 ? (
                 <DialInStrip shots={activeCoffeeShots} />
               ) : shots.error ? (
                 unavailable
@@ -304,24 +288,7 @@ export default function Dashboard() {
           </div>
 
           {statsPending ? (
-            // Same labels so it wraps to the strip's height and nothing shifts.
-            <p className="dash-summary is-pending" aria-hidden="true">
-              <span>
-                <b>–</b>shots logged
-              </span>
-              <span>
-                <b>–</b>rated 4 stars or better
-              </span>
-              <span>
-                <b>–</b>average time
-              </span>
-              <span>
-                <b>–</b>average ratio
-              </span>
-              <span>
-                <b>–</b>days brewing this month
-              </span>
-            </p>
+            <PendingSummary />
           ) : stats.data && stats.data.total > 0 ? (
             <p className="dash-summary">
               <span>
@@ -357,23 +324,11 @@ export default function Dashboard() {
                 All shots <ArrowRight size={14} aria-hidden="true" />
               </Link>
             </div>
-            {loadingShots ? (
-              <p className="faint small">Loading…</p>
-            ) : shots.data?.length ? (
+            {shots.data?.length ? (
               <table className="table">
-                <thead>
-                  <tr>
-                    <th aria-label="Glass" />
-                    <th>When</th>
-                    <th>Coffee</th>
-                    <th>Grind</th>
-                    <th className="num">Dose → Yield</th>
-                    <th className="num">Time</th>
-                    <th>Rating</th>
-                  </tr>
-                </thead>
+                <RecentShotsColumns />
                 <tbody>
-                  {shots.data.slice(0, 6).map((s) => (
+                  {shots.data.slice(0, RECENT_SHOTS).map((s) => (
                     <tr key={s.id}>
                       <td className="glass-cell">
                         <ShotGlass yieldG={s.yieldG} taste={s.tasteBalance} width={26} />

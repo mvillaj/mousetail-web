@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, matchPath, useLocation } from 'react-router-dom';
 import { useAuth } from './lib/auth';
 import { useMachines } from './lib/machines';
 import { usePageTitle } from './hooks/usePageTitle';
@@ -28,6 +28,19 @@ const Account = lazyPage(() => import('./pages/Account'));
 const GettingStarted = lazyPage(() => import('./pages/GettingStarted'));
 const Privacy = lazyPage(() => import('./pages/Privacy'));
 const Terms = lazyPage(() => import('./pages/Terms'));
+
+// The pages with a loading layout of their own. A reload onto one downloads its code alongside
+// sign-in, not after it.
+const PRELOADED = [
+  { path: '/shots', page: Shots },
+  { path: '/shots/:id', page: ShotDetail },
+  { path: '/coffees', page: Coffees },
+  { path: '/coffees/:id', page: CoffeeDetail },
+];
+
+export function preloadPageAt(pathname: string) {
+  PRELOADED.find(({ path }) => matchPath(path, pathname))?.page.preload();
+}
 
 export default function App() {
   const { user, ready, signedIn } = useAuth();

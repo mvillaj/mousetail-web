@@ -6,11 +6,11 @@ import { ClerkProvider } from '@clerk/clerk-react';
 import { LazyMotion, MotionConfig } from 'motion/react';
 // Its history listener must be on the window before the router adds its own.
 import './hooks/useLeaveGuard';
-import App from './App';
+import App, { preloadPageAt } from './App';
 import Loading from './shell/Loading';
 import AppStatus from './components/AppStatus';
 import PageErrorBoundary from './components/PageErrorBoundary';
-import { AuthProvider } from './lib/auth';
+import { AuthProvider, wasSignedInHere } from './lib/auth';
 import { MachineProvider } from './lib/machines';
 import { loadMotionFeatures } from './lib/motion';
 import { ThemeProvider, applyTheme, storedPref } from './lib/theme';
@@ -50,6 +50,9 @@ function ClerkWithRouter({ children }: { children: ReactNode }) {
     </ClerkProvider>
   );
 }
+
+// A signed-out visitor is sent to the landing page, so their page's code would go unused.
+if (wasSignedInHere()) preloadPageAt(window.location.pathname);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

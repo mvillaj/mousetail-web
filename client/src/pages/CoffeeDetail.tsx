@@ -27,7 +27,8 @@ import {
   RatingScore,
   Working,
 } from '../components/ui';
-import { useDelayPassed } from '../hooks/useDelayPassed';
+import { Placeholder } from '../components/Skeletons';
+import { CoffeeDetailSkeleton } from './PageSkeleton';
 import { useElapsed } from '../hooks/useElapsed';
 import CardMenu from '../components/CardMenu';
 import CoffeeForm from '../components/CoffeeForm';
@@ -242,31 +243,6 @@ function ShotRow({ shot, bag }: { shot: Shot; bag: Bag | null }) {
   );
 }
 
-// Shaped like the page, so the coffee lands in place rather than pushing in. Held back like Skeleton,
-// so a quick load shows nothing.
-function CoffeeSkeleton() {
-  const show = useDelayPassed();
-  if (!show) return <div role="status" />;
-  return (
-    <div role="status">
-      <p className="sr-only">Loading coffee</p>
-      <div className="bag-page" aria-hidden="true">
-        <span className="skeleton-line bag-skeleton-title" />
-        <section className="card bag-sheet">
-          <div className="bag-photo-stage">
-            <div className="bag-photo" />
-          </div>
-          <div className="skeleton">
-            {Array.from({ length: 5 }, (_, i) => (
-              <span key={i} className="skeleton-line" />
-            ))}
-          </div>
-        </section>
-      </div>
-    </div>
-  );
-}
-
 export default function CoffeeDetail() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
@@ -285,7 +261,13 @@ export default function CoffeeDetail() {
   const [storing, setStoring] = useState<'freeze' | 'takeOut' | 'dates' | null>(null);
 
   if (coffee.error) return <Banner kind="bad">{coffee.error}</Banner>;
-  if (!coffee.data) return <CoffeeSkeleton />;
+  if (!coffee.data) {
+    return (
+      <Placeholder label="Loading coffee">
+        <CoffeeDetailSkeleton />
+      </Placeholder>
+    );
+  }
 
   const c = coffee.data;
   const mine = c.ownerId === user?.id;
@@ -556,7 +538,7 @@ export default function CoffeeDetail() {
             shots.error ? (
               <Banner kind="bad">Couldn't load shots of this coffee: {shots.error}</Banner>
             ) : (
-              <Skeleton label="Loading shots" />
+              <Skeleton label="Loading shots" secondary />
             )
           ) : list.length ? (
             groups

@@ -10,11 +10,10 @@ import { useApi } from '../lib/api';
 import { usePrefetchOnIntent } from '../hooks/usePrefetchOnIntent';
 import { DASHBOARD, SHOT_LIST_LIMIT } from './dashboardRequests';
 import { prefetchShot } from './shotRequests';
-import { Banner, Empty, Modal, RatingScore, Skeleton } from '../components/ui';
+import { Banner, Empty, Modal, RatingScore } from '../components/ui';
+import { Placeholder } from '../components/Skeletons';
+import { LOGBOOK_COLUMNS, LogbookColumns, LogbookSkeleton, ShotsHead } from './PageSkeleton';
 import { fmt, pourCaption, ratio, relativeDate } from '../lib/format';
-
-// Every column, the cup's included, so a day's heading spans the whole table.
-const COLUMNS = 10;
 
 // `near` is "Today" or "Yesterday", else null.
 type Day = { key: string; date: string; near: string | null; shots: Shot[] };
@@ -122,13 +121,7 @@ export default function Shots() {
 
   return (
     <>
-      <div className="page-head spread">
-        <h1>Shot log</h1>
-        {/* Phones have the tab bar's Log shot; head-log hides this one there. */}
-        <Link className="btn btn-primary head-log" to="/log" state={back}>
-          Log a shot
-        </Link>
-      </div>
+      <ShotsHead back={back} />
 
       <div className="logbook-tools">
         <select
@@ -156,32 +149,17 @@ export default function Shots() {
           shots.error ? (
             <Banner kind="bad">Couldn't load your shots: {shots.error}</Banner>
           ) : (
-            <Skeleton label="Loading shots" lines={6} />
+            <Placeholder label="Loading shots">
+              <LogbookSkeleton />
+            </Placeholder>
           )
         ) : shots.data.length ? (
           <table className="table logbook-table">
-            <thead>
-              <tr>
-                <th className="logbook-col-taste">
-                  <span className="sr-only">Taste</span>
-                </th>
-                <th>Pulled</th>
-                <th>Coffee</th>
-                <th>Grinder</th>
-                <th className="num logbook-col-grind">Grind</th>
-                <th className="num logbook-col-dose">Dose → Yield</th>
-                <th className="num logbook-col-ratio">Ratio</th>
-                <th className="num logbook-col-time">Time</th>
-                <th className="logbook-col-rating">Rating</th>
-                <th className="logbook-col-actions">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
+            <LogbookColumns />
             {byLocalDay(shots.data, now).map((day) => (
               <tbody key={day.key}>
                 <tr className="logbook-day">
-                  <th colSpan={COLUMNS} scope="rowgroup">
+                  <th colSpan={LOGBOOK_COLUMNS} scope="rowgroup">
                     <span className="logbook-date">{day.date}</span>
                     {day.near ? <span className="logbook-near"> {day.near}</span> : null}
                   </th>

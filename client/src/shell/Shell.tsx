@@ -8,7 +8,7 @@ import { useScrollToTop } from '../hooks/useScrollToTop';
 import BrandLockup from '../components/BrandLockup';
 import RailLabel from '../components/RailLabel';
 import PageErrorBoundary from '../components/PageErrorBoundary';
-import { Skeleton } from '../components/ui';
+import { PageFallback } from '../pages/PageSkeleton';
 import { navFor } from './navLinks';
 import { SidebarBrand, SidebarNav } from './Sidebar';
 import AccountSettings from './AccountSettings';
@@ -85,7 +85,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         {/* The old page is held in place over the new one and fades as it arrives. */}
         <PageErrorBoundary>
           {/* Navigations are transitions, so this holds the current page while the next one's code loads; the fallback is for a page opened directly. */}
-          <Suspense fallback={<Skeleton label="Loading page" className="card" />}>
+          <Suspense fallback={<PageFallback pathname={pathname} />}>
             <AnimatePresence key={seen.backs} mode="popLayout" initial={false}>
               <Page key={page} still={still}>
                 {children}
