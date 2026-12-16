@@ -42,6 +42,15 @@ textarea {
     border-color 0.15s,
     box-shadow 0.15s;
 }
+/* iOS Safari gives native date inputs an intrinsic min width that overflows width: 100%. */
+input[type='date'] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+}
+input[type='date']::-webkit-date-and-time-value {
+  text-align: left;
+}
 textarea.short {
   min-height: 78px;
 }
