@@ -668,10 +668,12 @@
     --clear-actions: 80px;
   }
 
-  .logbook-coffee {
+  /* As specific as the cell reset above, or its padding: 0 wins and the name runs under the icons. */
+  .logbook-table td.logbook-coffee {
     order: 1;
     flex: 0 0 100%;
     padding-right: var(--clear-actions);
+    overflow-wrap: anywhere;
     font-size: 0.95rem;
     line-height: 1.3;
   }
