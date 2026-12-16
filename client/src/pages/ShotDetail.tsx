@@ -12,8 +12,9 @@ import { useToast } from '../components/Toast';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
 import PourSheet from '../components/PourSheet';
 import FadeInPhoto from '../components/FadeInPhoto';
-import { useDelayPassed } from '../hooks/useDelayPassed';
+import { Placeholder } from '../components/Skeletons';
 import { shotLogFrom, shotRequest } from './shotRequests';
+import { ShotDetailSkeleton } from './PageSkeleton';
 
 const tastedOf = new Intl.ListFormat('en', { type: 'conjunction' });
 
@@ -41,31 +42,6 @@ function BackLink() {
   );
 }
 
-// Shaped like the page, so the shot lands in place rather than pushing in. Held back like Skeleton,
-// so a quick load shows nothing.
-function ShotSkeleton() {
-  const show = useDelayPassed();
-  if (!show) return <div role="status" />;
-  return (
-    <div role="status">
-      <p className="sr-only">Loading shot</p>
-      <div className="shot-page" aria-hidden="true">
-        <span className="skeleton-line shot-skeleton-title" />
-        <section className="card shot-sheet">
-          <div className="shot-cupstand">
-            <span className="shot-skeleton-cup" />
-          </div>
-          <div className="skeleton">
-            {Array.from({ length: 5 }, (_, i) => (
-              <span key={i} className="skeleton-line" />
-            ))}
-          </div>
-        </section>
-      </div>
-    </div>
-  );
-}
-
 export default function ShotDetail() {
   const { id = '' } = useParams();
   const shot = useApi<Shot>(shotRequest(id));
@@ -85,7 +61,9 @@ export default function ShotDetail() {
         <header className="page-head">
           <BackLink />
         </header>
-        <ShotSkeleton />
+        <Placeholder label="Loading shot">
+          <ShotDetailSkeleton />
+        </Placeholder>
       </>
     );
   }

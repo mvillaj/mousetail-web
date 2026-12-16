@@ -10,10 +10,12 @@ import {
 import * as m from 'motion/react-m';
 import { splitShelf, type Coffee } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
-import { Banner, Empty, Modal, Skeleton } from '../components/ui';
+import { Banner, Empty, Modal } from '../components/ui';
+import { Placeholder } from '../components/Skeletons';
 import CoffeeCard, { EAGER_CARDS } from '../components/CoffeeCard';
 import CardMenu from '../components/CardMenu';
 import CoffeeForm from '../components/CoffeeForm';
+import { CoffeesHead, ShelfSkeleton } from './PageSkeleton';
 
 // How a card moves when pinning shifts the shelf.
 const SHELF_MOVE = { type: 'spring', stiffness: 320, damping: 30 } as const;
@@ -128,15 +130,7 @@ export default function Coffees() {
 
   return (
     <>
-      <div className="page-head spread">
-        <div>
-          <h1>My coffees</h1>
-          <p>The bags on your shelf. Publish one and it shows up in Explore for everyone else.</p>
-        </div>
-        <button className="btn btn-primary" onClick={() => setEditing(null)}>
-          Add coffee
-        </button>
-      </div>
+      <CoffeesHead onAdd={() => setEditing(null)} />
 
       {pinError ? <Banner kind="bad">{pinError}</Banner> : null}
       <p className="sr-only" role="status">
@@ -147,7 +141,9 @@ export default function Coffees() {
         coffees.error ? (
           <Banner kind="bad">Couldn't load your coffees: {coffees.error}</Banner>
         ) : (
-          <Skeleton label="Loading coffees" className="card" />
+          <Placeholder label="Loading coffees">
+            <ShelfSkeleton />
+          </Placeholder>
         )
       ) : coffees.data.length ? (
         <LayoutGroup>

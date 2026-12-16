@@ -66,7 +66,7 @@ describe('Dashboard first load', () => {
   it('brings in the placeholders once the load runs long', () => {
     renderPage();
     act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
-    expect(screen.getByText('Loading your last shot…')).toBeTruthy();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading your shots');
   });
 
   it('waits for the stats too, so their strip never slots in between the cards', () => {
@@ -82,9 +82,8 @@ describe('Dashboard first load', () => {
     const pending = document.querySelector('.dash-summary.is-pending');
     expect(pending).toBeTruthy();
     expect(pending?.getAttribute('aria-hidden')).toBe('true');
-    expect(screen.getByRole('region', { name: 'Dial-in progress' }).getAttribute('aria-busy')).toBe(
-      'true',
-    );
+    // The placeholders are hidden from screen readers; aria-busy holds the card's height.
+    expect(document.querySelector('.dialin-card[aria-busy="true"]')).toBeTruthy();
   });
 
   it('drops the stats placeholder once the shots say there is nothing to total', () => {

@@ -15,6 +15,16 @@ function wasOnboarded(clerkUserId: string): boolean {
   }
 }
 
+// Whether someone was signed in on this device when it last loaded: sign-out clears it. Lets work
+// for a signed-in visit start before sign-in has finished.
+export function wasSignedInHere(): boolean {
+  try {
+    return localStorage.getItem(ONBOARDED_KEY) != null;
+  } catch {
+    return false;
+  }
+}
+
 function rememberOnboarded(clerkUserId: string | null) {
   try {
     if (clerkUserId) localStorage.setItem(ONBOARDED_KEY, clerkUserId);

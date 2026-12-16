@@ -40,6 +40,30 @@
     animation: skeleton-pulse 1.6s ease-in-out infinite;
   }
 }
+/* A component's stand-in: sample text, hidden, sizes the bar as the real text would be sized. */
+.skeleton-text,
+.skeleton-block {
+  color: transparent !important;
+  background: var(--surface-2) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  user-select: none;
+}
+.skeleton-text {
+  border-radius: 0.35em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+/* The coach card is dark, so its bars are drawn from its own ink. */
+.coach :is(.skeleton-text, .skeleton-block) {
+  background: color-mix(in oklab, var(--on-body) 14%, transparent) !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-text,
+  .skeleton-block {
+    animation: skeleton-pulse 1.6s ease-in-out infinite;
+  }
+}
 @keyframes skeleton-pulse {
   50% {
     opacity: 0.55;

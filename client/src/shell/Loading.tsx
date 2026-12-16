@@ -1,13 +1,18 @@
 import { NO_MACHINE_CAPABILITIES } from '@brewlab/shared';
-import { useDelayPassed } from '../hooks/useDelayPassed';
+import { useLocation } from 'react-router-dom';
+import { usePlaceholderShown } from '../hooks/useDelayPassed';
 import { sidebarStartsOpen } from '../hooks/useSidebar';
 import BrandLockup from '../components/BrandLockup';
+import { PageSkeleton } from '../pages/PageSkeleton';
 import { navFor } from './navLinks';
 import { SidebarBrand } from './Sidebar';
 
-// The page's ground, then for a signed-in user the shell with placeholder bars. One element across both waits, so the delay runs from load.
+// The page's ground, then for a signed-in user the shell around the page's own placeholders. One element
+// across both waits, so the delay runs from load.
 export default function Loading({ shell }: { shell: boolean }) {
-  const late = useDelayPassed();
+  const { pathname } = useLocation();
+  // The bare ground is no placeholder to take over from; the shell's is.
+  const late = usePlaceholderShown({ drawn: shell });
   if (!late || !shell) return <div className="boot" aria-busy="true" />;
 
   // The smallest nav, so a richer bench only adds rows when it lands.
@@ -42,12 +47,8 @@ export default function Loading({ shell }: { shell: boolean }) {
         <BrandLockup />
       </header>
 
-      <main className="main" aria-hidden="true">
-        <div className="page-head">
-          <span className="skel skel-title" />
-          <span className="skel skel-line" />
-        </div>
-        <span className="skel skel-card" />
+      <main className="main" aria-hidden="true" inert>
+        <PageSkeleton pathname={pathname} />
       </main>
 
       <div className="tabbar" aria-hidden="true">

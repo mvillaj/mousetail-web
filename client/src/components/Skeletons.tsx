@@ -1,0 +1,191 @@
+import type { ReactNode } from 'react';
+import { Coffee, Plus, RotateCcw } from 'lucide-react';
+import { usePlaceholderShown } from '../hooks/useDelayPassed';
+import ShotGlass from './ShotGlass';
+
+// Each stand-in reuses its component's markup with sample text drawn as a bar, so it takes the real
+// one's size at every width and the content lands where the bars were.
+
+// Holds placeholders back so a quick load shows none, then draws them hidden from screen readers and
+// out of reach of taps and the keyboard. `immediate` skips the wait.
+export function Placeholder({
+  label,
+  immediate = false,
+  children,
+}: {
+  label: string;
+  immediate?: boolean;
+  children: ReactNode;
+}) {
+  const shown = usePlaceholderShown({ immediate });
+  if (!shown) return <div role="status" />;
+  return (
+    <div role="status">
+      <p className="sr-only">{label}</p>
+      <div aria-hidden="true" inert>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// Sample text sized like a real value; it is hidden and only gives the bar its width and height.
+export function SkeletonText({ children }: { children: string }) {
+  return <span className="skeleton-text">{children}</span>;
+}
+
+// How many items of about `itemHeight` pixels it takes to fill the screen, so there's no gap below
+// the placeholders on a tall one.
+export function fillScreen(itemHeight: number): number {
+  return Math.max(3, Math.ceil(window.innerHeight / itemHeight));
+}
+
+// Sample values, varied so the rows don't read as one block repeated.
+const SAMPLES = [
+  { coffee: 'Ethiopia Guji Hambela', grinder: 'Ode Gen 2', meta: 'Onyx · Ethiopia, Guji · Washed' },
+  { coffee: 'Colombia Pink Bourbon', grinder: 'Niche Zero', meta: 'Sey · Colombia, Huila' },
+  { coffee: 'House Espresso', grinder: 'Ode Gen 2', meta: 'Local roaster · Blend · Medium roast' },
+  { coffee: 'Kenya Kiambu AA', grinder: 'Opus', meta: 'Square Mile · Kenya, Kiambu · Washed' },
+];
+const sample = (i: number) => SAMPLES[i % SAMPLES.length];
+
+export function CoffeeCardSkeleton({ index }: { index: number }) {
+  return (
+    <article className="coffee-card">
+      <div className="coffee-card-media">
+        <div className="coffee-card-photo" />
+      </div>
+      <div className="coffee-card-body">
+        <span className="item-title coffee-card-title">
+          <SkeletonText>{sample(index).coffee}</SkeletonText>
+        </span>
+        <p className="coffee-card-meta">
+          <SkeletonText>{sample(index).meta}</SkeletonText>
+        </p>
+        <div className="coffee-card-foot">
+          <span className="tag skeleton-block">12d off roast</span>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+// A row of the shot log, as Shots draws it: one table row on a wide screen, an entry on a narrow one.
+export function LogbookRowSkeleton({ index }: { index: number }) {
+  return (
+    <tr className="clickable">
+      <td data-label="Taste" className="logbook-taste">
+        <span className="logbook-cup">
+          <ShotGlass yieldG={0} width={26} />
+        </span>
+        <span className="logbook-taste-word">
+          <SkeletonText>Balanced</SkeletonText>
+        </span>
+      </td>
+      <td data-label="Pulled" className="logbook-pulled">
+        <SkeletonText>7:42 AM</SkeletonText>
+      </td>
+      <td data-label="Coffee" className="logbook-coffee">
+        <SkeletonText>{sample(index).coffee}</SkeletonText>
+      </td>
+      <td data-label="Grinder" className="logbook-grinder">
+        <SkeletonText>{sample(index).grinder}</SkeletonText>
+      </td>
+      <td data-label="Grind" className="num">
+        <SkeletonText>4.2</SkeletonText>
+        <span className="logbook-microns" />
+      </td>
+      <td data-label="Dose → Yield" className="num">
+        <SkeletonText>18.0 → 36.0</SkeletonText>
+      </td>
+      <td data-label="Ratio" className="num">
+        <SkeletonText>1:2.0</SkeletonText>
+      </td>
+      <td data-label="Time" className="num">
+        <SkeletonText>28s</SkeletonText>
+      </td>
+      <td data-label="Rating" className="logbook-rating">
+        <SkeletonText>4.5</SkeletonText>
+      </td>
+      <td className="logbook-actions">
+        <span className="btn btn-ghost btn-sm shot-row-slot">
+          <RotateCcw />
+        </span>
+      </td>
+    </tr>
+  );
+}
+
+// A row of the home page's recent shots.
+export function RecentShotRowSkeleton({ index }: { index: number }) {
+  return (
+    <tr>
+      <td className="glass-cell">
+        <ShotGlass yieldG={0} width={26} />
+      </td>
+      <td data-label="When" className="dim">
+        <SkeletonText>2 days ago</SkeletonText>
+      </td>
+      <td data-label="Coffee">
+        <SkeletonText>{sample(index).coffee}</SkeletonText>
+      </td>
+      <td data-label="Grind" className="num dim">
+        <SkeletonText>4.2</SkeletonText>
+      </td>
+      <td data-label="Dose → Yield" className="num">
+        <SkeletonText>18 → 36</SkeletonText>
+      </td>
+      <td data-label="Time" className="num">
+        <SkeletonText>28s</SkeletonText>
+      </td>
+      <td data-label="Rating">
+        <SkeletonText>4.5</SkeletonText>
+      </td>
+    </tr>
+  );
+}
+
+// The coach card as it reads with a suggestion, its most common state.
+export function CoachSkeleton() {
+  return (
+    // aria-busy takes the loading card's held height on a narrow screen.
+    <section className="coach" aria-busy="true">
+      <span className="coach-cup">
+        <ShotGlass yieldG={0} width={108} className="coach-glass" saucer />
+      </span>
+      <div>
+        <h2 className="coach-headline">
+          <SkeletonText>Grind two steps finer</SkeletonText>
+        </h2>
+        <p className="coach-reason">
+          <SkeletonText>It ran fast and tasted sour, so slow the next one down.</SkeletonText>
+        </p>
+        <div className="coach-readings-fit">
+          <dl className="coach-readings">
+            {['Dose', 'Yield', 'Grind', 'Time'].map((label) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>
+                  <SkeletonText>18.0</SkeletonText>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+      <div className="coach-actions">
+        <span className="btn btn-primary skeleton-block">
+          <Plus />
+          Log the next shot
+        </span>
+        <span className="btn btn-ghost coach-coffee skeleton-block">
+          <Coffee />
+          Menu check
+        </span>
+        <span className="confidence">
+          <SkeletonText>Confident</SkeletonText>
+        </span>
+      </div>
+    </section>
+  );
+}

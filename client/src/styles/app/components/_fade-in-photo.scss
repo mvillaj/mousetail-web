@@ -3,7 +3,7 @@
   opacity: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .fade-in-photo {
+  .fade-in-photo:not([data-instant]) {
     transition: opacity 0.25s var(--ease-out);
   }
 }
