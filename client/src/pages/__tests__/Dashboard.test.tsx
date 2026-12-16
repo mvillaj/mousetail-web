@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LOADING_DELAY_MS } from '../../hooks/useDelayPassed';
@@ -163,6 +163,89 @@ describe('Dashboard coach and finished bags', () => {
     expect(screen.getByText(/^Last pull .*: Done Bag\.$/)).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Dialing in Open Bag' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Log the next shot/ })).toBeTruthy();
+  });
+
+  // The readings as a screen reader hears them: label, then value.
+  const readings = (coach: HTMLElement) =>
+    [...coach.querySelectorAll('.coach-readings > div')].map((d) => ({
+      change: d.classList.contains('is-change'),
+      label: d.querySelector('dt')?.textContent,
+      value: d.querySelector('dd')?.textContent?.replace(/\s*→\s*/, ' → '),
+    }));
+
+  it('leads with the yield going from the last shot to the target', () => {
+    answers = {
+      ...loaded,
+      '/shots/meta/stats': stats,
+      '/shots?limit=200': [
+        {
+          ...pull('s_bitter', 'cof_open', 'Sweet Brazil', 1),
+          doseG: 18.2,
+          yieldG: 27.5,
+          tasteBalance: 1,
+        },
+      ],
+      '/coffees': [{ id: 'cof_open', finishedAt: null }],
+    };
+    renderPage();
+    const coach = screen.getByRole('region', { name: 'What to change next' });
+    expect(within(coach).getByRole('heading', { name: 'Stop it a little sooner' })).toBeTruthy();
+    // The coffee is a secondary link beside the next-shot action, not a line by the headline.
+    const coffee = within(coach).getByRole('link', { name: 'Sweet Brazil' });
+    expect(coffee.getAttribute('href')).toBe('/coffees/cof_open');
+    expect(coffee.closest('.coach-actions')).toBeTruthy();
+    expect(readings(coach)[1]).toEqual({ change: true, label: 'Yield', value: '27.5 → to 21.8 g' });
+    // The cup carries the recorded taste, named for every reader.
+    expect(within(coach).getByRole('button', { name: 'Leaning bitter' })).toBeTruthy();
+    expect(readings(coach).filter((r) => r.change)).toHaveLength(1);
+  });
+
+  it('marks the grind change in steps from the last setting, without inventing a new one', () => {
+    answers = {
+      ...loaded,
+      '/shots/meta/stats': stats,
+      '/shots?limit=200': [
+        { ...pull('s_fast', 'cof_open', 'Open Bag', 1), shotTimeS: 16, tasteBalance: -2 },
+      ],
+      '/coffees': [{ id: 'cof_open', finishedAt: null }],
+    };
+    renderPage();
+    const coach = screen.getByRole('region', { name: 'What to change next' });
+    expect(readings(coach)[2]).toEqual({
+      change: true,
+      label: 'Grind',
+      value: '12 → then 2 steps finer',
+    });
+  });
+
+  it('shows a hold as the plain recipe, nothing singled out', () => {
+    answers = {
+      ...loaded,
+      '/shots/meta/stats': stats,
+      '/shots?limit=200': [pull('s_hold', 'cof_open', 'Open Bag', 1)],
+      '/coffees': [{ id: 'cof_open', finishedAt: null }],
+    };
+    renderPage();
+    const coach = screen.getByRole('region', { name: 'What to change next' });
+    expect(within(coach).getByRole('heading', { name: 'Keep this grind' })).toBeTruthy();
+    expect(readings(coach).map((r) => [r.change, r.label, r.value])).toEqual([
+      [false, 'Dose', '18 g'],
+      [false, 'Yield', '36 g'],
+      [false, 'Grind', '12'],
+      [false, 'Time', '28 s'],
+    ]);
+  });
+
+  it('keeps the recipe rather than a grind the shot never recorded', () => {
+    answers = {
+      ...loaded,
+      '/shots/meta/stats': stats,
+      '/shots?limit=200': [{ ...pull('s_hold', 'cof_open', 'Open Bag', 1), grindSetting: null }],
+      '/coffees': [{ id: 'cof_open', finishedAt: null }],
+    };
+    renderPage();
+    const coach = screen.getByRole('region', { name: 'What to change next' });
+    expect(within(coach).getByRole('heading', { name: 'Keep this recipe' })).toBeTruthy();
   });
 
   it('says the bag is finished when every shot is of a finished bag', () => {

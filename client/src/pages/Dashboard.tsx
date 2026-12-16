@@ -17,6 +17,7 @@ import { baristaLine } from '../lib/coach';
 import { Banner, Confidence, Empty, Modal, RatingScore } from '../components/ui';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
 import DialInStrip from '../components/DialInStrip';
+import Tooltip from '../components/Tooltip';
 import { fmt, relativeDate } from '../lib/format';
 
 interface Stats {
@@ -62,6 +63,9 @@ export default function Dashboard() {
   const lastFrozen =
     lastCoffee != null && lastCoffee.finishedAt == null && frozenSince(lastCoffee) != null;
   const suggestion = latest ? suggestNextShot(latest) : null;
+  const targetYieldG =
+    latest && suggestion?.targetRatio != null ? latest.doseG * suggestion.targetRatio : null;
+  const grindChange = suggestion?.direction === 'finer' || suggestion?.direction === 'coarser';
 
   const activeCoffeeShots =
     shots.data && latest?.coffeeId
@@ -127,33 +131,92 @@ export default function Dashboard() {
               </section>
             ) : latest && suggestion ? (
               <section className="coach" aria-label="What to change next" key={latest.id}>
-                <ShotGlass
-                  yieldG={latest.yieldG}
-                  taste={latest.tasteBalance}
-                  width={108}
-                  className="coach-glass"
-                  saucer
-                  label={`Last shot: ${fmt(latest.yieldG)} g out, ${tasteLabel(latest.tasteBalance).toLowerCase()}`}
-                />
+                {/* The cup is the last shot's recorded taste; like the shot log's, it names it on hover,
+                    focus or a tap. */}
+                <Tooltip content={tasteLabel(latest.tasteBalance)} openOnPress>
+                  <button
+                    type="button"
+                    className="coach-cup"
+                    aria-label={tasteLabel(latest.tasteBalance)}
+                  >
+                    <ShotGlass
+                      yieldG={latest.yieldG}
+                      taste={latest.tasteBalance}
+                      width={108}
+                      className="coach-glass"
+                      saucer
+                    />
+                  </button>
+                </Tooltip>
                 <div>
-                  <h2 className="coach-headline">{baristaLine(suggestion)}</h2>
+                  <h2 className="coach-headline">
+                    {baristaLine(suggestion, {
+                      grindKnown: latest.grindSetting != null,
+                      withRatio: targetYieldG == null,
+                    })}
+                  </h2>
                   <p className="coach-reason">{suggestion.reason}</p>
-                  <div className="coach-meta">
-                    <span>
-                      <span className="mono">{fmt(latest.shotTimeS)}</span> s
-                    </span>
-                    <span>
-                      <span className="mono">
-                        {fmt(latest.doseG)} → {fmt(latest.yieldG)}
-                      </span>{' '}
-                      g
-                    </span>
-                    {latest.grindSetting != null ? (
-                      <span>
-                        grind <span className="mono">{latest.grindSetting}</span>
-                      </span>
-                    ) : null}
-                    <span>{tasteLabel(latest.tasteBalance)}</span>
+                  {/* The recipe as last pulled; the reading the coach changes runs on to its next value. */}
+                  <div className="coach-readings-fit">
+                    <dl className="coach-readings" aria-label="Last shot, and what changes">
+                      <div>
+                        <dt>Dose</dt>
+                        <dd>
+                          {fmt(latest.doseG)}
+                          <span className="coach-unit"> g</span>
+                        </dd>
+                      </div>
+                      <div className={targetYieldG == null ? undefined : 'is-change'}>
+                        <dt>Yield</dt>
+                        <dd>
+                          {targetYieldG == null ? (
+                            fmt(latest.yieldG)
+                          ) : (
+                            <>
+                              <span className="coach-was">{fmt(latest.yieldG)}</span>
+                              <span className="coach-arrow" aria-hidden="true">
+                                {' → '}
+                              </span>
+                              <span className="sr-only"> to </span>
+                              {fmt(targetYieldG)}
+                            </>
+                          )}
+                          <span className="coach-unit"> g</span>
+                        </dd>
+                      </div>
+                      <div className={grindChange ? 'is-change' : undefined}>
+                        <dt>Grind</dt>
+                        <dd>
+                          {grindChange ? (
+                            <>
+                              {latest.grindSetting != null ? (
+                                <>
+                                  <span className="coach-was">{latest.grindSetting}</span>
+                                  <span className="coach-arrow" aria-hidden="true">
+                                    {' → '}
+                                  </span>
+                                  <span className="sr-only"> then </span>
+                                </>
+                              ) : null}
+                              {suggestion.steps}
+                              {/* Steps, not a setting: the arrow MUST NOT read as a move to setting 2. */}
+                              <span className="coach-unit">
+                                {` step${suggestion.steps === 1 ? '' : 's'} ${suggestion.direction}`}
+                              </span>
+                            </>
+                          ) : (
+                            (latest.grindSetting ?? '—')
+                          )}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Time</dt>
+                        <dd>
+                          {fmt(latest.shotTimeS)}
+                          <span className="coach-unit"> s</span>
+                        </dd>
+                      </div>
+                    </dl>
                   </div>
                 </div>
                 <div className="coach-actions">
@@ -162,9 +225,9 @@ export default function Dashboard() {
                     Log the next shot
                   </Link>
                   {latest.coffeeId ? (
-                    <Link className="btn btn-ghost" to={`/coffees/${latest.coffeeId}`}>
+                    <Link className="btn btn-ghost coach-coffee" to={`/coffees/${latest.coffeeId}`}>
                       <CoffeeIcon aria-hidden="true" />
-                      {latest.coffeeName}
+                      <span className="coach-coffee-name">{latest.coffeeName}</span>
                     </Link>
                   ) : null}
                   <Confidence level={suggestion.confidence} />
@@ -365,7 +428,11 @@ export default function Dashboard() {
                   className="coach-glass"
                 />
                 <div>
-                  <h2 className="coach-line">{baristaLine(justSaved.suggestion)}</h2>
+                  <h2 className="coach-line">
+                    {baristaLine(justSaved.suggestion, {
+                      grindKnown: justSaved.shot.grindSetting != null,
+                    })}
+                  </h2>
                   <p className="coach-reason">{justSaved.suggestion.reason}</p>
                 </div>
               </div>

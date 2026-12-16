@@ -6,6 +6,7 @@ import {
   baselineFor,
   describeEdits,
   es1ProfileSchema,
+  formatRatio,
   implausibleTargets,
   profileSuggestionSchema,
   shotToProfile,
@@ -133,7 +134,7 @@ export function describeBaseline(b: BaselineShot): string {
     return line;
   });
   return [
-    `${b.brewTempF} °F, ${b.doseG} g at 1:${b.ratio.toFixed(1)}, ${t} s of phases.`,
+    `${b.brewTempF} °F, ${b.doseG} g at ${formatRatio(b.ratio)}, ${t} s of phases.`,
     ...stages,
     `Transitions ${b.transition}. Declining temperature ${b.decliningTemp ? 'on' : 'off'}.`,
     '',

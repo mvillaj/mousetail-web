@@ -116,7 +116,7 @@ function LoggedCoach({
       />
       <div>
         <m.h2 className="coach-headline" {...rise(move, 0.2)}>
-          {baristaLine(suggestion)}
+          {baristaLine(suggestion, { grindKnown: shot.grindSetting != null })}
         </m.h2>
         <m.p className="coach-reason" {...rise(move, 0.28)}>
           {suggestion.reason}
@@ -317,7 +317,13 @@ export default function LogShot() {
                         <ShotFigures shot={basedOn} />
                       </div>
                       <p className="log-last-advice">
-                        The coach said <strong>{baristaLine(lastAdvice).toLowerCase()}</strong>.
+                        The coach said{' '}
+                        <strong>
+                          {baristaLine(lastAdvice, {
+                            grindKnown: basedOn.grindSetting != null,
+                          }).toLowerCase()}
+                        </strong>
+                        .
                       </p>
                     </div>
                   </aside>

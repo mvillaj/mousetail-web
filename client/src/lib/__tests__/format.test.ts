@@ -20,8 +20,8 @@ describe('fmt', () => {
 });
 
 describe('ratio', () => {
-  it('formats yield over dose to one decimal', () => {
-    expect(ratio(18, 36)).toBe('1:2.0');
+  it('formats yield over dose to one decimal, a whole ratio without one', () => {
+    expect(ratio(18, 36)).toBe('1:2');
     expect(ratio(18, 40.5)).toBe('1:2.3');
   });
 });

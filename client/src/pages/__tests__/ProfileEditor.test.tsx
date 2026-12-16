@@ -7,6 +7,7 @@ import {
   FELLOW_NAME_TAKEN,
   FELLOW_SESSION_EXPIRED,
   STOCK_PROFILES,
+  formatRatio,
   roundF,
   totalDurationS,
   yieldG,
@@ -169,7 +170,7 @@ describe('Profile editor with a suggested draft', () => {
     // The numbers as suggested sit beside the reasoning.
     const numbers = within(note).getByLabelText('As suggested');
     expect(numbers).toHaveTextContent(`${roundF(lever.brewTempC)}°F`);
-    expect(numbers).toHaveTextContent(`1:${lever.ratio.toFixed(1)}${yieldG(lever)} g out`);
+    expect(numbers).toHaveTextContent(`${formatRatio(lever.ratio)}${yieldG(lever)} g out`);
     expect(numbers).toHaveTextContent(`${totalDurationS(lever)}s`);
   });
 

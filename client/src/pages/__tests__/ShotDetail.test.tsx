@@ -148,7 +148,7 @@ describe('Shot page', () => {
     const shot = screen.getByRole('region', { name: 'The shot' });
     expect(shot).toHaveTextContent('19s');
     expect(shot).toHaveTextContent('18 → 36g');
-    expect(shot).toHaveTextContent('1:2.0');
+    expect(shot).toHaveTextContent('1:2');
     expect(shot).toHaveTextContent('400 µm');
     expect(shot).toHaveTextContent('Tasted of peach and jasmine.');
     expect(shot).toHaveTextContent('18 g VST');

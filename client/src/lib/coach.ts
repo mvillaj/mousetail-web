@@ -1,10 +1,15 @@
 import type { Suggestion } from '@brewlab/shared';
 
 // Rewrites how the suggestion is phrased, never what it says.
-export function baristaLine(s: Suggestion): string {
+// Leave the ratio out only where the target is shown beside the line. A hold names the grind only
+// when the shot recorded one.
+export function baristaLine(
+  s: Suggestion,
+  { grindKnown, withRatio = true }: { grindKnown: boolean; withRatio?: boolean },
+): string {
   const steps = `${s.steps} step${s.steps === 1 ? '' : 's'}`;
   // The ratio targets live in the shared headline ("try 1:2.4"); keep them.
-  const ratio = s.headline.match(/1:\d+(\.\d+)?/)?.[0];
+  const ratio = withRatio ? s.headline.match(/1:\d+(\.\d+)?/)?.[0] : undefined;
   switch (s.direction) {
     case 'finer':
       return `Grind ${steps} finer`;
@@ -15,7 +20,8 @@ export function baristaLine(s: Suggestion): string {
     case 'less-yield':
       return ratio ? `Stop it at ${ratio}` : 'Stop it a little sooner';
     case 'hold':
-      return s.confidence === 'low' ? 'Keep it, and taste the next one' : 'Keep this grind';
+      if (s.confidence === 'low') return 'Keep it, and taste the next one';
+      return grindKnown ? 'Keep this grind' : 'Keep this recipe';
   }
 }
 

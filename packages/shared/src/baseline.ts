@@ -7,6 +7,7 @@ import {
   type Es1Stage,
   type Transition,
 } from './es1.ts';
+import { formatRatio } from './dialin.ts';
 import type { Process, RoastLevel } from './types.ts';
 
 export interface CoffeeTraits {
@@ -124,8 +125,8 @@ export function baselineFor(c: CoffeeTraits): BaselineShot {
   const rule = ROAST[roast];
   const reasons = [
     c.roastLevel
-      ? `${roast} roast: ${rule.tempF} °F at 1:${rule.ratio.toFixed(1)}, the shape for that roast.`
-      : `Roast level unknown, so it starts from the medium shape: ${rule.tempF} °F at 1:${rule.ratio.toFixed(1)}.`,
+      ? `${roast} roast: ${rule.tempF} °F at ${formatRatio(rule.ratio)}, the shape for that roast.`
+      : `Roast level unknown, so it starts from the medium shape: ${rule.tempF} °F at ${formatRatio(rule.ratio)}.`,
   ];
 
   let tempF = rule.tempF;
@@ -434,7 +435,7 @@ export function describeEdits(base: BaselineShot, shot: BaselineShot): string[] 
   if (shot.brewTempF !== base.brewTempF)
     changes.push(`Temperature ${base.brewTempF} → ${shot.brewTempF} °F`);
   if (shot.ratio !== base.ratio)
-    changes.push(`Ratio 1:${base.ratio.toFixed(1)} → 1:${shot.ratio.toFixed(1)}`);
+    changes.push(`Ratio ${formatRatio(base.ratio)} → ${formatRatio(shot.ratio)}`);
 
   const baseRamp = base.stages.find((st) => st.kind === 'rampdown');
   const ramp = shot.stages.find((st) => st.kind === 'rampdown');

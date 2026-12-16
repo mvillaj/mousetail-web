@@ -75,11 +75,29 @@
   .coach > div:not(.coach-actions) {
     padding-right: 64px;
   }
+  /* The readings sit below the cup, so they take the full width. */
+  .coach-readings-fit {
+    margin-right: -64px;
+  }
+  /* Out of the grid, so the corner cup leaves no empty row; the glass inside sits in the button. */
+  .dash-top .coach-cup {
+    position: absolute;
+    top: 16px;
+    right: 14px;
+  }
+  .dash-top .coach-cup .coach-glass {
+    position: static;
+  }
   .coach-headline {
     font-size: 1.75rem;
   }
   .coach-actions .btn-ghost:not(.coach-pour) {
     display: none;
+  }
+  /* Home keeps its coffee link: on its own line under the next shot, at its own width. */
+  .dash-top .coach-actions .coach-coffee {
+    display: inline-flex;
+    order: 1;
   }
   /* Done gives way to the tab bar; the pour stays, stacked under the next shot. */
   .coach-actions .coach-pour {

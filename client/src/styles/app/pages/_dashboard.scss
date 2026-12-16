@@ -90,6 +90,68 @@
 .coach-meta .mono {
   color: var(--on-body);
 }
+/* A button only so the taste can be named on hover, focus or a tap; it does nothing else. */
+.coach-cup {
+  display: inline-flex;
+  align-self: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: default;
+}
+/* The recipe as last pulled: four readings set straight on the finish, in one row spread across
+   the column, up to a measure that keeps them reading as one group. 20px is the closest they sit. */
+.coach-readings {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+  max-width: 20rem;
+  gap: 10px 20px;
+  margin: 18px 0 0;
+}
+/* The row needs about 300px, and the column it sits in narrows on small phones and on the desktop
+   layout's narrowest widths. Short of that, the readings pair up and a long value may break. */
+.coach-readings-fit {
+  container-type: inline-size;
+}
+@container (max-width: 300px) {
+  .coach-readings {
+    grid-template-columns: repeat(2, auto);
+  }
+  .coach-readings dd {
+    white-space: normal;
+  }
+}
+.coach-readings dt {
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--on-body-dim);
+}
+.coach-readings dd {
+  margin: 2px 0 0;
+  font-family: var(--mono);
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+/* The change reads heavier than the rest; the value it leaves stays at their weight. */
+.coach-readings .is-change dd {
+  font-weight: 600;
+}
+.coach-was,
+.coach-arrow {
+  font-weight: 400;
+}
+.coach-unit {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
 .coach-actions {
   grid-column: 1 / -1;
   display: flex;
@@ -119,6 +181,49 @@
   border-color: var(--on-body-line);
   color: var(--on-body);
 }
+/* Home's coffee link: frosted finish over the card, so the grain and latte art soften behind it and
+   the surface, not the outline, makes the control. It stays below the solid next-shot button. */
+.coach .coach-actions .coach-coffee {
+  min-width: 0;
+  max-width: min(100%, 17rem);
+  border-color: color-mix(in oklab, var(--on-body) 8%, transparent);
+  background: color-mix(in oklab, var(--body) 82%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+/* The frost moves away from the ink: toward white under dark ink, black under light, so it only ever
+   adds contrast. Light Crema has little headroom: the surface MUST stay dense enough that the art
+   behind can't pull the name under 4.5:1. */
+@supports (color: oklch(from red round(down, 1.5 - l, 1) c h)) {
+  .coach .coach-actions .coach-coffee {
+    /* 1 (white) for ink at or under mid lightness, else 0 (black); never a grey in between. */
+    --frost: oklch(from var(--on-body) round(down, 1.5 - l, 1) 0 0);
+    --frost-amount: 14%;
+    background: color-mix(
+      in oklab,
+      color-mix(in oklab, var(--body), var(--frost) var(--frost-amount)) 80%,
+      transparent
+    );
+  }
+  .coach .coach-actions .coach-coffee:hover {
+    --frost-amount: 20%;
+  }
+  .coach .coach-actions .coach-coffee:active {
+    --frost-amount: 24%;
+  }
+}
+.coach .coach-actions .coach-coffee:hover {
+  border-color: color-mix(in oklab, var(--on-body) 18%, transparent);
+}
+/* The action ring would vanish on a finish of the same colour; the card's ink holds on every finish. */
+.coach .coach-actions .coach-coffee:focus-visible {
+  outline-color: var(--on-body);
+}
+.coach-coffee-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .confidence {
   display: inline-flex;
   align-items: center;
@@ -147,6 +252,16 @@
   width: 18px;
   height: 18px;
   flex: none;
+}
+/* Home's coach leads with the change; how sure it is follows, quieter. */
+.dash-top .coach .confidence {
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+.dash-top .coach .confidence svg {
+  width: 15px;
+  height: 15px;
 }
 .coach.is-empty {
   grid-template-columns: auto minmax(0, 1fr);

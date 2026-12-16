@@ -566,7 +566,8 @@ function CoachDemo() {
           label={`Sample shot: ${SAMPLE_YIELD} g out, ${tasteLabel(taste).toLowerCase()}`}
         />
         <div aria-live="polite">
-          <p className="coach-headline">{baristaLine(s)}</p>
+          {/* The demo is a grind dial-in, so its hold keeps the grind. */}
+          <p className="coach-headline">{baristaLine(s, { grindKnown: true })}</p>
           <p className="coach-reason">{s.reason}</p>
           <div className="coach-meta">
             <span>

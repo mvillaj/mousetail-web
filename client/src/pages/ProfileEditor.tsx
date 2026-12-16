@@ -10,6 +10,7 @@ import {
   RANGE_NOTES,
   buildStages,
   makeStage,
+  formatRatio,
   splitStages,
   totalDurationS,
   yieldG,
@@ -610,7 +611,7 @@ export default function ProfileEditor() {
               <div>
                 <dt>Ratio</dt>
                 <dd>
-                  1:{draft.draft.ratio.toFixed(1)}
+                  {formatRatio(draft.draft.ratio)}
                   <span className="unit">{yieldG(draft.draft)} g out</span>
                 </dd>
               </div>
