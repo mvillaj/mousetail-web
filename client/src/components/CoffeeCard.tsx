@@ -1,11 +1,12 @@
 import { useId, useState } from 'react';
+import { Snowflake } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { DIALED_IN_MIN_RATING, isDialedIn, type Coffee } from '@brewlab/shared';
+import { DIALED_IN_MIN_RATING, frozenSince, isDialedIn, type Coffee } from '@brewlab/shared';
 import { usePrefetchOnIntent } from '../hooks/usePrefetchOnIntent';
 import { prefetch } from '../lib/api';
 import { coffeeRequests } from '../pages/coffeeRequests';
-import { freshness, peakWindow, type Freshness } from '../lib/bags';
-import { daysOffRoast, shortDate } from '../lib/format';
+import { bagAge, freshness, peakWindow, type Freshness } from '../lib/bags';
+import { shortDate } from '../lib/format';
 import CoffeePhoto from './CoffeePhoto';
 import { Coffee as SteamingCup } from './NavIcons';
 
@@ -62,9 +63,10 @@ export default function CoffeeCard({
   byline?: boolean;
   eager?: boolean;
 }) {
-  const daysOff = coffee.finishedAt ? null : daysOffRoast(coffee.roastDate);
+  const frozen = coffee.finishedAt ? null : frozenSince(coffee);
+  const age = coffee.finishedAt || frozen ? null : bagAge(coffee);
   // A roast date ahead of today reads as roasted today.
-  const off = daysOff == null ? null : Math.max(0, daysOff);
+  const off = age == null ? null : Math.max(0, age.days);
   const dialedIn = isDialedIn(coffee.wellRatedShotCount);
   const to = `/coffees/${coffee.id}`;
   // Always tracked, so the steam can't stick on if the chip comes and goes mid-hover.
@@ -109,10 +111,15 @@ export default function CoffeeCard({
           </p>
         ) : null}
 
-        {coffee.finishedAt || off != null || action ? (
+        {coffee.finishedAt || frozen || off != null || action ? (
           <div className="coffee-card-foot">
             {coffee.finishedAt ? (
               <span className="tag">Finished {shortDate(coffee.finishedAt)}</span>
+            ) : frozen ? (
+              <span className="tag cool coffee-card-frozen">
+                <Snowflake aria-hidden="true" />
+                Frozen {shortDate(frozen)}
+              </span>
             ) : off != null ? (
               <span
                 className={`tag ${FRESHNESS_TAG[freshness(off, peakWindow(coffee.roastLevel))]}`}

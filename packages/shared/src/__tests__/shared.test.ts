@@ -54,6 +54,8 @@ import {
   es1ProfileSchema,
   es1StageSchema,
   fellowOptInSchema,
+  freezeBagSchema,
+  freezerStintSchema,
   newBagSchema,
   pourInputSchema,
   shotInputSchema,
@@ -1135,6 +1137,25 @@ test('a new bag refuses a date that does not exist, or has not happened yet', ()
   assert.equal(newBagSchema.safeParse({ roastDate: inAWeek }).success, false);
   const today = new Date().toISOString().slice(0, 10);
   assert.equal(newBagSchema.safeParse({ roastDate: today }).success, true);
+});
+
+test('freezer dates are real days, required, and not in the future', () => {
+  assert.equal(freezeBagSchema.safeParse({ frozenOn: '2026-12-01' }).success, true);
+  assert.equal(freezeBagSchema.safeParse({}).success, false, 'the client sends today by default');
+  assert.equal(freezeBagSchema.safeParse({ frozenOn: '2026-02-31' }).success, false);
+  const inAWeek = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
+  const future = freezeBagSchema.safeParse({ frozenOn: inAWeek });
+  assert.match(future.error?.issues[0]?.message ?? '', /Freeze date can't be in the future/);
+});
+
+test('a freezer correction comes out no earlier than it went in, or is still in', () => {
+  const ok = (frozenOn: string, thawedOn: string | null) =>
+    freezerStintSchema.safeParse({ frozenOn, thawedOn }).success;
+  assert.equal(ok('2026-11-01', '2026-11-20'), true);
+  assert.equal(ok('2026-11-01', '2026-11-01'), true, 'out the same day');
+  assert.equal(ok('2026-11-01', null), true, 'back in the freezer');
+  const early = freezerStintSchema.safeParse({ frozenOn: '2026-11-20', thawedOn: '2026-11-01' });
+  assert.match(early.error?.issues[0]?.message ?? '', /before the freeze date/);
 });
 
 test('a pour names its drink before its pattern, and can be cleared', () => {

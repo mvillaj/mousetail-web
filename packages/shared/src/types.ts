@@ -81,6 +81,8 @@ export interface Coffee {
   // Owner-only, like the pin. A null bagOpenedAt means the first bag, opened at createdAt.
   finishedAt: string | null;
   bagOpenedAt: string | null;
+  // Owner-only: the current bag's freezer stints, oldest first. Empty for anyone else.
+  freezer: FreezerStint[];
   // Only on the owner's detail read.
   pastBags?: CoffeeBag[];
   // Aggregates, present on list/detail reads.
@@ -96,6 +98,14 @@ export interface CoffeeBag {
   roastDate: string | null;
   openedAt: string;
   finishedAt: string;
+  freezer: FreezerStint[];
+}
+
+// Local calendar days. A null thawedOn means the bag is in the freezer now.
+export interface FreezerStint {
+  id: string;
+  frozenOn: string;
+  thawedOn: string | null;
 }
 
 export interface Shot {

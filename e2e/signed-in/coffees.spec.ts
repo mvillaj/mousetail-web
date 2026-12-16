@@ -74,6 +74,48 @@ test('finish a bag, start the next one, then put the coffee away', async ({ page
   await expect(finished.getByRole('link', { name })).toBeVisible();
 });
 
+test('freeze a bag, find it in the freezer, then take it out', async ({ page }) => {
+  const name = `E2E Freezer ${Date.now()}`;
+  // Local dates: the date inputs take local, not UTC.
+  const daysAgo = (n: number) => {
+    const d = new Date(Date.now() - n * 86400_000);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  await page.goto('/coffees');
+  await page.getByRole('button', { name: 'Add coffee' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add coffee' });
+  await dialog.getByLabel('Coffee name').fill(name);
+  await dialog.getByLabel('Roaster').fill('E2E Roasters');
+  await dialog.getByLabel('Roast date').fill(daysAgo(20));
+  await dialog.getByRole('button', { name: 'Add coffee' }).click();
+  await expect(page.getByRole('img', { name: '20 days off roast, in its window' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'More for this coffee' }).click();
+  await page.getByRole('menuitem', { name: 'Freeze bag' }).click();
+  const freezing = page.getByRole('dialog', { name: 'Freeze this bag' });
+  await freezing.getByLabel('Frozen on').fill(daysAgo(10));
+  await freezing.getByRole('button', { name: 'Freeze bag' }).click();
+  await expect(
+    page.getByRole('img', { name: /^10 days off roast, in its window, paused in the freezer/ }),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: /Log a shot/ })).toHaveCount(0);
+
+  // A full load, so the grouping comes from the server.
+  await page.goto('/coffees');
+  const freezer = page.getByRole('region', { name: 'In the freezer' });
+  await freezer.getByRole('link', { name }).click();
+
+  await page.getByRole('button', { name: 'Take out' }).click();
+  await page
+    .getByRole('dialog', { name: 'Take it out of the freezer' })
+    .getByRole('button', { name: 'Take out' })
+    .click();
+  await expect(page.getByRole('img', { name: '10 days off roast, in its window' })).toBeVisible();
+  await expect(page.getByText('20 days since roast, 10 of them in the freezer')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Finished the bag' })).toBeVisible();
+});
+
 test('add a bag photo, see it on the card, then take it down', async ({ page }) => {
   const name = `E2E Photo ${Date.now()}`;
   await page.goto('/coffees');

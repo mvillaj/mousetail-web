@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { CoffeeBag } from '@brewlab/shared';
 import { id } from './db.ts';
+import { pastBagFreezer } from './freezer.ts';
 
 // Every write MUST match owner_id; false means not theirs or missing.
 
@@ -42,17 +43,21 @@ export function startBag(
   if (!current) return false;
 
   // Atomic, or the filed bag would also show as the current one.
+  const filed = id('bag');
   db.exec('BEGIN');
   try {
     db.prepare(
       'INSERT INTO coffee_bags (id, coffee_id, roast_date, opened_at, finished_at) VALUES (?, ?, ?, ?, ?)',
     ).run(
-      id('bag'),
+      filed,
       coffeeId,
       current.roast_date,
       current.bag_opened_at ?? current.created_at,
       current.finished_at ?? now,
     );
+    db.prepare(
+      'UPDATE coffee_freezer_stints SET bag_id = ? WHERE coffee_id = ? AND bag_id IS NULL',
+    ).run(filed, coffeeId);
     db.prepare(
       'UPDATE coffees SET roast_date = ?, bag_opened_at = ?, finished_at = NULL WHERE id = ?',
     ).run(roastDate, now, coffeeId);
@@ -65,6 +70,7 @@ export function startBag(
 }
 
 export function pastBags(db: DatabaseSync, coffeeId: string): CoffeeBag[] {
+  const freezer = pastBagFreezer(db, coffeeId);
   return (
     db
       .prepare(
@@ -81,5 +87,6 @@ export function pastBags(db: DatabaseSync, coffeeId: string): CoffeeBag[] {
     roastDate: r.roast_date,
     openedAt: r.opened_at,
     finishedAt: r.finished_at,
+    freezer: freezer.get(r.id) ?? [],
   }));
 }

@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Coffee } from '@brewlab/shared';
 import { clearPrefetched } from '../../lib/api';
+import { shortDate } from '../../lib/format';
 import CoffeeCard from '../CoffeeCard';
 
 const coffee = (over: Partial<Coffee>): Coffee => ({
@@ -29,6 +30,7 @@ const coffee = (over: Partial<Coffee>): Coffee => ({
   pinnedAt: null,
   finishedAt: null,
   bagOpenedAt: null,
+  freezer: [],
   photoUrl: null,
   ...over,
 });
@@ -326,5 +328,26 @@ describe('the off-roast tag', () => {
 
   it('reads a roast date ahead of today as roasted today', () => {
     expect(tag(-3, 'medium')).toHaveTextContent('0d off roast');
+  });
+  it('leaves freezer time out of the age', () => {
+    show(
+      coffee({
+        roastDate: roastedDaysAgo(20),
+        roastLevel: 'medium',
+        freezer: [{ id: 'frz_1', frozenOn: roastedDaysAgo(15), thawedOn: roastedDaysAgo(5) }],
+      }),
+    );
+    expect(screen.getByText(/off roast$/)).toHaveTextContent('10d off roast');
+  });
+
+  it('shows when a frozen bag went in, instead of its age', () => {
+    show(
+      coffee({
+        roastDate: roastedDaysAgo(20),
+        freezer: [{ id: 'frz_1', frozenOn: '2026-11-20', thawedOn: null }],
+      }),
+    );
+    expect(screen.queryByText(/off roast$/)).toBeNull();
+    expect(screen.getByText(/^Frozen /)).toHaveTextContent(`Frozen ${shortDate('2026-11-20')}`);
   });
 });

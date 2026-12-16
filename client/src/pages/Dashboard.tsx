@@ -2,7 +2,13 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Coffee as CoffeeIcon, Plus } from 'lucide-react';
-import { suggestNextShot, type Coffee, type Shot, type Suggestion } from '@brewlab/shared';
+import {
+  frozenSince,
+  suggestNextShot,
+  type Coffee,
+  type Shot,
+  type Suggestion,
+} from '@brewlab/shared';
 import { useApi } from '../lib/api';
 import { DASHBOARD } from './dashboardRequests';
 import { useAuth } from '../lib/auth';
@@ -44,13 +50,17 @@ export default function Dashboard() {
   }, [location.state, location.pathname, navigate]);
 
   const lastPull = shots.data?.[0] ?? null;
-  // A finished bag has nothing left to dial in, so coach the latest open one.
-  const finishedIds = new Set(
-    (coffees.data ?? []).filter((c) => c.finishedAt != null).map((c) => c.id),
+  // A finished or frozen bag has nothing to dial in now, so coach the latest open one.
+  const putAwayIds = new Set(
+    (coffees.data ?? [])
+      .filter((c) => c.finishedAt != null || frozenSince(c) != null)
+      .map((c) => c.id),
   );
-  const latest =
-    shots.data?.find((s) => s.coffeeId == null || !finishedIds.has(s.coffeeId)) ?? null;
-  const onlyFinished = lastPull != null && latest == null;
+  const latest = shots.data?.find((s) => s.coffeeId == null || !putAwayIds.has(s.coffeeId)) ?? null;
+  const nothingOpen = lastPull != null && latest == null;
+  const lastCoffee = coffees.data?.find((c) => c.id === lastPull?.coffeeId);
+  const lastFrozen =
+    lastCoffee != null && lastCoffee.finishedAt == null && frozenSince(lastCoffee) != null;
   const suggestion = latest ? suggestNextShot(latest) : null;
 
   const activeCoffeeShots =
@@ -165,14 +175,17 @@ export default function Dashboard() {
                 <ShotGlass yieldG={0} width={100} className="coach-glass" saucer />
                 <p className="coach-reason">The coach needs your shots, and they didn't load.</p>
               </section>
-            ) : onlyFinished ? (
+            ) : nothingOpen ? (
               <section className="coach is-empty" aria-label="What to change next">
                 <ShotGlass yieldG={0} width={108} className="coach-glass" saucer />
                 <div>
-                  <h2 className="coach-headline">That bag is finished</h2>
+                  <h2 className="coach-headline">
+                    {lastFrozen ? 'That bag is in the freezer' : 'That bag is finished'}
+                  </h2>
                   <p className="coach-reason">
-                    Start a new bag from its coffee page, or pull a shot of another coffee, and the
-                    coach picks up from there.
+                    {lastFrozen
+                      ? 'Take it out from its coffee page, or pull a shot of another coffee, and the coach picks up from there.'
+                      : 'Start a new bag from its coffee page, or pull a shot of another coffee, and the coach picks up from there.'}
                   </p>
                 </div>
                 <div className="coach-actions">

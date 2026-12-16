@@ -64,22 +64,40 @@ export const coffeeInputSchema = z.object({
   isPublic: z.boolean().default(false),
 });
 
-export const newBagSchema = z.object({
-  roastDate: z
+// A local calendar day, no later than today anywhere on Earth. `noun` starts each message.
+const dayUpToToday = (noun: string) =>
+  z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Roast date must be a date like 2026-12-01')
+    .regex(/^\d{4}-\d{2}-\d{2}$/, `${noun} must be a date like 2026-12-01`)
     .refine((s) => {
       // Month 13 is no date at all; Feb 31 rolls over into March.
       const d = new Date(`${s}T00:00:00Z`);
       return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
-    }, 'Roast date must be a real date')
+    }, `${noun} must be a real date`)
     // Today somewhere on Earth can be tomorrow in UTC, so allow one day ahead.
     .refine(
       (s) => s <= new Date(Date.now() + 86400_000).toISOString().slice(0, 10),
-      "Roast date can't be in the future",
-    )
-    .nullish(),
+      `${noun} can't be in the future`,
+    );
+
+export const newBagSchema = z.object({
+  roastDate: dayUpToToday('Roast date').nullish(),
 });
+
+export const freezeBagSchema = z.object({ frozenOn: dayUpToToday('Freeze date') });
+
+export const takeOutBagSchema = z.object({ thawedOn: dayUpToToday('Take-out date') });
+
+// A correction to one stint. A null thawedOn puts the bag back in the freezer.
+export const freezerStintSchema = z
+  .object({
+    frozenOn: dayUpToToday('Freeze date'),
+    thawedOn: dayUpToToday('Take-out date').nullable(),
+  })
+  .refine((s) => s.thawedOn == null || s.thawedOn >= s.frozenOn, {
+    message: "Take-out date can't be before the freeze date",
+    path: ['thawedOn'],
+  });
 
 export const shotInputSchema = z.object({
   coffeeId: z.string().nullish(),

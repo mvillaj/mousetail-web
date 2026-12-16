@@ -46,6 +46,7 @@ const COFFEE: Coffee = {
   photoUrl: null,
   finishedAt: null,
   bagOpenedAt: null,
+  freezer: [],
 };
 const base = baselineFor(COFFEE);
 const answer = (shot: object) => ({

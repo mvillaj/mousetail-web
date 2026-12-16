@@ -32,6 +32,7 @@ const saved = (over: Partial<Coffee> = {}): Coffee => ({
   pinnedAt: null,
   finishedAt: null,
   bagOpenedAt: null,
+  freezer: [],
   photoUrl: null,
   ...over,
 });

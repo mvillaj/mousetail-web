@@ -40,6 +40,7 @@ const coffee = (over: Partial<Coffee> & Pick<Coffee, 'name'>): Coffee => ({
   photoUrl: null,
   finishedAt: null,
   bagOpenedAt: null,
+  freezer: [],
   ...over,
 });
 

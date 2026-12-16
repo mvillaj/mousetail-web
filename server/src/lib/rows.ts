@@ -100,6 +100,8 @@ export const toCoffee = (r: Row): Coffee => ({
   pinnedAt: r.pinned_at ?? null,
   finishedAt: r.finished_at ?? null,
   bagOpenedAt: r.bag_opened_at ?? null,
+  // Reads that show the owner their bag fill this in.
+  freezer: [],
   photoUrl: r.photo_id ? photoUrl(r.photo_id) : null,
   shotCount: r.shot_count ?? undefined,
   avgRating: r.avg_rating ?? null,

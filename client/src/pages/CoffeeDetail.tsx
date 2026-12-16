@@ -1,8 +1,17 @@
 import { useState, type FormEvent } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ExternalLink, PackageCheck, PackageOpen, Pencil, Plus } from 'lucide-react';
-import { suggestNextShot, type Coffee, type Shot } from '@brewlab/shared';
+import {
+  ArrowLeft,
+  CalendarDays,
+  ExternalLink,
+  PackageCheck,
+  PackageOpen,
+  Pencil,
+  Plus,
+  Snowflake,
+} from 'lucide-react';
+import { frozenSince, suggestNextShot, type Coffee, type Shot } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useAi } from '../lib/ai';
@@ -24,10 +33,12 @@ import CardMenu from '../components/CardMenu';
 import CoffeeForm from '../components/CoffeeForm';
 import CoffeePhoto from '../components/CoffeePhoto';
 import DialInStrip from '../components/DialInStrip';
+import { FreezerDatesDialog, FreezerDialog } from '../components/FreezerDialogs';
 import FreshnessDial from '../components/FreshnessDial';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
 import {
   FRESHNESS_LABEL,
+  bagAge,
   bagsOf,
   freshness,
   peakWindow,
@@ -35,7 +46,7 @@ import {
   shotsByBag,
   type Bag,
 } from '../lib/bags';
-import { daysOffRoast, fmt, ratio, relativeDate, shortDate } from '../lib/format';
+import { fmt, ratio, relativeDate, shortDate } from '../lib/format';
 import { baristaLine } from '../lib/coach';
 import { coffeeRequests } from './coffeeRequests';
 
@@ -167,11 +178,22 @@ function bagDates(bag: Bag): string {
   if (bag.current && bag.roastDate) parts.push(`roasted ${shortDate(bag.roastDate)}`);
   parts.push(`opened ${shortDate(bag.openedAt)}`);
   if (bag.finishedAt) parts.push(`finished ${shortDate(bag.finishedAt)}`);
+  for (const s of bag.freezer) {
+    parts.push(
+      s.thawedOn
+        ? `frozen ${shortDate(s.frozenOn)} to ${shortDate(s.thawedOn)}`
+        : `frozen since ${shortDate(s.frozenOn)}`,
+    );
+  }
   return parts.join(' · ');
 }
 
+const daysSinceRoast = (n: number) => `${n} ${n === 1 ? 'day' : 'days'} since roast`;
+
 function ShotRow({ shot, bag }: { shot: Shot; bag: Bag | null }) {
   const day = bag ? shotDay(bag, shot) : null;
+  const age = bag ? bagAge(bag, Date.parse(shot.brewedAt)) : null;
+  const frozenDays = day != null && age ? age.frozenDays : 0;
   return (
     <li className="bag-shot">
       <ShotGlass
@@ -185,6 +207,12 @@ function ShotRow({ shot, bag }: { shot: Shot; bag: Bag | null }) {
         {day != null ? (
           <span className="faint">
             day <span className="mono">{day}</span>
+            {frozenDays > 0 && age ? (
+              <span className="bag-shot-frozen" title={daysSinceRoast(age.sinceRoast)}>
+                <Snowflake aria-hidden="true" />
+                <span className="sr-only">, {daysSinceRoast(age.sinceRoast)}</span>
+              </span>
+            ) : null}
           </span>
         ) : null}
       </div>
@@ -254,6 +282,7 @@ export default function CoffeeDetail() {
   const coffees = useApi<Coffee[]>('/coffees');
   const [editing, setEditing] = useState(false);
   const [bagging, setBagging] = useState(false);
+  const [storing, setStoring] = useState<'freeze' | 'takeOut' | 'dates' | null>(null);
 
   if (coffee.error) return <Banner kind="bad">{coffee.error}</Banner>;
   if (!coffee.data) return <CoffeeSkeleton />;
@@ -261,23 +290,31 @@ export default function CoffeeDetail() {
   const c = coffee.data;
   const mine = c.ownerId === user?.id;
   const finished = c.finishedAt != null;
+  const frozenOn = frozenSince(c);
+  const frozen = frozenOn != null;
   const list = shots.data ?? [];
   const bags = bagsOf(c);
   // Bags are the owner's; a visitor's own shots of it are one list.
   const groups = mine ? shotsByBag(bags, list) : [{ bag: null, shots: list }];
   const bagShots = mine ? (groups[0]?.shots ?? []) : list;
   const latest = bagShots[0] ?? null;
-  const suggestion = latest && !finished ? suggestNextShot(latest) : null;
+  const suggestion = latest && !finished && !frozen ? suggestNextShot(latest) : null;
   const strip = bagShots.slice(0, STRIP_MAX).reverse();
   const best =
     [...list]
       .filter((s) => s.rating != null)
       .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0))[0] ?? null;
-  const daysOff = daysOffRoast(c.roastDate);
+  const age = bagAge(bags[0]);
   // A roast date ahead of today reads as roasted today.
-  const days = daysOff == null ? null : Math.max(0, daysOff);
+  const days = age == null ? null : Math.max(0, age.days);
+  const frozenAt = frozenOn ? bagAge(bags[0], new Date(`${frozenOn}T00:00`).getTime()) : null;
   const peak = peakWindow(c.roastLevel);
   const notes = listOf(c.tastingNotes);
+  function changedStorage(saved: Coffee) {
+    setStoring(null);
+    coffee.setData(saved);
+    void coffees.reload();
+  }
   const profiling = capabilities.profiling !== 'none';
 
   return (
@@ -302,17 +339,44 @@ export default function CoffeeDetail() {
           </div>
           {mine ? (
             <div className="bag-head-actions">
-              <button className="btn btn-primary" onClick={() => setBagging(true)}>
-                {finished ? (
-                  <PackageOpen aria-hidden="true" />
-                ) : (
-                  <PackageCheck aria-hidden="true" />
-                )}
-                {finished ? 'Start a new bag' : 'Finished the bag'}
-              </button>
+              {frozen ? (
+                <button className="btn btn-primary" onClick={() => setStoring('takeOut')}>
+                  <Snowflake aria-hidden="true" />
+                  Take out
+                </button>
+              ) : (
+                <button className="btn btn-primary" onClick={() => setBagging(true)}>
+                  {finished ? (
+                    <PackageOpen aria-hidden="true" />
+                  ) : (
+                    <PackageCheck aria-hidden="true" />
+                  )}
+                  {finished ? 'Start a new bag' : 'Finished the bag'}
+                </button>
+              )}
               <CardMenu
                 label="More for this coffee"
-                items={[{ label: 'Edit coffee', icon: Pencil, onSelect: () => setEditing(true) }]}
+                items={[
+                  { label: 'Edit coffee', icon: Pencil, onSelect: () => setEditing(true) },
+                  ...(finished || frozen
+                    ? []
+                    : [
+                        {
+                          label: 'Freeze bag',
+                          icon: Snowflake,
+                          onSelect: () => setStoring('freeze'),
+                        },
+                      ]),
+                  ...(c.freezer.length
+                    ? [
+                        {
+                          label: 'Freezer dates',
+                          icon: CalendarDays,
+                          onSelect: () => setStoring('dates'),
+                        },
+                      ]
+                    : []),
+                ]}
               />
             </div>
           ) : null}
@@ -332,6 +396,8 @@ export default function CoffeeDetail() {
                 roastLevel={c.roastLevel}
                 days={days}
                 finishedAt={c.finishedAt}
+                frozenSince={frozenOn}
+                freezerTime={(age?.frozenDays ?? 0) > 0}
               />
             ) : null}
           </div>
@@ -345,6 +411,35 @@ export default function CoffeeDetail() {
                     {FRESHNESS_LABEL[freshness(days, peak)]}
                   </span>
                 ) : null}
+              </p>
+            ) : null}
+            {mine && frozenOn ? (
+              <p className="bag-freezer small">
+                <Snowflake aria-hidden="true" />
+                <span>
+                  In the freezer since <b>{shortDate(frozenOn)}</b>
+                  {frozenAt && frozenAt.sinceRoast >= 0 ? (
+                    <>
+                      , frozen at day <span className="mono">{frozenAt.days}</span>
+                    </>
+                  ) : null}
+                </span>
+              </p>
+            ) : null}
+            {mine && !finished && !frozen && age && age.frozenDays > 0 ? (
+              <p className="bag-freezer small">
+                <Snowflake aria-hidden="true" />
+                <span>
+                  <span className="mono">{age.sinceRoast}</span>{' '}
+                  {age.sinceRoast === 1 ? 'day' : 'days'} since roast,{' '}
+                  <span className="mono">{age.frozenDays}</span> of them in the freezer
+                </span>
+              </p>
+            ) : null}
+            {mine && !finished && (frozen || (age?.frozenDays ?? 0) > 0) ? (
+              <p className="bag-freezer-note small faint">
+                Freezer time is left out of the day count. Freezing slows staling, so this is a rule
+                of thumb, not a measurement.
               </p>
             ) : null}
             <SpecLabel c={c} />
@@ -372,7 +467,7 @@ export default function CoffeeDetail() {
                 <p className="next-pull">{baristaLine(suggestion)}</p>
                 <p className="dim small bag-reason">{suggestion.reason}</p>
               </>
-            ) : finished || shots.data == null ? null : (
+            ) : finished || frozen || shots.data == null ? null : (
               <p className="dim bag-reason">
                 Log a shot of this bag and the next change shows up here.
               </p>
@@ -387,6 +482,10 @@ export default function CoffeeDetail() {
             {finished ? (
               <p className="small faint m-0">
                 Finished {shortDate(c.finishedAt ?? '')}. Start a new bag to keep dialing in.
+              </p>
+            ) : frozenOn ? (
+              <p className="small faint m-0">
+                In the freezer since {shortDate(frozenOn)}. Take it out to keep dialing in.
               </p>
             ) : (
               <div className="bag-dialin-actions">
@@ -412,7 +511,7 @@ export default function CoffeeDetail() {
               </div>
             )}
             {suggestError ? <Banner kind="bad">{suggestError}</Banner> : null}
-            {profiling && !ai.enabled && !finished ? (
+            {profiling && !ai.enabled && !finished && !frozen ? (
               <p className="small faint m-0">{ai.reason}</p>
             ) : null}
           </section>
@@ -481,7 +580,9 @@ export default function CoffeeDetail() {
               ))
           ) : (
             <Empty title="No shots of this coffee yet">
-              {mine && !finished ? 'Log the first one and it lands here as a cup.' : null}
+              {mine && !finished && !frozen
+                ? 'Log the first one and it lands here as a cup.'
+                : null}
             </Empty>
           )}
         </section>
@@ -511,6 +612,23 @@ export default function CoffeeDetail() {
               coffee.setData(saved);
               void coffees.reload();
             }}
+          />
+        ) : null}
+        {storing === 'freeze' || storing === 'takeOut' ? (
+          <FreezerDialog
+            key={storing}
+            coffee={c}
+            mode={storing}
+            onClose={() => setStoring(null)}
+            onChanged={changedStorage}
+          />
+        ) : null}
+        {storing === 'dates' ? (
+          <FreezerDatesDialog
+            key="dates"
+            coffee={c}
+            onClose={() => setStoring(null)}
+            onChanged={changedStorage}
           />
         ) : null}
       </AnimatePresence>

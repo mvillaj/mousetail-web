@@ -83,11 +83,12 @@ export default function Coffees() {
     }
   }
 
-  const { pinned, rest, finished } = splitShelf(coffees.data ?? []);
-  const labelRest = pinned.length > 0 || finished.length > 0;
+  const { pinned, rest, frozen, finished } = splitShelf(coffees.data ?? []);
+  const labelRest = pinned.length > 0 || frozen.length > 0 || finished.length > 0;
   const firstScreen = new Set(
-    [...pinned, ...rest, ...finished].slice(0, EAGER_CARDS).map((c) => c.id),
+    [...pinned, ...rest, ...frozen, ...finished].slice(0, EAGER_CARDS).map((c) => c.id),
   );
+  const frozenIds = new Set(frozen.map((c) => c.id));
 
   const card = (c: Coffee) => (
     // Keyed by coffee so cards glide between groups rather than jump.
@@ -97,7 +98,7 @@ export default function Coffees() {
         eager={firstScreen.has(c.id)}
         corner={
           <>
-            {c.finishedAt ? null : (
+            {c.finishedAt || frozenIds.has(c.id) ? null : (
               <button
                 ref={(el) => {
                   if (el) pinButtons.current.set(c.id, el);
@@ -178,6 +179,19 @@ export default function Coffees() {
                 </h2>
               ) : null}
               <div className="grid grid-2 shelf-grid">{rest.map(card)}</div>
+            </m.section>
+          ) : null}
+          {frozen.length ? (
+            <m.section
+              className="shelf-group"
+              aria-labelledby="shelf-frozen"
+              layout="position"
+              transition={SHELF_MOVE}
+            >
+              <h2 className="shelf-label" id="shelf-frozen">
+                In the freezer
+              </h2>
+              <div className="grid grid-2 shelf-grid">{frozen.map(card)}</div>
             </m.section>
           ) : null}
           {finished.length ? (

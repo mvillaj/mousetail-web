@@ -8,7 +8,11 @@ const coffee = (
   createdAt: string,
   pinnedAt: string | null = null,
   finishedAt: string | null = null,
-) => ({ id, createdAt, pinnedAt, finishedAt }) as Coffee;
+  freezer: Coffee['freezer'] = [],
+) => ({ id, createdAt, pinnedAt, finishedAt, freezer }) as Coffee;
+const inFreezer = (frozenOn: string, thawedOn: string | null = null) => [
+  { id: `frz_${frozenOn}`, frozenOn, thawedOn },
+];
 const ids = (list: Coffee[]) => list.map((c) => c.id);
 
 test('pinned coffees come first, the latest pin on top; the rest newest first', () => {
@@ -34,8 +38,22 @@ test('finished bags go last, the latest finished first, and leave the pins', () 
   assert.deepEqual(ids(finished), ['done-pinned', 'done-late', 'done-early']);
 });
 
+test('frozen bags go in the freezer, the latest frozen first, and leave the pins', () => {
+  const { pinned, rest, frozen, finished } = splitShelf([
+    coffee('open', '2026-01-01'),
+    coffee('frozen-early', '2026-02-01', null, null, inFreezer('2026-04-01')),
+    coffee('frozen-pinned', '2026-01-15', '2026-03-01', null, inFreezer('2026-04-03')),
+    coffee('thawed', '2026-01-10', null, null, inFreezer('2026-03-01', '2026-03-20')),
+  ]);
+  assert.deepEqual(ids(pinned), []);
+  assert.deepEqual(ids(rest), ['thawed', 'open']);
+  assert.deepEqual(ids(frozen), ['frozen-pinned', 'frozen-early']);
+  assert.deepEqual(ids(finished), []);
+  assert.equal(frozen[0]?.pinnedAt, '2026-03-01', 'its pin waits for it to come out');
+});
+
 test('an empty shelf, or one with nothing pinned or finished, splits cleanly', () => {
-  assert.deepEqual(splitShelf([]), { pinned: [], rest: [], finished: [] });
+  assert.deepEqual(splitShelf([]), { pinned: [], rest: [], frozen: [], finished: [] });
   const { pinned, rest, finished } = splitShelf([coffee('a', '2026-01-01')]);
   assert.deepEqual(ids(pinned), []);
   assert.deepEqual(ids(rest), ['a']);
@@ -57,4 +75,13 @@ test('a shot is logged against an open bag, or the finished one it was opened on
   assert.deepEqual(ids(openCoffees(list)), ['open-new', 'open-old']);
   assert.deepEqual(ids(openCoffees(list, 'done')), ['done', 'open-new', 'open-old']);
   assert.deepEqual(ids(openCoffees(list, null)), ['open-new', 'open-old']);
+});
+
+test('a shot is not logged against a bag in the freezer, unless the form was opened on it', () => {
+  const list = [
+    coffee('frozen', '2026-03-01', null, null, inFreezer('2026-04-01')),
+    coffee('thawed', '2026-02-01', null, null, inFreezer('2026-03-01', '2026-03-10')),
+  ];
+  assert.deepEqual(ids(openCoffees(list)), ['thawed']);
+  assert.deepEqual(ids(openCoffees(list, 'frozen')), ['frozen', 'thawed']);
 });

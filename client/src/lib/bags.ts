@@ -1,4 +1,4 @@
-import type { Coffee, RoastLevel, Shot } from '@brewlab/shared';
+import type { Coffee, FreezerStint, RoastLevel, Shot } from '@brewlab/shared';
 import { daysOffRoast } from './format';
 
 export interface Bag {
@@ -7,6 +7,7 @@ export interface Bag {
   roastDate: string | null;
   openedAt: string;
   finishedAt: string | null;
+  freezer: FreezerStint[];
 }
 
 export function bagsOf(coffee: Coffee): Bag[] {
@@ -17,6 +18,7 @@ export function bagsOf(coffee: Coffee): Bag[] {
       roastDate: coffee.roastDate,
       openedAt: coffee.bagOpenedAt ?? coffee.createdAt,
       finishedAt: coffee.finishedAt,
+      freezer: coffee.freezer,
     },
     ...(coffee.pastBags ?? []).map((b) => ({ ...b, key: b.id, current: false })),
   ];
@@ -69,8 +71,41 @@ export const FRESHNESS_LABEL: Record<Freshness, string> = {
   past: 'Past its best',
 };
 
+export interface BagAge {
+  // Days off roast with freezer time left out: what freshness is judged by.
+  days: number;
+  sinceRoast: number;
+  frozenDays: number;
+  inFreezer: boolean;
+}
+
+// Freezing slows staling; pausing the count while frozen is a rule of thumb, not a measurement.
+// Only stints begun by `at` count, so an old shot ignores later trips to the freezer.
+// Null without a readable roast date.
+export function bagAge(
+  bag: Pick<Bag, 'roastDate' | 'freezer'>,
+  at: number = Date.now(),
+): BagAge | null {
+  const sinceRoast = daysOffRoast(bag.roastDate, at);
+  if (sinceRoast == null) return null;
+  // Freezer dates as days off roast, on the same local calendar.
+  const dayOf = (date: string) => daysOffRoast(bag.roastDate, new Date(`${date}T00:00`).getTime());
+  let frozenDays = 0;
+  let inFreezer = false;
+  for (const stint of bag.freezer) {
+    const from = dayOf(stint.frozenOn);
+    const to = stint.thawedOn == null ? Infinity : dayOf(stint.thawedOn);
+    if (from == null || to == null || from > sinceRoast) continue;
+    // A bag is out on the day it is taken out.
+    if (to > sinceRoast) inFreezer = true;
+    // Days frozen before the roast date are no age to take back.
+    frozenDays += Math.max(0, Math.min(to, sinceRoast) - Math.max(from, 0));
+  }
+  return { days: sinceRoast - frozenDays, sinceRoast, frozenDays, inFreezer };
+}
+
 // Null before the roast date too: back-dated shots or an edited roast date.
 export function shotDay(bag: Bag, shot: Shot): number | null {
-  const day = daysOffRoast(bag.roastDate, Date.parse(shot.brewedAt));
-  return day != null && day >= 0 ? day : null;
+  const age = bagAge(bag, Date.parse(shot.brewedAt));
+  return age && age.sinceRoast >= 0 ? age.days : null;
 }
