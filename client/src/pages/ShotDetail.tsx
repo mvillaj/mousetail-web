@@ -5,7 +5,7 @@ import { ArrowLeft, Milk, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { suggestNextShot, type Shot } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
 import { baristaLine } from '../lib/coach';
-import { fmt, pourCaption, tempF } from '../lib/format';
+import { fmt, pourCaption, ratio, tempF } from '../lib/format';
 import { Banner, Confidence, Modal, Stars } from '../components/ui';
 import CardMenu from '../components/CardMenu';
 import { useToast } from '../components/Toast';
@@ -244,7 +244,7 @@ function ShotSheet({ shot: s, onChange }: { shot: Shot; onChange: (shot: Shot) =
               </div>
               <div>
                 <dt>Ratio</dt>
-                <dd>1:{(s.yieldG / s.doseG).toFixed(1)}</dd>
+                <dd>{ratio(s.doseG, s.yieldG)}</dd>
               </div>
               <div>
                 <dt>Grind</dt>
@@ -277,7 +277,11 @@ function ShotSheet({ shot: s, onChange }: { shot: Shot; onChange: (shot: Shot) =
 
         <section className="shot-coach" aria-label="What the coach said">
           <p>
-            After this shot the coach said <strong>{baristaLine(advice).toLowerCase()}</strong>.
+            After this shot the coach said{' '}
+            <strong>
+              {baristaLine(advice, { grindKnown: s.grindSetting != null }).toLowerCase()}
+            </strong>
+            .
           </p>
           <p className="shot-coach-reason">{advice.reason}</p>
           <Confidence level={advice.confidence} />

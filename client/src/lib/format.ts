@@ -1,10 +1,16 @@
 export const fmt = (n: number | null | undefined, digits = 1) =>
   n == null ? '—' : Number(n).toFixed(digits).replace(/\.0$/, '');
 
-export const ratio = (dose: number, out: number) => `1:${(out / dose).toFixed(1)}`;
+export const ratio = (dose: number, out: number) => formatRatio(out / dose);
 
 // Storage stays Celsius; see packages/shared/src/temp.ts. Re-exported so the server can convert too.
-import { roundF, type LatteArtPattern, type MilkDrink, type Shot } from '@brewlab/shared';
+import {
+  formatRatio,
+  roundF,
+  type LatteArtPattern,
+  type MilkDrink,
+  type Shot,
+} from '@brewlab/shared';
 
 export { cToF, fToC, roundF } from '@brewlab/shared';
 

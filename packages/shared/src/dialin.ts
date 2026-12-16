@@ -15,6 +15,8 @@ export interface Suggestion {
   direction: SuggestionDirection;
   // Suggested move in native grinder units, when the direction is a grind change.
   steps: number;
+  // The ratio to pull next, when the direction is a yield change. Rounded as the headline shows it.
+  targetRatio?: number;
   headline: string;
   reason: string;
   confidence: 'low' | 'medium' | 'high';
@@ -28,6 +30,8 @@ export const isDialedIn = (wellRatedShots: number | null | undefined) =>
   (wellRatedShots ?? 0) >= DIALED_IN_MIN_SHOTS;
 
 export const ratioOf = (s: ShotLike) => s.yieldG / s.doseG;
+// To one decimal, with a whole ratio left whole: 1:2, 1:2.5.
+export const formatRatio = (ratio: number) => `1:${ratio.toFixed(1).replace(/\.0$/, '')}`;
 // Grams of liquid per second, excluding pre-infusion.
 export const flowRate = (s: ShotLike) =>
   s.yieldG / Math.max(1, s.shotTimeS - (s.preInfusionS ?? 0));
@@ -44,7 +48,7 @@ export function suggestNextShot(s: ShotLike, targetTimeS = 28): Suggestion {
       direction: 'finer',
       steps: 2,
       headline: 'Go finer — 2 steps',
-      reason: `${t}s at 1:${ratio.toFixed(1)} is running fast and it tasted sour. Both point the same way: under-extracted.`,
+      reason: `${t}s at ${formatRatio(ratio)} is running fast and it tasted sour. Both point the same way: under-extracted.`,
       confidence: 'high',
     };
   }
@@ -76,19 +80,23 @@ export function suggestNextShot(s: ShotLike, targetTimeS = 28): Suggestion {
     };
   }
   if (taste !== null && taste <= -1) {
+    const targetRatio = Number((ratio + 0.3).toFixed(1));
     return {
       direction: 'more-yield',
       steps: 0,
-      headline: `Pull longer — try 1:${(ratio + 0.3).toFixed(1)}`,
+      targetRatio,
+      headline: `Pull longer — try ${formatRatio(targetRatio)}`,
       reason: 'Time is on target but it tasted sour. Extend the yield before changing the grind.',
       confidence: 'medium',
     };
   }
   if (taste !== null && taste >= 1) {
+    const targetRatio = Number(Math.max(1, ratio - 0.3).toFixed(1));
     return {
       direction: 'less-yield',
       steps: 0,
-      headline: `Cut it shorter — try 1:${Math.max(1, ratio - 0.3).toFixed(1)}`,
+      targetRatio,
+      headline: `Cut it shorter — try ${formatRatio(targetRatio)}`,
       reason: 'Time is on target but it tasted bitter. Stop the shot earlier.',
       confidence: 'medium',
     };
@@ -97,7 +105,7 @@ export function suggestNextShot(s: ShotLike, targetTimeS = 28): Suggestion {
     direction: 'hold',
     steps: 0,
     headline: 'Hold this setting',
-    reason: `${t}s at 1:${ratio.toFixed(1)} is inside the window. Pull it again and see if it repeats.`,
+    reason: `${t}s at ${formatRatio(ratio)} is inside the window. Pull it again and see if it repeats.`,
     confidence: taste === null ? 'low' : 'high',
   };
 }

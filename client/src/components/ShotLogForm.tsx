@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import {
+  formatRatio,
   grindBucket,
   grindSettingError,
   openCoffees,
@@ -141,7 +142,7 @@ export default function ShotLogForm(props: Props) {
 
   const dose = Number(doseG) || 0;
   const out = Number(yieldGrams) || 0;
-  const ratioText = dose > 0 && out > 0 ? `1:${(out / dose).toFixed(1)}` : null;
+  const ratioText = dose > 0 && out > 0 ? formatRatio(out / dose) : null;
 
   const edited =
     shotTimeS !== initial.shotTimeS ||

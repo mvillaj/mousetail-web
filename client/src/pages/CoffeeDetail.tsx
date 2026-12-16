@@ -369,7 +369,9 @@ export default function CoffeeDetail() {
 
             {suggestion ? (
               <>
-                <p className="next-pull">{baristaLine(suggestion)}</p>
+                <p className="next-pull">
+                  {baristaLine(suggestion, { grindKnown: latest?.grindSetting != null })}
+                </p>
                 <p className="dim small bag-reason">{suggestion.reason}</p>
               </>
             ) : finished || shots.data == null ? null : (
