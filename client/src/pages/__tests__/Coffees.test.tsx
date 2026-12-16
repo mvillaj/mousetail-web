@@ -35,6 +35,7 @@ const coffee = (
     pinnedAt,
     finishedAt,
     bagOpenedAt: null,
+    freezer: [],
     photoUrl: null,
   }) satisfies Coffee;
 

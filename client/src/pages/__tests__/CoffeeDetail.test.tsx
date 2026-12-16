@@ -49,6 +49,7 @@ const coffee = (over: Partial<Coffee> = {}): Coffee => ({
   pinnedAt: null,
   finishedAt: null,
   bagOpenedAt: daysAgo(10),
+  freezer: [],
   photoUrl: null,
   pastBags: [
     {
@@ -56,6 +57,7 @@ const coffee = (over: Partial<Coffee> = {}): Coffee => ({
       roastDate: dateDaysAgo(45),
       openedAt: daysAgo(40),
       finishedAt: daysAgo(10),
+      freezer: [],
     },
   ],
   ...over,
