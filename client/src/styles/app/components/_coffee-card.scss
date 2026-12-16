@@ -213,6 +213,11 @@
   margin-top: auto;
   padding-top: 10px;
 }
+.coffee-card-frozen svg {
+  width: 0.95em;
+  height: 0.95em;
+  flex: none;
+}
 .coffee-card-action {
   margin-left: auto;
 }

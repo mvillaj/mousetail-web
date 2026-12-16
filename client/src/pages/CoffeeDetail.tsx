@@ -11,7 +11,7 @@ import {
   Plus,
   Snowflake,
 } from 'lucide-react';
-import { suggestNextShot, type Coffee, type Shot } from '@brewlab/shared';
+import { frozenSince, suggestNextShot, type Coffee, type Shot } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useAi } from '../lib/ai';
@@ -288,8 +288,8 @@ export default function CoffeeDetail() {
   const c = coffee.data;
   const mine = c.ownerId === user?.id;
   const finished = c.finishedAt != null;
-  const frozenSince = c.freezer.find((s) => s.thawedOn == null)?.frozenOn ?? null;
-  const frozen = frozenSince != null;
+  const frozenOn = frozenSince(c);
+  const frozen = frozenOn != null;
   const list = shots.data ?? [];
   const bags = bagsOf(c);
   // Bags are the owner's; a visitor's own shots of it are one list.
@@ -305,7 +305,7 @@ export default function CoffeeDetail() {
   const age = bagAge(bags[0]);
   // A roast date ahead of today reads as roasted today.
   const days = age == null ? null : Math.max(0, age.days);
-  const frozenAt = frozenSince ? bagAge(bags[0], new Date(`${frozenSince}T00:00`).getTime()) : null;
+  const frozenAt = frozenOn ? bagAge(bags[0], new Date(`${frozenOn}T00:00`).getTime()) : null;
   const peak = peakWindow(c.roastLevel);
   const notes = listOf(c.tastingNotes);
   function changedStorage(saved: Coffee) {
@@ -394,7 +394,7 @@ export default function CoffeeDetail() {
                 roastLevel={c.roastLevel}
                 days={days}
                 finishedAt={c.finishedAt}
-                frozenSince={frozenSince}
+                frozenSince={frozenOn}
                 freezerTime={(age?.frozenDays ?? 0) > 0}
               />
             ) : null}
@@ -411,11 +411,11 @@ export default function CoffeeDetail() {
                 ) : null}
               </p>
             ) : null}
-            {mine && frozenSince ? (
+            {mine && frozenOn ? (
               <p className="bag-freezer small">
                 <Snowflake aria-hidden="true" />
                 <span>
-                  In the freezer since <b>{shortDate(frozenSince)}</b>
+                  In the freezer since <b>{shortDate(frozenOn)}</b>
                   {frozenAt && frozenAt.sinceRoast >= 0 ? (
                     <>
                       , frozen at day <span className="mono">{frozenAt.days}</span>
@@ -480,9 +480,9 @@ export default function CoffeeDetail() {
               <p className="small faint m-0">
                 Finished {shortDate(c.finishedAt ?? '')}. Start a new bag to keep dialing in.
               </p>
-            ) : frozenSince ? (
+            ) : frozenOn ? (
               <p className="small faint m-0">
-                In the freezer since {shortDate(frozenSince)}. Take it out to keep dialing in.
+                In the freezer since {shortDate(frozenOn)}. Take it out to keep dialing in.
               </p>
             ) : (
               <div className="bag-dialin-actions">

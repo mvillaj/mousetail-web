@@ -111,6 +111,29 @@ describe('My coffees: pinning', () => {
     expect(screen.queryByRole('button', { name: 'Pin Kenya' })).toBeNull();
   });
 
+  it('puts frozen bags in the freezer, after the shelf, with nothing to pin', async () => {
+    const frozen = {
+      ...coffee('cof_a', 'Kenya', '2026-01-01', '2026-04-01'),
+      freezer: [{ id: 'frz_1', frozenOn: '2026-11-20', thawedOn: null }],
+    };
+    serve([
+      frozen,
+      coffee('cof_b', 'Peru', '2026-02-01'),
+      coffee('cof_c', 'Brazil', '2026-01-15', null, '2026-11-30T10:00:00.000Z'),
+    ]);
+    renderShelf();
+    const freezer = await screen.findByRole('region', { name: 'In the freezer' });
+    expect(namesIn(freezer)).toEqual(['Kenya']);
+    expect(within(freezer).getByText(/^Frozen /)).toHaveClass('tag', 'cool');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'On the shelf',
+      'In the freezer',
+      'Finished',
+    ]);
+    expect(screen.queryByRole('region', { name: 'Pinned' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pin Kenya' })).toBeNull();
+  });
+
   it('with nothing pinned, is one shelf with no group headings', async () => {
     serve([coffee('cof_b', 'Peru', '2026-02-01')]);
     renderShelf();
