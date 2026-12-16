@@ -370,6 +370,15 @@ describe('Coffee page: the freezer', () => {
     ).toBeInTheDocument();
   });
 
+  it('lets a bag go back in no earlier than it last came out', async () => {
+    serve(coffee({ freezer: [stint(dateDaysAgo(9), dateDaysAgo(5))] }), []);
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'More for this coffee' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Freeze bag' }));
+    const dialog = screen.getByRole('dialog', { name: 'Freeze this bag' });
+    expect(within(dialog).getByLabelText('Frozen on')).toHaveAttribute('min', dateDaysAgo(5));
+  });
+
   it('offers no freezer for a finished bag', async () => {
     serve(coffee({ finishedAt: daysAgo(1) }), []);
     renderPage();

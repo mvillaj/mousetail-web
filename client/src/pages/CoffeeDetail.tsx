@@ -188,6 +188,8 @@ function bagDates(bag: Bag): string {
   return parts.join(' · ');
 }
 
+const daysSinceRoast = (n: number) => `${n} ${n === 1 ? 'day' : 'days'} since roast`;
+
 function ShotRow({ shot, bag }: { shot: Shot; bag: Bag | null }) {
   const day = bag ? shotDay(bag, shot) : null;
   const age = bag ? bagAge(bag, Date.parse(shot.brewedAt)) : null;
@@ -206,9 +208,9 @@ function ShotRow({ shot, bag }: { shot: Shot; bag: Bag | null }) {
           <span className="faint">
             day <span className="mono">{day}</span>
             {frozenDays > 0 && age ? (
-              <span className="bag-shot-frozen" title={`${age.sinceRoast} days since roast`}>
+              <span className="bag-shot-frozen" title={daysSinceRoast(age.sinceRoast)}>
                 <Snowflake aria-hidden="true" />
-                <span className="sr-only">, {age.sinceRoast} days since roast</span>
+                <span className="sr-only">, {daysSinceRoast(age.sinceRoast)}</span>
               </span>
             ) : null}
           </span>
@@ -428,7 +430,8 @@ export default function CoffeeDetail() {
               <p className="bag-freezer small">
                 <Snowflake aria-hidden="true" />
                 <span>
-                  <span className="mono">{age.sinceRoast}</span> days since roast,{' '}
+                  <span className="mono">{age.sinceRoast}</span>{' '}
+                  {age.sinceRoast === 1 ? 'day' : 'days'} since roast,{' '}
                   <span className="mono">{age.frozenDays}</span> of them in the freezer
                 </span>
               </p>

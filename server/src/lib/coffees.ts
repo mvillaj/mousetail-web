@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { DIALED_IN_MIN_RATING, type Coffee } from '@brewlab/shared';
+import { DIALED_IN_MIN_RATING, type Coffee, type FreezerStint } from '@brewlab/shared';
 import { finishBag, pastBags, reopenBag, startBag } from './bags.ts';
 import {
   changeStints,
@@ -57,7 +57,9 @@ export function publicCoffees(
       `${SELECT} WHERE ${clauses.join(' AND ')} ORDER BY shot_count DESC, c.created_at DESC LIMIT 200`,
     )
     .all(...params) as any[];
-  return rows.map((r) => forViewer(toCoffee(r), viewerId));
+  // The viewer's own coffees show their bag here too, freezer included, as on their shelf.
+  const freezer = viewerId ? shelfFreezer(db, viewerId) : new Map<string, FreezerStint[]>();
+  return rows.map((r) => forViewer({ ...toCoffee(r), freezer: freezer.get(r.id) ?? [] }, viewerId));
 }
 
 // One coffee as `viewerId` may see it: their own, or a public one. Null otherwise.

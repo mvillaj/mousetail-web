@@ -199,6 +199,13 @@ test("nobody can touch someone else's freezer, or learn it from a refusal", () =
 test('freezer history is only ever shown to the owner', () => {
   const db = bench();
   freezer(db, { kind: 'freeze', frozenOn: '2026-03-10' });
+  assert.deepEqual(
+    publicCoffees(db, 'usr_me', {})
+      .find((c) => c.id === 'cof_mine')
+      ?.freezer.map((s) => s.frozenOn),
+    ['2026-03-10'],
+    'the owner sees it in the shared library too',
+  );
   for (const seen of [
     coffeeFor(db, 'cof_mine', 'usr_them'),
     coffeeFor(db, 'cof_mine', undefined),

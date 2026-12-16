@@ -27,6 +27,11 @@ export function FreezerDialog({
   const [error, setError] = useState<string | null>(null);
   const open = coffee.freezer.find((s) => s.thawedOn == null);
   const freezing = mode === 'freeze';
+  // A bag can go back in no earlier than it last came out, or than it was roasted.
+  const earliest = [asDay(coffee.roastDate), ...coffee.freezer.map((s) => s.thawedOn)]
+    .filter((d): d is string => d != null)
+    .sort()
+    .pop();
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -60,7 +65,7 @@ export function FreezerDialog({
             type="date"
             required
             value={date}
-            min={freezing ? asDay(coffee.roastDate) : open?.frozenOn}
+            min={freezing ? earliest : open?.frozenOn}
             max={today()}
             onChange={(e) => setDate(e.target.value)}
           />
