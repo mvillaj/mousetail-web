@@ -28,10 +28,10 @@ export function FreezerDialog({
   const open = coffee.freezer.find((s) => s.thawedOn == null);
   const freezing = mode === 'freeze';
   // A bag can go back in no earlier than it last came out, or than it was roasted.
-  const earliest = [asDay(coffee.roastDate), ...coffee.freezer.map((s) => s.thawedOn)]
-    .filter((d): d is string => d != null)
-    .sort()
-    .pop();
+  // YYYY-MM-DD strings compare in date order.
+  const earliest = [asDay(coffee.roastDate), ...coffee.freezer.map((s) => s.thawedOn)].reduce<
+    string | undefined
+  >((latest, d) => (d != null && (latest == null || d > latest) ? d : latest), undefined);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
