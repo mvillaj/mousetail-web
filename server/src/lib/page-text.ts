@@ -4,6 +4,7 @@ import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import type { Readable, Transform } from 'node:stream';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 
 // A shop page is mostly other coffees' nav links, so strip regions first and lead with the product's own JSON-LD.
@@ -282,6 +283,10 @@ const MAX_BYTES = 2_000_000;
 // For each hop, from dialling to the last byte, not just between bytes.
 const DEADLINE_MS = 12_000;
 
+const TOO_MANY_REQUESTS = 429;
+// A site that asks for a longer wait is really rate-limiting, and a retry would only fail again.
+const MAX_RETRY_WAIT_MS = 2_000;
+
 export interface FetchOptions {
   // Refuses a URL before it is requested.
   checkUrl: (raw: string) => URL;
@@ -302,6 +307,16 @@ interface Fetched {
   status: number;
   location: string | null;
   body: Buffer;
+  // The raw Retry-After header of a 429.
+  retryAfter?: string;
+}
+
+// Retry-After is either seconds or an HTTP date; one that is neither is never waited out.
+function retryDelayMs(header: string | undefined): number {
+  if (!header) return 0;
+  const seconds = Number(header);
+  const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(header) - Date.now();
+  return Number.isNaN(ms) ? Infinity : Math.max(0, ms);
 }
 
 function decompressor(encoding: string): Transform | null | undefined {
@@ -359,6 +374,11 @@ function get(url: URL, options: FetchOptions): Promise<Fetched> {
         if (status >= 300 && status < 400) {
           const location = res.headers.location ?? null;
           settle(() => resolve({ status, location, body: Buffer.alloc(0) }));
+          return;
+        }
+        if (status === TOO_MANY_REQUESTS) {
+          const retryAfter = res.headers['retry-after'];
+          settle(() => resolve({ status, location: null, body: Buffer.alloc(0), retryAfter }));
           return;
         }
         if (status < 200 || status >= 300) {
@@ -422,8 +442,20 @@ export async function fetchPageText(rawUrl: string): Promise<string> {
 export async function fetchPageTextWith(rawUrl: string, options: FetchOptions): Promise<string> {
   let target = options.checkUrl(rawUrl);
 
+  // Once per read, not per hop, so a redirect chain can't multiply the wait.
+  let retried = false;
   for (let hop = 0; hop < 4; hop++) {
-    const res = await get(target, options);
+    let res = await get(target, options);
+    // Some shops' bot screens turn away the first request after a quiet spell and let the next one through.
+    if (res.status === TOO_MANY_REQUESTS && !retried) {
+      const wait = retryDelayMs(res.retryAfter);
+      if (wait <= MAX_RETRY_WAIT_MS) {
+        retried = true;
+        await sleep(wait);
+        res = await get(target, options);
+      }
+    }
+    if (res.status === TOO_MANY_REQUESTS) throw new Error(`That page returned ${res.status}.`);
 
     if (res.status >= 300 && res.status < 400) {
       if (!res.location) {
