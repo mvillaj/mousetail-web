@@ -275,6 +275,84 @@ test('an error status or a non-page is refused from the headers alone', async ()
   );
 });
 
+test('a page that turns away the first request is read on the second', async () => {
+  let requests = 0;
+  await withServer(
+    (_req, res) => {
+      requests += 1;
+      if (requests === 1) res.writeHead(429).end();
+      else res.writeHead(200, { 'content-type': 'text/html' }).end(PAGE);
+    },
+    async (base) => {
+      assert.ok((await fetchPageTextWith(base, LOCAL)).includes('San Adolfo'));
+      assert.equal(requests, 2);
+    },
+  );
+});
+
+test('a page that keeps refusing is asked only twice', async () => {
+  let requests = 0;
+  await withServer(
+    (_req, res) => {
+      requests += 1;
+      res.writeHead(429).end();
+    },
+    async (base) => {
+      await assert.rejects(fetchPageTextWith(base, LOCAL), /returned 429/);
+      assert.equal(requests, 2);
+    },
+  );
+});
+
+test('a short Retry-After is waited out before asking again', async () => {
+  const asked: number[] = [];
+  await withServer(
+    (_req, res) => {
+      asked.push(Date.now());
+      if (asked.length === 1) res.writeHead(429, { 'retry-after': '1' }).end();
+      else res.writeHead(200, { 'content-type': 'text/html' }).end(PAGE);
+    },
+    async (base) => {
+      assert.ok((await fetchPageTextWith(base, LOCAL)).includes('San Adolfo'));
+      assert.equal(asked.length, 2);
+      assert.ok(asked[1] - asked[0] >= 900, `retried after ${asked[1] - asked[0]}ms`);
+    },
+  );
+});
+
+test('a long or unreadable Retry-After is not retried', async () => {
+  for (const retryAfter of ['60', 'soon']) {
+    let requests = 0;
+    await withServer(
+      (_req, res) => {
+        requests += 1;
+        res.writeHead(429, { 'retry-after': retryAfter }).end();
+      },
+      async (base) => {
+        await assert.rejects(fetchPageTextWith(base, LOCAL), /returned 429/);
+        assert.equal(requests, 1, `Retry-After: ${retryAfter}`);
+      },
+    );
+  }
+});
+
+test('a redirect chain gets one retry in all, not one per hop', async () => {
+  const asked: string[] = [];
+  await withServer(
+    (req, res) => {
+      asked.push(req.url ?? '');
+      const seen = asked.filter((u) => u === req.url).length;
+      if (seen === 1) res.writeHead(429).end();
+      else if (req.url === '/a') res.writeHead(302, { location: '/b' }).end();
+      else res.writeHead(200, { 'content-type': 'text/html' }).end(PAGE);
+    },
+    async (base) => {
+      await assert.rejects(fetchPageTextWith(`${base}/a`, LOCAL), /returned 429/);
+      assert.deepEqual(asked, ['/a', '/a', '/b']);
+    },
+  );
+});
+
 test('a slow trickle hits the deadline rather than holding the request open', async () => {
   await withServer(
     (_req, res) => {

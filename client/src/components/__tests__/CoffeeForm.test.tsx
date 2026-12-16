@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Coffee } from '@brewlab/shared';
 import CoffeeForm from '../CoffeeForm';
+import { AiProvider } from '../../lib/ai';
 
 // The canvas work needs a real browser; here a photo comes out as it went in.
 vi.mock('../../lib/photo', () => ({
@@ -136,5 +137,76 @@ describe('CoffeeForm: the bag photo', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(calls(fetch)).toEqual(['PATCH /api/coffees/cof_new']);
+  });
+});
+
+describe('CoffeeForm: reading the bag', () => {
+  const extraction = {
+    name: 'Peru',
+    roaster: 'Onyx',
+    origin: 'Peru',
+    region: null,
+    producer: null,
+    varietal: null,
+    process: null,
+    roastLevel: null,
+    altitudeMasl: null,
+    tastingNotes: [],
+    notFound: ['region'],
+    derived: ['origin'],
+  };
+
+  // Answers each extract with the next of `reads`; a save fails with `saveError`.
+  function serveReads(reads: Response[], saveError?: string) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.endsWith('/ai/status')) return json(200, { enabled: true });
+        if (url.endsWith('/coffees')) return json(400, { error: saveError });
+        return reads.shift() ?? json(500, { error: 'No more reads' });
+      }),
+    );
+  }
+
+  async function renderAndPaste() {
+    render(
+      <AiProvider>
+        <CoffeeForm onSaved={vi.fn()} />
+      </AiProvider>,
+    );
+    const paste = screen.getByPlaceholderText(/paste the bag copy/);
+    await waitFor(() => expect(paste).toBeEnabled());
+    await userEvent.type(paste, 'https://onyxcoffeelab.com/products/peru');
+    return screen.getByRole('button', { name: 'Read the bag' });
+  }
+
+  it('alerts a failed read and keeps the warning about fields the model filled', async () => {
+    serveReads([
+      json(200, extraction),
+      json(424, { error: 'Could not read that page: That page returned 429.' }),
+    ]);
+    const button = await renderAndPaste();
+
+    await userEvent.click(button);
+    expect(await screen.findByText('Check origin')).toBeInTheDocument();
+
+    await userEvent.click(button);
+    expect(await screen.findByRole('alert')).toHaveTextContent('That page returned 429');
+    expect(screen.getByPlaceholderText('Ethiopia')).toHaveValue('Peru');
+    expect(screen.getByText('Check origin')).toBeInTheDocument();
+  });
+
+  it('clears an earlier save error once a read starts', async () => {
+    serveReads([json(200, extraction)], 'The server is down for maintenance');
+    const button = await renderAndPaste();
+    await userEvent.type(screen.getByPlaceholderText('Guji Uraga'), 'Peru');
+    await userEvent.type(screen.getByPlaceholderText('Onyx Coffee Lab'), 'Onyx');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add coffee' }));
+    expect(await screen.findByText('The server is down for maintenance')).toBeInTheDocument();
+
+    await userEvent.click(button);
+    await screen.findByText('Check origin');
+    expect(screen.queryByText('The server is down for maintenance')).not.toBeInTheDocument();
   });
 });

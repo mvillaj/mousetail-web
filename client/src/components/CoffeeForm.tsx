@@ -71,11 +71,14 @@ export default function CoffeeForm({
   const [paste, setPaste] = useState('');
   const [reading, setReading] = useState(false);
   const [read, setRead] = useState<CoffeeExtraction | null>(null);
+  // Shown by the button: the form's own error sits below the fold.
+  const [readError, setReadError] = useState<string | null>(null);
 
   // Fills the form rather than saving, so everything stays reviewable and gaps are named.
   async function readBag() {
     setReading(true);
     setError(null);
+    setReadError(null);
     try {
       const x = await api<CoffeeExtraction>('/ai/extract-coffee', {
         method: 'POST',
@@ -98,7 +101,7 @@ export default function CoffeeForm({
       }));
       setRead(x);
     } catch (err) {
-      setError((err as Error).message);
+      setReadError((err as Error).message);
     } finally {
       setReading(false);
     }
@@ -203,6 +206,11 @@ export default function CoffeeForm({
               </span>
             ) : null}
           </div>
+          {readError ? (
+            <div role="alert">
+              <Banner kind="bad">{readError}</Banner>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
