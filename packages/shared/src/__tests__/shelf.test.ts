@@ -76,3 +76,12 @@ test('a shot is logged against an open bag, or the finished one it was opened on
   assert.deepEqual(ids(openCoffees(list, 'done')), ['done', 'open-new', 'open-old']);
   assert.deepEqual(ids(openCoffees(list, null)), ['open-new', 'open-old']);
 });
+
+test('a shot is not logged against a bag in the freezer, unless the form was opened on it', () => {
+  const list = [
+    coffee('frozen', '2026-03-01', null, null, inFreezer('2026-04-01')),
+    coffee('thawed', '2026-02-01', null, null, inFreezer('2026-03-01', '2026-03-10')),
+  ];
+  assert.deepEqual(ids(openCoffees(list)), ['thawed']);
+  assert.deepEqual(ids(openCoffees(list, 'frozen')), ['frozen', 'thawed']);
+});

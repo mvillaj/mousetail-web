@@ -22,8 +22,9 @@ vi.mock('../../lib/machines', () => ({
   useMachines: () => ({ machines: [machine], active: machine }),
 }));
 
+const noFreezer: Coffee['freezer'] = [];
 const coffee = (id: string, name: string, finishedAt: string | null = null) =>
-  ({ id, name, roaster: 'Sey', finishedAt }) as Coffee;
+  ({ id, name, roaster: 'Sey', finishedAt, freezer: noFreezer }) as Coffee;
 const COFFEES = [coffee('cof_a', 'Alpha'), coffee('cof_b', 'Beta'), coffee('cof_x', 'Done', 'x')];
 
 const shot = (id: string, over: Partial<Shot> = {}) =>

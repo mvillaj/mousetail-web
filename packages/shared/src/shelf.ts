@@ -39,10 +39,11 @@ export function splitShelf(coffees: readonly Coffee[]): {
   return { pinned, rest, frozen, finished };
 }
 
-// `keep` survives finishing, so a form opened on that coffee still lists it.
-export function openCoffees<T extends Pick<Coffee, 'id' | 'finishedAt'>>(
+// Coffees with a bag to brew from: not finished, not in the freezer.
+// `keep` survives both, so a form opened on that coffee still lists it.
+export function openCoffees<T extends Pick<Coffee, 'id' | 'finishedAt' | 'freezer'>>(
   coffees: readonly T[],
   keep?: string | null,
 ): T[] {
-  return coffees.filter((c) => c.finishedAt == null || c.id === keep);
+  return coffees.filter((c) => (c.finishedAt == null && frozenSince(c) == null) || c.id === keep);
 }

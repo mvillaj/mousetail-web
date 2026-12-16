@@ -10,6 +10,8 @@ import { ToastProvider } from '../../components/Toast';
 import ShotDetail from '../ShotDetail';
 import EditShot from '../EditShot';
 
+const noFreezer: Coffee['freezer'] = [];
+
 const spec = BUILT_IN_MACHINES.find((m) => m.id === 'generic-espresso')!;
 const machine = {
   id: 'mch_1',
@@ -102,7 +104,9 @@ function serve(shot: Shot | null = SHOT) {
       return json(200, { ...SHOT, ...body });
     }
     if (pathname === '/api/coffees')
-      return json(200, [{ id: 'cof_a', name: 'Alpha', roaster: 'Sey' } as Coffee]);
+      return json(200, [
+        { id: 'cof_a', name: 'Alpha', roaster: 'Sey', freezer: noFreezer } as Coffee,
+      ]);
     if (pathname === '/api/grinders') return json(200, [GRINDER]);
     return json(200, []);
   });

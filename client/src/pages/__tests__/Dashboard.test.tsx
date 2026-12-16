@@ -155,8 +155,8 @@ describe('Dashboard coach and finished bags', () => {
         pull('s_open', 'cof_open', 'Open Bag', 5),
       ],
       '/coffees': [
-        { id: 'cof_done', finishedAt: new Date().toISOString() },
-        { id: 'cof_open', finishedAt: null },
+        { id: 'cof_done', finishedAt: new Date().toISOString(), freezer: [] },
+        { id: 'cof_open', finishedAt: null, freezer: [] },
       ],
     };
     renderPage();
@@ -170,10 +170,39 @@ describe('Dashboard coach and finished bags', () => {
       ...loaded,
       '/shots/meta/stats': stats,
       '/shots?limit=200': [pull('s_done', 'cof_done', 'Done Bag', 1)],
-      '/coffees': [{ id: 'cof_done', finishedAt: new Date().toISOString() }],
+      '/coffees': [{ id: 'cof_done', finishedAt: new Date().toISOString(), freezer: [] }],
     };
     renderPage();
     expect(screen.getByRole('heading', { name: 'That bag is finished' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Log the next shot/ })).toBeNull();
+  });
+
+  it('coaches past a bag in the freezer, and says so when it was the last one pulled', () => {
+    const frozen = {
+      id: 'cof_cold',
+      finishedAt: null,
+      freezer: [{ id: 'frz_1', frozenOn: '2026-12-01', thawedOn: null }],
+    };
+    answers = {
+      ...loaded,
+      '/shots/meta/stats': stats,
+      '/shots?limit=200': [
+        pull('s_cold', 'cof_cold', 'Cold Bag', 1),
+        pull('s_open', 'cof_open', 'Open Bag', 5),
+      ],
+      '/coffees': [frozen, { id: 'cof_open', finishedAt: null, freezer: [] }],
+    };
+    const { unmount } = renderPage();
+    expect(screen.getByRole('heading', { name: 'Dialing in Open Bag' })).toBeTruthy();
+    unmount();
+
+    answers = {
+      ...answers,
+      '/shots?limit=200': [pull('s_cold', 'cof_cold', 'Cold Bag', 1)],
+      '/coffees': [frozen],
+    };
+    renderPage();
+    expect(screen.getByRole('heading', { name: 'That bag is in the freezer' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Log the next shot/ })).toBeNull();
   });
 });

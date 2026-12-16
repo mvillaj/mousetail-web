@@ -101,8 +101,9 @@ const profile = (id: string, name: string, doseG = 18): BrewProfileRecord =>
     },
   }) as BrewProfileRecord;
 
+const noFreezer: Coffee['freezer'] = [];
 const coffee = (id: string, name: string, finishedAt: string | null = null) =>
-  ({ id, name, roaster: 'Sey', finishedAt }) as Coffee;
+  ({ id, name, roaster: 'Sey', finishedAt, freezer: noFreezer }) as Coffee;
 
 function renderForm({
   coffees = [] as Coffee[],
