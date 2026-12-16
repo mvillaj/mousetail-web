@@ -268,7 +268,8 @@
   width: min(360px, 100%);
 }
 /* Shot log: a sheet of the brewing journal laid on the page ground. A serif date over each day,
-   hairlines between pulls, and the figures as the loudest thing in a row. */
+   hairlines between pulls, and the figures as the loudest thing in a row. Space and the date's type
+   mark a day; the only rules are the ones that carry the eye along a row. */
 .logbook-tools {
   display: flex;
   flex-wrap: wrap;
@@ -286,12 +287,11 @@
   color: var(--text-dim);
 }
 .logbook {
-  /* The rule between pulls, a step lighter than the one under each date. */
-  --rule: color-mix(in oklab, var(--border) 65%, var(--surface));
+  --rule: color-mix(in oklab, var(--border) 55%, var(--surface));
   container: logbook / inline-size;
   padding: 4px 12px 10px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in oklab, var(--border) 80%, var(--surface));
   border-radius: var(--radius-sm);
 }
 .logbook .empty {
@@ -302,7 +302,6 @@
 }
 .logbook-table thead th {
   padding: 12px 8px 9px;
-  border-bottom: 1px solid var(--border-strong);
   font-size: 0.74rem;
   letter-spacing: 0.02em;
   color: var(--text-faint);
@@ -316,7 +315,6 @@
 }
 .logbook-day th {
   padding: 22px 8px 7px;
-  border-bottom: 1px solid var(--border);
   text-align: left;
   font-family: var(--display);
   font-size: 1.08rem;
@@ -363,7 +361,7 @@
 .logbook-table tbody tr.logbook-day:hover {
   background: none;
 }
-/* The date's rule stands in for the first pull's hairline. */
+/* A hairline separates pulls, not a date from its first pull. */
 .logbook-day + tr td {
   border-top: none;
 }
