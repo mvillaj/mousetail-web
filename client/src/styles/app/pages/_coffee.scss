@@ -153,6 +153,29 @@
   font-variation-settings: 'opsz' 14;
   color: var(--text-dim);
 }
+/* Paused in the freezer: the zones recede and the marker takes the informational blue. */
+.fresh-dial.is-frozen .fresh-zone {
+  opacity: 0.25;
+}
+.fresh-dial.is-frozen .fresh-marker {
+  fill: var(--cool);
+}
+.fresh-pause {
+  stroke: var(--surface);
+  stroke-width: 1.6;
+}
+.fresh-paused {
+  white-space: nowrap;
+  color: var(--cool);
+}
+.bag-freezer svg {
+  width: 0.95em;
+  height: 0.95em;
+  flex: none;
+}
+.fresh-dial.is-frozen .fresh-word {
+  color: var(--cool);
+}
 .fresh-reading {
   position: absolute;
   inset: 0;
@@ -213,6 +236,24 @@
 .bag-zone {
   font-weight: 600;
 }
+.bag-freezer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 0;
+  color: var(--text-dim);
+}
+.bag-freezer > svg {
+  color: var(--cool);
+}
+.bag-freezer b {
+  font-weight: 600;
+  color: var(--text);
+}
+.bag-freezer-note {
+  margin: -10px 0 0;
+}
 .bag-finish {
   max-width: 440px;
 }
@@ -223,6 +264,19 @@
 }
 .bag-history {
   margin: 0;
+}
+.freezer-stint {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.freezer-stint-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.freezer-stint-open {
+  align-self: end;
+  padding-bottom: 12px;
 }
 
 .bag-roaster {
@@ -346,6 +400,16 @@
 }
 .bag-shot-figures {
   grid-area: figures;
+}
+.bag-shot-frozen {
+  display: inline-flex;
+  margin-left: 4px;
+  color: var(--cool);
+  vertical-align: -0.1em;
+}
+.bag-shot-frozen svg {
+  width: 0.85em;
+  height: 0.85em;
 }
 .bag-shot-rating {
   grid-area: rating;

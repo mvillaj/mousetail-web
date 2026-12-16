@@ -59,6 +59,27 @@ describe('FreshnessDial', () => {
     );
   });
 
+  it('pauses in the freezer, and claims no peak dates once a bag has been frozen', () => {
+    renderDial({ frozenSince: '2026-12-01', freezerTime: true });
+    expect(
+      screen.getByRole('img', {
+        name: `10 days off roast, in its window, paused in the freezer since ${shortDate('2026-12-01')}`,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Peak freshness from: day 5, freezer time left out' }),
+    ).toBeInTheDocument();
+  });
+
+  it('says a bag without a roast date is in the freezer', () => {
+    renderDial({ roastDate: null, days: null, frozenSince: '2026-12-01' });
+    expect(
+      screen.getByRole('img', {
+        name: `In the freezer since ${shortDate('2026-12-01')}, no roast date on this bag`,
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('has no ticks for a finished bag or one without a roast date', () => {
     const { unmount } = renderDial({ finishedAt: '2026-12-05' });
     expect(screen.queryByRole('button')).toBeNull();

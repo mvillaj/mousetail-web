@@ -88,7 +88,11 @@ const json = (status: number, body: unknown) =>
 
 function serve(start: Coffee, shots: Shot[], next?: Coffee) {
   const fetch = vi.fn(async (url: string, _init?: RequestInit) => {
-    if (url === '/api/coffees/cof_1/bags' || url === '/api/coffees/cof_1/finish')
+    if (
+      url === '/api/coffees/cof_1/bags' ||
+      url === '/api/coffees/cof_1/finish' ||
+      url.startsWith('/api/coffees/cof_1/freezer')
+    )
       return json(200, next);
     if (url === '/api/coffees/cof_1') return json(200, start);
     if (url.startsWith('/api/shots')) return json(200, shots);
@@ -260,6 +264,117 @@ describe('Coffee page', () => {
     expect(screen.queryByRole('button', { name: 'More for this coffee' })).toBeNull();
     expect(screen.queryByRole('link', { name: /Log a shot/ })).toBeNull();
     expect(screen.getByRole('link', { name: /Explore/ })).toHaveAttribute('href', '/explore');
+  });
+});
+
+describe('Coffee page: the freezer', () => {
+  const today = dateDaysAgo(0);
+  const stint = (frozenOn: string, thawedOn: string | null) => ({
+    id: `frz_${frozenOn}`,
+    frozenOn,
+    thawedOn,
+  });
+  const bodyOf = (fetch: ReturnType<typeof serve>, url: string) =>
+    JSON.parse(String(fetch.mock.calls.find(([u]) => u === url)?.[1]?.body));
+
+  it('freezes the bag from the menu, dated today unless changed, and pauses the dial', async () => {
+    const fetch = serve(coffee(), [], coffee({ freezer: [stint(today, null)] }));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'More for this coffee' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Freeze bag' }));
+    const dialog = screen.getByRole('dialog', { name: 'Freeze this bag' });
+    expect(within(dialog).getByLabelText('Frozen on')).toHaveValue(today);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Freeze bag' }));
+
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/coffees/cof_1/freezer',
+        expect.objectContaining({ method: 'POST' }),
+      ),
+    );
+    expect(bodyOf(fetch, '/api/coffees/cof_1/freezer')).toEqual({ frozenOn: today });
+    expect(
+      await screen.findByRole('img', {
+        name: /^12 days off roast, in its window, paused in the freezer since/,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Take out' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Finished the bag' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Log a shot/ })).toBeNull();
+  });
+
+  it('holds a frozen bag at the age it went in, says when, and takes it out', async () => {
+    const frozen = coffee({ freezer: [stint(dateDaysAgo(4), null)] });
+    const fetch = serve(frozen, [], coffee({ freezer: [stint(dateDaysAgo(4), today)] }));
+    renderPage();
+    expect(
+      await screen.findByRole('img', { name: /^8 days off roast, .*paused in the freezer/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/frozen at day/).closest('p')).toHaveTextContent(
+      /^In the freezer since .+, frozen at day 8$/,
+    );
+    expect(screen.getByText(/Take it out to keep dialing in/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Take out' }));
+    const dialog = screen.getByRole('dialog', { name: 'Take it out of the freezer' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Take out' }));
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        '/api/coffees/cof_1/freezer/out',
+        expect.objectContaining({ method: 'PUT' }),
+      ),
+    );
+    expect(bodyOf(fetch, '/api/coffees/cof_1/freezer/out')).toEqual({ thawedOn: today });
+    expect(
+      await screen.findByRole('img', { name: '8 days off roast, in its window' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Finished the bag' })).toBeInTheDocument();
+  });
+
+  it('counts days without freezer time, and keeps the days since roast in view', async () => {
+    serve(coffee({ freezer: [stint(dateDaysAgo(9), dateDaysAgo(5))] }), [shot('s_1', daysAgo(2))]);
+    renderPage();
+    expect(
+      await screen.findByRole('img', { name: '8 days off roast, in its window' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/of them in the freezer/).closest('p')).toHaveTextContent(
+      '12 days since roast, 4 of them in the freezer',
+    );
+    expect(screen.getByText(/rule of thumb/)).toBeInTheDocument();
+    const row = screen.getByRole('listitem');
+    expect(row).toHaveTextContent('day 6, 10 days since roast');
+  });
+
+  it('corrects a freezer date entered by mistake', async () => {
+    const fetch = serve(
+      coffee({ freezer: [stint(dateDaysAgo(9), dateDaysAgo(5))] }),
+      [],
+      coffee({ freezer: [stint(dateDaysAgo(10), dateDaysAgo(5))] }),
+    );
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'More for this coffee' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Freezer dates' }));
+    const dialog = screen.getByRole('dialog', { name: 'Freezer dates' });
+    const frozenOn = within(dialog).getByLabelText('Frozen on');
+    await userEvent.clear(frozenOn);
+    await userEvent.type(frozenOn, dateDaysAgo(10));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    const url = `/api/coffees/cof_1/freezer/frz_${dateDaysAgo(9)}`;
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ method: 'PATCH' })),
+    );
+    expect(bodyOf(fetch, url)).toEqual({ frozenOn: dateDaysAgo(10), thawedOn: dateDaysAgo(5) });
+    expect(
+      await screen.findByRole('img', { name: '7 days off roast, still resting' }),
+    ).toBeInTheDocument();
+  });
+
+  it('offers no freezer for a finished bag', async () => {
+    serve(coffee({ finishedAt: daysAgo(1) }), []);
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'More for this coffee' }));
+    expect(screen.queryByRole('menuitem', { name: 'Freeze bag' })).toBeNull();
   });
 });
 

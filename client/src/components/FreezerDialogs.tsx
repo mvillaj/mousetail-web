@@ -1,0 +1,193 @@
+import { useState, type FormEvent } from 'react';
+import type { Coffee, FreezerStint } from '@brewlab/shared';
+import { api } from '../lib/api';
+import { shortDate } from '../lib/format';
+import { Banner, Field, Modal } from './ui';
+
+const today = () => new Date().toLocaleDateString('en-CA');
+
+// The API keeps any roast date string; only a plain date can bound a date input.
+const asDay = (date: string | null) =>
+  date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined;
+
+// Puts the current bag in the freezer, or takes it out, on a date that defaults to today.
+export function FreezerDialog({
+  coffee,
+  mode,
+  onClose,
+  onChanged,
+}: {
+  coffee: Coffee;
+  mode: 'freeze' | 'takeOut';
+  onClose: () => void;
+  onChanged: (c: Coffee) => void;
+}) {
+  const [date, setDate] = useState(today);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const open = coffee.freezer.find((s) => s.thawedOn == null);
+  const freezing = mode === 'freeze';
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const saved = await api<Coffee>(
+        freezing ? `/coffees/${coffee.id}/freezer` : `/coffees/${coffee.id}/freezer/out`,
+        freezing
+          ? { method: 'POST', body: { frozenOn: date } }
+          : { method: 'PUT', body: { thawedOn: date } },
+      );
+      onChanged(saved);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal title={freezing ? 'Freeze this bag' : 'Take it out of the freezer'} onClose={onClose}>
+      <form className="stack bag-finish" onSubmit={submit}>
+        <p className="dim m-0">
+          {freezing
+            ? "Freezing slows staling, so Mousetail pauses the bag's age while it's frozen. The pause is a rule of thumb, not a measurement."
+            : `In the freezer since ${open ? shortDate(open.frozenOn) : 'it went in'}. The bag's age picks up again from the day it comes out.`}
+        </p>
+        <Field label={freezing ? 'Frozen on' : 'Taken out on'}>
+          <input
+            type="date"
+            required
+            value={date}
+            min={freezing ? asDay(coffee.roastDate) : open?.frozenOn}
+            max={today()}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </Field>
+        {error ? <Banner kind="bad">{error}</Banner> : null}
+        <div className="bag-finish-actions">
+          <button className="btn btn-primary" type="submit" disabled={busy} aria-busy={busy}>
+            {freezing ? 'Freeze bag' : 'Take out'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+// Corrects or removes the current bag's freezer dates, one stint at a time.
+export function FreezerDatesDialog({
+  coffee,
+  onClose,
+  onChanged,
+}: {
+  coffee: Coffee;
+  onClose: () => void;
+  onChanged: (c: Coffee) => void;
+}) {
+  return (
+    <Modal title="Freezer dates" onClose={onClose}>
+      <div className="stack bag-finish">
+        <p className="dim m-0">
+          Fix a date entered by mistake. Earlier bags keep the dates they were filed with.
+        </p>
+        {coffee.freezer.map((stint) => (
+          <StintForm key={stint.id} coffee={coffee} stint={stint} onChanged={onChanged} />
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
+function StintForm({
+  coffee,
+  stint,
+  onChanged,
+}: {
+  coffee: Coffee;
+  stint: FreezerStint;
+  onChanged: (c: Coffee) => void;
+}) {
+  const [frozenOn, setFrozenOn] = useState(stint.frozenOn);
+  const [thawedOn, setThawedOn] = useState(stint.thawedOn);
+  const [busy, setBusy] = useState<'save' | 'remove' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const changed = frozenOn !== stint.frozenOn || thawedOn !== stint.thawedOn;
+  const path = `/coffees/${coffee.id}/freezer/${stint.id}`;
+
+  async function run(kind: 'save' | 'remove') {
+    setBusy(kind);
+    setError(null);
+    try {
+      const saved = await api<Coffee>(
+        path,
+        kind === 'save' ? { method: 'PATCH', body: { frozenOn, thawedOn } } : { method: 'DELETE' },
+      );
+      onChanged(saved);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    void run('save');
+  }
+
+  const name = stint.thawedOn
+    ? `${shortDate(stint.frozenOn)} to ${shortDate(stint.thawedOn)}`
+    : `Since ${shortDate(stint.frozenOn)}`;
+  return (
+    <form className="stack freezer-stint" onSubmit={submit} aria-label={name}>
+      <div className="freezer-stint-dates">
+        <Field label="Frozen on">
+          <input
+            type="date"
+            required
+            value={frozenOn}
+            min={asDay(coffee.roastDate)}
+            max={thawedOn ?? today()}
+            onChange={(e) => setFrozenOn(e.target.value)}
+          />
+        </Field>
+        {thawedOn != null ? (
+          <Field label="Taken out on">
+            <input
+              type="date"
+              required
+              value={thawedOn}
+              min={frozenOn}
+              max={today()}
+              onChange={(e) => setThawedOn(e.target.value)}
+            />
+          </Field>
+        ) : (
+          <p className="small faint m-0 freezer-stint-open">Still in the freezer</p>
+        )}
+      </div>
+      {error ? <Banner kind="bad">{error}</Banner> : null}
+      <div className="bag-finish-actions">
+        <button
+          className="btn btn-sm"
+          type="submit"
+          disabled={!changed || busy != null}
+          aria-busy={busy === 'save'}
+        >
+          Save
+        </button>
+        <button
+          className="btn btn-ghost btn-danger btn-sm"
+          type="button"
+          onClick={() => void run('remove')}
+          disabled={busy != null}
+          aria-busy={busy === 'remove'}
+        >
+          Remove
+        </button>
+      </div>
+    </form>
+  );
+}
