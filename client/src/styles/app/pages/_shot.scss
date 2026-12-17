@@ -270,19 +270,22 @@
 /* Shot log: a sheet of the brewing journal laid on the page ground. A serif date over each day,
    hairlines between pulls, and the figures as the loudest thing in a row. Space and the date's type
    mark a day; the only rules are the ones that carry the eye along a row. */
+/* One line at any width: a count too long to wrap after the skeleton's would push the log down. */
 .logbook-tools {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
   margin-bottom: 14px;
 }
 .logbook-tools select {
-  /* Sized to a usual name; a long one ends in an ellipsis here and reads whole in the open list. */
-  width: min(100%, 19rem);
+  /* Sized to a usual name; a long one ends in an ellipsis here and reads whole in the open list.
+     On a phone it gives up width to a long count. */
+  flex: 0 1 19rem;
+  min-width: 0;
 }
 .logbook-count {
+  white-space: nowrap;
   font-size: 0.84rem;
   color: var(--text-dim);
 }
