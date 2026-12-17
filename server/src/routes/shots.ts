@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { pourInputSchema, shotInputSchema, suggestNextShot } from '@brewlab/shared';
+import { earlierShots, pourInputSchema, shotInputSchema, suggestNextShot } from '@brewlab/shared';
 import { db, id } from '../lib/db';
 import { requireAuth, type AuthedRequest } from '../lib/auth';
 import { readPhotoBody } from '../lib/photos';
@@ -16,6 +16,9 @@ import {
 } from '../lib/shots';
 
 export const shotRouter: Router = Router();
+
+// Enough of the coffee's recent shots for the coach to read a recipe and a streak from.
+const COACH_HISTORY = 20;
 
 shotRouter.use(requireAuth);
 
@@ -44,7 +47,17 @@ shotRouter.post('/', (req: AuthedRequest, res) => {
     res.status(400).json({ error: result.error });
     return;
   }
-  res.status(201).json({ shot: result.shot, suggestion: suggestNextShot(result.shot) });
+  const { shot } = result;
+  const coffeeShots = shot.coffeeId
+    ? listShots(db, req.userId!, {
+        coffeeId: shot.coffeeId,
+        before: shot.brewedAt,
+        limit: COACH_HISTORY,
+      })
+    : [];
+  res
+    .status(201)
+    .json({ shot, suggestion: suggestNextShot(shot, earlierShots(shot, coffeeShots)) });
 });
 
 shotRouter.put('/:id', (req: AuthedRequest, res) => {

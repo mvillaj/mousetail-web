@@ -4,6 +4,7 @@ import { AnimatePresence, useReducedMotion } from 'motion/react';
 import * as m from 'motion/react-m';
 import { ArrowLeft, Milk, Plus } from 'lucide-react';
 import {
+  earlierShots,
   suggestNextShot,
   type BrewProfileRecord,
   type Coffee,
@@ -220,7 +221,9 @@ export default function LogShot() {
   // Once following a saved shot, its coffee is the one being dialled in, whatever the link said.
   const coffee = coffeeById(following ? following.coffeeId : (coffeeParam ?? basedOn?.coffeeId));
   const back = backTarget(location.state, coffeeParam ? coffeeById(coffeeParam) : null);
-  const lastAdvice = basedOn ? suggestNextShot(basedOn) : null;
+  const lastAdvice = basedOn
+    ? suggestNextShot(basedOn, earlierShots(basedOn, coffeeShots.data ?? shots.data ?? []))
+    : null;
 
   return (
     <>

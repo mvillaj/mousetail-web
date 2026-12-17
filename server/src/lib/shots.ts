@@ -14,7 +14,13 @@ import { required, toGrinder, toMachine, toShot } from './rows.ts';
 // Write rules for shots live here, not in the route, so they can be tested in memory.
 
 const SELECT = `
-  SELECT s.*, c.name AS coffee_name, g.name AS grinder_name, m.name AS machine_name, p.name AS profile_name,
+  SELECT s.*, c.name AS coffee_name, c.roast_level AS coffee_roast_level, g.name AS grinder_name,
+    m.name AS machine_name, p.name AS profile_name,
+    -- SQLite throws on malformed JSON, so a bad profile MUST NOT take the whole read down with it.
+    CASE WHEN json_valid(p.profile) THEN json_extract(p.profile, '$.ratio') END AS profile_ratio,
+    CASE WHEN json_valid(p.profile) THEN
+      (SELECT SUM(json_extract(st.value, '$.durationS')) FROM json_each(p.profile, '$.stages') st)
+    END AS profile_duration_s,
     (SELECT ph.id FROM shot_photos ph WHERE ph.shot_id = s.id) AS photo_id
   FROM shots s
   LEFT JOIN coffees c ON c.id = s.coffee_id
@@ -33,13 +39,17 @@ export function shotFor(db: DatabaseSync, shotId: string, userId: string): Shot 
 export function listShots(
   db: DatabaseSync,
   userId: string,
-  { coffeeId, limit }: { coffeeId?: string; limit: number },
+  { coffeeId, before, limit }: { coffeeId?: string; before?: string; limit: number },
 ): Shot[] {
   const clauses = ['s.user_id = ?'];
   const params: string[] = [userId];
   if (coffeeId) {
     clauses.push('s.coffee_id = ?');
     params.push(coffeeId);
+  }
+  if (before) {
+    clauses.push('s.brewed_at < ?');
+    params.push(before);
   }
   const rows = db
     .prepare(`${SELECT} WHERE ${clauses.join(' AND ')} ORDER BY s.brewed_at DESC LIMIT ${limit}`)

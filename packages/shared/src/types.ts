@@ -119,6 +119,10 @@ export interface Shot {
   machineName?: string | null;
   profileId: string | null;
   profileName?: string | null;
+  // The profile's recipe and run time, and the coffee's roast, as they are now. Reads fill these in.
+  profileRatio?: number | null;
+  profileDurationS?: number | null;
+  coffeeRoastLevel?: RoastLevel | null;
   brewedAt: string;
   grindSetting: number | null;
   grindMicrons: number | null;

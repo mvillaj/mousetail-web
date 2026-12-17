@@ -152,8 +152,11 @@ describe('Shot page', () => {
     expect(shot).toHaveTextContent('400 µm');
     expect(shot).toHaveTextContent('Tasted of peach and jasmine.');
     expect(shot).toHaveTextContent('18 g VST');
-    expect(screen.getByRole('region', { name: 'What the coach said' })).toHaveTextContent(
-      /the coach said grind \d+ steps? finer/,
+    // The coach waits for the coffee's other shots, so its line lands a request later.
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: 'What the coach said' })).toHaveTextContent(
+        /the coach said grind \d+ steps? finer/,
+      ),
     );
     expect(screen.getByRole('link', { name: 'Log another like this' })).toHaveAttribute(
       'href',
