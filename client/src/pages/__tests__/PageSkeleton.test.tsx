@@ -44,6 +44,12 @@ describe('PageSkeleton', () => {
     );
   });
 
+  // Most shelves open under a label; drawn late, it would push every card down.
+  it("holds a shelf label's place above the coffee cards", () => {
+    drawAt('/coffees');
+    expect(document.querySelector('.shelf-group > .shelf-label .skeleton-text')).toBeTruthy();
+  });
+
   it('falls back to bars for a page with no layout of its own', () => {
     drawAt('/explore');
     expect(screen.queryByRole('heading')).toBeNull();

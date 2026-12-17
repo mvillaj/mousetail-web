@@ -53,7 +53,7 @@ export function CoffeeCardSkeleton({ index }: { index: number }) {
   return (
     <article className="coffee-card">
       <div className="coffee-card-media">
-        <div className="coffee-card-photo" />
+        <div className="coffee-card-photo skeleton-photo" />
       </div>
       <div className="coffee-card-body">
         <span className="item-title coffee-card-title">
