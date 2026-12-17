@@ -2,35 +2,52 @@ import type { Coffee } from './types.ts';
 
 const newest = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0);
 
-// The day the current bag went into the freezer, or null when it is not in there now.
-export function frozenSince(coffee: Pick<Coffee, 'freezer'>): string | null {
-  return coffee.freezer.find((s) => s.thawedOn == null)?.frozenOn ?? null;
+// The day a bag went into the freezer, or null when it is not in there now. The coffee's own
+// freezer is its current bag's; a spare has its own.
+export function frozenSince(bag: Pick<Coffee, 'freezer'>): string | null {
+  return bag.freezer.find((s) => s.thawedOn == null)?.frozenOn ?? null;
+}
+
+// Where the coffee's bags are. The open bag decides; once it is finished, the spares do: a sealed
+// one puts the coffee back on the shelf, and frozen ones alone put it in the freezer.
+// Returns the date that orders the freezer group, latest first.
+function placeOf(c: Coffee): { at: 'shelf' } | { at: 'freezer'; since: string } | { at: 'done' } {
+  if (c.finishedAt == null) {
+    const since = frozenSince(c);
+    return since == null ? { at: 'shelf' } : { at: 'freezer', since };
+  }
+  const spares = c.spareBags.map(frozenSince);
+  if (spares.some((since) => since == null)) return { at: 'shelf' };
+  const latest = spares.reduce<string | null>((a, b) => (a == null || (b && b > a) ? b : a), null);
+  return latest == null ? { at: 'done' } : { at: 'freezer', since: latest };
 }
 
 // Only My coffees groups like this; elsewhere stays newest first.
-// Frozen and finished coffees leave the pins; a frozen one keeps its pin for when it comes out.
+// Coffees in the freezer or finished leave the pins, and keep them for when they come back.
 export function splitShelf(coffees: readonly Coffee[]): {
   pinned: Coffee[];
   rest: Coffee[];
   frozen: Coffee[];
   finished: Coffee[];
 } {
-  const open = coffees.filter((c) => c.finishedAt == null && frozenSince(c) == null);
+  const placed = coffees.map((coffee) => ({ coffee, place: placeOf(coffee) }));
+  const open = placed.flatMap((p) => (p.place.at === 'shelf' ? [p.coffee] : []));
   const pinned = open
     .filter((c) => c.pinnedAt != null)
     .sort((a, b) => newest(a.pinnedAt!, b.pinnedAt!) || newest(a.createdAt, b.createdAt));
   const rest = open
     .filter((c) => c.pinnedAt == null)
     .sort((a, b) => newest(a.createdAt, b.createdAt));
-  const frozen = coffees
-    .flatMap((c) => {
-      const since = c.finishedAt == null ? frozenSince(c) : null;
-      return since != null ? [{ coffee: c, since }] : [];
-    })
+  const frozen = placed
+    .flatMap((p) => (p.place.at === 'freezer' ? [{ coffee: p.coffee, since: p.place.since }] : []))
     .sort((a, b) => newest(a.since, b.since) || newest(a.coffee.createdAt, b.coffee.createdAt))
     .map((f) => f.coffee);
-  const finished = coffees
-    .flatMap((c) => (c.finishedAt != null ? [{ coffee: c, finishedAt: c.finishedAt }] : []))
+  const finished = placed
+    .flatMap((p) =>
+      p.place.at === 'done' && p.coffee.finishedAt != null
+        ? [{ coffee: p.coffee, finishedAt: p.coffee.finishedAt }]
+        : [],
+    )
     .sort(
       (a, b) =>
         newest(a.finishedAt, b.finishedAt) || newest(a.coffee.createdAt, b.coffee.createdAt),

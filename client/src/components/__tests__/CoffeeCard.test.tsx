@@ -310,6 +310,41 @@ describe('CoffeeCard dialed-in chip', () => {
   });
 });
 
+describe('spare bags', () => {
+  const spare = (id: string, frozenOn: string | null = null) => ({
+    id,
+    roastDate: '2026-12-01',
+    addedAt: '2026-12-02T08:00:00Z',
+    freezer: frozenOn ? [{ id: `frz_${id}`, frozenOn, thawedOn: null }] : [],
+  });
+
+  it('counts the sealed ones beside the open bag', () => {
+    show(coffee({ spareBags: [spare('a')] }));
+    expect(screen.getByText('+1 sealed bag')).toHaveClass('tag');
+  });
+
+  it('marks them as in the freezer when they all are', () => {
+    show(coffee({ spareBags: [spare('a', '2026-12-03'), spare('b', '2026-12-04')] }));
+    expect(screen.getByText('+2 in the freezer')).toHaveClass('tag', 'cool');
+  });
+
+  it('just counts them when some are frozen and some are not', () => {
+    show(coffee({ spareBags: [spare('a', '2026-12-03'), spare('b')] }));
+    expect(screen.getByText('+2 spare bags')).not.toHaveClass('cool');
+  });
+
+  it('shows beside a finished bag too', () => {
+    show(coffee({ finishedAt: '2026-12-10T08:00:00Z', spareBags: [spare('a')] }));
+    expect(screen.getByText(/^Finished /)).toBeInTheDocument();
+    expect(screen.getByText('+1 sealed bag')).toBeInTheDocument();
+  });
+
+  it('says nothing without any', () => {
+    show(coffee({}));
+    expect(screen.queryByText(/^\+\d/)).toBeNull();
+  });
+});
+
 describe('the off-roast tag', () => {
   const DAY = 86400_000;
   const roastedDaysAgo = (n: number) => new Date(Date.now() - n * DAY).toLocaleDateString('en-CA');

@@ -12,6 +12,16 @@ import { Coffee as SteamingCup } from './NavIcons';
 
 const FRESHNESS_TAG: Record<Freshness, string> = { resting: '', window: 'good', past: 'bad' };
 
+// The bags waiting beside the open one, counted by where they are.
+function sparesLabel(spares: Coffee['spareBags']): { text: string; frozen: boolean } | null {
+  if (!spares.length) return null;
+  const frozen = spares.filter((s) => frozenSince(s) != null).length;
+  const n = spares.length;
+  if (frozen === n) return { text: `+${n} in the freezer`, frozen: true };
+  if (frozen === 0) return { text: `+${n} sealed ${n === 1 ? 'bag' : 'bags'}`, frozen: false };
+  return { text: `+${n} spare bags`, frozen: false };
+}
+
 // Roaster · Origin, Region · Process · Roast: one line for what a bag is.
 export function coffeeMeta(c: Coffee): string {
   const place = [c.origin, c.region].filter(Boolean).join(', ');
@@ -67,6 +77,7 @@ export default function CoffeeCard({
   const age = coffee.finishedAt || frozen ? null : bagAge(coffee);
   // A roast date ahead of today reads as roasted today.
   const off = age == null ? null : Math.max(0, age.days);
+  const spares = sparesLabel(coffee.spareBags);
   const dialedIn = isDialedIn(coffee.wellRatedShotCount);
   const to = `/coffees/${coffee.id}`;
   // Always tracked, so the steam can't stick on if the chip comes and goes mid-hover.
@@ -111,7 +122,7 @@ export default function CoffeeCard({
           </p>
         ) : null}
 
-        {coffee.finishedAt || frozen || off != null || action ? (
+        {coffee.finishedAt || frozen || off != null || spares || action ? (
           <div className="coffee-card-foot">
             {coffee.finishedAt ? (
               <span className="tag">Finished {shortDate(coffee.finishedAt)}</span>
@@ -125,6 +136,12 @@ export default function CoffeeCard({
                 className={`tag ${FRESHNESS_TAG[freshness(off, peakWindow(coffee.roastLevel))]}`}
               >
                 {off}d off roast
+              </span>
+            ) : null}
+            {spares ? (
+              <span className={`tag${spares.frozen ? ' cool coffee-card-frozen' : ''}`}>
+                {spares.frozen ? <Snowflake aria-hidden="true" /> : null}
+                {spares.text}
               </span>
             ) : null}
             {action ? <div className="coffee-card-action">{action}</div> : null}
