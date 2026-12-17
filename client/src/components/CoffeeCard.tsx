@@ -7,19 +7,35 @@ import { prefetch } from '../lib/api';
 import { coffeeRequests } from '../pages/coffeeRequests';
 import { bagAge, freshness, peakWindow, type Freshness } from '../lib/bags';
 import { shortDate } from '../lib/format';
+import { CoffeeBagIcon } from './CoffeeBagIcon';
 import CoffeePhoto from './CoffeePhoto';
 import { Coffee as SteamingCup } from './NavIcons';
 
 const FRESHNESS_TAG: Record<Freshness, string> = { resting: '', window: 'good', past: 'bad' };
 
-// The bags waiting beside the open one, counted by where they are.
-function sparesLabel(spares: Coffee['spareBags']): { text: string; frozen: boolean } | null {
-  if (!spares.length) return null;
-  const frozen = spares.filter((s) => frozenSince(s) != null).length;
-  const n = spares.length;
-  if (frozen === n) return { text: `+${n} in the freezer`, frozen: true };
-  if (frozen === 0) return { text: `+${n} sealed ${n === 1 ? 'bag' : 'bags'}`, frozen: false };
-  return { text: `+${n} spare bags`, frozen: false };
+// Every bag of the coffee: the open one, unless finished, and its spares. Shown only once there
+// are spares, since a lone open bag is every card's default. Blue when every bag is frozen.
+function bagCount(
+  coffee: Pick<Coffee, 'finishedAt' | 'freezer' | 'spareBags'>,
+): { total: number; label: string; frozen: boolean } | null {
+  const spares = coffee.spareBags.length;
+  if (!spares) return null;
+  const open = coffee.finishedAt == null;
+  const frozenSpares = coffee.spareBags.filter((s) => frozenSince(s) != null).length;
+  const where =
+    frozenSpares === 0
+      ? ''
+      : frozenSpares === spares
+        ? spares === 1
+          ? ', in the freezer'
+          : ', all in the freezer'
+        : `, ${frozenSpares} in the freezer`;
+  const total = spares + (open ? 1 : 0);
+  const label = open
+    ? `${total} bags: the open one and ${spares} ${spares === 1 ? 'spare' : 'spares'}${where}`
+    : `${spares} spare ${spares === 1 ? 'bag' : 'bags'}${where}`;
+  const frozen = frozenSpares === spares && (!open || frozenSince(coffee) != null);
+  return { total, label, frozen };
 }
 
 // Roaster · Origin, Region · Process · Roast: one line for what a bag is.
@@ -77,7 +93,7 @@ export default function CoffeeCard({
   const age = coffee.finishedAt || frozen ? null : bagAge(coffee);
   // A roast date ahead of today reads as roasted today.
   const off = age == null ? null : Math.max(0, age.days);
-  const spares = sparesLabel(coffee.spareBags);
+  const bags = bagCount(coffee);
   const dialedIn = isDialedIn(coffee.wellRatedShotCount);
   const to = `/coffees/${coffee.id}`;
   // Always tracked, so the steam can't stick on if the chip comes and goes mid-hover.
@@ -122,7 +138,7 @@ export default function CoffeeCard({
           </p>
         ) : null}
 
-        {coffee.finishedAt || frozen || off != null || spares || action ? (
+        {coffee.finishedAt || frozen || off != null || bags || action ? (
           <div className="coffee-card-foot">
             {coffee.finishedAt ? (
               <span className="tag">Finished {shortDate(coffee.finishedAt)}</span>
@@ -138,10 +154,15 @@ export default function CoffeeCard({
                 {off}d off roast
               </span>
             ) : null}
-            {spares ? (
-              <span className={`tag${spares.frozen ? ' cool coffee-card-frozen' : ''}`}>
-                {spares.frozen ? <Snowflake aria-hidden="true" /> : null}
-                {spares.text}
+            {bags ? (
+              <span
+                role="img"
+                aria-label={bags.label}
+                title={bags.label}
+                className={`coffee-card-bags${bags.frozen ? ' is-frozen' : ''}`}
+              >
+                <CoffeeBagIcon aria-hidden="true" />
+                <span className="coffee-card-bags-count">{bags.total}</span>
               </span>
             ) : null}
             {action ? <div className="coffee-card-action">{action}</div> : null}

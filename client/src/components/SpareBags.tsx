@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import { CalendarDays, Package, Snowflake, Trash2 } from 'lucide-react';
+import { CalendarDays, Snowflake, Trash2 } from 'lucide-react';
 import type { Coffee, RoastLevel, SpareBag } from '@brewlab/shared';
 import { api } from '../lib/api';
 import { FRESHNESS_LABEL, bagAge, freshness, peakWindow } from '../lib/bags';
 import { shortDate } from '../lib/format';
 import CardMenu from './CardMenu';
+import { CoffeeBagIcon } from './CoffeeBagIcon';
 import { Banner, Field, Modal } from './ui';
 
 const today = () => new Date().toLocaleDateString('en-CA');
@@ -140,7 +141,7 @@ function SpareRow({
   return (
     <li className={`spare-bag${open ? ' is-frozen' : ''}`}>
       <span className="spare-bag-icon" aria-hidden="true">
-        {open ? <Snowflake /> : <Package />}
+        {open ? <Snowflake /> : <CoffeeBagIcon />}
       </span>
       <div className="spare-bag-text">
         <p className="spare-bag-name m-0">

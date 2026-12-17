@@ -221,6 +221,27 @@
   height: 0.95em;
   flex: none;
 }
+/* The age tag's type, so the count sits on the same baseline as the tag's text. */
+.coffee-card-bags {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.coffee-card-bags.is-frozen {
+  color: var(--cool);
+}
+.coffee-card-bags svg {
+  width: 1.1em;
+  height: 1.1em;
+  flex: none;
+}
+.coffee-card-bags-count {
+  font-variant-numeric: tabular-nums;
+}
 .coffee-card-action {
   margin-left: auto;
 }

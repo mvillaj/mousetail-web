@@ -318,30 +318,46 @@ describe('spare bags', () => {
     freezer: frozenOn ? [{ id: `frz_${id}`, frozenOn, thawedOn: null }] : [],
   });
 
-  it('counts the sealed ones beside the open bag', () => {
+  it('counts every bag, the open one with its spares', () => {
     show(coffee({ spareBags: [spare('a')] }));
-    expect(screen.getByText('+1 sealed bag')).toHaveClass('tag');
+    const badge = screen.getByRole('img', { name: '2 bags: the open one and 1 spare' });
+    expect(badge).toHaveTextContent(/^2$/);
+    expect(badge).not.toHaveClass('is-frozen');
   });
 
-  it('marks them as in the freezer when they all are', () => {
-    show(coffee({ spareBags: [spare('a', '2026-12-03'), spare('b', '2026-12-04')] }));
-    expect(screen.getByText('+2 in the freezer')).toHaveClass('tag', 'cool');
-  });
-
-  it('just counts them when some are frozen and some are not', () => {
+  it('says how many spares are frozen', () => {
     show(coffee({ spareBags: [spare('a', '2026-12-03'), spare('b')] }));
-    expect(screen.getByText('+2 spare bags')).not.toHaveClass('cool');
+    expect(
+      screen.getByRole('img', { name: '3 bags: the open one and 2 spares, 1 in the freezer' }),
+    ).toHaveTextContent(/^3$/);
   });
 
-  it('shows beside a finished bag too', () => {
-    show(coffee({ finishedAt: '2026-12-10T08:00:00Z', spareBags: [spare('a')] }));
+  it('turns blue only when every bag is frozen, the open one too', () => {
+    const spares = [spare('a', '2026-12-03'), spare('b', '2026-12-04')];
+    const name = '3 bags: the open one and 2 spares, all in the freezer';
+    const { unmount } = show(coffee({ spareBags: spares }));
+    expect(screen.getByRole('img', { name })).not.toHaveClass('is-frozen');
+    unmount();
+    show(
+      coffee({
+        spareBags: spares,
+        freezer: [{ id: 'frz_open', frozenOn: '2026-12-05', thawedOn: null }],
+      }),
+    );
+    expect(screen.getByRole('img', { name })).toHaveClass('is-frozen');
+  });
+
+  it('counts only the spares once the bag is finished', () => {
+    show(coffee({ finishedAt: '2026-12-10T08:00:00Z', spareBags: [spare('a', '2026-12-03')] }));
     expect(screen.getByText(/^Finished /)).toBeInTheDocument();
-    expect(screen.getByText('+1 sealed bag')).toBeInTheDocument();
+    const badge = screen.getByRole('img', { name: '1 spare bag, in the freezer' });
+    expect(badge).toHaveTextContent(/^1$/);
+    expect(badge).toHaveClass('is-frozen');
   });
 
-  it('says nothing without any', () => {
+  it('says nothing without spares', () => {
     show(coffee({}));
-    expect(screen.queryByText(/^\+\d/)).toBeNull();
+    expect(screen.queryByRole('img', { name: /bag/ })).toBeNull();
   });
 });
 
