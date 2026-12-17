@@ -96,6 +96,9 @@ function SpecLabel({ c }: { c: Coffee }) {
   );
 }
 
+const NEW_BAG = 'new';
+const isFrozen = (bag: SpareBag) => bag.freezer.some((s) => s.thawedOn == null);
+
 function BagDialog({
   coffee,
   onClose,
@@ -105,6 +108,16 @@ function BagDialog({
   onClose: () => void;
   onChanged: (c: Coffee) => void;
 }) {
+  const today = new Date().toLocaleDateString('en-CA');
+  const spares = coffee.spareBags;
+  // A sealed spare first: it is ageing on the shelf, and a frozen one keeps.
+  const [next, setNext] = useState(
+    () => (spares.find((s) => !isFrozen(s)) ?? spares[0])?.id ?? NEW_BAG,
+  );
+  // Null when the choice is a new bag, or the chosen spare is gone.
+  const spare = spares.find((s) => s.id === next) ?? null;
+  const frozenSince = spare?.freezer.find((s) => s.thawedOn == null)?.frozenOn ?? null;
+  const [thawedOn, setThawedOn] = useState(today);
   const [roastDate, setRoastDate] = useState('');
   const [busy, setBusy] = useState<'start' | 'finish' | 'reopen' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -118,7 +131,12 @@ function BagDialog({
       const saved = await api<Coffee>(
         kind === 'start' ? `/coffees/${coffee.id}/bags` : `/coffees/${coffee.id}/finish`,
         kind === 'start'
-          ? { method: 'POST', body: { roastDate: roastDate || null } }
+          ? {
+              method: 'POST',
+              body: spare
+                ? { spareId: spare.id, thawedOn: frozenSince ? thawedOn : null }
+                : { roastDate: roastDate || null },
+            }
           : { method: kind === 'finish' ? 'PUT' : 'DELETE' },
       );
       setRoastDate('');
@@ -141,17 +159,63 @@ function BagDialog({
       <form className="stack bag-finish" onSubmit={submit}>
         <p className="dim m-0">
           {finished
-            ? 'Your shots stay with the coffee. The new bag counts from its own roast date.'
+            ? 'Your shots stay with the coffee. The next bag counts from its own roast date.'
             : 'Your shots stay with the coffee. Open the next bag now, or put this one away until you buy more.'}
         </p>
-        <Field label="Roast date on the new bag" hint="Leave it blank if the bag doesn't say.">
-          <input
-            type="date"
-            value={roastDate}
-            max={new Date().toLocaleDateString('en-CA')}
-            onChange={(e) => setRoastDate(e.target.value)}
-          />
-        </Field>
+        {spares.length ? (
+          <fieldset className="bag-next">
+            <legend>Next bag</legend>
+            {spares.map((s) => (
+              <label key={s.id} className="checkbox">
+                <input
+                  type="radio"
+                  name="next-bag"
+                  checked={next === s.id}
+                  onChange={() => setNext(s.id)}
+                />
+                <span>
+                  {s.roastDate ? `Bag roasted ${shortDate(s.roastDate)}` : 'Bag with no roast date'}
+                  <span className="faint">
+                    {isFrozen(s) ? ', in the freezer' : ', sealed on the shelf'}
+                  </span>
+                </span>
+              </label>
+            ))}
+            <label className="checkbox">
+              <input
+                type="radio"
+                name="next-bag"
+                checked={spare == null}
+                onChange={() => setNext(NEW_BAG)}
+              />
+              A new bag
+            </label>
+          </fieldset>
+        ) : null}
+        {spare == null ? (
+          <Field label="Roast date on the new bag" hint="Leave it blank if the bag doesn't say.">
+            <input
+              type="date"
+              value={roastDate}
+              max={today}
+              onChange={(e) => setRoastDate(e.target.value)}
+            />
+          </Field>
+        ) : frozenSince ? (
+          <Field
+            label="Taken out of the freezer on"
+            hint={`In the freezer since ${shortDate(frozenSince)}. Its age picks up from this day.`}
+          >
+            <input
+              type="date"
+              required
+              value={thawedOn}
+              min={frozenSince}
+              max={today}
+              onChange={(e) => setThawedOn(e.target.value)}
+            />
+          </Field>
+        ) : null}
         {error ? <Banner kind="bad">{error}</Banner> : null}
         <div className="bag-finish-actions">
           <button
@@ -160,7 +224,7 @@ function BagDialog({
             disabled={busy != null}
             aria-busy={busy === 'start'}
           >
-            Start the new bag
+            {spare ? 'Open this bag' : 'Start the new bag'}
           </button>
           <button
             className="btn"

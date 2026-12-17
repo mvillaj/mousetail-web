@@ -512,6 +512,67 @@ describe('Coffee page: spare bags', () => {
     });
   });
 
+  describe('opening the next bag', () => {
+    const sealed = spare();
+    const frozen = spare({
+      id: 'spr_2',
+      roastDate: dateDaysAgo(20),
+      freezer: [{ id: 'frz_2', frozenOn: dateDaysAgo(14), thawedOn: null }],
+    });
+    const sealedName = `Bag roasted ${shortDate(dateDaysAgo(6))}, sealed on the shelf`;
+    const frozenName = `Bag roasted ${shortDate(dateDaysAgo(20))}, in the freezer`;
+    const openDialog = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Finished the bag' }));
+      return screen.getByRole('dialog', { name: 'Finished the bag?' });
+    };
+
+    it('offers the spares, a sealed one first, and opens it as it is', async () => {
+      const fetch = serve(coffee({ spareBags: [frozen, sealed] }), [], coffee());
+      renderPage();
+      const dialog = await openDialog();
+      expect(within(dialog).getByRole('group', { name: 'Next bag' })).toBeInTheDocument();
+      expect(within(dialog).getByRole('radio', { name: sealedName })).toBeChecked();
+      expect(within(dialog).queryByLabelText('Roast date on the new bag')).toBeNull();
+      expect(within(dialog).queryByLabelText('Taken out of the freezer on')).toBeNull();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Open this bag' }));
+      await calledWith(fetch, '/api/coffees/cof_1/bags', 'POST');
+      expect(bodyOf(fetch, '/api/coffees/cof_1/bags')).toEqual({
+        spareId: 'spr_1',
+        thawedOn: null,
+      });
+    });
+
+    it('takes a frozen spare out on the day it says as it opens', async () => {
+      const fetch = serve(coffee({ spareBags: [frozen] }), [], coffee());
+      renderPage();
+      const dialog = await openDialog();
+      expect(within(dialog).getByRole('radio', { name: frozenName })).toBeChecked();
+      const out = within(dialog).getByLabelText('Taken out of the freezer on');
+      expect(out).toHaveValue(today);
+      expect(out).toHaveAttribute('min', dateDaysAgo(14));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Open this bag' }));
+      await calledWith(fetch, '/api/coffees/cof_1/bags', 'POST');
+      expect(bodyOf(fetch, '/api/coffees/cof_1/bags')).toEqual({
+        spareId: 'spr_2',
+        thawedOn: today,
+      });
+    });
+
+    it('still starts a brand new bag when asked to', async () => {
+      const fetch = serve(coffee({ spareBags: [sealed] }), [], coffee());
+      renderPage();
+      const dialog = await openDialog();
+      await userEvent.click(within(dialog).getByRole('radio', { name: 'A new bag' }));
+      await userEvent.type(
+        within(dialog).getByLabelText('Roast date on the new bag'),
+        dateDaysAgo(2),
+      );
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Start the new bag' }));
+      await calledWith(fetch, '/api/coffees/cof_1/bags', 'POST');
+      expect(bodyOf(fetch, '/api/coffees/cof_1/bags')).toEqual({ roastDate: dateDaysAgo(2) });
+    });
+  });
+
   it('removes a spare, and says so when it cannot', async () => {
     const start = coffee({ spareBags: [spare()] });
     let refuse = true;
