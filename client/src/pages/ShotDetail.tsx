@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import { ArrowLeft, Milk, Pencil, RotateCcw, Trash2 } from 'lucide-react';
-import { suggestNextShot, type Shot } from '@brewlab/shared';
+import { earlierShots, suggestNextShot, type Shot } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
 import { baristaLine } from '../lib/coach';
 import { fmt, pourCaption, ratio, tempF } from '../lib/format';
@@ -12,8 +12,9 @@ import { useToast } from '../components/Toast';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
 import PourSheet from '../components/PourSheet';
 import FadeInPhoto from '../components/FadeInPhoto';
-import { Placeholder } from '../components/Skeletons';
+import { Placeholder, SkeletonText } from '../components/Skeletons';
 import { shotLogFrom, shotRequest } from './shotRequests';
+import { coffeeRequests } from './coffeeRequests';
 import { ShotDetailSkeleton } from './PageSkeleton';
 
 const tastedOf = new Intl.ListFormat('en', { type: 'conjunction' });
@@ -45,6 +46,9 @@ function BackLink() {
 export default function ShotDetail() {
   const { id = '' } = useParams();
   const shot = useApi<Shot>(shotRequest(id));
+  // The coffee's other shots, so the coach reads this one as the dashboard and coffee page do.
+  const coffeeId = shot.data?.coffeeId;
+  const coffeeShots = useApi<Shot[]>(coffeeId ? coffeeRequests(coffeeId).shots : null);
 
   if (shot.error) {
     return (
@@ -67,10 +71,29 @@ export default function ShotDetail() {
       </>
     );
   }
-  return <ShotSheet shot={shot.data} onChange={shot.setData} />;
+  return (
+    <ShotSheet
+      shot={shot.data}
+      earlier={
+        // Null until the coffee's shots land, so the coach never shows a line it would then change.
+        coffeeId && !coffeeShots.data && !coffeeShots.error
+          ? null
+          : earlierShots(shot.data, coffeeShots.data ?? [])
+      }
+      onChange={shot.setData}
+    />
+  );
 }
 
-function ShotSheet({ shot: s, onChange }: { shot: Shot; onChange: (shot: Shot) => void }) {
+function ShotSheet({
+  shot: s,
+  earlier,
+  onChange,
+}: {
+  shot: Shot;
+  earlier: readonly Shot[] | null;
+  onChange: (shot: Shot) => void;
+}) {
   const navigate = useNavigate();
   const toast = useToast();
   const shotLog = useShotLog();
@@ -80,7 +103,7 @@ function ShotSheet({ shot: s, onChange }: { shot: Shot; onChange: (shot: Shot) =
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const advice = suggestNextShot(s);
+  const advice = earlier ? suggestNextShot(s, earlier) : null;
 
   async function remove() {
     setDeleting(true);
@@ -253,16 +276,29 @@ function ShotSheet({ shot: s, onChange }: { shot: Shot; onChange: (shot: Shot) =
           </div>
         </section>
 
-        <section className="shot-coach" aria-label="What the coach said">
-          <p>
-            After this shot the coach said{' '}
-            <strong>
-              {baristaLine(advice, { grindKnown: s.grindSetting != null }).toLowerCase()}
-            </strong>
-            .
-          </p>
-          <p className="shot-coach-reason">{advice.reason}</p>
-          <Confidence level={advice.confidence} />
+        <section className="shot-coach" aria-label="What the coach said" aria-busy={!advice}>
+          {advice ? (
+            <>
+              <p>
+                After this shot the coach said{' '}
+                <strong>
+                  {baristaLine(advice, { grindKnown: s.grindSetting != null }).toLowerCase()}
+                </strong>
+                .
+              </p>
+              <p className="shot-coach-reason">{advice.reason}</p>
+              <Confidence level={advice.confidence} />
+            </>
+          ) : (
+            <Placeholder label="Loading what the coach said" immediate>
+              <p>
+                <SkeletonText>After this shot the coach said keep this grind.</SkeletonText>
+              </p>
+              <p className="shot-coach-reason">
+                <SkeletonText>28s at 1:2 is inside the window. Pull it again.</SkeletonText>
+              </p>
+            </Placeholder>
+          )}
         </section>
       </div>
 

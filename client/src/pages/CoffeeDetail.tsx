@@ -13,6 +13,7 @@ import {
   Snowflake,
 } from 'lucide-react';
 import {
+  earlierShots,
   frozenSince,
   suggestNextShot,
   type Coffee,
@@ -356,7 +357,8 @@ export default function CoffeeDetail() {
   const groups = mine ? shotsByBag(bags, list) : [{ bag: null, shots: list }];
   const bagShots = mine ? (groups[0]?.shots ?? []) : list;
   const latest = bagShots[0] ?? null;
-  const suggestion = latest && !finished && !frozen ? suggestNextShot(latest) : null;
+  const suggestion =
+    latest && !finished && !frozen ? suggestNextShot(latest, earlierShots(latest, list)) : null;
   const strip = bagShots.slice(0, STRIP_MAX).reverse();
   const best =
     [...list]
@@ -575,7 +577,7 @@ export default function CoffeeDetail() {
 
             {strip.length >= 2 ? (
               <div className="bag-strip">
-                <DialInStrip shots={strip} />
+                <DialInStrip shots={strip} history={list} />
               </div>
             ) : null}
 

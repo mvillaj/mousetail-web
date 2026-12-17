@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Pencil, Pin, Trash2 } from 'lucide-react';
+import { PackageCheck, PackageOpen, Pencil, Pin, Snowflake, Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import {
   AnimatePresence,
@@ -156,7 +156,8 @@ export default function Coffees() {
               layout="position"
               transition={SHELF_MOVE}
             >
-              <h2 className="shelf-label" id="shelf-pinned">
+              <h2 className="shelf-label shelf-label-pinned" id="shelf-pinned">
+                <Pin aria-hidden="true" />
                 Pinned
               </h2>
               <div className="grid grid-2 shelf-grid">{pinned.map(card)}</div>
@@ -171,7 +172,8 @@ export default function Coffees() {
               transition={SHELF_MOVE}
             >
               {labelRest ? (
-                <h2 className="shelf-label" id="shelf-rest">
+                <h2 className="shelf-label shelf-label-rest" id="shelf-rest">
+                  <PackageOpen aria-hidden="true" />
                   On the shelf
                 </h2>
               ) : null}
@@ -185,7 +187,8 @@ export default function Coffees() {
               layout="position"
               transition={SHELF_MOVE}
             >
-              <h2 className="shelf-label" id="shelf-frozen">
+              <h2 className="shelf-label shelf-label-frozen" id="shelf-frozen">
+                <Snowflake aria-hidden="true" />
                 In the freezer
               </h2>
               <div className="grid grid-2 shelf-grid">{frozen.map(card)}</div>
@@ -198,7 +201,8 @@ export default function Coffees() {
               layout="position"
               transition={SHELF_MOVE}
             >
-              <h2 className="shelf-label" id="shelf-finished">
+              <h2 className="shelf-label shelf-label-finished" id="shelf-finished">
+                <PackageCheck aria-hidden="true" />
                 Finished
               </h2>
               <div className="grid grid-2 shelf-grid">{finished.map(card)}</div>

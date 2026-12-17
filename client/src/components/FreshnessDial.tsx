@@ -139,7 +139,12 @@ export default function FreshnessDial({
         <span className="fresh-face" aria-hidden="true">
           <span className="fresh-days">{days}</span>
           {frozenSince ? (
-            <span className="fresh-unit fresh-paused">{unit}, paused</span>
+            // Stacked, so neither line runs into the ring where the face narrows below the number.
+            <span className="fresh-unit fresh-paused">
+              {unit}
+              <br />
+              paused
+            </span>
           ) : (
             <span className="fresh-unit">{unit} off roast</span>
           )}

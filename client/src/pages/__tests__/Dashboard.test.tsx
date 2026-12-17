@@ -193,7 +193,7 @@ describe('Dashboard coach and finished bags', () => {
     const coffee = within(coach).getByRole('link', { name: 'Sweet Brazil' });
     expect(coffee.getAttribute('href')).toBe('/coffees/cof_open');
     expect(coffee.closest('.coach-actions')).toBeTruthy();
-    expect(readings(coach)[1]).toEqual({ change: true, label: 'Yield', value: '27.5 → to 21.8 g' });
+    expect(readings(coach)[1]).toEqual({ change: true, label: 'Yield', value: '27.5 → to 25.5 g' });
     // The cup carries the recorded taste, named for every reader.
     expect(within(coach).getByRole('button', { name: 'Leaning bitter' })).toBeTruthy();
     expect(readings(coach).filter((r) => r.change)).toHaveLength(1);

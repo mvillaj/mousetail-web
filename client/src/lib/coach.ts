@@ -28,5 +28,6 @@ export function baristaLine(
 export const CONFIDENCE_LABEL: Record<Suggestion['confidence'], string> = {
   high: 'Confident',
   medium: 'Fairly sure',
-  low: 'A guess until you taste it',
+  // Also shown on tasted shots, where the guess is about the target, so it MUST NOT ask for a taste.
+  low: 'A best guess',
 };

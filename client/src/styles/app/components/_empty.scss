@@ -44,7 +44,8 @@
 .skeleton-text,
 .skeleton-block {
   color: transparent !important;
-  background: var(--surface-2) !important;
+  /* Ink, not --surface-2: that matches the light ground, so a bar on the page would barely show. */
+  background: var(--wash) !important;
   border-color: transparent !important;
   box-shadow: none !important;
   user-select: none;
@@ -54,13 +55,18 @@
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
+/* A photo to come. The card's own empty frame is --wash, which reads as the page's ground here. */
+.skeleton-photo {
+  background: var(--wash-strong) !important;
+}
 /* The coach card is dark, so its bars are drawn from its own ink. */
 .coach :is(.skeleton-text, .skeleton-block) {
   background: color-mix(in oklab, var(--on-body) 14%, transparent) !important;
 }
 @media (prefers-reduced-motion: no-preference) {
   .skeleton-text,
-  .skeleton-block {
+  .skeleton-block,
+  .skeleton-photo {
     animation: skeleton-pulse 1.6s ease-in-out infinite;
   }
 }

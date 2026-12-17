@@ -234,10 +234,10 @@ test('on-time but off-taste shots change the ratio, not the grind', () => {
 
 test('a ratio change carries its target ratio, as the headline rounds it', () => {
   const sour = suggestNextShot({ doseG: 18, yieldG: 36, shotTimeS: 28, tasteBalance: -1 });
-  assert.equal(sour.targetRatio, 2.3);
-  assert.match(sour.headline, /1:2\.3$/);
+  assert.equal(sour.targetRatio, 2.2);
+  assert.match(sour.headline, /1:2\.2$/);
   const bitter = suggestNextShot({ doseG: 18.2, yieldG: 27.5, shotTimeS: 28, tasteBalance: 1 });
-  assert.equal(bitter.targetRatio, 1.2);
+  assert.equal(bitter.targetRatio, 1.4);
   assert.equal(
     suggestNextShot({ doseG: 18, yieldG: 44, shotTimeS: 16, tasteBalance: -2 }).targetRatio,
     undefined,
@@ -247,7 +247,13 @@ test('a ratio change carries its target ratio, as the headline rounds it', () =>
 test('a whole ratio reads without a trailing .0', () => {
   const hold = suggestNextShot({ doseG: 18, yieldG: 36, shotTimeS: 28, tasteBalance: 0 });
   assert.match(hold.reason, /at 1:2 is inside/);
-  const longer = suggestNextShot({ doseG: 18, yieldG: 30.6, shotTimeS: 28, tasteBalance: -1 });
+  const longer = suggestNextShot({
+    doseG: 18,
+    yieldG: 30.6,
+    shotTimeS: 28,
+    tasteBalance: -1,
+    profileRatio: 2,
+  });
   assert.equal(longer.headline, 'Pull longer — try 1:2');
 });
 

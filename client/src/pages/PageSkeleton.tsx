@@ -167,6 +167,10 @@ export function CoffeesHead({ onAdd }: { onAdd?: () => void }) {
 export function ShelfSkeleton() {
   return (
     <section className="shelf-group">
+      {/* A shelf with a pinned, frozen or finished bag opens under a label; one with none moves up. */}
+      <h2 className="shelf-label">
+        <SkeletonText>Pinned</SkeletonText>
+      </h2>
       <div className="grid grid-2 shelf-grid">
         {Array.from({ length: shelfCards() }, (_, i) => (
           <CoffeeCardSkeleton key={i} index={i} />

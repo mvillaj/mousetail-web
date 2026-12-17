@@ -290,7 +290,7 @@ describe('Confidence', () => {
     expect(screen.getByText('Confident')).toBeInTheDocument();
     expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     rerender(<Confidence level="low" />);
-    expect(screen.getByText('A guess until you taste it')).toBeInTheDocument();
+    expect(screen.getByText('A best guess')).toBeInTheDocument();
   });
 });
 
