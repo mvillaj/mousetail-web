@@ -63,7 +63,7 @@ test('a new bag files the open one away, finished now, and counts from its own r
     db,
     'cof_mine',
     'usr_me',
-    { kind: 'start', roastDate: '2026-04-02' },
+    { kind: 'start', next: { roastDate: '2026-04-02' } },
     '2026-04-08T09:00:00Z',
   );
   assert.equal(next?.roastDate, '2026-04-02');
@@ -88,12 +88,18 @@ test('a new bag files the open one away, finished now, and counts from its own r
 test('a new bag after a finished one keeps when that one was finished', () => {
   const db = bench();
   changed(db, 'cof_mine', 'usr_me', { kind: 'finish' }, '2026-04-01T10:00:00Z');
-  changed(db, 'cof_mine', 'usr_me', { kind: 'start', roastDate: null }, '2026-04-20T10:00:00Z');
+  changed(
+    db,
+    'cof_mine',
+    'usr_me',
+    { kind: 'start', next: { roastDate: null } },
+    '2026-04-20T10:00:00Z',
+  );
   const third = changed(
     db,
     'cof_mine',
     'usr_me',
-    { kind: 'start', roastDate: '2026-05-01' },
+    { kind: 'start', next: { roastDate: '2026-05-01' } },
     '2026-05-03T10:00:00Z',
   );
   assert.equal(third?.roastDate, '2026-05-01');
@@ -112,7 +118,7 @@ test("nobody can finish, reopen or restock someone else's coffee, or a missing o
   assert.equal(changed(db, 'cof_theirs', 'usr_me', { kind: 'finish' }, now), null);
   assert.equal(changed(db, 'cof_theirs', 'usr_me', { kind: 'reopen' }, now), null);
   assert.equal(
-    changed(db, 'cof_theirs', 'usr_me', { kind: 'start', roastDate: '2026-04-01' }, now),
+    changed(db, 'cof_theirs', 'usr_me', { kind: 'start', next: { roastDate: '2026-04-01' } }, now),
     null,
   );
   assert.equal(changed(db, 'cof_missing', 'usr_me', { kind: 'finish' }, now), null);
@@ -125,7 +131,13 @@ test("nobody can finish, reopen or restock someone else's coffee, or a missing o
 
 test('bag state and history are only ever shown to the owner', () => {
   const db = bench();
-  changed(db, 'cof_mine', 'usr_me', { kind: 'start', roastDate: '2026-04-02' }, '2026-04-08');
+  changed(
+    db,
+    'cof_mine',
+    'usr_me',
+    { kind: 'start', next: { roastDate: '2026-04-02' } },
+    '2026-04-08',
+  );
   changed(db, 'cof_mine', 'usr_me', { kind: 'finish' }, '2026-04-30');
 
   assert.equal(shelfOf(db, 'usr_me')[0]?.finishedAt, '2026-04-30');
@@ -145,7 +157,13 @@ test('bag state and history are only ever shown to the owner', () => {
 
 test('deleting a coffee takes its bag history with it', () => {
   const db = bench();
-  changed(db, 'cof_mine', 'usr_me', { kind: 'start', roastDate: '2026-04-02' }, '2026-04-08');
+  changed(
+    db,
+    'cof_mine',
+    'usr_me',
+    { kind: 'start', next: { roastDate: '2026-04-02' } },
+    '2026-04-08',
+  );
   db.exec('PRAGMA foreign_keys = ON');
   db.prepare("DELETE FROM coffees WHERE id = 'cof_mine'").run();
   const { n } = db.prepare('SELECT COUNT(*) AS n FROM coffee_bags').get() as { n: number };

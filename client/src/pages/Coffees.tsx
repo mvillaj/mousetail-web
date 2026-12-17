@@ -90,7 +90,8 @@ export default function Coffees() {
   const firstScreen = new Set(
     [...pinned, ...rest, ...frozen, ...finished].slice(0, EAGER_CARDS).map((c) => c.id),
   );
-  const frozenIds = new Set(frozen.map((c) => c.id));
+  // Pinning is for the shelf: a finished coffee with a sealed spare waiting is on it too.
+  const shelved = new Set([...pinned, ...rest].map((c) => c.id));
 
   const card = (c: Coffee) => (
     // Keyed by coffee so cards glide between groups rather than jump.
@@ -100,7 +101,7 @@ export default function Coffees() {
         eager={firstScreen.has(c.id)}
         corner={
           <>
-            {c.finishedAt || frozenIds.has(c.id) ? null : (
+            {!shelved.has(c.id) ? null : (
               <button
                 ref={(el) => {
                   if (el) pinButtons.current.set(c.id, el);

@@ -14,6 +14,7 @@ type StintRow = {
   id: string;
   coffee_id: string;
   bag_id: string | null;
+  spare_id: string | null;
   frozen_on: string;
   thawed_on: string | null;
 };
@@ -38,7 +39,7 @@ export function currentFreezer(db: DatabaseSync, coffeeId: string): FreezerStint
   return (
     db
       .prepare(
-        'SELECT * FROM coffee_freezer_stints WHERE coffee_id = ? AND bag_id IS NULL ORDER BY frozen_on',
+        'SELECT * FROM coffee_freezer_stints WHERE coffee_id = ? AND bag_id IS NULL AND spare_id IS NULL ORDER BY frozen_on',
       )
       .all(coffeeId) as StintRow[]
   ).map(toStint);
@@ -49,10 +50,31 @@ export function shelfFreezer(db: DatabaseSync, ownerId: string): Map<string, Fre
   const rows = db
     .prepare(
       `SELECT s.* FROM coffee_freezer_stints s JOIN coffees c ON c.id = s.coffee_id
-       WHERE c.owner_id = ? AND s.bag_id IS NULL ORDER BY s.frozen_on`,
+       WHERE c.owner_id = ? AND s.bag_id IS NULL AND s.spare_id IS NULL ORDER BY s.frozen_on`,
     )
     .all(ownerId) as StintRow[];
   return groupBy(rows, (r) => r.coffee_id);
+}
+
+// Keyed by spare id.
+export function shelfSpareFreezer(db: DatabaseSync, ownerId: string): Map<string, FreezerStint[]> {
+  const rows = db
+    .prepare(
+      `SELECT s.* FROM coffee_freezer_stints s JOIN coffees c ON c.id = s.coffee_id
+       WHERE c.owner_id = ? AND s.spare_id IS NOT NULL ORDER BY s.frozen_on`,
+    )
+    .all(ownerId) as StintRow[];
+  return groupBy(rows, (r) => r.spare_id);
+}
+
+// Keyed by spare id.
+export function spareFreezer(db: DatabaseSync, coffeeId: string): Map<string, FreezerStint[]> {
+  const rows = db
+    .prepare(
+      'SELECT * FROM coffee_freezer_stints WHERE coffee_id = ? AND spare_id IS NOT NULL ORDER BY frozen_on',
+    )
+    .all(coffeeId) as StintRow[];
+  return groupBy(rows, (r) => r.spare_id);
 }
 
 // Past bags' stints, keyed by bag id.
@@ -71,7 +93,8 @@ export function isFrozen(db: DatabaseSync, coffeeId: string, ownerId: string): b
     db
       .prepare(
         `SELECT 1 FROM coffee_freezer_stints s JOIN coffees c ON c.id = s.coffee_id
-         WHERE s.coffee_id = ? AND c.owner_id = ? AND s.bag_id IS NULL AND s.thawed_on IS NULL`,
+         WHERE s.coffee_id = ? AND c.owner_id = ? AND s.bag_id IS NULL AND s.spare_id IS NULL
+           AND s.thawed_on IS NULL`,
       )
       .get(coffeeId, ownerId) != null
   );
@@ -87,23 +110,43 @@ function overlaps(a: Omit<FreezerStint, 'id'>, b: Omit<FreezerStint, 'id'>) {
 const roastDay = (roastDate: string | null) =>
   roastDate && /^\d{4}-\d{2}-\d{2}/.test(roastDate) ? roastDate.slice(0, 10) : null;
 
-// Changes the current bag's stints. Dates arrive validated by the shared schemas.
-// Every write MUST match owner_id.
+type Target = { roast_date: string | null; finished_at: string | null };
+
+// A spare is sealed, so never finished.
+function target(db: DatabaseSync, coffeeId: string, ownerId: string, spareId: string | null) {
+  return (
+    spareId
+      ? db
+          .prepare(
+            `SELECT s.roast_date, NULL AS finished_at FROM coffee_spare_bags s
+             JOIN coffees c ON c.id = s.coffee_id
+             WHERE s.id = ? AND s.coffee_id = ? AND c.owner_id = ?`,
+          )
+          .get(spareId, coffeeId, ownerId)
+      : db
+          .prepare('SELECT roast_date, finished_at FROM coffees WHERE id = ? AND owner_id = ?')
+          .get(coffeeId, ownerId)
+  ) as Target | undefined;
+}
+
+// Dates arrive validated by the shared schemas. Every write MUST match owner_id.
 export function changeStints(
   db: DatabaseSync,
   coffeeId: string,
   ownerId: string,
   action: FreezerAction,
+  spareId: string | null = null,
 ): { ok: true } | Refusal {
-  const bag = db
-    .prepare('SELECT roast_date, finished_at FROM coffees WHERE id = ? AND owner_id = ?')
-    .get(coffeeId, ownerId) as
-    { roast_date: string | null; finished_at: string | null } | undefined;
-  if (!bag) return { ok: false, status: 404, error: 'Coffee not found' };
+  const bag = target(db, coffeeId, ownerId, spareId);
+  if (!bag) {
+    return { ok: false, status: 404, error: spareId ? 'Bag not found' : 'Coffee not found' };
+  }
 
   const roasted = roastDay(bag.roast_date);
   const finished = bag.finished_at != null;
-  const stints = currentFreezer(db, coffeeId);
+  const stints = spareId
+    ? (spareFreezer(db, coffeeId).get(spareId) ?? [])
+    : currentFreezer(db, coffeeId);
   const open = stints.find((s) => s.thawedOn == null);
 
   function refuse(candidate: Omit<FreezerStint, 'id'>, replacing?: string): Refusal | null {
@@ -125,8 +168,8 @@ export function changeStints(
       const refusal = refuse({ frozenOn: action.frozenOn, thawedOn: null });
       if (refusal) return refusal;
       db.prepare(
-        'INSERT INTO coffee_freezer_stints (id, coffee_id, bag_id, frozen_on, thawed_on) VALUES (?, ?, NULL, ?, NULL)',
-      ).run(id('frz'), coffeeId, action.frozenOn);
+        'INSERT INTO coffee_freezer_stints (id, coffee_id, bag_id, spare_id, frozen_on, thawed_on) VALUES (?, ?, NULL, ?, ?, NULL)',
+      ).run(id('frz'), coffeeId, spareId, action.frozenOn);
       return { ok: true };
     }
     case 'takeOut': {

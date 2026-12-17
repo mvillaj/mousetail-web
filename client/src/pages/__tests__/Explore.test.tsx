@@ -36,6 +36,7 @@ const coffee = (id: string, name: string, ownerId: string, ownerName: string): C
   finishedAt: null,
   bagOpenedAt: null,
   freezer: [],
+  spareBags: [],
   photoUrl: null,
 });
 

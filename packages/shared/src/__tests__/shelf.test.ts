@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openCoffees, splitShelf } from '../shelf.ts';
-import type { Coffee } from '../types.ts';
+import type { Coffee, SpareBag } from '../types.ts';
 
 const coffee = (
   id: string,
@@ -9,10 +9,17 @@ const coffee = (
   pinnedAt: string | null = null,
   finishedAt: string | null = null,
   freezer: Coffee['freezer'] = [],
-) => ({ id, createdAt, pinnedAt, finishedAt, freezer }) as Coffee;
+  spareBags: SpareBag[] = [],
+) => ({ id, createdAt, pinnedAt, finishedAt, freezer, spareBags }) as Coffee;
 const inFreezer = (frozenOn: string, thawedOn: string | null = null) => [
   { id: `frz_${frozenOn}`, frozenOn, thawedOn },
 ];
+const spare = (freezer: SpareBag['freezer'] = []): SpareBag => ({
+  id: `spr_${freezer[0]?.frozenOn ?? 'sealed'}`,
+  roastDate: '2026-01-01',
+  addedAt: '2026-01-02',
+  freezer,
+});
 const ids = (list: Coffee[]) => list.map((c) => c.id);
 
 test('pinned coffees come first, the latest pin on top; the rest newest first', () => {
@@ -50,6 +57,55 @@ test('frozen bags go in the freezer, the latest frozen first, and leave the pins
   assert.deepEqual(ids(frozen), ['frozen-pinned', 'frozen-early']);
   assert.deepEqual(ids(finished), []);
   assert.equal(frozen[0]?.pinnedAt, '2026-03-01', 'its pin waits for it to come out');
+});
+
+test('while a bag is open, it decides where the coffee sits, whatever its spares', () => {
+  const { rest, frozen } = splitShelf([
+    coffee('open', '2026-01-01', null, null, [], [spare(inFreezer('2026-04-01'))]),
+    coffee('frozen', '2026-01-02', null, null, inFreezer('2026-04-02'), [spare()]),
+  ]);
+  assert.deepEqual(ids(rest), ['open']);
+  assert.deepEqual(ids(frozen), ['frozen']);
+});
+
+test('a finished coffee with a sealed spare is back on the shelf, pins and all', () => {
+  const { pinned, rest, frozen, finished } = splitShelf([
+    coffee(
+      'waiting',
+      '2026-01-01',
+      null,
+      '2026-04-01',
+      [],
+      [spare(), spare(inFreezer('2026-03-01'))],
+    ),
+    coffee('waiting-pinned', '2026-01-02', '2026-03-01', '2026-04-02', [], [spare()]),
+  ]);
+  assert.deepEqual(ids(pinned), ['waiting-pinned']);
+  assert.deepEqual(ids(rest), ['waiting']);
+  assert.deepEqual(ids(frozen), []);
+  assert.deepEqual(ids(finished), []);
+});
+
+test('a finished coffee whose spares are all frozen waits in the freezer, by its latest', () => {
+  const { frozen, finished } = splitShelf([
+    coffee('bag-frozen', '2026-01-01', null, null, inFreezer('2026-04-03')),
+    coffee(
+      'spares-frozen',
+      '2026-01-02',
+      null,
+      '2026-04-01',
+      [],
+      [spare(inFreezer('2026-03-01')), spare(inFreezer('2026-04-05'))],
+    ),
+    coffee('thawed-spare-gone', '2026-01-03', null, '2026-04-01'),
+  ]);
+  assert.deepEqual(ids(frozen), ['spares-frozen', 'bag-frozen']);
+  assert.deepEqual(ids(finished), ['thawed-spare-gone']);
+});
+
+test('a spare waiting on the shelf is no bag to log a shot against', () => {
+  const list = [coffee('waiting', '2026-01-01', null, '2026-04-01', [], [spare()])];
+  assert.deepEqual(ids(openCoffees(list)), []);
 });
 
 test('an empty shelf, or one with nothing pinned or finished, splits cleanly', () => {

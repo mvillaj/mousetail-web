@@ -15,7 +15,7 @@ export function setPinned(
   return Number(changes) > 0;
 }
 
-// Pins and bag state, roast date and freezer included, are personal: other viewers MUST NOT see them.
+// Pins and bag state, roast date, freezer and spares included, are personal: other viewers MUST NOT see them.
 export function forViewer(coffee: Coffee, viewerId: string | undefined): Coffee {
   if (coffee.ownerId === viewerId) return coffee;
   const { pastBags: _personal, ...shared } = coffee;
@@ -26,5 +26,6 @@ export function forViewer(coffee: Coffee, viewerId: string | undefined): Coffee 
     finishedAt: null,
     bagOpenedAt: null,
     freezer: [],
+    spareBags: [],
   };
 }

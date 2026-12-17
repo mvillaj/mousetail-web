@@ -2,9 +2,10 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Coffee, Shot } from '@brewlab/shared';
+import type { Coffee, Shot, SpareBag } from '@brewlab/shared';
 import { LOADING_DELAY_MS } from '../../hooks/useDelayPassed';
 import { clearCache, prefetch } from '../../lib/api';
+import { shortDate } from '../../lib/format';
 import CoffeeDetail from '../CoffeeDetail';
 import { coffeeRequests } from '../coffeeRequests';
 
@@ -50,6 +51,7 @@ const coffee = (over: Partial<Coffee> = {}): Coffee => ({
   finishedAt: null,
   bagOpenedAt: daysAgo(10),
   freezer: [],
+  spareBags: [],
   photoUrl: null,
   pastBags: [
     {
@@ -91,7 +93,8 @@ function serve(start: Coffee, shots: Shot[], next?: Coffee) {
     if (
       url === '/api/coffees/cof_1/bags' ||
       url === '/api/coffees/cof_1/finish' ||
-      url.startsWith('/api/coffees/cof_1/freezer')
+      url.startsWith('/api/coffees/cof_1/freezer') ||
+      url.startsWith('/api/coffees/cof_1/spares')
     )
       return json(200, next);
     if (url === '/api/coffees/cof_1') return json(200, start);
@@ -384,6 +387,230 @@ describe('Coffee page: the freezer', () => {
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'More for this coffee' }));
     expect(screen.queryByRole('menuitem', { name: 'Freeze bag' })).toBeNull();
+  });
+});
+
+describe('Coffee page: spare bags', () => {
+  const today = dateDaysAgo(0);
+  const spare = (over: Partial<SpareBag> = {}): SpareBag => ({
+    id: 'spr_1',
+    roastDate: dateDaysAgo(6),
+    addedAt: daysAgo(6),
+    freezer: [],
+    ...over,
+  });
+  const bodyOf = (fetch: ReturnType<typeof serve>, url: string) =>
+    JSON.parse(String(fetch.mock.calls.find(([u]) => u === url)?.[1]?.body));
+  const calledWith = (fetch: ReturnType<typeof serve>, url: string, method: string) =>
+    waitFor(() => expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ method })));
+
+  it('adds a bag from the menu, straight into the freezer if it says so', async () => {
+    const added = spare({
+      roastDate: dateDaysAgo(3),
+      freezer: [{ id: 'frz_s', frozenOn: today, thawedOn: null }],
+    });
+    const fetch = serve(coffee(), [], coffee({ spareBags: [added] }));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'More for this coffee' }));
+    expect(screen.queryByRole('region', { name: 'Spare bags' })).toBeNull();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Add a bag' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add a bag' });
+    await userEvent.type(within(dialog).getByLabelText('Roast date'), dateDaysAgo(3));
+    expect(within(dialog).queryByLabelText('Frozen on')).toBeNull();
+    await userEvent.click(
+      within(dialog).getByRole('checkbox', { name: "It's going straight into the freezer" }),
+    );
+    expect(within(dialog).getByLabelText('Frozen on')).toHaveValue(today);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add bag' }));
+
+    await calledWith(fetch, '/api/coffees/cof_1/spares', 'POST');
+    expect(bodyOf(fetch, '/api/coffees/cof_1/spares')).toEqual({
+      roastDate: dateDaysAgo(3),
+      frozenOn: today,
+    });
+    const list = await screen.findByRole('region', { name: 'Spare bags' });
+    expect(within(list).getByText(/In the freezer since/)).toHaveTextContent(
+      `In the freezer since ${shortDate(today)}`,
+    );
+    expect(within(list).getByText(/Paused at day/)).toHaveTextContent(
+      'Paused at day 3, still resting',
+    );
+  });
+
+  it('ages each spare on its own, and freezes or takes out the spare, not the open bag', async () => {
+    const sealed = spare();
+    const frozen = spare({
+      id: 'spr_2',
+      roastDate: dateDaysAgo(20),
+      freezer: [{ id: 'frz_2', frozenOn: dateDaysAgo(14), thawedOn: null }],
+    });
+    const start = coffee({ spareBags: [sealed, frozen] });
+    const fetch = serve(start, [], start);
+    renderPage();
+    const list = await screen.findByRole('region', { name: 'Spare bags' });
+    const [sealedRow, frozenRow] = within(list).getAllByRole('listitem');
+    expect(sealedRow).toHaveTextContent(/Sealed on the shelf\s*Day 6, still resting/);
+    expect(frozenRow).toHaveTextContent(
+      new RegExp(
+        `In the freezer since ${shortDate(dateDaysAgo(14))}\\s*Paused at day 6, still resting`,
+      ),
+    );
+    expect(
+      screen.getByRole('img', { name: '12 days off roast, in its window' }),
+      'the open bag keeps its own dial',
+    ).toBeInTheDocument();
+
+    await userEvent.click(
+      within(list).getByRole('button', {
+        name: `Freeze the bag roasted ${shortDate(dateDaysAgo(6))}`,
+      }),
+    );
+    const freeze = screen.getByRole('dialog', { name: 'Freeze this bag' });
+    await userEvent.click(within(freeze).getByRole('button', { name: 'Freeze bag' }));
+    await calledWith(fetch, '/api/coffees/cof_1/spares/spr_1/freezer', 'POST');
+    expect(bodyOf(fetch, '/api/coffees/cof_1/spares/spr_1/freezer')).toEqual({ frozenOn: today });
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(
+      within(list).getByRole('button', {
+        name: `Take the bag roasted ${shortDate(dateDaysAgo(20))} out of the freezer`,
+      }),
+    );
+    const takeOut = screen.getByRole('dialog', { name: 'Take it out of the freezer' });
+    expect(takeOut).toHaveTextContent(`In the freezer since ${shortDate(dateDaysAgo(14))}`);
+    await userEvent.click(within(takeOut).getByRole('button', { name: 'Take out' }));
+    await calledWith(fetch, '/api/coffees/cof_1/spares/spr_2/freezer/out', 'PUT');
+    expect(fetch.mock.calls.some(([u]) => String(u).startsWith('/api/coffees/cof_1/freezer'))).toBe(
+      false,
+    );
+  });
+
+  it("corrects a spare's freezer dates on that spare", async () => {
+    const start = coffee({
+      spareBags: [
+        spare({ freezer: [{ id: 'frz_1', frozenOn: dateDaysAgo(5), thawedOn: dateDaysAgo(2) }] }),
+      ],
+    });
+    const fetch = serve(start, [], start);
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: `More for the bag roasted ${shortDate(dateDaysAgo(6))}`,
+      }),
+    );
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Freezer dates' }));
+    const dialog = screen.getByRole('dialog', { name: 'Freezer dates' });
+    const frozenOn = within(dialog).getByLabelText('Frozen on');
+    expect(frozenOn).toHaveAttribute('min', dateDaysAgo(6));
+    await userEvent.clear(frozenOn);
+    await userEvent.type(frozenOn, dateDaysAgo(4));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await calledWith(fetch, '/api/coffees/cof_1/spares/spr_1/freezer/frz_1', 'PATCH');
+    expect(bodyOf(fetch, '/api/coffees/cof_1/spares/spr_1/freezer/frz_1')).toEqual({
+      frozenOn: dateDaysAgo(4),
+      thawedOn: dateDaysAgo(2),
+    });
+  });
+
+  describe('opening the next bag', () => {
+    const sealed = spare();
+    const frozen = spare({
+      id: 'spr_2',
+      roastDate: dateDaysAgo(20),
+      freezer: [{ id: 'frz_2', frozenOn: dateDaysAgo(14), thawedOn: null }],
+    });
+    const sealedName = `Bag roasted ${shortDate(dateDaysAgo(6))}, sealed on the shelf`;
+    const frozenName = `Bag roasted ${shortDate(dateDaysAgo(20))}, in the freezer`;
+    const openDialog = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Finished the bag' }));
+      return screen.getByRole('dialog', { name: 'Finished the bag?' });
+    };
+
+    it('offers the spares, a sealed one first, and opens it as it is', async () => {
+      const fetch = serve(coffee({ spareBags: [frozen, sealed] }), [], coffee());
+      renderPage();
+      const dialog = await openDialog();
+      expect(within(dialog).getByRole('group', { name: 'Next bag' })).toBeInTheDocument();
+      expect(within(dialog).getByRole('radio', { name: sealedName })).toBeChecked();
+      expect(within(dialog).queryByLabelText('Roast date on the new bag')).toBeNull();
+      expect(within(dialog).queryByLabelText('Taken out of the freezer on')).toBeNull();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Open this bag' }));
+      await calledWith(fetch, '/api/coffees/cof_1/bags', 'POST');
+      expect(bodyOf(fetch, '/api/coffees/cof_1/bags')).toEqual({
+        spareId: 'spr_1',
+        thawedOn: null,
+      });
+    });
+
+    it('takes a frozen spare out on the day it says as it opens', async () => {
+      const fetch = serve(coffee({ spareBags: [frozen] }), [], coffee());
+      renderPage();
+      const dialog = await openDialog();
+      expect(within(dialog).getByRole('radio', { name: frozenName })).toBeChecked();
+      const out = within(dialog).getByLabelText('Taken out of the freezer on');
+      expect(out).toHaveValue(today);
+      expect(out).toHaveAttribute('min', dateDaysAgo(14));
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Open this bag' }));
+      await calledWith(fetch, '/api/coffees/cof_1/bags', 'POST');
+      expect(bodyOf(fetch, '/api/coffees/cof_1/bags')).toEqual({
+        spareId: 'spr_2',
+        thawedOn: today,
+      });
+    });
+
+    it('still starts a brand new bag when asked to', async () => {
+      const fetch = serve(coffee({ spareBags: [sealed] }), [], coffee());
+      renderPage();
+      const dialog = await openDialog();
+      await userEvent.click(within(dialog).getByRole('radio', { name: 'A new bag' }));
+      await userEvent.type(
+        within(dialog).getByLabelText('Roast date on the new bag'),
+        dateDaysAgo(2),
+      );
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Start the new bag' }));
+      await calledWith(fetch, '/api/coffees/cof_1/bags', 'POST');
+      expect(bodyOf(fetch, '/api/coffees/cof_1/bags')).toEqual({ roastDate: dateDaysAgo(2) });
+    });
+  });
+
+  it('points a finished coffee to its spare to keep dialing in', async () => {
+    serve(coffee({ finishedAt: `${dateDaysAgo(1)}T08:00:00.000Z`, spareBags: [spare()] }), []);
+    renderPage();
+    expect(await screen.findByText(/Open a spare bag to keep dialing in\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Start a new bag to keep dialing in/)).toBeNull();
+  });
+
+  it('removes a spare, and says so when it cannot', async () => {
+    const start = coffee({ spareBags: [spare()] });
+    let refuse = true;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/coffees/cof_1/spares/spr_1' && init?.method === 'DELETE') {
+          if (refuse) {
+            refuse = false;
+            return json(404, { error: 'Bag not found' });
+          }
+          return json(200, coffee());
+        }
+        if (url === '/api/coffees/cof_1') return json(200, start);
+        return json(200, []);
+      }),
+    );
+    renderPage();
+    const remove = async () => {
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: `More for the bag roasted ${shortDate(dateDaysAgo(6))}`,
+        }),
+      );
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Remove bag' }));
+    };
+    await remove();
+    const list = screen.getByRole('region', { name: 'Spare bags' });
+    expect(await within(list).findByText('Bag not found')).toBeInTheDocument();
+    await remove();
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Spare bags' })).toBeNull());
   });
 });
 

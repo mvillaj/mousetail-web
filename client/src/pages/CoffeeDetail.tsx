@@ -7,6 +7,7 @@ import {
   ExternalLink,
   PackageCheck,
   PackageOpen,
+  PackagePlus,
   Pencil,
   Plus,
   Snowflake,
@@ -17,6 +18,7 @@ import {
   suggestNextShot,
   type Coffee,
   type Shot,
+  type SpareBag,
 } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -42,6 +44,7 @@ import CoffeePhoto from '../components/CoffeePhoto';
 import DialInStrip from '../components/DialInStrip';
 import { FreezerDatesDialog, FreezerDialog } from '../components/FreezerDialogs';
 import FreshnessDial from '../components/FreshnessDial';
+import { AddSpareDialog, SpareBagList, type SpareStorage } from '../components/SpareBags';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
 import {
   FRESHNESS_LABEL,
@@ -94,6 +97,8 @@ function SpecLabel({ c }: { c: Coffee }) {
   );
 }
 
+const NEW_BAG = 'new';
+
 function BagDialog({
   coffee,
   onClose,
@@ -103,6 +108,15 @@ function BagDialog({
   onClose: () => void;
   onChanged: (c: Coffee) => void;
 }) {
+  const today = new Date().toLocaleDateString('en-CA');
+  const spares = coffee.spareBags;
+  // A sealed spare first: it is ageing on the shelf, and a frozen one keeps.
+  const [next, setNext] = useState(
+    () => (spares.find((s) => frozenSince(s) == null) ?? spares[0])?.id ?? NEW_BAG,
+  );
+  const spare = spares.find((s) => s.id === next) ?? null;
+  const spareFrozenOn = spare ? frozenSince(spare) : null;
+  const [thawedOn, setThawedOn] = useState(today);
   const [roastDate, setRoastDate] = useState('');
   const [busy, setBusy] = useState<'start' | 'finish' | 'reopen' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -116,7 +130,12 @@ function BagDialog({
       const saved = await api<Coffee>(
         kind === 'start' ? `/coffees/${coffee.id}/bags` : `/coffees/${coffee.id}/finish`,
         kind === 'start'
-          ? { method: 'POST', body: { roastDate: roastDate || null } }
+          ? {
+              method: 'POST',
+              body: spare
+                ? { spareId: spare.id, thawedOn: spareFrozenOn ? thawedOn : null }
+                : { roastDate: roastDate || null },
+            }
           : { method: kind === 'finish' ? 'PUT' : 'DELETE' },
       );
       setRoastDate('');
@@ -139,17 +158,63 @@ function BagDialog({
       <form className="stack bag-finish" onSubmit={submit}>
         <p className="dim m-0">
           {finished
-            ? 'Your shots stay with the coffee. The new bag counts from its own roast date.'
+            ? 'Your shots stay with the coffee. The next bag counts from its own roast date.'
             : 'Your shots stay with the coffee. Open the next bag now, or put this one away until you buy more.'}
         </p>
-        <Field label="Roast date on the new bag" hint="Leave it blank if the bag doesn't say.">
-          <input
-            type="date"
-            value={roastDate}
-            max={new Date().toLocaleDateString('en-CA')}
-            onChange={(e) => setRoastDate(e.target.value)}
-          />
-        </Field>
+        {spares.length ? (
+          <fieldset className="bag-next">
+            <legend>Next bag</legend>
+            {spares.map((s) => (
+              <label key={s.id} className="checkbox">
+                <input
+                  type="radio"
+                  name="next-bag"
+                  checked={next === s.id}
+                  onChange={() => setNext(s.id)}
+                />
+                <span>
+                  {s.roastDate ? `Bag roasted ${shortDate(s.roastDate)}` : 'Bag with no roast date'}
+                  <span className="faint">
+                    {frozenSince(s) != null ? ', in the freezer' : ', sealed on the shelf'}
+                  </span>
+                </span>
+              </label>
+            ))}
+            <label className="checkbox">
+              <input
+                type="radio"
+                name="next-bag"
+                checked={spare == null}
+                onChange={() => setNext(NEW_BAG)}
+              />
+              A new bag
+            </label>
+          </fieldset>
+        ) : null}
+        {spare == null ? (
+          <Field label="Roast date on the new bag" hint="Leave it blank if the bag doesn't say.">
+            <input
+              type="date"
+              value={roastDate}
+              max={today}
+              onChange={(e) => setRoastDate(e.target.value)}
+            />
+          </Field>
+        ) : spareFrozenOn ? (
+          <Field
+            label="Taken out of the freezer on"
+            hint={`In the freezer since ${shortDate(spareFrozenOn)}. Its age picks up from this day.`}
+          >
+            <input
+              type="date"
+              required
+              value={thawedOn}
+              min={spareFrozenOn}
+              max={today}
+              onChange={(e) => setThawedOn(e.target.value)}
+            />
+          </Field>
+        ) : null}
         {error ? <Banner kind="bad">{error}</Banner> : null}
         <div className="bag-finish-actions">
           <button
@@ -158,7 +223,7 @@ function BagDialog({
             disabled={busy != null}
             aria-busy={busy === 'start'}
           >
-            Start the new bag
+            {spare ? 'Open this bag' : 'Start the new bag'}
           </button>
           <button
             className="btn"
@@ -264,7 +329,11 @@ export default function CoffeeDetail() {
   const coffees = useApi<Coffee[]>('/coffees');
   const [editing, setEditing] = useState(false);
   const [bagging, setBagging] = useState(false);
-  const [storing, setStoring] = useState<'freeze' | 'takeOut' | 'dates' | null>(null);
+  // spareId null is the open bag.
+  const [storing, setStoring] = useState<
+    { kind: SpareStorage; spareId: string | null } | { kind: 'addSpare' } | null
+  >(null);
+  const [spareError, setSpareError] = useState<string | null>(null);
 
   if (coffee.error) return <Banner kind="bad">{coffee.error}</Banner>;
   if (!coffee.data) {
@@ -304,6 +373,23 @@ export default function CoffeeDetail() {
     coffee.setData(saved);
     void coffees.reload();
   }
+  async function removeSpare(spare: SpareBag) {
+    setSpareError(null);
+    try {
+      changedStorage(
+        await api<Coffee>(`/coffees/${c.id}/spares/${spare.id}`, { method: 'DELETE' }),
+      );
+    } catch (e) {
+      setSpareError((e as Error).message);
+    }
+  }
+  // Undefined once the spare is gone, which closes its dialog.
+  const storedSpare =
+    storing && storing.kind !== 'addSpare' && storing.spareId
+      ? c.spareBags.find((s) => s.id === storing.spareId)
+      : null;
+  const storingKey =
+    storing && storing.kind !== 'addSpare' ? `${storing.kind}-${storing.spareId ?? 'open'}` : '';
   const profiling = capabilities.profiling !== 'none';
 
   return (
@@ -329,7 +415,10 @@ export default function CoffeeDetail() {
           {mine ? (
             <div className="bag-head-actions">
               {frozen ? (
-                <button className="btn btn-primary" onClick={() => setStoring('takeOut')}>
+                <button
+                  className="btn btn-primary"
+                  onClick={() => setStoring({ kind: 'takeOut', spareId: null })}
+                >
                   <Snowflake aria-hidden="true" />
                   Take out
                 </button>
@@ -347,13 +436,18 @@ export default function CoffeeDetail() {
                 label="More for this coffee"
                 items={[
                   { label: 'Edit coffee', icon: Pencil, onSelect: () => setEditing(true) },
+                  {
+                    label: 'Add a bag',
+                    icon: PackagePlus,
+                    onSelect: () => setStoring({ kind: 'addSpare' }),
+                  },
                   ...(finished || frozen
                     ? []
                     : [
                         {
                           label: 'Freeze bag',
                           icon: Snowflake,
-                          onSelect: () => setStoring('freeze'),
+                          onSelect: () => setStoring({ kind: 'freeze', spareId: null }),
                         },
                       ]),
                   ...(c.freezer.length
@@ -361,7 +455,7 @@ export default function CoffeeDetail() {
                         {
                           label: 'Freezer dates',
                           icon: CalendarDays,
-                          onSelect: () => setStoring('dates'),
+                          onSelect: () => setStoring({ kind: 'dates', spareId: null }),
                         },
                       ]
                     : []),
@@ -444,6 +538,21 @@ export default function CoffeeDetail() {
           </div>
         </section>
 
+        {mine && c.spareBags.length ? (
+          <section className="card bag-spares" aria-labelledby="bag-spares-title">
+            <div className="card-head">
+              <h2 id="bag-spares-title">Spare bags</h2>
+            </div>
+            <SpareBagList
+              spares={c.spareBags}
+              roastLevel={c.roastLevel}
+              onStore={(kind, spare) => setStoring({ kind, spareId: spare.id })}
+              onRemove={(spare) => void removeSpare(spare)}
+            />
+            {spareError ? <Banner kind="bad">{spareError}</Banner> : null}
+          </section>
+        ) : null}
+
         {mine ? (
           <section className="card bag-dialin" aria-labelledby="bag-dialin-title">
             <div className="card-head">
@@ -472,7 +581,10 @@ export default function CoffeeDetail() {
 
             {finished ? (
               <p className="small faint m-0">
-                Finished {shortDate(c.finishedAt ?? '')}. Start a new bag to keep dialing in.
+                Finished {shortDate(c.finishedAt ?? '')}.{' '}
+                {c.spareBags.length
+                  ? 'Open a spare bag to keep dialing in.'
+                  : 'Start a new bag to keep dialing in.'}
               </p>
             ) : frozenOn ? (
               <p className="small faint m-0">
@@ -605,18 +717,29 @@ export default function CoffeeDetail() {
             }}
           />
         ) : null}
-        {storing === 'freeze' || storing === 'takeOut' ? (
+        {(storing?.kind === 'freeze' || storing?.kind === 'takeOut') &&
+        storedSpare !== undefined ? (
           <FreezerDialog
-            key={storing}
+            key={storingKey}
             coffee={c}
-            mode={storing}
+            spare={storedSpare}
+            mode={storing.kind}
             onClose={() => setStoring(null)}
             onChanged={changedStorage}
           />
         ) : null}
-        {storing === 'dates' ? (
+        {storing?.kind === 'dates' && storedSpare !== undefined ? (
           <FreezerDatesDialog
-            key="dates"
+            key={storingKey}
+            coffee={c}
+            spare={storedSpare}
+            onClose={() => setStoring(null)}
+            onChanged={changedStorage}
+          />
+        ) : null}
+        {storing?.kind === 'addSpare' ? (
+          <AddSpareDialog
+            key="addSpare"
             coffee={c}
             onClose={() => setStoring(null)}
             onChanged={changedStorage}

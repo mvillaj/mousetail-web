@@ -4,6 +4,7 @@ import {
   freezeBagSchema,
   freezerStintSchema,
   newBagSchema,
+  spareBagSchema,
   takeOutBagSchema,
 } from '@brewlab/shared';
 import { bool, db, id, nowIso } from '../lib/db';
@@ -12,6 +13,7 @@ import { toCoffee } from '../lib/rows';
 import {
   changeBag,
   changeFreezer,
+  changeSpares,
   coffeeFor,
   ownCoffee,
   pinCoffee,
@@ -181,45 +183,86 @@ coffeeRouter.post('/:id/bags', (req: AuthedRequest, res) => {
     res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid bag' });
     return;
   }
-  const action = { kind: 'start', roastDate: parsed.data.roastDate ?? null } as const;
-  bagResult(res, changeBag(db, String(req.params.id), req.userId!, action, nowIso()));
+  const { roastDate, spareId, thawedOn } = parsed.data;
+  const next = spareId ? { spareId, thawedOn: thawedOn ?? null } : { roastDate: roastDate ?? null };
+  bagResult(
+    res,
+    changeBag(db, String(req.params.id), req.userId!, { kind: 'start', next }, nowIso()),
+  );
 });
 
-// The current bag's freezer stints. Dates are the client's local calendar days.
-coffeeRouter.post('/:id/freezer', (req: AuthedRequest, res) => {
+coffeeRouter.post('/:id/spares', (req: AuthedRequest, res) => {
+  const parsed = spareBagSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid bag' });
+    return;
+  }
+  const spare = {
+    roastDate: parsed.data.roastDate ?? null,
+    frozenOn: parsed.data.frozenOn ?? null,
+  };
+  bagResult(
+    res,
+    changeSpares(db, String(req.params.id), req.userId!, { kind: 'add', spare }, nowIso()),
+  );
+});
+
+coffeeRouter.delete('/:id/spares/:spareId', (req: AuthedRequest, res) => {
+  const action = { kind: 'remove', spareId: String(req.params.spareId) } as const;
+  bagResult(res, changeSpares(db, String(req.params.id), req.userId!, action, nowIso()));
+});
+
+// Under /spares/:spareId they target a spare. Dates are the client's local calendar days.
+const FREEZER = ['/:id/freezer', '/:id/spares/:spareId/freezer'];
+const spareOf = (req: AuthedRequest) => (req.params.spareId ? String(req.params.spareId) : null);
+
+coffeeRouter.post(FREEZER, (req: AuthedRequest, res) => {
   const parsed = freezeBagSchema.safeParse(req.body ?? {});
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid date' });
     return;
   }
   const action = { kind: 'freeze', frozenOn: parsed.data.frozenOn } as const;
-  bagResult(res, changeFreezer(db, String(req.params.id), req.userId!, action));
+  bagResult(res, changeFreezer(db, String(req.params.id), req.userId!, action, spareOf(req)));
 });
 
-coffeeRouter.put('/:id/freezer/out', (req: AuthedRequest, res) => {
-  const parsed = takeOutBagSchema.safeParse(req.body ?? {});
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid date' });
-    return;
-  }
-  const action = { kind: 'takeOut', thawedOn: parsed.data.thawedOn } as const;
-  bagResult(res, changeFreezer(db, String(req.params.id), req.userId!, action));
-});
+coffeeRouter.put(
+  FREEZER.map((p) => `${p}/out`),
+  (req: AuthedRequest, res) => {
+    const parsed = takeOutBagSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid date' });
+      return;
+    }
+    const action = { kind: 'takeOut', thawedOn: parsed.data.thawedOn } as const;
+    bagResult(res, changeFreezer(db, String(req.params.id), req.userId!, action, spareOf(req)));
+  },
+);
 
-coffeeRouter.patch('/:id/freezer/:stintId', (req: AuthedRequest, res) => {
-  const parsed = freezerStintSchema.safeParse(req.body ?? {});
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid dates' });
-    return;
-  }
-  const action = { kind: 'correct', stintId: String(req.params.stintId), ...parsed.data } as const;
-  bagResult(res, changeFreezer(db, String(req.params.id), req.userId!, action));
-});
+coffeeRouter.patch(
+  FREEZER.map((p) => `${p}/:stintId`),
+  (req: AuthedRequest, res) => {
+    const parsed = freezerStintSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid dates' });
+      return;
+    }
+    const action = {
+      kind: 'correct',
+      stintId: String(req.params.stintId),
+      ...parsed.data,
+    } as const;
+    bagResult(res, changeFreezer(db, String(req.params.id), req.userId!, action, spareOf(req)));
+  },
+);
 
-coffeeRouter.delete('/:id/freezer/:stintId', (req: AuthedRequest, res) => {
-  const action = { kind: 'remove', stintId: String(req.params.stintId) } as const;
-  bagResult(res, changeFreezer(db, String(req.params.id), req.userId!, action));
-});
+coffeeRouter.delete(
+  FREEZER.map((p) => `${p}/:stintId`),
+  (req: AuthedRequest, res) => {
+    const action = { kind: 'remove', stintId: String(req.params.stintId) } as const;
+    bagResult(res, changeFreezer(db, String(req.params.id), req.userId!, action, spareOf(req)));
+  },
+);
 
 // The bag's photo, as the raw image bytes (see readPhotoBody).
 coffeeRouter.put('/:id/photo', ...readPhotoBody, (req: AuthedRequest, res) => {

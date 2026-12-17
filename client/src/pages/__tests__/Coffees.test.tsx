@@ -36,6 +36,7 @@ const coffee = (
     finishedAt,
     bagOpenedAt: null,
     freezer: [],
+    spareBags: [],
     photoUrl: null,
   }) satisfies Coffee;
 
@@ -132,6 +133,29 @@ describe('My coffees: pinning', () => {
     ]);
     expect(screen.queryByRole('region', { name: 'Pinned' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Pin Kenya' })).toBeNull();
+  });
+
+  it('puts a finished coffee back on the shelf while a sealed spare waits, to pin like any', async () => {
+    const sealed = { id: 'spr_1', roastDate: null, addedAt: '2026-11-01', freezer: [] };
+    const frozenSpare = {
+      id: 'spr_2',
+      roastDate: null,
+      addedAt: '2026-11-01',
+      freezer: [{ id: 'frz_2', frozenOn: '2026-11-20', thawedOn: null }],
+    };
+    const done = '2026-11-30T10:00:00.000Z';
+    serve([
+      { ...coffee('cof_a', 'Kenya', '2026-01-01', null, done), spareBags: [sealed] },
+      { ...coffee('cof_b', 'Peru', '2026-02-01', null, done), spareBags: [frozenSpare] },
+      coffee('cof_c', 'Brazil', '2026-01-15', null, done),
+    ]);
+    renderShelf();
+    expect(namesIn(await screen.findByRole('region', { name: 'On the shelf' }))).toEqual(['Kenya']);
+    expect(namesIn(group('In the freezer'))).toEqual(['Peru']);
+    expect(namesIn(group('Finished'))).toEqual(['Brazil']);
+    expect(screen.getByRole('button', { name: 'Pin Kenya' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pin Peru' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pin Brazil' })).toBeNull();
   });
 
   it('with nothing pinned, is one shelf with no group headings', async () => {

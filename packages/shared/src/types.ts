@@ -83,6 +83,8 @@ export interface Coffee {
   bagOpenedAt: string | null;
   // Owner-only: the current bag's freezer stints, oldest first. Empty for anyone else.
   freezer: FreezerStint[];
+  // Owner-only, oldest added first; empty for anyone else.
+  spareBags: SpareBag[];
   // Only on the owner's detail read.
   pastBags?: CoffeeBag[];
   // Aggregates, present on list/detail reads.
@@ -98,6 +100,14 @@ export interface CoffeeBag {
   roastDate: string | null;
   openedAt: string;
   finishedAt: string;
+  freezer: FreezerStint[];
+}
+
+// Ages from its own roast date, not the coffee's.
+export interface SpareBag {
+  id: string;
+  roastDate: string | null;
+  addedAt: string;
   freezer: FreezerStint[];
 }
 

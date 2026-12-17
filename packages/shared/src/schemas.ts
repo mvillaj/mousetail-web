@@ -80,9 +80,27 @@ const dayUpToToday = (noun: string) =>
       `${noun} can't be in the future`,
     );
 
-export const newBagSchema = z.object({
-  roastDate: dayUpToToday('Roast date').nullish(),
-});
+// A spare keeps its own roast date; thawedOn takes a frozen one out.
+export const newBagSchema = z
+  .object({
+    roastDate: dayUpToToday('Roast date').nullish(),
+    spareId: z.string().min(1).max(64).nullish(),
+    thawedOn: dayUpToToday('Take-out date').nullish(),
+  })
+  .refine((b) => !(b.spareId && b.roastDate), {
+    message: 'A spare bag keeps its own roast date',
+    path: ['roastDate'],
+  });
+
+export const spareBagSchema = z
+  .object({
+    roastDate: dayUpToToday('Roast date').nullish(),
+    frozenOn: dayUpToToday('Freeze date').nullish(),
+  })
+  .refine((b) => !b.roastDate || !b.frozenOn || b.frozenOn >= b.roastDate, {
+    message: "Freeze date can't be before the roast date",
+    path: ['frozenOn'],
+  });
 
 export const freezeBagSchema = z.object({ frozenOn: dayUpToToday('Freeze date') });
 

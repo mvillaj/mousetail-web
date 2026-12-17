@@ -180,3 +180,62 @@ test('add a bag photo, see it on the card, then take it down', async ({ page }) 
   await expect(card.locator('.coffee-photo-empty')).toBeVisible();
   await expect(card.locator('img')).toHaveCount(0);
 });
+
+test('keep a spare bag in the freezer, then open it as the next bag', async ({ page }) => {
+  const name = `E2E Spares ${Date.now()}`;
+  // Local dates: the date inputs take local, not UTC.
+  const daysAgo = (n: number) => {
+    const d = new Date(Date.now() - n * 86400_000);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  await page.goto('/coffees');
+  await page.getByRole('button', { name: 'Add coffee' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add coffee' });
+  await dialog.getByLabel('Coffee name').fill(name);
+  await dialog.getByLabel('Roaster').fill('E2E Roasters');
+  await dialog.getByLabel('Roast date').fill(daysAgo(20));
+  await dialog.getByRole('button', { name: 'Add coffee' }).click();
+  await expect(page.getByRole('img', { name: '20 days off roast, in its window' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'More for this coffee' }).click();
+  await page.getByRole('menuitem', { name: 'Add a bag' }).click();
+  const adding = page.getByRole('dialog', { name: 'Add a bag' });
+  await adding.getByLabel('Roast date').fill(daysAgo(15));
+  await adding.getByRole('button', { name: 'Add bag' }).click();
+  const spares = page.getByRole('region', { name: 'Spare bags' });
+  await expect(spares.getByText('Sealed on the shelf')).toBeVisible();
+
+  // Frozen from its own row, through the spare's freezer route.
+  await spares.getByRole('button', { name: /^Freeze the bag roasted/ }).click();
+  const freezing = page.getByRole('dialog', { name: 'Freeze this bag' });
+  await freezing.getByLabel('Frozen on').fill(daysAgo(12));
+  await freezing.getByRole('button', { name: 'Freeze bag' }).click();
+  await expect(spares.getByText('Paused at day 3')).toBeVisible();
+  // The open bag is untouched by the spare's freezer time.
+  await expect(page.getByRole('img', { name: '20 days off roast, in its window' })).toBeVisible();
+
+  // A full load, so the grouping comes from the server.
+  await page.goto('/coffees');
+  const card = page.getByRole('article').filter({ has: page.getByRole('link', { name }) });
+  // Not "On the shelf" by name: a shelf with nothing else to group has no headings.
+  await expect(
+    card.getByRole('img', { name: '2 bags: the open one and 1 spare, in the freezer' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'In the freezer' }).getByRole('link', { name }),
+  ).toHaveCount(0);
+  await card.getByRole('link', { name }).click();
+
+  await page.getByRole('button', { name: 'Finished the bag' }).click();
+  const finishing = page.getByRole('dialog', { name: 'Finished the bag?' });
+  await expect(finishing.getByRole('radio', { name: /in the freezer$/ })).toBeChecked();
+  await expect(finishing.getByLabel('Taken out of the freezer on')).toHaveValue(daysAgo(0));
+  await finishing.getByRole('button', { name: 'Open this bag' }).click();
+
+  // Roasted 15 days ago, 12 of them in the freezer.
+  await expect(page.getByRole('img', { name: /^3 days off roast/ })).toBeVisible();
+  await expect(page.getByText('15 days since roast, 12 of them in the freezer')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Spare bags' })).toHaveCount(0);
+  await expect(page.getByText('One earlier bag')).toBeVisible();
+});

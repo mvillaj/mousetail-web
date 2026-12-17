@@ -57,6 +57,7 @@ import {
   freezeBagSchema,
   freezerStintSchema,
   newBagSchema,
+  spareBagSchema,
   pourInputSchema,
   shotInputSchema,
 } from '../schemas.ts';
@@ -1162,6 +1163,33 @@ test('a new bag refuses a date that does not exist, or has not happened yet', ()
   assert.equal(newBagSchema.safeParse({ roastDate: inAWeek }).success, false);
   const today = new Date().toISOString().slice(0, 10);
   assert.equal(newBagSchema.safeParse({ roastDate: today }).success, true);
+});
+
+test('a new bag is a roast date or a spare being opened, never both', () => {
+  assert.equal(newBagSchema.safeParse({ spareId: 'spr_1' }).success, true);
+  assert.equal(
+    newBagSchema.safeParse({ spareId: 'spr_1', thawedOn: '2026-12-01' }).success,
+    true,
+    'a frozen spare comes out as it is opened',
+  );
+  const both = newBagSchema.safeParse({ spareId: 'spr_1', roastDate: '2026-12-01' });
+  assert.equal(both.success, false);
+  assert.equal(both.error?.issues[0]?.message, 'A spare bag keeps its own roast date');
+  assert.equal(newBagSchema.safeParse({ spareId: '' }).success, false);
+});
+
+test('a spare bag may have a roast date and a freeze date, the freeze no earlier', () => {
+  assert.equal(spareBagSchema.safeParse({}).success, true, 'the bag may not say');
+  assert.equal(
+    spareBagSchema.safeParse({ roastDate: '2026-12-01', frozenOn: '2026-12-01' }).success,
+    true,
+  );
+  assert.equal(spareBagSchema.safeParse({ frozenOn: '2026-12-01' }).success, true);
+  const early = spareBagSchema.safeParse({ roastDate: '2026-12-02', frozenOn: '2026-12-01' });
+  assert.equal(early.success, false);
+  assert.equal(early.error?.issues[0]?.message, "Freeze date can't be before the roast date");
+  const inAWeek = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
+  assert.equal(spareBagSchema.safeParse({ frozenOn: inAWeek }).success, false);
 });
 
 test('freezer dates are real days, required, and not in the future', () => {

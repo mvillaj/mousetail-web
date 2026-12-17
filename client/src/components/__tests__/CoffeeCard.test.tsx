@@ -31,6 +31,7 @@ const coffee = (over: Partial<Coffee>): Coffee => ({
   finishedAt: null,
   bagOpenedAt: null,
   freezer: [],
+  spareBags: [],
   photoUrl: null,
   ...over,
 });
@@ -306,6 +307,57 @@ describe('CoffeeCard dialed-in chip', () => {
   it('stays off when the count is unknown', () => {
     show(coffee({ shotCount: 5 }));
     expect(screen.queryByText('Dialed in')).not.toBeInTheDocument();
+  });
+});
+
+describe('spare bags', () => {
+  const spare = (id: string, frozenOn: string | null = null) => ({
+    id,
+    roastDate: '2026-12-01',
+    addedAt: '2026-12-02T08:00:00Z',
+    freezer: frozenOn ? [{ id: `frz_${id}`, frozenOn, thawedOn: null }] : [],
+  });
+
+  it('counts every bag, the open one with its spares', () => {
+    show(coffee({ spareBags: [spare('a')] }));
+    const badge = screen.getByRole('img', { name: '2 bags: the open one and 1 spare' });
+    expect(badge).toHaveTextContent(/^2$/);
+    expect(badge).not.toHaveClass('is-frozen');
+  });
+
+  it('says how many spares are frozen', () => {
+    show(coffee({ spareBags: [spare('a', '2026-12-03'), spare('b')] }));
+    expect(
+      screen.getByRole('img', { name: '3 bags: the open one and 2 spares, 1 in the freezer' }),
+    ).toHaveTextContent(/^3$/);
+  });
+
+  it('turns blue only when every bag is frozen, the open one too', () => {
+    const spares = [spare('a', '2026-12-03'), spare('b', '2026-12-04')];
+    const name = '3 bags: the open one and 2 spares, all in the freezer';
+    const { unmount } = show(coffee({ spareBags: spares }));
+    expect(screen.getByRole('img', { name })).not.toHaveClass('is-frozen');
+    unmount();
+    show(
+      coffee({
+        spareBags: spares,
+        freezer: [{ id: 'frz_open', frozenOn: '2026-12-05', thawedOn: null }],
+      }),
+    );
+    expect(screen.getByRole('img', { name })).toHaveClass('is-frozen');
+  });
+
+  it('counts only the spares once the bag is finished', () => {
+    show(coffee({ finishedAt: '2026-12-10T08:00:00Z', spareBags: [spare('a', '2026-12-03')] }));
+    expect(screen.getByText(/^Finished /)).toBeInTheDocument();
+    const badge = screen.getByRole('img', { name: '1 spare bag, in the freezer' });
+    expect(badge).toHaveTextContent(/^1$/);
+    expect(badge).toHaveClass('is-frozen');
+  });
+
+  it('says nothing without spares', () => {
+    show(coffee({}));
+    expect(screen.queryByRole('img', { name: /bag/ })).toBeNull();
   });
 });
 
