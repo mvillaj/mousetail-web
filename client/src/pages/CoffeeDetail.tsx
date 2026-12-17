@@ -114,7 +114,6 @@ function BagDialog({
   const [next, setNext] = useState(
     () => (spares.find((s) => frozenSince(s) == null) ?? spares[0])?.id ?? NEW_BAG,
   );
-  // Null when the choice is a new bag, or the chosen spare is gone.
   const spare = spares.find((s) => s.id === next) ?? null;
   const spareFrozenOn = spare ? frozenSince(spare) : null;
   const [thawedOn, setThawedOn] = useState(today);
@@ -330,7 +329,7 @@ export default function CoffeeDetail() {
   const coffees = useApi<Coffee[]>('/coffees');
   const [editing, setEditing] = useState(false);
   const [bagging, setBagging] = useState(false);
-  // A freezer dialog for the open bag (spareId null) or a spare, or the add-a-bag dialog.
+  // spareId null is the open bag.
   const [storing, setStoring] = useState<
     { kind: SpareStorage; spareId: string | null } | { kind: 'addSpare' } | null
   >(null);
@@ -384,7 +383,7 @@ export default function CoffeeDetail() {
       setSpareError((e as Error).message);
     }
   }
-  // The bag a freezer dialog acts on: null for the open bag, undefined once a spare is gone.
+  // Undefined once the spare is gone, which closes its dialog.
   const storedSpare =
     storing && storing.kind !== 'addSpare' && storing.spareId
       ? c.spareBags.find((s) => s.id === storing.spareId)

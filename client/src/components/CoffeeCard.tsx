@@ -13,8 +13,7 @@ import { Coffee as SteamingCup } from './NavIcons';
 
 const FRESHNESS_TAG: Record<Freshness, string> = { resting: '', window: 'good', past: 'bad' };
 
-// Every bag of the coffee: the open one, unless finished, and its spares. Shown only once there
-// are spares, since a lone open bag is every card's default. Blue when every bag is frozen.
+// Hidden without spares: a lone open bag is every card's default.
 function bagCount(
   coffee: Pick<Coffee, 'finishedAt' | 'freezer' | 'spareBags'>,
 ): { total: number; label: string; frozen: boolean } | null {

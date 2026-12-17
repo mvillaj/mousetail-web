@@ -212,8 +212,7 @@ coffeeRouter.delete('/:id/spares/:spareId', (req: AuthedRequest, res) => {
   bagResult(res, changeSpares(db, String(req.params.id), req.userId!, action, nowIso()));
 });
 
-// Freezer stints of the current bag, or of a spare under /spares/:spareId. Dates are the
-// client's local calendar days.
+// Under /spares/:spareId they target a spare. Dates are the client's local calendar days.
 const FREEZER = ['/:id/freezer', '/:id/spares/:spareId/freezer'];
 const spareOf = (req: AuthedRequest) => (req.params.spareId ? String(req.params.spareId) : null);
 

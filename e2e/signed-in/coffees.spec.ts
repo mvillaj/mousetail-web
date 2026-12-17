@@ -215,7 +215,7 @@ test('keep a spare bag in the freezer, then open it as the next bag', async ({ p
   // The open bag is untouched by the spare's freezer time.
   await expect(page.getByRole('img', { name: '20 days off roast, in its window' })).toBeVisible();
 
-  // A full load, so the grouping comes from the server: the open bag keeps it on the shelf.
+  // A full load, so the grouping comes from the server.
   await page.goto('/coffees');
   const card = page.getByRole('article').filter({ has: page.getByRole('link', { name }) });
   // Not "On the shelf" by name: a shelf with nothing else to group has no headings.

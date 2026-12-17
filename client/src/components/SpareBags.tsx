@@ -94,7 +94,6 @@ export function AddSpareDialog({
   );
 }
 
-// The coffee's sealed bags, each with its own age and freezer state.
 export function SpareBagList({
   spares,
   roastLevel,

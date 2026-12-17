@@ -1,5 +1,4 @@
--- Sealed bags kept beside the open one, on the shelf or in the freezer. Opening one makes it the
--- coffee's current bag: its roast date moves onto the coffee and its stints become the current bag's.
+-- Opening a spare moves its roast date and stints onto the coffee's current bag.
 CREATE TABLE coffee_spare_bags (
   id         TEXT PRIMARY KEY,
   coffee_id  TEXT NOT NULL REFERENCES coffees(id) ON DELETE CASCADE,

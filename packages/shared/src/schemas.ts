@@ -80,7 +80,7 @@ const dayUpToToday = (noun: string) =>
       `${noun} can't be in the future`,
     );
 
-// A new bag has a roast date, or is a spare being opened. A frozen spare comes out on thawedOn.
+// A spare keeps its own roast date; thawedOn takes a frozen one out.
 export const newBagSchema = z
   .object({
     roastDate: dayUpToToday('Roast date').nullish(),
@@ -92,7 +92,6 @@ export const newBagSchema = z
     path: ['roastDate'],
   });
 
-// A sealed bag kept beside the open one, optionally straight into the freezer.
 export const spareBagSchema = z
   .object({
     roastDate: dayUpToToday('Roast date').nullish(),

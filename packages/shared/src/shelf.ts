@@ -2,15 +2,12 @@ import type { Coffee } from './types.ts';
 
 const newest = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0);
 
-// The day a bag went into the freezer, or null when it is not in there now. The coffee's own
-// freezer is its current bag's; a spare has its own.
+// The day a bag, the open one or a spare, went into the freezer; null when it is out.
 export function frozenSince(bag: Pick<Coffee, 'freezer'>): string | null {
   return bag.freezer.find((s) => s.thawedOn == null)?.frozenOn ?? null;
 }
 
-// Where the coffee's bags are. The open bag decides; once it is finished, the spares do: a sealed
-// one puts the coffee back on the shelf, and frozen ones alone put it in the freezer.
-// Returns the date that orders the freezer group, latest first.
+// The open bag decides; once finished, a sealed spare shelves the coffee, frozen ones alone freeze it.
 function placeOf(c: Coffee): { at: 'shelf' } | { at: 'freezer'; since: string } | { at: 'done' } {
   if (c.finishedAt == null) {
     const since = frozenSince(c);

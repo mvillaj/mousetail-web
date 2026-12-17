@@ -21,7 +21,7 @@ export function reopenBag(db: DatabaseSync, coffeeId: string, ownerId: string) {
   return Number(changes) > 0;
 }
 
-// The next bag: a fresh one by its roast date, or a spare. A frozen spare comes out on thawedOn.
+// thawedOn takes a frozen spare out as it opens.
 export type NextBag = { roastDate: string | null } | { spareId: string; thawedOn: string | null };
 
 type SpareRow = { id: string; coffee_id: string; roast_date: string | null; added_at: string };
@@ -171,7 +171,7 @@ export function spareBags(db: DatabaseSync, coffeeId: string): SpareBag[] {
   ).map((r) => toSpare(r, freezer));
 }
 
-// Every spare on the owner's shelf, keyed by coffee id.
+// Keyed by coffee id.
 export function shelfSpares(db: DatabaseSync, ownerId: string): Map<string, SpareBag[]> {
   const freezer = shelfSpareFreezer(db, ownerId);
   const rows = db

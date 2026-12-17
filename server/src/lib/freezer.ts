@@ -56,7 +56,7 @@ export function shelfFreezer(db: DatabaseSync, ownerId: string): Map<string, Fre
   return groupBy(rows, (r) => r.coffee_id);
 }
 
-// Every spare's stints across the owner's coffees, keyed by spare id.
+// Keyed by spare id.
 export function shelfSpareFreezer(db: DatabaseSync, ownerId: string): Map<string, FreezerStint[]> {
   const rows = db
     .prepare(
@@ -67,7 +67,7 @@ export function shelfSpareFreezer(db: DatabaseSync, ownerId: string): Map<string
   return groupBy(rows, (r) => r.spare_id);
 }
 
-// One coffee's spares' stints, keyed by spare id.
+// Keyed by spare id.
 export function spareFreezer(db: DatabaseSync, coffeeId: string): Map<string, FreezerStint[]> {
   const rows = db
     .prepare(
@@ -112,7 +112,7 @@ const roastDay = (roastDate: string | null) =>
 
 type Target = { roast_date: string | null; finished_at: string | null };
 
-// The current bag's row, or a spare's; a spare is sealed, so never finished.
+// A spare is sealed, so never finished.
 function target(db: DatabaseSync, coffeeId: string, ownerId: string, spareId: string | null) {
   return (
     spareId
@@ -129,8 +129,7 @@ function target(db: DatabaseSync, coffeeId: string, ownerId: string, spareId: st
   ) as Target | undefined;
 }
 
-// Changes the current bag's stints, or a spare's when spareId is set. Dates arrive validated by
-// the shared schemas. Every write MUST match owner_id.
+// Dates arrive validated by the shared schemas. Every write MUST match owner_id.
 export function changeStints(
   db: DatabaseSync,
   coffeeId: string,

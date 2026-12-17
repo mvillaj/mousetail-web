@@ -40,7 +40,6 @@ function add(db: DatabaseSync, spare: Partial<NewSpare>, coffeeId = 'cof_mine', 
   return changeSpares(db, coffeeId, owner, action, NOW);
 }
 
-// The one spare `add` just made.
 function lastSpare(result: ReturnType<typeof add>) {
   assert.ok(result.ok);
   const spare = result.coffee.spareBags.at(-1);

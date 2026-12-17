@@ -10,12 +10,10 @@ const today = () => new Date().toLocaleDateString('en-CA');
 const asDay = (date: string | null) =>
   date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined;
 
-// The coffee's open bag, or one of its spares when `spare` is set.
 const freezerPath = (coffee: Coffee, spare: SpareBag | null) =>
   spare ? `/coffees/${coffee.id}/spares/${spare.id}/freezer` : `/coffees/${coffee.id}/freezer`;
 
-// Puts a bag in the freezer, or takes it out, on a date that defaults to today. The open bag
-// unless `spare` names one of the coffee's spares.
+// Freezes or takes out the open bag, or a spare when `spare` is set.
 export function FreezerDialog({
   coffee,
   spare = null,
@@ -90,7 +88,7 @@ export function FreezerDialog({
   );
 }
 
-// Corrects or removes a bag's freezer dates, one stint at a time: the open bag's, or a spare's.
+// Corrects or removes a bag's freezer dates, one stint at a time.
 export function FreezerDatesDialog({
   coffee,
   spare = null,
