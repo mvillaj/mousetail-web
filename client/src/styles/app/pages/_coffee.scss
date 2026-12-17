@@ -378,6 +378,48 @@
   gap: 4px 12px;
   margin: 0 0 6px;
 }
+/* Sealed bags waiting their turn: one row each, actions to the right. */
+.spare-bags {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.spare-bag {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.spare-bag-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-dim);
+}
+.spare-bag.is-frozen .spare-bag-icon {
+  color: var(--cool);
+}
+.spare-bag-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.spare-bag-name b {
+  font-weight: 600;
+}
+.spare-bag-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.spare-bag-actions .btn svg {
+  width: 1em;
+  height: 1em;
+}
 .bag-shots {
   list-style: none;
   margin: 0;
@@ -431,6 +473,15 @@
 }
 
 @include bp.narrow {
+  /* The actions drop under the text so the dates keep the row's width. */
+  .spare-bag {
+    grid-template-columns: 32px minmax(0, 1fr);
+    align-items: start;
+    row-gap: 8px;
+  }
+  .spare-bag-actions {
+    grid-column: 2;
+  }
   .bag-sheet {
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;

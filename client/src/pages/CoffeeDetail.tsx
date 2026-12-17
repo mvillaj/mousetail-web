@@ -7,11 +7,18 @@ import {
   ExternalLink,
   PackageCheck,
   PackageOpen,
+  PackagePlus,
   Pencil,
   Plus,
   Snowflake,
 } from 'lucide-react';
-import { frozenSince, suggestNextShot, type Coffee, type Shot } from '@brewlab/shared';
+import {
+  frozenSince,
+  suggestNextShot,
+  type Coffee,
+  type Shot,
+  type SpareBag,
+} from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useAi } from '../lib/ai';
@@ -36,6 +43,7 @@ import CoffeePhoto from '../components/CoffeePhoto';
 import DialInStrip from '../components/DialInStrip';
 import { FreezerDatesDialog, FreezerDialog } from '../components/FreezerDialogs';
 import FreshnessDial from '../components/FreshnessDial';
+import { AddSpareDialog, SpareBagList, type SpareStorage } from '../components/SpareBags';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
 import {
   FRESHNESS_LABEL,
@@ -258,7 +266,11 @@ export default function CoffeeDetail() {
   const coffees = useApi<Coffee[]>('/coffees');
   const [editing, setEditing] = useState(false);
   const [bagging, setBagging] = useState(false);
-  const [storing, setStoring] = useState<'freeze' | 'takeOut' | 'dates' | null>(null);
+  // A freezer dialog for the open bag (spareId null) or a spare, or the add-a-bag dialog.
+  const [storing, setStoring] = useState<
+    { kind: SpareStorage; spareId: string | null } | { kind: 'addSpare' } | null
+  >(null);
+  const [spareError, setSpareError] = useState<string | null>(null);
 
   if (coffee.error) return <Banner kind="bad">{coffee.error}</Banner>;
   if (!coffee.data) {
@@ -297,6 +309,23 @@ export default function CoffeeDetail() {
     coffee.setData(saved);
     void coffees.reload();
   }
+  async function removeSpare(spare: SpareBag) {
+    setSpareError(null);
+    try {
+      changedStorage(
+        await api<Coffee>(`/coffees/${c.id}/spares/${spare.id}`, { method: 'DELETE' }),
+      );
+    } catch (e) {
+      setSpareError((e as Error).message);
+    }
+  }
+  // The bag a freezer dialog acts on: null for the open bag, undefined once a spare is gone.
+  const storedSpare =
+    storing && storing.kind !== 'addSpare' && storing.spareId
+      ? c.spareBags.find((s) => s.id === storing.spareId)
+      : null;
+  const storingKey =
+    storing && storing.kind !== 'addSpare' ? `${storing.kind}-${storing.spareId ?? 'open'}` : '';
   const profiling = capabilities.profiling !== 'none';
 
   return (
@@ -322,7 +351,10 @@ export default function CoffeeDetail() {
           {mine ? (
             <div className="bag-head-actions">
               {frozen ? (
-                <button className="btn btn-primary" onClick={() => setStoring('takeOut')}>
+                <button
+                  className="btn btn-primary"
+                  onClick={() => setStoring({ kind: 'takeOut', spareId: null })}
+                >
                   <Snowflake aria-hidden="true" />
                   Take out
                 </button>
@@ -340,13 +372,18 @@ export default function CoffeeDetail() {
                 label="More for this coffee"
                 items={[
                   { label: 'Edit coffee', icon: Pencil, onSelect: () => setEditing(true) },
+                  {
+                    label: 'Add a bag',
+                    icon: PackagePlus,
+                    onSelect: () => setStoring({ kind: 'addSpare' }),
+                  },
                   ...(finished || frozen
                     ? []
                     : [
                         {
                           label: 'Freeze bag',
                           icon: Snowflake,
-                          onSelect: () => setStoring('freeze'),
+                          onSelect: () => setStoring({ kind: 'freeze', spareId: null }),
                         },
                       ]),
                   ...(c.freezer.length
@@ -354,7 +391,7 @@ export default function CoffeeDetail() {
                         {
                           label: 'Freezer dates',
                           icon: CalendarDays,
-                          onSelect: () => setStoring('dates'),
+                          onSelect: () => setStoring({ kind: 'dates', spareId: null }),
                         },
                       ]
                     : []),
@@ -436,6 +473,21 @@ export default function CoffeeDetail() {
             ) : null}
           </div>
         </section>
+
+        {mine && c.spareBags.length ? (
+          <section className="card bag-spares" aria-labelledby="bag-spares-title">
+            <div className="card-head">
+              <h2 id="bag-spares-title">Spare bags</h2>
+            </div>
+            <SpareBagList
+              spares={c.spareBags}
+              roastLevel={c.roastLevel}
+              onStore={(kind, spare) => setStoring({ kind, spareId: spare.id })}
+              onRemove={(spare) => void removeSpare(spare)}
+            />
+            {spareError ? <Banner kind="bad">{spareError}</Banner> : null}
+          </section>
+        ) : null}
 
         {mine ? (
           <section className="card bag-dialin" aria-labelledby="bag-dialin-title">
@@ -598,18 +650,29 @@ export default function CoffeeDetail() {
             }}
           />
         ) : null}
-        {storing === 'freeze' || storing === 'takeOut' ? (
+        {(storing?.kind === 'freeze' || storing?.kind === 'takeOut') &&
+        storedSpare !== undefined ? (
           <FreezerDialog
-            key={storing}
+            key={storingKey}
             coffee={c}
-            mode={storing}
+            spare={storedSpare}
+            mode={storing.kind}
             onClose={() => setStoring(null)}
             onChanged={changedStorage}
           />
         ) : null}
-        {storing === 'dates' ? (
+        {storing?.kind === 'dates' && storedSpare !== undefined ? (
           <FreezerDatesDialog
-            key="dates"
+            key={storingKey}
+            coffee={c}
+            spare={storedSpare}
+            onClose={() => setStoring(null)}
+            onChanged={changedStorage}
+          />
+        ) : null}
+        {storing?.kind === 'addSpare' ? (
+          <AddSpareDialog
+            key="addSpare"
             coffee={c}
             onClose={() => setStoring(null)}
             onChanged={changedStorage}

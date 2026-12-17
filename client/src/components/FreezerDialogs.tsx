@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import type { Coffee, FreezerStint } from '@brewlab/shared';
+import type { Coffee, FreezerStint, SpareBag } from '@brewlab/shared';
 import { api } from '../lib/api';
 import { shortDate } from '../lib/format';
 import { Banner, Field, Modal } from './ui';
@@ -10,26 +10,34 @@ const today = () => new Date().toLocaleDateString('en-CA');
 const asDay = (date: string | null) =>
   date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined;
 
-// Puts the current bag in the freezer, or takes it out, on a date that defaults to today.
+// The coffee's open bag, or one of its spares when `spare` is set.
+const freezerPath = (coffee: Coffee, spare: SpareBag | null) =>
+  spare ? `/coffees/${coffee.id}/spares/${spare.id}/freezer` : `/coffees/${coffee.id}/freezer`;
+
+// Puts a bag in the freezer, or takes it out, on a date that defaults to today. The open bag
+// unless `spare` names one of the coffee's spares.
 export function FreezerDialog({
   coffee,
+  spare = null,
   mode,
   onClose,
   onChanged,
 }: {
   coffee: Coffee;
+  spare?: SpareBag | null;
   mode: 'freeze' | 'takeOut';
   onClose: () => void;
   onChanged: (c: Coffee) => void;
 }) {
+  const bag = spare ?? coffee;
   const [date, setDate] = useState(today);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const open = coffee.freezer.find((s) => s.thawedOn == null);
+  const open = bag.freezer.find((s) => s.thawedOn == null);
   const freezing = mode === 'freeze';
   // A bag can go back in no earlier than it last came out, or than it was roasted.
   // YYYY-MM-DD strings compare in date order.
-  const earliest = [asDay(coffee.roastDate), ...coffee.freezer.map((s) => s.thawedOn)].reduce<
+  const earliest = [asDay(bag.roastDate), ...bag.freezer.map((s) => s.thawedOn)].reduce<
     string | undefined
   >((latest, d) => (d != null && (latest == null || d > latest) ? d : latest), undefined);
 
@@ -38,8 +46,9 @@ export function FreezerDialog({
     setBusy(true);
     setError(null);
     try {
+      const path = freezerPath(coffee, spare);
       const saved = await api<Coffee>(
-        freezing ? `/coffees/${coffee.id}/freezer` : `/coffees/${coffee.id}/freezer/out`,
+        freezing ? path : `${path}/out`,
         freezing
           ? { method: 'POST', body: { frozenOn: date } }
           : { method: 'PUT', body: { thawedOn: date } },
@@ -81,24 +90,33 @@ export function FreezerDialog({
   );
 }
 
-// Corrects or removes the current bag's freezer dates, one stint at a time.
+// Corrects or removes a bag's freezer dates, one stint at a time: the open bag's, or a spare's.
 export function FreezerDatesDialog({
   coffee,
+  spare = null,
   onClose,
   onChanged,
 }: {
   coffee: Coffee;
+  spare?: SpareBag | null;
   onClose: () => void;
   onChanged: (c: Coffee) => void;
 }) {
+  const bag = spare ?? coffee;
   return (
     <Modal title="Freezer dates" onClose={onClose}>
       <div className="stack bag-finish">
         <p className="dim m-0">
           Fix a date entered by mistake. Earlier bags keep the dates they were filed with.
         </p>
-        {coffee.freezer.map((stint) => (
-          <StintForm key={stint.id} coffee={coffee} stint={stint} onChanged={onChanged} />
+        {bag.freezer.map((stint) => (
+          <StintForm
+            key={stint.id}
+            path={`${freezerPath(coffee, spare)}/${stint.id}`}
+            roastDate={bag.roastDate}
+            stint={stint}
+            onChanged={onChanged}
+          />
         ))}
       </div>
     </Modal>
@@ -106,11 +124,13 @@ export function FreezerDatesDialog({
 }
 
 function StintForm({
-  coffee,
+  path,
+  roastDate,
   stint,
   onChanged,
 }: {
-  coffee: Coffee;
+  path: string;
+  roastDate: string | null;
   stint: FreezerStint;
   onChanged: (c: Coffee) => void;
 }) {
@@ -119,7 +139,6 @@ function StintForm({
   const [busy, setBusy] = useState<'save' | 'remove' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const changed = frozenOn !== stint.frozenOn || thawedOn !== stint.thawedOn;
-  const path = `/coffees/${coffee.id}/freezer/${stint.id}`;
 
   async function run(kind: 'save' | 'remove') {
     setBusy(kind);
@@ -153,7 +172,7 @@ function StintForm({
             type="date"
             required
             value={frozenOn}
-            min={asDay(coffee.roastDate)}
+            min={asDay(roastDate)}
             max={thawedOn ?? today()}
             onChange={(e) => setFrozenOn(e.target.value)}
           />
