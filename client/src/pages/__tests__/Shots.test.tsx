@@ -69,6 +69,50 @@ describe('Shot log loading', () => {
     expect(screen.queryByText('No shots here yet')).toBeNull();
   });
 
+  // The count sits beside the coffee filter; drawn late, it would push the filter aside.
+  it("holds the shot count's place with the placeholder, not before it", () => {
+    vi.useFakeTimers();
+    serve(null);
+    renderPage();
+    const countPlaceholder = () => document.querySelector('.logbook-count .skeleton-text');
+    expect(countPlaceholder()).toBeNull();
+
+    act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
+    expect(countPlaceholder()).toBeTruthy();
+    expect(countPlaceholder()?.closest('[aria-hidden="true"]')).toBeTruthy();
+  });
+
+  it("doesn't hold the count's place for shots that failed to load", async () => {
+    serve(json(500, { error: 'The server fell over' }));
+    renderPage();
+    await screen.findByText(/Couldn't load your shots/);
+    await act(() => new Promise((done) => setTimeout(done, LOADING_DELAY_MS * 2)));
+    expect(document.querySelector('.logbook-count')).toBeNull();
+  });
+
+  // A quick answer for a new filter MUST NOT flash the count's placeholder beside a blank list.
+  it('waits out the delay again before holding the count for a new filter', async () => {
+    const kenya = { id: 'cof_1', name: 'Kenya', roaster: 'Roaster', shotCount: 3 };
+    serve(json(200, [shot]), [kenya]);
+    renderPage();
+    expect(await screen.findByText('1 shot')).toBeInTheDocument();
+    await screen.findByRole('option', { name: /Kenya/ });
+    // Long past the first load's delay.
+    await act(() => new Promise((done) => setTimeout(done, LOADING_DELAY_MS * 2)));
+
+    vi.useFakeTimers();
+    serve(null, [kenya]);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter by coffee' }), {
+      target: { value: 'cof_1' },
+    });
+    const countPlaceholder = () => document.querySelector('.logbook-count .skeleton-text');
+    expect(screen.queryByText('1 shot')).toBeNull();
+    expect(countPlaceholder()).toBeNull();
+
+    act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
+    expect(countPlaceholder()).toBeTruthy();
+  });
+
   it('says the log is empty once the server says so', async () => {
     serve(json(200, []));
     renderPage();

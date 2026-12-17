@@ -105,6 +105,15 @@ export function RecentShotsColumns() {
   );
 }
 
+// Holds the shot count's place beside the coffee filter, so the filter doesn't move when it lands.
+export function LogbookCountSkeleton() {
+  return (
+    <span className="logbook-count" aria-hidden="true">
+      <SkeletonText>12 shots</SkeletonText>
+    </span>
+  );
+}
+
 // Shaped for a regular: a coach suggestion over their recent shots. Who it is isn't known until the
 // shots land, so a first visit (the coach's welcome) or a bag just finished or frozen still changes
 // the coach card's height, and the dial-in card holds a narrow screen's height, not the strip's.
@@ -300,6 +309,7 @@ export function PageSkeleton({ pathname }: { pathname: string }) {
           <select aria-label="Filter by coffee">
             <option>All coffees</option>
           </select>
+          <LogbookCountSkeleton />
         </div>
         <div className="logbook">
           <LogbookSkeleton />

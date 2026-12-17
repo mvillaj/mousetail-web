@@ -12,11 +12,23 @@ import { DASHBOARD, SHOT_LIST_LIMIT } from './dashboardRequests';
 import { prefetchShot } from './shotRequests';
 import { Banner, Empty, Modal, RatingScore } from '../components/ui';
 import { Placeholder } from '../components/Skeletons';
-import { LOGBOOK_COLUMNS, LogbookColumns, LogbookSkeleton, ShotsHead } from './PageSkeleton';
+import { usePlaceholderDelay } from '../hooks/useDelayPassed';
+import {
+  LOGBOOK_COLUMNS,
+  LogbookColumns,
+  LogbookCountSkeleton,
+  LogbookSkeleton,
+  ShotsHead,
+} from './PageSkeleton';
 import { fmt, pourCaption, ratio, relativeDate } from '../lib/format';
 
 // `near` is "Today" or "Yesterday", else null.
 type Day = { key: string; date: string; near: string | null; shots: Shot[] };
+
+// Mounts with each load, so a new filter waits out the delay again, as the list below does.
+function PendingCount() {
+  return usePlaceholderDelay() ? <LogbookCountSkeleton /> : null;
+}
 
 const localDayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
@@ -141,7 +153,11 @@ export default function Shots() {
             </option>
           ))}
         </select>
-        {shots.data ? <span className="logbook-count">{countText}</span> : null}
+        {shots.data ? (
+          <span className="logbook-count">{countText}</span>
+        ) : shots.error ? null : (
+          <PendingCount />
+        )}
       </div>
 
       <div className="logbook">
