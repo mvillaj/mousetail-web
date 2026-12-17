@@ -3,6 +3,7 @@ import { AnimatePresence } from 'motion/react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Coffee as CoffeeIcon, Plus } from 'lucide-react';
 import {
+  earlierShots,
   frozenSince,
   suggestNextShot,
   type Coffee,
@@ -68,7 +69,9 @@ export default function Dashboard() {
   const lastCoffee = coffees.data?.find((c) => c.id === lastPull?.coffeeId);
   const lastFrozen =
     lastCoffee != null && lastCoffee.finishedAt == null && frozenSince(lastCoffee) != null;
-  const suggestion = latest ? suggestNextShot(latest) : null;
+  const suggestion = latest
+    ? suggestNextShot(latest, earlierShots(latest, shots.data ?? []))
+    : null;
   const targetYieldG =
     latest && suggestion?.targetRatio != null ? latest.doseG * suggestion.targetRatio : null;
   const grindChange = suggestion?.direction === 'finer' || suggestion?.direction === 'coarser';
@@ -276,7 +279,7 @@ export default function Dashboard() {
                 {latest?.coffeeId ? <Link to={`/coffees/${latest.coffeeId}`}>Details</Link> : null}
               </div>
               {activeCoffeeShots.length >= 2 ? (
-                <DialInStrip shots={activeCoffeeShots} />
+                <DialInStrip shots={activeCoffeeShots} history={shots.data ?? []} />
               ) : shots.error ? (
                 unavailable
               ) : (

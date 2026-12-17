@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowRight, RotateCcw } from 'lucide-react';
 import {
   STOCK_PROFILES,
+  isOnTime,
   suggestNextShot,
+  timeWindow,
   totalDurationS,
   type Es1Profile,
   type Es1Stage,
@@ -435,7 +437,9 @@ function YieldMark() {
   );
 }
 
-const SAMPLE_TARGET_S = 28;
+const SAMPLE_DOSE_G = 18;
+// The sample has no profile or roast, so it gets the coach's default window, as the app would.
+const SAMPLE_WINDOW = timeWindow({ doseG: SAMPLE_DOSE_G, yieldG: 36, shotTimeS: 28 });
 const SAMPLE_PULLS = [
   { yieldG: 36.4, timeS: 21, taste: -2, grind: 16 },
   { yieldG: 36.0, timeS: 24, taste: -1, grind: 15 },
@@ -463,7 +467,7 @@ function DialInDemo() {
                 label={`${s.yieldG} g, ${s.timeS} s, ${tasteLabel(s.taste).toLowerCase()}`}
               />
               <span
-                className={`dialin-time${Math.abs(s.timeS - SAMPLE_TARGET_S) <= 4 ? ' on-target' : ''}`}
+                className={`dialin-time${isOnTime({ doseG: SAMPLE_DOSE_G, yieldG: s.yieldG, shotTimeS: s.timeS }, SAMPLE_WINDOW) ? ' on-target' : ''}`}
               >
                 {s.timeS}s
               </span>

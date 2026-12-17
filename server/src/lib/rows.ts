@@ -109,6 +109,9 @@ export const toCoffee = (r: Row): Coffee => ({
   cloneCount: r.clone_count ?? undefined,
 });
 
+// Read out of the profile's JSON, which no schema guards.
+const positiveOrNull = (v: unknown) => (typeof v === 'number' && v > 0 ? v : null);
+
 export const toShot = (r: Row): Shot => ({
   id: r.id,
   userId: r.user_id,
@@ -120,6 +123,9 @@ export const toShot = (r: Row): Shot => ({
   machineName: r.machine_name ?? null,
   profileId: r.profile_id ?? null,
   profileName: r.profile_name ?? null,
+  profileRatio: positiveOrNull(r.profile_ratio),
+  profileDurationS: positiveOrNull(r.profile_duration_s),
+  coffeeRoastLevel: (r.coffee_roast_level ?? null) as RoastLevel | null,
   brewedAt: r.brewed_at,
   grindSetting: r.grind_setting ?? null,
   grindMicrons: r.grind_microns ?? null,

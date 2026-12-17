@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { shotInputSchema, type ShotInput } from '@brewlab/shared';
+import { STOCK_PROFILES, shotInputSchema, type ShotInput } from '@brewlab/shared';
 
 // rows.ts opens the app's database on import; keep that one in memory too.
 process.env.BREWLAB_DB = ':memory:';
@@ -9,6 +9,7 @@ const { runMigrations } = await import('../migrate.ts');
 const {
   createShot,
   deleteShot,
+  listShots,
   removeShotPhoto,
   setShotPhoto,
   setShotPour,
@@ -172,6 +173,59 @@ test("a shot can't point at someone else's coffee, profile, grinder or machine",
   db.prepare('UPDATE coffees SET is_public = 0 WHERE id = ?').run('cof_shared');
   const kept = updateShot(db, 'usr_me', 'sht_1', input({ coffeeId: 'cof_shared', rating: 2 }));
   assert.ok(kept && 'shot' in kept);
+});
+
+test("a shot carries its profile's ratio and run time, and its coffee's roast", () => {
+  const db = bench();
+  const darkRoast = STOCK_PROFILES.find((p) => p.name === 'Dark Roast');
+  assert.ok(darkRoast);
+  db.prepare(
+    'INSERT INTO brew_profiles (id, user_id, name, profile, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run('prf_dark', 'usr_me', 'Dark Roast', JSON.stringify(darkRoast), '2026-01-01', '2026-01-01');
+  db.prepare(
+    'INSERT INTO coffees (id, owner_id, name, roaster, roast_level, is_public, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  ).run('cof_dark', 'usr_me', 'Dark', 'R', 'dark', 0, '2026-01-01');
+
+  const result = createShot(
+    db,
+    'usr_me',
+    'sht_d',
+    input({ profileId: 'prf_dark', coffeeId: 'cof_dark' }),
+  );
+  assert.ok('shot' in result);
+  assert.equal(result.shot.profileRatio, 1.5);
+  assert.equal(result.shot.profileDurationS, 27);
+  assert.equal(result.shot.coffeeRoastLevel, 'dark');
+
+  // A profile whose JSON is broken leaves the shot readable, with no targets.
+  db.prepare("UPDATE brew_profiles SET profile = '{not json' WHERE id = ?").run('prf_dark');
+  const broken = shotFor(db, 'sht_d', 'usr_me');
+  assert.equal(broken?.profileRatio, null);
+  assert.equal(broken?.profileDurationS, null);
+  assert.equal(broken?.coffeeRoastLevel, 'dark');
+
+  const bare = logged(db);
+  assert.equal(bare.profileRatio, null);
+  assert.equal(bare.profileDurationS, null);
+  assert.equal(bare.coffeeRoastLevel, null);
+});
+
+test('a list can stop before a time, for a shot logged after the fact', () => {
+  const db = bench();
+  for (const [id, day] of [
+    ['sht_a', '01'],
+    ['sht_b', '02'],
+    ['sht_c', '03'],
+  ]) {
+    assert.ok(
+      'shot' in createShot(db, 'usr_me', id, input({ brewedAt: `2026-12-${day}T08:00:00.000Z` })),
+    );
+  }
+  const before = listShots(db, 'usr_me', { before: '2026-12-03T08:00:00.000Z', limit: 1 });
+  assert.deepEqual(
+    before.map((s) => s.id),
+    ['sht_b'],
+  );
 });
 
 test('only an existing shot of your own is deleted', () => {

@@ -1,8 +1,7 @@
-import type { Shot } from '@brewlab/shared';
+import { earlierShots, isOnTime, timeWindow, type Shot } from '@brewlab/shared';
 import ShotGlass, { QualityLegend, tasteLabel } from './ShotGlass';
 import { fmt, relativeDate } from '../lib/format';
 
-export const TARGET_S = 28;
 // Phones show only the newest few; responsive.css hides the `.older` columns.
 const PHONE_SHOTS = 6;
 
@@ -29,16 +28,27 @@ function delta(shot: Shot, prev: Shot | undefined) {
   return null;
 }
 
-export default function DialInStrip({ shots }: { shots: readonly Shot[] }) {
+// `history` is every shot of the coffee the page has, so each window matches the coach's.
+export default function DialInStrip({
+  shots,
+  history = shots,
+}: {
+  shots: readonly Shot[];
+  history?: readonly Shot[];
+}) {
   const deltas = shots.map((s, i) => delta(s, shots[i - 1]));
   const anyChange = deltas.some((d) => d != null);
   const firstOnPhone = Math.max(0, shots.length - PHONE_SHOTS);
   const phoneChange = deltas.slice(firstOnPhone).some((d) => d != null);
+  const windows = shots.map((s) => timeWindow(s, earlierShots(s, history)));
+  const label = ({ targetS, toleranceS }: (typeof windows)[number]) =>
+    `${targetS} ± ${Math.round(toleranceS)} s`;
+  const shared = new Set(windows.map(label));
   return (
     <>
       <div className={`dialin-strip${phoneChange ? '' : ' phone-quiet'}`}>
         {shots.map((s, i) => {
-          const onTarget = Math.abs(s.shotTimeS - TARGET_S) <= 4;
+          const onTarget = isOnTime(s, windows[i]);
           return (
             <div
               key={s.id}
@@ -61,7 +71,11 @@ export default function DialInStrip({ shots }: { shots: readonly Shot[] }) {
       </div>
       <div className="dialin-legend" aria-hidden="true">
         <QualityLegend />
-        <span>Green time is on target ({TARGET_S} ± 4 s)</span>
+        <span>
+          {shared.size === 1
+            ? `Green time is on target (${[...shared][0]})`
+            : 'Green time is on target for its recipe'}
+        </span>
       </div>
     </>
   );

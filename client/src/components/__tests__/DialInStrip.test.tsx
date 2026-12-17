@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Shot } from '@brewlab/shared';
 import DialInStrip from '../DialInStrip';
@@ -74,6 +74,42 @@ describe('DialInStrip', () => {
     );
     expect(older).toEqual([true, true, false, false, false, false, false, false]);
     expect(container.querySelector('.dialin-strip')).toHaveClass('phone-quiet');
+  });
+
+  it("marks time against each shot's recipe, as the coach reads it", () => {
+    const turbo = { profileRatio: 3, profileDurationS: 17 };
+    const { container } = render(
+      <DialInStrip
+        shots={[shot('a', { ...turbo, shotTimeS: 17 }), shot('b', { ...turbo, shotTimeS: 26 })]}
+      />,
+    );
+    const green = [...container.querySelectorAll('.dialin-time')].map((t) =>
+      t.classList.contains('on-target'),
+    );
+    expect(green).toEqual([true, false]);
+    expect(screen.getByText('Green time is on target (17 ± 3 s)')).toBeTruthy();
+  });
+
+  it('reads a recipe from shots older than the strip shows', () => {
+    const good = (id: string, day: string) =>
+      shot(id, { brewedAt: `2026-11-${day}T08:00:00Z`, shotTimeS: 34, rating: 5 });
+    const shown = shot('now', { shotTimeS: 34 });
+    const { container } = render(
+      <DialInStrip shots={[shown]} history={[shown, good('a', '01'), good('b', '02')]} />,
+    );
+    expect(container.querySelector('.dialin-time')).toHaveClass('on-target');
+    expect(screen.getByText('Green time is on target (34 ± 6 s)')).toBeTruthy();
+  });
+
+  it('falls back to the roast window, and names no window when shots differ', () => {
+    const { container, rerender } = render(<DialInStrip shots={[shot('a', { shotTimeS: 33 })]} />);
+    expect(container.querySelector('.dialin-time')).toHaveClass('on-target');
+    expect(screen.getByText('Green time is on target (28 ± 5 s)')).toBeTruthy();
+
+    rerender(
+      <DialInStrip shots={[shot('a'), shot('b', { profileRatio: 1.5, profileDurationS: 27 })]} />,
+    );
+    expect(screen.getByText('Green time is on target for its recipe')).toBeTruthy();
   });
 
   it('keeps the change row on a phone when a visible shot changed', () => {
