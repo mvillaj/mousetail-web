@@ -50,6 +50,7 @@ const coffee = (over: Partial<Coffee> = {}): Coffee => ({
   finishedAt: null,
   bagOpenedAt: daysAgo(10),
   freezer: [],
+  spareBags: [],
   photoUrl: null,
   pastBags: [
     {

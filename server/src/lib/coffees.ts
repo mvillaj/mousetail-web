@@ -1,6 +1,22 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { DIALED_IN_MIN_RATING, type Coffee, type FreezerStint } from '@brewlab/shared';
-import { finishBag, pastBags, reopenBag, startBag } from './bags.ts';
+import {
+  DIALED_IN_MIN_RATING,
+  type Coffee,
+  type FreezerStint,
+  type SpareBag,
+} from '@brewlab/shared';
+import {
+  addSpare,
+  finishBag,
+  pastBags,
+  removeSpare,
+  reopenBag,
+  shelfSpares,
+  spareBags,
+  startBag,
+  type NewSpare,
+  type NextBag,
+} from './bags.ts';
 import {
   changeStints,
   currentFreezer,
@@ -27,9 +43,14 @@ const SELECT = `
 // Newest first, not pinned first: the shot forms take the first coffee as the current one.
 export function shelfOf(db: DatabaseSync, ownerId: string): Coffee[] {
   const freezer = shelfFreezer(db, ownerId);
+  const spares = shelfSpares(db, ownerId);
   return (
     db.prepare(`${SELECT} WHERE c.owner_id = ? ORDER BY c.created_at DESC`).all(ownerId) as any[]
-  ).map((r) => ({ ...toCoffee(r), freezer: freezer.get(r.id) ?? [] }));
+  ).map((r) => ({
+    ...toCoffee(r),
+    freezer: freezer.get(r.id) ?? [],
+    spareBags: spares.get(r.id) ?? [],
+  }));
 }
 
 // The shared library, for anyone, signed in or not.
@@ -57,9 +78,15 @@ export function publicCoffees(
       `${SELECT} WHERE ${clauses.join(' AND ')} ORDER BY shot_count DESC, c.created_at DESC LIMIT 200`,
     )
     .all(...params) as any[];
-  // The viewer's own coffees show their bag here too, freezer included, as on their shelf.
+  // The viewer's own coffees show their bags here too, freezer and spares included, as on their shelf.
   const freezer = viewerId ? shelfFreezer(db, viewerId) : new Map<string, FreezerStint[]>();
-  return rows.map((r) => forViewer({ ...toCoffee(r), freezer: freezer.get(r.id) ?? [] }, viewerId));
+  const spares = viewerId ? shelfSpares(db, viewerId) : new Map<string, SpareBag[]>();
+  return rows.map((r) =>
+    forViewer(
+      { ...toCoffee(r), freezer: freezer.get(r.id) ?? [], spareBags: spares.get(r.id) ?? [] },
+      viewerId,
+    ),
+  );
 }
 
 // One coffee as `viewerId` may see it: their own, or a public one. Null otherwise.
@@ -81,11 +108,12 @@ export function ownCoffee(db: DatabaseSync, coffeeId: string): Coffee {
   );
 }
 
-// The owner's detail read: the current bag's freezer stints and every past bag.
+// The owner's detail read: the current bag's freezer stints, its spares and every past bag.
 function withBags(db: DatabaseSync, coffee: Coffee): Coffee {
   return {
     ...coffee,
     freezer: currentFreezer(db, coffee.id),
+    spareBags: spareBags(db, coffee.id),
     pastBags: pastBags(db, coffee.id),
   };
 }
@@ -101,8 +129,7 @@ export function pinCoffee(
   return setPinned(db, coffeeId, ownerId, pinned, now) ? ownCoffee(db, coffeeId) : null;
 }
 
-export type BagAction =
-  { kind: 'finish' } | { kind: 'reopen' } | { kind: 'start'; roastDate: string | null };
+export type BagAction = { kind: 'finish' } | { kind: 'reopen' } | { kind: 'start'; next: NextBag };
 
 export type BagResult = { ok: true; coffee: Coffee } | Refusal;
 
@@ -119,21 +146,44 @@ export function changeBag(
   if (action.kind !== 'reopen' && isFrozen(db, coffeeId, ownerId)) {
     return { ok: false, status: 409, error: 'Take the bag out of the freezer first' };
   }
+  if (action.kind === 'start') {
+    const started = startBag(db, coffeeId, ownerId, action.next, now);
+    return started.ok ? { ok: true, coffee: ownCoffee(db, coffeeId) } : started;
+  }
   const done =
     action.kind === 'finish'
       ? finishBag(db, coffeeId, ownerId, now)
-      : action.kind === 'reopen'
-        ? reopenBag(db, coffeeId, ownerId)
-        : startBag(db, coffeeId, ownerId, action.roastDate, now);
+      : reopenBag(db, coffeeId, ownerId);
   return done ? { ok: true, coffee: ownCoffee(db, coffeeId) } : NOT_FOUND;
 }
 
+export type SpareAction = { kind: 'add'; spare: NewSpare } | { kind: 'remove'; spareId: string };
+
+export function changeSpares(
+  db: DatabaseSync,
+  coffeeId: string,
+  ownerId: string,
+  action: SpareAction,
+  now: string,
+): BagResult {
+  if (action.kind === 'add') {
+    return addSpare(db, coffeeId, ownerId, action.spare, now)
+      ? { ok: true, coffee: ownCoffee(db, coffeeId) }
+      : NOT_FOUND;
+  }
+  return removeSpare(db, coffeeId, ownerId, action.spareId)
+    ? { ok: true, coffee: ownCoffee(db, coffeeId) }
+    : { ok: false, status: 404, error: 'Bag not found' };
+}
+
+// spareId targets one of the coffee's spares; null, the current bag.
 export function changeFreezer(
   db: DatabaseSync,
   coffeeId: string,
   ownerId: string,
   action: FreezerAction,
+  spareId: string | null = null,
 ): BagResult {
-  const result = changeStints(db, coffeeId, ownerId, action);
+  const result = changeStints(db, coffeeId, ownerId, action, spareId);
   return result.ok ? { ok: true, coffee: ownCoffee(db, coffeeId) } : result;
 }

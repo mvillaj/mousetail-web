@@ -36,6 +36,7 @@ const coffee = (
     finishedAt,
     bagOpenedAt: null,
     freezer: [],
+    spareBags: [],
     photoUrl: null,
   }) satisfies Coffee;
 

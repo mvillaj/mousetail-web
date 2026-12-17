@@ -96,7 +96,10 @@ test('a frozen bag must come out before it is finished or replaced', () => {
   const db = bench();
   freezer(db, { kind: 'freeze', frozenOn: '2026-03-10' });
   const now = '2026-04-01T10:00:00Z';
-  for (const action of [{ kind: 'finish' }, { kind: 'start', roastDate: null }] as const) {
+  for (const action of [
+    { kind: 'finish' },
+    { kind: 'start', next: { roastDate: null } },
+  ] as const) {
     assert.deepEqual(refusal(changeBag(db, 'cof_mine', 'usr_me', action, now)), [
       409,
       'Take the bag out of the freezer first',
@@ -118,7 +121,7 @@ test('a new bag files the freezer history under the bag it replaces', () => {
     db,
     'cof_mine',
     'usr_me',
-    { kind: 'start', roastDate: '2026-04-02' },
+    { kind: 'start', next: { roastDate: '2026-04-02' } },
     '2026-04-08T09:00:00Z',
   );
   assert.ok(next.ok);

@@ -41,6 +41,7 @@ const coffee = (over: Partial<Coffee> & Pick<Coffee, 'name'>): Coffee => ({
   finishedAt: null,
   bagOpenedAt: null,
   freezer: [],
+  spareBags: [],
   ...over,
 });
 
