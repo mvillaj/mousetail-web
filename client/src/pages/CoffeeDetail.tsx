@@ -98,7 +98,6 @@ function SpecLabel({ c }: { c: Coffee }) {
 }
 
 const NEW_BAG = 'new';
-const isFrozen = (bag: SpareBag) => bag.freezer.some((s) => s.thawedOn == null);
 
 function BagDialog({
   coffee,
@@ -113,11 +112,11 @@ function BagDialog({
   const spares = coffee.spareBags;
   // A sealed spare first: it is ageing on the shelf, and a frozen one keeps.
   const [next, setNext] = useState(
-    () => (spares.find((s) => !isFrozen(s)) ?? spares[0])?.id ?? NEW_BAG,
+    () => (spares.find((s) => frozenSince(s) == null) ?? spares[0])?.id ?? NEW_BAG,
   );
   // Null when the choice is a new bag, or the chosen spare is gone.
   const spare = spares.find((s) => s.id === next) ?? null;
-  const frozenSince = spare?.freezer.find((s) => s.thawedOn == null)?.frozenOn ?? null;
+  const spareFrozenOn = spare ? frozenSince(spare) : null;
   const [thawedOn, setThawedOn] = useState(today);
   const [roastDate, setRoastDate] = useState('');
   const [busy, setBusy] = useState<'start' | 'finish' | 'reopen' | null>(null);
@@ -135,7 +134,7 @@ function BagDialog({
           ? {
               method: 'POST',
               body: spare
-                ? { spareId: spare.id, thawedOn: frozenSince ? thawedOn : null }
+                ? { spareId: spare.id, thawedOn: spareFrozenOn ? thawedOn : null }
                 : { roastDate: roastDate || null },
             }
           : { method: kind === 'finish' ? 'PUT' : 'DELETE' },
@@ -177,7 +176,7 @@ function BagDialog({
                 <span>
                   {s.roastDate ? `Bag roasted ${shortDate(s.roastDate)}` : 'Bag with no roast date'}
                   <span className="faint">
-                    {isFrozen(s) ? ', in the freezer' : ', sealed on the shelf'}
+                    {frozenSince(s) != null ? ', in the freezer' : ', sealed on the shelf'}
                   </span>
                 </span>
               </label>
@@ -202,16 +201,16 @@ function BagDialog({
               onChange={(e) => setRoastDate(e.target.value)}
             />
           </Field>
-        ) : frozenSince ? (
+        ) : spareFrozenOn ? (
           <Field
             label="Taken out of the freezer on"
-            hint={`In the freezer since ${shortDate(frozenSince)}. Its age picks up from this day.`}
+            hint={`In the freezer since ${shortDate(spareFrozenOn)}. Its age picks up from this day.`}
           >
             <input
               type="date"
               required
               value={thawedOn}
-              min={frozenSince}
+              min={spareFrozenOn}
               max={today}
               onChange={(e) => setThawedOn(e.target.value)}
             />
@@ -583,7 +582,10 @@ export default function CoffeeDetail() {
 
             {finished ? (
               <p className="small faint m-0">
-                Finished {shortDate(c.finishedAt ?? '')}. Start a new bag to keep dialing in.
+                Finished {shortDate(c.finishedAt ?? '')}.{' '}
+                {c.spareBags.length
+                  ? 'Open a spare bag to keep dialing in.'
+                  : 'Start a new bag to keep dialing in.'}
               </p>
             ) : frozenOn ? (
               <p className="small faint m-0">

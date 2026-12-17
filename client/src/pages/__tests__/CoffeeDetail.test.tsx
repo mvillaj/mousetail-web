@@ -573,6 +573,13 @@ describe('Coffee page: spare bags', () => {
     });
   });
 
+  it('points a finished coffee to its spare to keep dialing in', async () => {
+    serve(coffee({ finishedAt: `${dateDaysAgo(1)}T08:00:00.000Z`, spareBags: [spare()] }), []);
+    renderPage();
+    expect(await screen.findByText(/Open a spare bag to keep dialing in\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Start a new bag to keep dialing in/)).toBeNull();
+  });
+
   it('removes a spare, and says so when it cannot', async () => {
     const start = coffee({ spareBags: [spare()] });
     let refuse = true;
