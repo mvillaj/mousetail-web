@@ -27,9 +27,6 @@
     padding: 2px 14px 4px;
   }
 }
-.banner + .shelf-sheet {
-  margin-top: 16px;
-}
 .shelf-sheet .shelf-group + .shelf-group {
   margin-top: 0;
 }
@@ -61,7 +58,8 @@
 .shelf-group + .shelf-group {
   margin-top: 28px;
 }
-.banner + .shelf-group {
+/* The page's screen-reader status line sits between a banner and the shelf. */
+.banner + [role='status'] + :is(.shelf-group, .shelf-sheet) {
   margin-top: 16px;
 }
 .shelf-label {
