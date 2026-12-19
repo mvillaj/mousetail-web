@@ -1,0 +1,159 @@
+@use '../breakpoints' as bp;
+
+/* The wordmark takes you to the dashboard. */
+.brand-link {
+  display: inline-flex;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  -webkit-tap-highlight-color: transparent;
+}
+.brand-link:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 4px;
+}
+.sidebar .brand-link {
+  display: block;
+}
+/* The sidebar's brand is wider than the rail and lets the pointer through, so only the mark on show takes a click. */
+@include bp.desktop {
+  .sidebar .brand-ring,
+  .shell[data-sidebar='open'] .sidebar .brand-lockup {
+    pointer-events: auto;
+  }
+}
+
+/* The phone's menu in a browser tab, after the mockup: a card of rows under the top bar's button. */
+.top-menu-trigger {
+  margin-right: -8px;
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+}
+.top-menu-trigger svg {
+  width: 22px;
+  height: 22px;
+}
+.top-menu-positioner {
+  z-index: 70;
+}
+.top-menu {
+  display: flex;
+  flex-direction: column;
+  width: min(300px, calc(100vw - 24px));
+  max-height: var(--available-height);
+  overflow: hidden;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow-pop);
+  transform-origin: var(--transform-origin);
+  outline: none;
+}
+.top-menu-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.top-menu-item {
+  position: relative;
+  display: block;
+  border-radius: 12px;
+  color: var(--text);
+  text-decoration: none;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.top-menu-item[data-active] {
+  background: var(--action-soft);
+}
+/* One for the whole menu, sliding to whichever row is under the pointer or focus. */
+.top-menu-highlight {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--wash);
+}
+.top-menu-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 12px;
+  font-weight: 500;
+}
+.top-menu-item[data-active] .nav-icon {
+  color: var(--action);
+}
+:root[data-theme='dark'][data-finish='black'] .top-menu-item[data-active] .nav-icon {
+  color: var(--text);
+}
+.top-menu-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.top-menu-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--action);
+}
+.top-menu-swatch {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--action);
+}
+.top-menu-finish {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: linear-gradient(135deg, var(--swatch-body) 52%, var(--swatch-wood) 52%);
+}
+.top-menu-check {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--action);
+}
+/* Section headings, as in the sidebar. */
+.top-menu-group {
+  padding: 12px 12px 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-faint);
+}
+[role='group']:first-child > .top-menu-group {
+  padding-top: 6px;
+}
+/* Sets About apart from the Settings section above it. */
+.top-menu-sep {
+  height: 1px;
+  margin: 6px 12px;
+  background: var(--border);
+}
+/* Restates the tab bar's fold, which this would otherwise replace. */
+.tab-log {
+  transition:
+    height var(--tabbar-fold),
+    width var(--tabbar-fold),
+    opacity 0.2s var(--ease-out),
+    scale 0.2s var(--ease-out);
+}
+/* Log shot can't be reached past the open menu, and the menu's foot would overlap it. */
+.shell:has(.top-menu-trigger[data-popup-open]) .tab-log {
+  opacity: 0;
+  scale: 0.8;
+  pointer-events: none;
+}

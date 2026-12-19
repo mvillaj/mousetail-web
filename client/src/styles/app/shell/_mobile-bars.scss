@@ -183,6 +183,8 @@
   /* The pill's material around a Crema disc, inset as far as the highlight is in the pill. */
   .tab-log {
     flex: none;
+    /* On its own in a browser tab, it keeps to the right. */
+    margin-left: auto;
     width: var(--tab-size);
     -webkit-tap-highlight-color: transparent;
   }

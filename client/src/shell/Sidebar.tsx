@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import { useScrollEdges } from '../hooks/useScrollEdges';
 import { useScrolling } from '../hooks/useScrolling';
@@ -11,10 +11,10 @@ import Nav from './Nav';
 // The rail shows the ring; open, its drop runs along as the word is written. All in the stylesheet.
 export function SidebarBrand() {
   return (
-    <div className="brand">
+    <Link to="/" className="brand brand-link">
       <BrandRing />
       <BrandLockup />
-    </div>
+    </Link>
   );
 }
 

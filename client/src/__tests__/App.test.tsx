@@ -1,12 +1,22 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Link, MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { LazyMotion, domMax } from 'motion/react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import MoreSheet from '../shell/MoreSheet';
 import { navFor } from '../shell/navLinks';
 import { LOADING_DELAY_MS } from '../hooks/useDelayPassed';
 import { ThemeProvider } from '../lib/theme';
+
+// As the installed app reports itself; jsdom has no matchMedia, so a plain tab otherwise.
+function stubStandalone() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(display-mode: standalone)',
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
 
 let authUser: { displayName: string; onboardedAt: string | null } = {
   displayName: 'Tester',
@@ -374,6 +384,9 @@ describe('page transitions', () => {
 });
 
 describe('the tab bar', () => {
+  // The installed app's: a browser tab has the top menu instead.
+  beforeEach(stubStandalone);
+  afterEach(() => vi.unstubAllGlobals());
   // A cold page import can take a second on CI, past waitFor's limit. These tests are about the bar, not the download.
   beforeAll(async () => {
     await Promise.all([
@@ -431,6 +444,148 @@ describe('the tab bar', () => {
     const bar = renderAt('/log');
     expect(within(bar).getByRole('link', { name: 'Log shot' })).toHaveClass('active');
     expect(highlight(bar)).toHaveAttribute('data-hidden', 'true');
+  });
+});
+
+describe('the phone menu in a browser tab', () => {
+  function Where() {
+    return <output data-testid="where">{useLocation().pathname}</output>;
+  }
+  beforeAll(async () => {
+    await import('../pages/Grinders');
+  });
+  const renderAt = (path: string) => {
+    authUser = { displayName: 'Ada', onboardedAt: '2026-10-01T00:00:00.000Z' };
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <ThemeProvider>
+          <App />
+          <Where />
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+  };
+  const topbar = (container: HTMLElement) =>
+    container.querySelector('header.topbar') as HTMLElement;
+  const openMenu = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    return screen.findByRole('menu', { name: 'Menu' });
+  };
+
+  it('keeps Log shot on its own, with no tab bar or More sheet', () => {
+    const { container } = renderAt('/');
+    const bar = container.querySelector('.tabbar') as HTMLElement;
+    expect(within(bar).getByRole('link', { name: 'Log shot' })).toBeTruthy();
+    expect(within(bar).queryByRole('link', { name: 'Home' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+  });
+
+  it('lists every destination, marks the current page, and goes where it is told', async () => {
+    renderAt('/shots/12');
+    const menu = await openMenu();
+    for (const name of ['Dashboard', 'Shot log', 'Grinders', 'My coffees', 'Explore', 'About']) {
+      expect(within(menu).getByRole('menuitem', { name })).toBeTruthy();
+    }
+    for (const section of ['Brewing', 'Equipment', 'Library', 'Settings']) {
+      expect(within(menu).getByRole('group', { name: section })).toBeTruthy();
+    }
+    expect(
+      within(within(menu).getByRole('group', { name: 'Settings' })).getByRole('menuitem', {
+        name: 'Appearance',
+      }),
+    ).toBeTruthy();
+    expect(within(menu).getByRole('menuitem', { name: 'Shot log' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(menu).getByRole('menuitem', { name: 'Dashboard' })).not.toHaveAttribute(
+      'aria-current',
+    );
+
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Grinders' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/grinders'));
+    await waitFor(() => expect(screen.queryByRole('menu', { name: 'Menu' })).toBeNull());
+  });
+
+  it('keeps the About pages behind one row, and goes to them from there', async () => {
+    renderAt('/');
+    const menu = await openMenu();
+    expect(within(menu).queryByRole('menuitem', { name: 'Changelog' })).toBeNull();
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'About' }));
+    const about = await screen.findByRole('menu', { name: 'About' });
+    expect(within(about).getByRole('menuitem', { name: 'About Mousetail' })).toBeTruthy();
+    expect(within(about).getByRole('menuitem', { name: 'Getting started' })).toBeTruthy();
+
+    fireEvent.click(within(about).getByRole('menuitem', { name: 'Changelog' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/changelog'));
+    await waitFor(() => expect(screen.queryByRole('menu', { name: 'Menu' })).toBeNull());
+  });
+
+  it('closes when the window widens out of the phone layout', async () => {
+    const listeners = new Set<() => void>();
+    const layout = {
+      matches: true,
+      media: '(max-width: 860px)',
+      addEventListener: (_: string, fn: () => void) => listeners.add(fn),
+      removeEventListener: (_: string, fn: () => void) => listeners.delete(fn),
+    };
+    vi.stubGlobal('matchMedia', (query: string) =>
+      query === layout.media
+        ? layout
+        : {
+            matches: false,
+            media: query,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+          },
+    );
+    renderAt('/');
+    await openMenu();
+    layout.matches = false;
+    act(() => listeners.forEach((fn) => fn()));
+    await waitFor(() => expect(screen.queryByRole('menu', { name: 'Menu' })).toBeNull());
+    vi.unstubAllGlobals();
+  });
+
+  it('sets the theme from Appearance', async () => {
+    renderAt('/');
+    const menu = await openMenu();
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Appearance' }));
+    const appearance = await screen.findByRole('menu', { name: 'Appearance' });
+    fireEvent.click(within(appearance).getByRole('menuitemradio', { name: 'Dark' }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(within(appearance).getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  });
+
+  it('takes the wordmark to the dashboard', async () => {
+    const { container } = renderAt('/grinders');
+    fireEvent.click(within(topbar(container)).getByRole('link', { name: 'mousetail' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/));
+  });
+});
+
+describe('the installed app', () => {
+  beforeEach(stubStandalone);
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps the tab bar and leaves the top bar to the wordmark', () => {
+    authUser = { displayName: 'Ada', onboardedAt: '2026-10-01T00:00:00.000Z' };
+    const { container } = render(
+      <MemoryRouter>
+        <ThemeProvider>
+          <App />
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+    expect(
+      within(container.querySelector('nav.tabbar') as HTMLElement).getByRole('button', {
+        name: 'More',
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
   });
 });
 

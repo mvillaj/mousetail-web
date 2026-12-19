@@ -1,7 +1,7 @@
 import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react';
 import { FINISHES, useTheme, type ThemePref } from '../lib/theme';
 
-const THEMES: { value: ThemePref; icon: LucideIcon; title: string }[] = [
+export const THEMES: { value: ThemePref; icon: LucideIcon; title: string }[] = [
   { value: 'light', icon: Sun, title: 'Light' },
   { value: 'dark', icon: Moon, title: 'Dark' },
   { value: 'auto', icon: Monitor, title: 'Match the system' },
