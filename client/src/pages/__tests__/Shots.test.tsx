@@ -249,6 +249,28 @@ describe('Shot log: the logbook', () => {
     );
   });
 
+  it('holds no place for microns when no shot in the log has them', async () => {
+    serve(json(200, [shot]));
+    renderPage();
+    await screen.findByText('1 shot');
+    expect(document.querySelectorAll('.logbook-microns')).toHaveLength(0);
+  });
+
+  it('holds a place for microns on every row once one shot has them', async () => {
+    serve(
+      json(200, [
+        { ...shot, grindMicrons: 420 },
+        { ...shot, id: 'shot_2' },
+      ]),
+    );
+    renderPage();
+    expect(await screen.findByText('420µm')).toBeInTheDocument();
+    expect([...document.querySelectorAll('.logbook-microns')].map((el) => el.textContent)).toEqual([
+      '420µm',
+      '',
+    ]);
+  });
+
   it('counts one shot as one shot', async () => {
     serve(json(200, [shot]));
     renderPage();

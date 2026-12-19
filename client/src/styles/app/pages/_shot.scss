@@ -524,14 +524,30 @@
     font-weight: 450;
     letter-spacing: 0;
   }
+  /* A journal's section head: room above so the date opens its pulls, less below so it holds onto
+     them, and a rule run from its end to the sheet's edge. The rule is the day's boundary, a step
+     firmer than the hairlines between pulls, so a day's last pull needs no line of its own. */
   .logbook-day th {
-    padding-top: 17px;
-    padding-bottom: 6px;
+    padding-top: 26px;
+    padding-bottom: 9px;
     font-size: 0.98rem;
     font-weight: 560;
+    white-space: nowrap;
+    overflow: hidden;
   }
   .logbook-table tbody:first-of-type .logbook-day th {
-    padding-top: 12px;
+    padding-top: 16px;
+  }
+  /* Full width, then pulled back by as much, so it starts after the date on the same line and the
+     cell clips it at the sheet's edge. */
+  .logbook-day th::after {
+    content: '';
+    display: inline-block;
+    width: 100%;
+    margin: 0 -100% 0 14px;
+    /* Halfway between the two border steps: --border alone fades on the dark sheet. */
+    border-top: 1px solid color-mix(in oklab, var(--border-strong) 50%, var(--border));
+    vertical-align: middle;
   }
   /* Only the cup, leading the row, its left edge on the date's: its word is in its label and
      tooltip. Bitter cups face the other way, as in the taste picker, so sour and bitter read apart

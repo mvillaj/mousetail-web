@@ -116,6 +116,7 @@ export default function Shots() {
   const prefetchOnIntent = usePrefetchOnIntent();
   const [viewing, setViewing] = useState<Shot | null>(null);
   const anyPhoto = shots.data?.some((s) => s.photoUrl) ?? false;
+  const anyMicrons = shots.data?.some((s) => s.grindMicrons) ?? false;
   const back = { back: `/shots${location.search}` };
 
   const setCoffeeFilter = (id: string) =>
@@ -230,10 +231,13 @@ export default function Shots() {
                       </td>
                       <td data-label="Grind" className="num">
                         {s.grindSetting == null ? '—' : aligned(s.grindSetting)}
-                        {/* Always drawn, empty or not, so settings line up above and below. */}
-                        <span className="logbook-microns">
-                          {s.grindMicrons ? `${s.grindMicrons}µm` : null}
-                        </span>
+                        {/* Drawn empty while any shot has microns, so settings line up above and
+                            below; with none, the setting keeps the header's right edge. */}
+                        {anyMicrons ? (
+                          <span className="logbook-microns">
+                            {s.grindMicrons ? `${s.grindMicrons}µm` : null}
+                          </span>
+                        ) : null}
                       </td>
                       <td data-label="Dose → Yield" className="num">
                         {fmt(s.doseG)}
