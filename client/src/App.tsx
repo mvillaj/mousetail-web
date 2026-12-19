@@ -7,6 +7,7 @@ import Landing from './pages/Landing';
 import Dashboard from './pages/Dashboard';
 import { lazyPage } from './lib/lazyPage';
 import Shell from './shell/Shell';
+import PublicShell from './shell/PublicShell';
 import Loading from './shell/Loading';
 
 const AuthPage = lazyPage(() => import('./pages/Auth'));
@@ -21,6 +22,7 @@ const Grinders = lazyPage(() => import('./pages/Grinders'));
 const Machines = lazyPage(() => import('./pages/Machines'));
 const Profiles = lazyPage(() => import('./pages/Profiles'));
 const ProfileEditor = lazyPage(() => import('./pages/ProfileEditor'));
+const ProfilePage = lazyPage(() => import('./pages/ProfilePage'));
 const Fellow = lazyPage(() => import('./pages/Fellow'));
 const Changelog = lazyPage(() => import('./pages/Changelog'));
 const About = lazyPage(() => import('./pages/About'));
@@ -63,6 +65,31 @@ export default function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/sign-in" element={<AuthPage mode="login" />} />
         <Route path="/sign-up" element={<AuthPage mode="signup" />} />
+        <Route
+          path="/explore"
+          element={
+            <PublicShell>
+              <Explore />
+            </PublicShell>
+          }
+        />
+        <Route
+          path="/explore/profiles/:id"
+          element={
+            <PublicShell>
+              <ProfilePage at="explore" />
+            </PublicShell>
+          }
+        />
+        {/* An owner's link, opened signed out: it moves to the Explore address. */}
+        <Route
+          path="/profiles/:id"
+          element={
+            <PublicShell>
+              <ProfilePage at="mine" />
+            </PublicShell>
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     );
@@ -92,7 +119,8 @@ export default function App() {
           <>
             <Route path="/profiles" element={<Profiles />} />
             <Route path="/profiles/new" element={<ProfileEditor />} />
-            <Route path="/profiles/:id" element={<ProfileEditor />} />
+            <Route path="/profiles/:id" element={<ProfilePage at="mine" />} />
+            <Route path="/explore/profiles/:id" element={<ProfilePage at="explore" />} />
           </>
         ) : null}
         {capabilities.cloud === 'fellow' ? <Route path="/fellow" element={<Fellow />} /> : null}

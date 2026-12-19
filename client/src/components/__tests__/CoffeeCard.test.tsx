@@ -36,7 +36,7 @@ const coffee = (over: Partial<Coffee>): Coffee => ({
   ...over,
 });
 
-const show = (c: Coffee, props: { byline?: boolean } = {}) =>
+const show = (c: Coffee, props: { byline?: boolean; linked?: boolean } = {}) =>
   render(
     <MemoryRouter>
       <CoffeeCard coffee={c} {...props} />
@@ -158,6 +158,12 @@ describe('CoffeeCard', () => {
       'href',
       '/coffees/cof_1',
     );
+  });
+
+  it('can show the coffee without linking to its page, for visitors who cannot open it', () => {
+    show(coffee({}), { linked: false });
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    expect(screen.getByText('Ethiopia Guji')).toBeTruthy();
   });
 
   it('says what the bag is on one line, skipping what is unknown', () => {

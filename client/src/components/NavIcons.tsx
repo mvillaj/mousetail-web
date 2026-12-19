@@ -268,6 +268,20 @@ export const Copy: NavIcon = (p) => (
   </Svg>
 );
 
+// Arrow: it slides ahead while hovered, and back on leave (after animate-ui's ArrowRight).
+const ahead: Variants = {
+  rest: { x: 0, transition: { duration: 0.3, ease: 'easeInOut' } },
+  hover: { x: 4, transition: { duration: 0.3, ease: 'easeInOut' } },
+};
+export const ArrowRight: NavIcon = (p) => (
+  <Svg {...p}>
+    <m.g variants={ahead}>
+      <path d="M5 12h14" />
+      <path d="m12 5 7 7-7 7" />
+    </m.g>
+  </Svg>
+);
+
 // Send: the plane ducks, shoots off the right and glides back in from the left (after animate-ui's SendHorizontal).
 // Clipped to the icon's box, so it leaves the button rather than flying over its neighbours.
 const flight: Transition = { duration: 1.2, ease: 'easeInOut', times: [0, 0.25, 0.5, 0.5, 1] };

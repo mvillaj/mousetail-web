@@ -1,0 +1,88 @@
+@use '../breakpoints' as *;
+
+/* Space for a classic scrollbar even on a page too short to scroll, so the bar doesn't shift by its width. */
+html:has(.landing),
+html:has(.public-wrap) {
+  scrollbar-gutter: stable;
+}
+
+/* The pages a visitor sees before signing in share one inset, so the bar holds still between them. */
+.landing,
+.public-wrap {
+  --site-gutter: clamp(16px, 4vw, 48px);
+  --site-measure: 1240px;
+  --site-inset: max(
+    var(--site-gutter),
+    calc((100% - var(--site-measure)) / 2 + var(--site-gutter))
+  );
+}
+
+.site-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: calc(20px + env(safe-area-inset-top)) var(--site-inset) 0;
+}
+.site-bar .brand-lockup {
+  font-size: 1.6rem;
+}
+.site-bar-links {
+  display: flex;
+  align-items: center;
+  font-size: 0.95rem;
+}
+.site-bar-links a {
+  display: inline-flex;
+  align-items: center;
+  /* A 44px target around text-sized links. */
+  min-height: 44px;
+  padding: 0 14px;
+  white-space: nowrap;
+  transition: opacity 0.15s;
+}
+.site-bar-links a:last-child {
+  padding-right: 0;
+}
+.site-bar-links a:hover {
+  opacity: 0.75;
+}
+.site-bar-divider {
+  width: 1px;
+  /* About the height of the capitals beside it. */
+  height: 0.72em;
+  background: currentColor;
+  opacity: 0.25;
+}
+.site-bar-arrow {
+  margin-left: 6px;
+  width: 1.1em;
+  height: 1.1em;
+  color: var(--action);
+}
+
+/* The signed-out frame: the bar over one column on the same inset, in place of the sidebar. */
+.public-wrap {
+  min-height: 100vh;
+}
+/* Two classes, to hold the inset against the phone padding .main gets later in the cascade. */
+.main.public-main {
+  max-width: none;
+  padding-left: var(--site-inset);
+  padding-right: var(--site-inset);
+}
+
+@include phone {
+  .site-bar {
+    padding-top: calc(14px + env(safe-area-inset-top));
+  }
+  .site-bar .brand-lockup {
+    font-size: 1.35rem;
+  }
+  .site-bar-links {
+    font-size: 0.9rem;
+  }
+  .site-bar-links a {
+    padding: 0 10px;
+  }
+}

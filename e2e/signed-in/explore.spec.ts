@@ -209,3 +209,27 @@ test('with the integration, Get profile copies the profile and sends the copy', 
     '/profiles/prf_e2e_copy',
   );
 });
+
+test("someone else's profile opens read only, with Get profile and Clone", async ({ page }) => {
+  await page.route('**/api/profiles/public', (route) => route.fulfill({ json: [theirs] }));
+  await page.route(`**/api/profiles/${theirs.id}`, (route) => route.fulfill({ json: theirs }));
+  await page.route('**/api/fellow/status', (route) =>
+    route.fulfill({ json: { optedIn: false, connected: false, devices: [] } }),
+  );
+
+  await page.goto('/explore');
+  await page.getByRole('button', { name: 'Profiles' }).click();
+  await page.getByRole('link', { name: theirs.name }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/explore/profiles/${theirs.id}$`));
+  // Read from Explore, so the menu marks Explore, not your own profiles.
+  await expect(page.locator('.sidebar .nav a.active')).toHaveText('Explore');
+  // Explore fades out over the new page for a moment; it is inert while it does.
+  const shown = page.locator('.main > .page:not([inert])');
+  await expect(shown.getByRole('heading', { level: 1, name: theirs.name })).toBeVisible();
+  await expect(shown.getByRole('button', { name: 'Get profile' })).toBeVisible();
+  await expect(shown.getByRole('button', { name: 'Clone to my profiles' })).toBeVisible();
+  // Not the editor: nothing to change, and no Save that the server would refuse.
+  await expect(shown.getByRole('button', { name: 'Save' })).toHaveCount(0);
+  await expect(shown.getByRole('textbox')).toHaveCount(0);
+});
