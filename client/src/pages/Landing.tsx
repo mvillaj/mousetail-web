@@ -12,6 +12,7 @@ import {
   type StageKind,
 } from '@brewlab/shared';
 import BrandLockup from '../components/BrandLockup';
+import SiteBar from '../shell/SiteBar';
 import ShotGlass, { QualityLegend, tasteLabel } from '../components/ShotGlass';
 import { ProfileCurve, STAGE_COLOUR, STAGE_NAME } from '../components/charts';
 import { baristaLine } from '../lib/coach';
@@ -704,14 +705,7 @@ function Splash() {
         />
       </picture>
       <div className="splash-scrim" aria-hidden="true" />
-      <header className="landing-bar">
-        <Link to="/" aria-label="Mousetail home">
-          <BrandLockup />
-        </Link>
-        <Link to="/sign-in" className="btn btn-ghost">
-          Sign in
-        </Link>
-      </header>
+      <SiteBar />
       <div className="splash-copy">
         <h1>Better espresso, shot by shot.</h1>
         <p>Track your shots, manage your recipes, and build custom extraction profiles.</p>

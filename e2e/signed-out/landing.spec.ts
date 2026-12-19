@@ -25,7 +25,7 @@ test('the photo fills the first screen, with one way in on it', async ({ page })
   ).toBeInViewport();
   await expect(page.getByRole('button', { name: /pull it again/i })).not.toBeInViewport();
   // The bar sits at the top of the photo, not pushed down by it.
-  const bar = await page.locator('.splash .landing-bar').boundingBox();
+  const bar = await page.locator('.splash .site-bar').boundingBox();
   expect(bar!.y).toBeLessThan(10);
   expect(bar!.height).toBeLessThan(120);
 });

@@ -8,6 +8,7 @@ import {
 import { bool, db, id, nowIso } from '../lib/db';
 import { optionalAuth, requireAuth, type AuthedRequest } from '../lib/auth';
 import { nameTakenError, profileNamesOf } from '../lib/profile-names';
+import { profileFor, publicProfiles } from '../lib/profiles';
 import { OWNER_COLUMNS, required, toProfile } from '../lib/rows';
 
 export const profileRouter: Router = Router();
@@ -19,11 +20,18 @@ profileRouter.get('/stock', (_req, res) => {
   res.json(STOCK_PROFILES);
 });
 
-profileRouter.get('/public', optionalAuth, (_req, res) => {
-  const rows = db
-    .prepare(`${SELECT} WHERE p.is_public = 1 ORDER BY p.updated_at DESC LIMIT 200`)
-    .all() as any[];
-  res.json(rows.map(toProfile));
+profileRouter.get('/public', optionalAuth, (req: AuthedRequest, res) => {
+  res.json(publicProfiles(db, req.userId));
+});
+
+// After the fixed paths above, so `/:id` doesn't take them.
+profileRouter.get('/:id', optionalAuth, (req: AuthedRequest, res) => {
+  const profile = profileFor(db, String(req.params.id), req.userId);
+  if (!profile) {
+    res.status(404).json({ error: 'Profile not found' });
+    return;
+  }
+  res.json(profile);
 });
 
 profileRouter.use(requireAuth);
@@ -33,15 +41,6 @@ profileRouter.get('/', (req: AuthedRequest, res) => {
     .prepare(`${SELECT} WHERE p.user_id = ? ORDER BY p.updated_at DESC`)
     .all(req.userId!) as any[];
   res.json(rows.map(toProfile));
-});
-
-profileRouter.get('/:id', (req: AuthedRequest, res) => {
-  const row = db.prepare(`${SELECT} WHERE p.id = ?`).get(req.params.id) as any;
-  if (!row || (!row.is_public && row.user_id !== req.userId)) {
-    res.status(404).json({ error: 'Profile not found' });
-    return;
-  }
-  res.json(toProfile(row));
 });
 
 profileRouter.post('/', (req: AuthedRequest, res) => {

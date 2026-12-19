@@ -5,6 +5,7 @@
 @use 'app/shell/page-head';
 @use 'app/shell/mobile-bars';
 @use 'app/shell/boot';
+@use 'app/shell/public';
 @use 'app/components/suggestion-note';
 @use 'app/components/card';
 @use 'app/pages/account';
@@ -26,6 +27,7 @@
 @use 'app/pages/legal';
 @use 'app/components/chart';
 @use 'app/pages/profile-editor';
+@use 'app/pages/profile-view';
 @use 'app/pages/dashboard';
 @use 'app/responsive';
 @use 'app/components/finish-picker';

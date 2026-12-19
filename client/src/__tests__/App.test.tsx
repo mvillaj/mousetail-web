@@ -18,7 +18,7 @@ let signedIn = true;
 
 vi.mock('../lib/auth', () => ({
   useAuth: () => ({
-    user: authReady ? authUser : null,
+    user: authReady && signedIn ? authUser : null,
     ready: authReady,
     signedIn,
     logout: vi.fn(),
@@ -36,6 +36,9 @@ vi.mock('../lib/machines', () => ({
 // The routing is under test here, not the pages.
 vi.mock('../pages/Dashboard', () => ({ default: () => <h1>Dashboard page</h1> }));
 vi.mock('../pages/GettingStarted', () => ({ default: () => <h1>Getting started page</h1> }));
+vi.mock('../pages/Explore', () => ({ default: () => <h1>Explore page</h1> }));
+vi.mock('../pages/ProfilePage', () => ({ default: () => <h1>Profile page</h1> }));
+vi.mock('../pages/Landing', () => ({ default: () => <h1>Landing page</h1> }));
 // A page with state of its own, to see whether a navigation remounts it.
 vi.mock('../pages/CoffeeDetail', async () => {
   const { useState } = await import('react');
@@ -240,6 +243,48 @@ describe('legal pages', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Terms of service' })).toBeTruthy();
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' });
     vi.unstubAllGlobals();
+  });
+});
+
+describe('signed out', () => {
+  afterEach(() => {
+    signedIn = true;
+  });
+
+  // Auth is ready and no one is signed in.
+  const renderSignedOut = (path: string) => {
+    signedIn = false;
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <ThemeProvider>
+          <App />
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+  };
+
+  it('opens Explore in the public frame, with the landing page bar', async () => {
+    renderSignedOut('/explore');
+    expect(await screen.findByRole('heading', { name: 'Explore page' })).toBeTruthy();
+    const site = screen.getByRole('navigation', { name: 'Site' });
+    expect(within(site).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
+    expect(within(site).getByRole('link', { name: /^Explore/ })).toHaveAttribute(
+      'href',
+      '/explore',
+    );
+    expect(screen.queryByRole('navigation', { name: /main/i })).toBeNull();
+  });
+
+  it("opens a shared profile's page in the public frame", async () => {
+    renderSignedOut('/explore/profiles/prf_1');
+    expect(await screen.findByRole('heading', { name: 'Profile page' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
+  });
+
+  it("keeps a coffee's own page for members", async () => {
+    renderSignedOut('/coffees/cof_1');
+    expect(await screen.findByRole('heading', { name: 'Landing page' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Coffee page' })).toBeNull();
   });
 });
 

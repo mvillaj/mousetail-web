@@ -46,11 +46,19 @@ export function coffeeMeta(c: Coffee): string {
 }
 
 // On touch there's no hover, so a tap shows the why; with a mouse a click opens the coffee like the photo.
-function DialedInChip({ to, count, steaming }: { to: string; count: number; steaming: boolean }) {
+function DialedInChip({
+  to,
+  count,
+  steaming,
+}: {
+  to: string | null;
+  count: number;
+  steaming: boolean;
+}) {
   const navigate = useNavigate();
   const tip = useId();
   const open = () => {
-    if (window.matchMedia?.('(hover: hover)').matches) navigate(to);
+    if (to && window.matchMedia?.('(hover: hover)').matches) navigate(to);
   };
   return (
     // The label keeps the tooltip out of the name; it is the description instead.
@@ -75,18 +83,21 @@ export const EAGER_CARDS = 4;
 
 // `corner` sits over the photo's top right, `action` at the card's foot, `byline` names who shared it.
 // `eager` loads the photo at once, for cards in the first screenful.
+// `linked` false drops the links to the coffee's page, for visitors who can't open it.
 export default function CoffeeCard({
   coffee,
   corner,
   action,
   byline = false,
   eager = false,
+  linked = true,
 }: {
   coffee: Coffee;
   corner?: React.ReactNode;
   action?: React.ReactNode;
   byline?: boolean;
   eager?: boolean;
+  linked?: boolean;
 }) {
   const frozen = coffee.finishedAt ? null : frozenSince(coffee);
   const age = coffee.finishedAt || frozen ? null : bagAge(coffee);
@@ -94,12 +105,20 @@ export default function CoffeeCard({
   const off = age == null ? null : Math.max(0, age.days);
   const bags = bagCount(coffee);
   const dialedIn = isDialedIn(coffee.wellRatedShotCount);
-  const to = `/coffees/${coffee.id}`;
+  const to = linked ? `/coffees/${coffee.id}` : null;
   // Always tracked, so the steam can't stick on if the chip comes and goes mid-hover.
   const [steaming, setSteaming] = useState(false);
   // On the links only: the card's own actions, such as pin, write and would throw the load away.
   const prefetchOnIntent = usePrefetchOnIntent();
   const intent = prefetchOnIntent(() => prefetch(Object.values(coffeeRequests(coffee.id))));
+  const photo = (
+    <CoffeePhoto
+      src={coffee.photoUrl}
+      roaster={coffee.roaster}
+      roastLevel={coffee.roastLevel}
+      eager={eager}
+    />
+  );
   return (
     <article
       className="coffee-card"
@@ -110,14 +129,13 @@ export default function CoffeeCard({
     >
       <div className="coffee-card-media">
         {/* A bigger pointer target; the title below is the link keyboards and screen readers use. */}
-        <Link to={to} tabIndex={-1} aria-hidden="true" className="coffee-card-photo" {...intent}>
-          <CoffeePhoto
-            src={coffee.photoUrl}
-            roaster={coffee.roaster}
-            roastLevel={coffee.roastLevel}
-            eager={eager}
-          />
-        </Link>
+        {to ? (
+          <Link to={to} tabIndex={-1} aria-hidden="true" className="coffee-card-photo" {...intent}>
+            {photo}
+          </Link>
+        ) : (
+          <div className="coffee-card-photo">{photo}</div>
+        )}
         {coffee.isPublic ? <span className="coffee-card-badge">Shared</span> : null}
         {dialedIn ? (
           <DialedInChip to={to} count={coffee.wellRatedShotCount ?? 0} steaming={steaming} />
@@ -126,9 +144,13 @@ export default function CoffeeCard({
       </div>
 
       <div className="coffee-card-body">
-        <Link className="item-title coffee-card-title" to={to} {...intent}>
-          {coffee.name}
-        </Link>
+        {to ? (
+          <Link className="item-title coffee-card-title" to={to} {...intent}>
+            {coffee.name}
+          </Link>
+        ) : (
+          <span className="item-title coffee-card-title">{coffee.name}</span>
+        )}
         <p className="coffee-card-meta">{coffeeMeta(coffee)}</p>
         {byline && coffee.ownerName ? (
           <p className="coffee-card-meta faint">

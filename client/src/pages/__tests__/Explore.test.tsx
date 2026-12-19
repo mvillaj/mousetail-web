@@ -1,15 +1,22 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STOCK_PROFILES, type BrewProfileRecord, type Coffee } from '@brewlab/shared';
 import Explore from '../Explore';
 
+const ME = { id: 'usr_me', displayName: 'Ada Lovelace' };
+// Signed out, there is no bench, so no machine that could run a profile.
+const session = vi.hoisted(() => ({ signedIn: true }));
 vi.mock('../../lib/auth', () => ({
-  useAuth: () => ({ user: { id: 'usr_me', displayName: 'Ada Lovelace' } }),
+  useAuth: () => ({ user: session.signedIn ? ME : null }),
 }));
 vi.mock('../../lib/machines', () => ({
-  useMachines: () => ({ capabilities: { profiling: 'pressure', cloud: null } }),
+  useMachines: () => ({
+    capabilities: session.signedIn
+      ? { profiling: 'pressure', cloud: null }
+      : { profiling: 'none', cloud: null },
+  }),
 }));
 
 const coffee = (id: string, name: string, ownerId: string, ownerName: string): Coffee => ({
@@ -61,6 +68,7 @@ const profile = (id: string, name: string, userId: string, ownerName: string) =>
   }) satisfies BrewProfileRecord;
 
 beforeEach(() => {
+  session.signedIn = true;
   const coffees = [
     coffee('cof_mine', 'My Kenya', 'usr_me', 'Ada Lovelace'),
     coffee('cof_theirs', 'Their Ethiopia', 'usr_them', 'Grace Hopper'),
@@ -89,9 +97,9 @@ function card(name: string): HTMLElement {
   return found;
 }
 
-function renderExplore() {
+function renderExplore(path = '/explore') {
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <Explore />
     </MemoryRouter>,
   );
@@ -104,12 +112,30 @@ it("offers Clone on other people's coffees but not on your own", async () => {
   expect(within(card('My Kenya')).queryByRole('button', { name: 'Clone' })).toBeNull();
 });
 
+it("opens other people's profiles under Explore, and your own in your profiles", async () => {
+  renderExplore('/explore?tab=profiles');
+  expect(await screen.findByRole('link', { name: 'Their Bloom' })).toHaveAttribute(
+    'href',
+    '/explore/profiles/prf_theirs',
+  );
+  expect(screen.getByRole('link', { name: 'My Lever' })).toHaveAttribute(
+    'href',
+    '/profiles/prf_mine',
+  );
+});
+
 it("offers Clone on other people's profiles but not on your own", async () => {
   renderExplore();
   await userEvent.click(await screen.findByRole('button', { name: 'Profiles' }));
   await screen.findByRole('link', { name: 'Their Bloom' });
   expect(within(card('Their Bloom')).getByRole('button', { name: 'Clone' })).toBeVisible();
   expect(within(card('My Lever')).queryByRole('button', { name: 'Clone' })).toBeNull();
+});
+
+it('opens on Profiles when the address says so, as coming back from a profile does', async () => {
+  renderExplore('/explore?tab=profiles');
+  expect(await screen.findByRole('link', { name: 'Their Bloom' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Profiles' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 it('loads the first screenful of coffee photos at once and the rest lazily', async () => {
@@ -369,4 +395,43 @@ it('says why a copy could not be saved', async () => {
     await within(dialog).findByText(/Couldn’t save a copy: You have too many profiles\./),
   ).toBeTruthy();
   expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeTruthy();
+});
+
+describe('signed out', () => {
+  beforeEach(() => {
+    session.signedIn = false;
+  });
+
+  it('shows coffees with no Clone and no link to their page', async () => {
+    renderExplore();
+    const title = await screen.findByText('Their Ethiopia');
+    expect(title.closest('a')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clone' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Hide mine' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/sign-in');
+    expect(screen.getByText(/to clone coffees onto your shelf/)).toBeTruthy();
+  });
+
+  it('shows shared profiles without a machine, each opening its read-only page', async () => {
+    serve({ 'GET /api/coffees/public': [], 'GET /api/profiles/public': [shared] });
+    renderExplore();
+    await userEvent.click(await screen.findByRole('button', { name: 'Profiles' }));
+
+    expect(await screen.findByRole('link', { name: 'Their Bloom' })).toHaveAttribute(
+      'href',
+      '/explore/profiles/prf_theirs',
+    );
+    expect(screen.queryByRole('button', { name: 'Get profile' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clone' })).toBeNull();
+    expect(screen.getByText(/to send profiles straight to your machine/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'sign up' })).toHaveAttribute('href', '/sign-up');
+  });
+
+  it('does not ask for the Fellow connection', async () => {
+    const calls = serve({ 'GET /api/coffees/public': [], 'GET /api/profiles/public': [] });
+    renderExplore();
+    await userEvent.click(await screen.findByRole('button', { name: 'Profiles' }));
+    await screen.findByText('No shared profiles yet');
+    expect(calls.some((c) => c.key.startsWith('GET /api/fellow'))).toBe(false);
+  });
 });

@@ -35,7 +35,7 @@
 .splash picture {
   display: contents;
 }
-.splash > .landing-bar {
+.splash > .site-bar {
   grid-row: 1;
 }
 .splash-copy {
@@ -66,22 +66,10 @@
     linear-gradient(to right, rgba(20, 12, 7, 0.5), rgba(20, 12, 7, 0) 52%);
 }
 
-.landing-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: calc(20px + env(safe-area-inset-top)) var(--splash-inset) 0;
-}
-.landing-bar .brand-lockup {
-  font-size: 1.6rem;
-}
-.splash .landing-bar a,
+/* The bar itself is SiteBar's, shared with Explore; over the photo its ink is cream. */
+.splash .site-bar a,
 .splash .brand-lockup {
   color: var(--splash-ink);
-}
-.splash .btn-ghost:hover {
-  background: rgba(255, 248, 239, 0.14);
 }
 
 .splash-copy {
@@ -642,12 +630,6 @@
 }
 
 @media (max-width: 600px) {
-  .landing-bar {
-    padding-top: calc(14px + env(safe-area-inset-top));
-  }
-  .landing-bar .brand-lockup {
-    font-size: 1.35rem;
-  }
   .splash-copy .landing-ctas .btn,
   .close .landing-ctas .btn {
     flex: 1 1 auto;
