@@ -35,3 +35,15 @@
 .card-head a svg {
   vertical-align: -2px;
 }
+/* Never squeezed by the heading's text, so the toggle stays beside the button. */
+.page-head-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+/* Phones stretch a segmented control to the row; this one stays the size of its icons. */
+.page-head-actions .segmented {
+  display: inline-flex;
+  width: auto;
+}

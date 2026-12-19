@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PageSkeleton } from '../PageSkeleton';
 
 vi.mock('../../lib/auth', () => ({
@@ -13,6 +13,8 @@ const drawAt = (pathname: string) =>
       <PageSkeleton pathname={pathname} />
     </MemoryRouter>,
   );
+
+afterEach(() => localStorage.clear());
 
 describe('PageSkeleton', () => {
   it.each([
@@ -41,6 +43,17 @@ describe('PageSkeleton', () => {
     drawAt('/shots');
     expect(document.querySelectorAll('.logbook-table tr.clickable').length).toBeGreaterThanOrEqual(
       3,
+    );
+  });
+
+  it('draws the shelf as rows when it was last left as a list', () => {
+    localStorage.setItem('brewlab.coffeesView', 'list');
+    drawAt('/coffees');
+    expect(document.querySelectorAll('.shelf-sheet .coffee-row').length).toBeGreaterThanOrEqual(3);
+    expect(document.querySelector('.coffee-card')).toBeNull();
+    expect(screen.getByRole('button', { name: 'List view' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     );
   });
 

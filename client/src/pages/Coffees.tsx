@@ -12,9 +12,10 @@ import { splitShelf, type Coffee } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
 import { Banner, Empty, Modal } from '../components/ui';
 import { Placeholder } from '../components/Skeletons';
-import CoffeeCard, { EAGER_CARDS } from '../components/CoffeeCard';
+import CoffeeCard, { CoffeeRow, EAGER_CARDS } from '../components/CoffeeCard';
 import CardMenu from '../components/CardMenu';
 import CoffeeForm from '../components/CoffeeForm';
+import { useCoffeesView } from '../hooks/useCoffeesView';
 import { CoffeesHead, ShelfSkeleton } from './PageSkeleton';
 
 // How a card moves when pinning shifts the shelf.
@@ -37,6 +38,7 @@ export default function Coffees() {
   // Motion lifts the block once this commit's layout nodes have updated.
   const instantLayout = useInstantLayoutTransition();
   if (!useIsPresent()) instantLayout();
+  const [view, setView] = useCoffeesView();
   const [editing, setEditing] = useState<Coffee | null | undefined>(undefined);
   const [pinError, setPinError] = useState<string | null>(null);
   // Said out loud by screen readers: a card moving groups isn't otherwise.
@@ -93,10 +95,13 @@ export default function Coffees() {
   // Pinning is for the shelf: a finished coffee with a sealed spare waiting is on it too.
   const shelved = new Set([...pinned, ...rest].map((c) => c.id));
 
+  const Item = view === 'list' ? CoffeeRow : CoffeeCard;
+  const groupClass = view === 'list' ? 'shelf-list' : 'grid grid-2 shelf-grid';
+
   const card = (c: Coffee) => (
     // Keyed by coffee so cards glide between groups rather than jump.
     <m.div key={c.id} layoutId={`shelf-${c.id}`} layout="position" transition={SHELF_MOVE}>
-      <CoffeeCard
+      <Item
         coffee={c}
         eager={firstScreen.has(c.id)}
         corner={
@@ -129,9 +134,82 @@ export default function Coffees() {
     </m.div>
   );
 
+  const groups = (
+    <>
+      {/* The group appears at once; a fading group would carry a ghost of the card that left. */}
+      {pinned.length ? (
+        <m.section
+          className="shelf-group"
+          aria-labelledby="shelf-pinned"
+          layout="position"
+          transition={SHELF_MOVE}
+        >
+          <h2 className="shelf-label shelf-label-pinned" id="shelf-pinned">
+            <Pin aria-hidden="true" />
+            Pinned
+          </h2>
+          <div className={groupClass}>{pinned.map(card)}</div>
+        </m.section>
+      ) : null}
+      {rest.length ? (
+        <m.section
+          className="shelf-group"
+          aria-labelledby={labelRest ? 'shelf-rest' : undefined}
+          aria-label={labelRest ? undefined : 'Shelf'}
+          layout="position"
+          transition={SHELF_MOVE}
+        >
+          {labelRest ? (
+            <h2 className="shelf-label shelf-label-rest" id="shelf-rest">
+              <PackageOpen aria-hidden="true" />
+              On the shelf
+            </h2>
+          ) : null}
+          <div className={groupClass}>{rest.map(card)}</div>
+        </m.section>
+      ) : null}
+      {frozen.length ? (
+        <m.section
+          className="shelf-group shelf-frozen"
+          aria-labelledby="shelf-frozen"
+          layout="position"
+          transition={SHELF_MOVE}
+        >
+          <h2 className="shelf-label shelf-label-frozen" id="shelf-frozen">
+            <Snowflake aria-hidden="true" />
+            In the freezer
+          </h2>
+          <div className={groupClass}>{frozen.map(card)}</div>
+        </m.section>
+      ) : null}
+      {finished.length ? (
+        <m.section
+          className="shelf-group shelf-finished"
+          aria-labelledby="shelf-finished"
+          layout="position"
+          transition={SHELF_MOVE}
+        >
+          <h2 className="shelf-label shelf-label-finished" id="shelf-finished">
+            <PackageCheck aria-hidden="true" />
+            Finished
+          </h2>
+          <div className={groupClass}>{finished.map(card)}</div>
+        </m.section>
+      ) : null}
+    </>
+  );
+
   return (
     <>
-      <CoffeesHead onAdd={() => setEditing(null)} />
+      <CoffeesHead
+        view={view}
+        onView={(next) => {
+          // The new layout appears at once, rather than every coffee gliding to its new place.
+          instantLayout();
+          setView(next);
+        }}
+        onAdd={() => setEditing(null)}
+      />
 
       {pinError ? <Banner kind="bad">{pinError}</Banner> : null}
       <p className="sr-only" role="status">
@@ -143,71 +221,13 @@ export default function Coffees() {
           <Banner kind="bad">Couldn't load your coffees: {coffees.error}</Banner>
         ) : (
           <Placeholder label="Loading coffees">
-            <ShelfSkeleton />
+            <ShelfSkeleton view={view} />
           </Placeholder>
         )
       ) : coffees.data.length ? (
         <LayoutGroup>
-          {/* The group appears at once; a fading group would carry a ghost of the card that left. */}
-          {pinned.length ? (
-            <m.section
-              className="shelf-group"
-              aria-labelledby="shelf-pinned"
-              layout="position"
-              transition={SHELF_MOVE}
-            >
-              <h2 className="shelf-label shelf-label-pinned" id="shelf-pinned">
-                <Pin aria-hidden="true" />
-                Pinned
-              </h2>
-              <div className="grid grid-2 shelf-grid">{pinned.map(card)}</div>
-            </m.section>
-          ) : null}
-          {rest.length ? (
-            <m.section
-              className="shelf-group"
-              aria-labelledby={labelRest ? 'shelf-rest' : undefined}
-              aria-label={labelRest ? undefined : 'Shelf'}
-              layout="position"
-              transition={SHELF_MOVE}
-            >
-              {labelRest ? (
-                <h2 className="shelf-label shelf-label-rest" id="shelf-rest">
-                  <PackageOpen aria-hidden="true" />
-                  On the shelf
-                </h2>
-              ) : null}
-              <div className="grid grid-2 shelf-grid">{rest.map(card)}</div>
-            </m.section>
-          ) : null}
-          {frozen.length ? (
-            <m.section
-              className="shelf-group"
-              aria-labelledby="shelf-frozen"
-              layout="position"
-              transition={SHELF_MOVE}
-            >
-              <h2 className="shelf-label shelf-label-frozen" id="shelf-frozen">
-                <Snowflake aria-hidden="true" />
-                In the freezer
-              </h2>
-              <div className="grid grid-2 shelf-grid">{frozen.map(card)}</div>
-            </m.section>
-          ) : null}
-          {finished.length ? (
-            <m.section
-              className="shelf-group shelf-finished"
-              aria-labelledby="shelf-finished"
-              layout="position"
-              transition={SHELF_MOVE}
-            >
-              <h2 className="shelf-label shelf-label-finished" id="shelf-finished">
-                <PackageCheck aria-hidden="true" />
-                Finished
-              </h2>
-              <div className="grid grid-2 shelf-grid">{finished.map(card)}</div>
-            </m.section>
-          ) : null}
+          {/* The list is one ruled sheet; the cards stand on the page by themselves. */}
+          {view === 'list' ? <div className="shelf-sheet">{groups}</div> : groups}
         </LayoutGroup>
       ) : (
         <Empty title="Nothing on the shelf">

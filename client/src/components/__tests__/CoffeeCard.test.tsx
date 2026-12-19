@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Coffee } from '@brewlab/shared';
 import { clearPrefetched } from '../../lib/api';
 import { shortDate } from '../../lib/format';
-import CoffeeCard from '../CoffeeCard';
+import CoffeeCard, { CoffeeRow } from '../CoffeeCard';
 
 const coffee = (over: Partial<Coffee>): Coffee => ({
   id: 'cof_1',
@@ -407,5 +407,81 @@ describe('the off-roast tag', () => {
     );
     expect(screen.queryByText(/off roast$/)).toBeNull();
     expect(screen.getByText(/^Frozen /)).toHaveTextContent(`Frozen ${shortDate('2026-11-20')}`);
+  });
+});
+
+describe('CoffeeRow', () => {
+  const DAY = 86400_000;
+  const roastedDaysAgo = (n: number) => new Date(Date.now() - n * DAY).toLocaleDateString('en-CA');
+  const row = (c: Coffee, corner?: React.ReactNode) =>
+    render(
+      <MemoryRouter>
+        <CoffeeRow coffee={c} corner={corner} />
+      </MemoryRouter>,
+    ).container.querySelector('.coffee-row') as HTMLElement;
+
+  it('names the coffee as its link, with the roaster under it', () => {
+    row(coffee({ name: 'Kenya Kiambu AA', roaster: 'Square Mile', origin: 'Kenya' }));
+    expect(screen.getByRole('link', { name: 'Kenya Kiambu AA' })).toHaveAttribute(
+      'href',
+      '/coffees/cof_1',
+    );
+    expect(screen.getByText('Square Mile · Kenya')).toBeTruthy();
+  });
+
+  it('says the age and the freshness in words, not only colour', () => {
+    const el = row(coffee({ roastDate: roastedDaysAgo(25), roastLevel: 'dark' }));
+    expect(el.querySelector('.coffee-row-state')).toHaveTextContent(
+      '25 days off roastPast its best',
+    );
+    expect(el.querySelector('.coffee-row-state')).toHaveClass('is-past');
+  });
+
+  it('counts one day as a day', () => {
+    row(coffee({ roastDate: roastedDaysAgo(1), roastLevel: 'medium' }));
+    expect(screen.getByText(/off roast/)).toHaveTextContent('1 day off roast');
+  });
+
+  it('says so plainly when there is no roast date', () => {
+    const el = row(coffee({ roastDate: null }));
+    expect(screen.getByText('No roast date')).toBeTruthy();
+    expect(el.querySelector('.coffee-row-state svg')).toBeNull();
+  });
+
+  it('shows a frozen bag by the day it went in, not its age', () => {
+    row(
+      coffee({
+        roastDate: roastedDaysAgo(20),
+        freezer: [{ id: 'frz_1', frozenOn: '2026-11-20', thawedOn: null }],
+      }),
+    );
+    expect(screen.queryByText(/off roast/)).toBeNull();
+    expect(screen.getByText(`Frozen ${shortDate('2026-11-20')}`)).toBeTruthy();
+  });
+
+  it('shows a finished bag with the day it ran out', () => {
+    row(coffee({ finishedAt: '2026-12-10T08:00:00Z' }));
+    expect(screen.getByText(`Finished ${shortDate('2026-12-10T08:00:00Z')}`)).toBeTruthy();
+  });
+
+  it('counts the bags with the bag icon, and leaves a lone bag uncounted', () => {
+    const lone = row(coffee({}));
+    expect(lone.querySelector('.coffee-row-bags')).toBeNull();
+    const spare = { id: 'a', roastDate: null, addedAt: '2026-12-02T08:00:00Z', freezer: [] };
+    row(coffee({ spareBags: [spare] }));
+    expect(screen.getByRole('img', { name: '2 bags: the open one and 1 spare' })).toHaveTextContent(
+      '2',
+    );
+  });
+
+  it('marks a shared coffee and keeps its actions at the end', () => {
+    const el = row(
+      coffee({ isPublic: true }),
+      <button type="button" aria-label="More for Ethiopia Guji" />,
+    );
+    expect(screen.getByText('Shared')).toBeTruthy();
+    expect(el.querySelector('.coffee-row-actions')).toContainElement(
+      screen.getByRole('button', { name: 'More for Ethiopia Guji' }),
+    );
   });
 });

@@ -68,7 +68,10 @@ function serve(shelf: Coffee[], { fail = false } = {}) {
   };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
 
 function renderShelf() {
   return render(
@@ -304,6 +307,55 @@ describe('My coffees: the more menu', () => {
       '/api/coffees/cof_b',
       expect.objectContaining({ method: 'DELETE' }),
     );
+  });
+});
+
+describe('My coffees: card and list views', () => {
+  it('starts as cards, switches to a list, and keeps pinning and the menu', async () => {
+    serve([
+      coffee('cof_a', 'Kenya', '2026-01-01', '2026-04-01'),
+      coffee('cof_b', 'Peru', '2026-02-01'),
+    ]);
+    const { container } = renderShelf();
+    await screen.findByRole('region', { name: 'Pinned' });
+    const views = screen.getByRole('group', { name: 'Show coffees as' });
+    expect(within(views).getByRole('button', { name: 'Card view' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(container.querySelectorAll('.coffee-card')).toHaveLength(2);
+    expect(container.querySelector('.shelf-sheet')).toBeNull();
+
+    await userEvent.click(within(views).getByRole('button', { name: 'List view' }));
+    expect(within(views).getByRole('button', { name: 'List view' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(container.querySelectorAll('.coffee-card')).toHaveLength(0);
+    expect(container.querySelectorAll('.coffee-row')).toHaveLength(2);
+    // One sheet holds every group; the cards had none.
+    expect(container.querySelectorAll('.shelf-sheet')).toHaveLength(1);
+    expect(container.querySelectorAll('.shelf-sheet .shelf-group')).toHaveLength(2);
+    // Still in their groups, with their actions.
+    expect(namesIn(group('Pinned'))).toEqual(['Kenya']);
+    expect(namesIn(group('On the shelf'))).toEqual(['Peru']);
+    expect(screen.getByRole('button', { name: 'Pin Peru' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'More for Peru' })).toBeTruthy();
+  });
+
+  it('comes back in the view it was left in', async () => {
+    serve([coffee('cof_b', 'Peru', '2026-02-01')]);
+    const first = renderShelf();
+    await userEvent.click(await screen.findByRole('button', { name: 'List view' }));
+    first.unmount();
+
+    const { container } = renderShelf();
+    await screen.findByRole('link', { name: 'Peru' });
+    expect(screen.getByRole('button', { name: 'List view' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(container.querySelectorAll('.coffee-row')).toHaveLength(1);
   });
 });
 
