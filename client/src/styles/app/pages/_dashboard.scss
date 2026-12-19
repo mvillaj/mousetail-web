@@ -282,6 +282,16 @@
   font-variation-settings: 'opsz' 48;
 }
 
+.dialin-card:has(> .empty) {
+  display: flex;
+  flex-direction: column;
+}
+.dialin-card > .empty {
+  flex: 1;
+  display: grid;
+  place-content: center;
+}
+
 /* Oldest left. */
 .dialin-strip {
   display: flex;
