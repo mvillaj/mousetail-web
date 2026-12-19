@@ -283,8 +283,12 @@ export default function Dashboard() {
               ) : shots.error ? (
                 unavailable
               ) : (
-                <Empty title="Two shots and a story appears">
-                  Each pull of this coffee lines up here as a glass, so you can watch it come in.
+                <Empty
+                  title={activeCoffeeShots.length === 1 ? 'One shot down' : 'Start dialing in'}
+                >
+                  {activeCoffeeShots.length === 1
+                    ? 'Log another shot to see how your adjustments affect taste and extraction time.'
+                    : 'Log your first shot to start tracking this coffee.'}
                 </Empty>
               )}
             </section>

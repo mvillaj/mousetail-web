@@ -288,3 +288,43 @@ describe('Dashboard coach and finished bags', () => {
     expect(screen.queryByRole('link', { name: /Log the next shot/ })).toBeNull();
   });
 });
+
+describe('Dashboard dial-in empty state', () => {
+  const pull = (id: string) => ({
+    id,
+    coffeeId: 'cof_open',
+    coffeeName: 'Open Bag',
+    brewedAt: new Date().toISOString(),
+    doseG: 18,
+    yieldG: 36,
+    shotTimeS: 28,
+    grindSetting: 12,
+    rating: 4,
+    tasteBalance: 0,
+    flavourNotes: [],
+  });
+  const dialIn = () => within(screen.getByRole('region', { name: 'Dial-in progress' }));
+
+  it('asks for the first shot when there are none', () => {
+    answers = { ...loaded };
+    renderPage();
+    expect(dialIn().getByRole('heading', { name: 'Start dialing in' })).toBeTruthy();
+    expect(dialIn().getByText('Log your first shot to start tracking this coffee.')).toBeTruthy();
+  });
+
+  it('asks for another shot after the first one of the coffee', () => {
+    answers = {
+      ...loaded,
+      '/shots/meta/stats': { ...loaded['/shots/meta/stats'], total: 1 },
+      '/shots?limit=200': [pull('s_1')],
+      '/coffees': [{ id: 'cof_open', finishedAt: null, freezer: [] }],
+    };
+    renderPage();
+    expect(dialIn().getByRole('heading', { name: 'One shot down' })).toBeTruthy();
+    expect(
+      dialIn().getByText(
+        'Log another shot to see how your adjustments affect taste and extraction time.',
+      ),
+    ).toBeTruthy();
+  });
+});
