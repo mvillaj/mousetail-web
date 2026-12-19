@@ -9,7 +9,7 @@ const DESTINATION_TABS = [
   { to: '/coffees', end: false, icon: NavIcons.Bean, label: 'Coffees' },
 ] as const;
 
-// Phone navigation: a floating pill of destinations, with Log shot on its own beside it, under the thumb.
+// The installed app's phone navigation: a floating pill of destinations, with Log shot on its own beside it, under the thumb.
 // It folds to icons while the page scrolls down; a tap or keyboard focus opens it again.
 export default function TabBar({ moreOpen, onMore }: { moreOpen: boolean; onMore: () => void }) {
   const [minimized, expand] = useBarMinimized();
@@ -58,16 +58,22 @@ export default function TabBar({ moreOpen, onMore }: { moreOpen: boolean; onMore
           <span className="tab-label">More</span>
         </button>
       </div>
-      {/* A link, not a button, so a page guarding unsaved work can ask first. */}
-      {/* On /log the form's own Log shot is the one press, so the button goes quiet. */}
-      <NavLink to="/log" className={({ isActive }) => `tab-log${isActive ? ' active' : ''}`}>
-        {({ isActive }) => (
-          <span className="tab-log-disc">
-            <NavIcons.Plus animate={isActive} />
-            <span className="sr-only">Log shot</span>
-          </span>
-        )}
-      </NavLink>
+      <LogShotLink />
     </nav>
+  );
+}
+
+// A link, not a button, so a page guarding unsaved work can ask first.
+// On /log the form's own Log shot is the one press, so the button goes quiet.
+export function LogShotLink() {
+  return (
+    <NavLink to="/log" className={({ isActive }) => `tab-log${isActive ? ' active' : ''}`}>
+      {({ isActive }) => (
+        <span className="tab-log-disc">
+          <NavIcons.Plus animate={isActive} />
+          <span className="sr-only">Log shot</span>
+        </span>
+      )}
+    </NavLink>
   );
 }

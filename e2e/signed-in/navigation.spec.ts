@@ -1,5 +1,19 @@
 import { setupClerkTestingToken } from '@clerk/testing/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+// Playwright can't launch from a home screen, so the page is told it was.
+async function asInstalledApp(page: Page) {
+  await page.addInitScript(() => {
+    const matchMedia = window.matchMedia.bind(window);
+    window.matchMedia = (query) => {
+      const list = matchMedia(query);
+      if (query === '(display-mode: standalone)') {
+        Object.defineProperty(list, 'matches', { value: true });
+      }
+      return list;
+    };
+  });
+}
 
 test.beforeEach(async ({ page }) => {
   await setupClerkTestingToken({ page });
@@ -96,10 +110,42 @@ test('a scrolled shelf fades out where it was, without its cards sliding', async
   for (const top of tops) expect(Math.abs(top - (before ?? 0))).toBeLessThan(2);
 });
 
-test('a phone tab lights up when tapped', async ({ page }) => {
+test('in a browser tab, the phone menu goes where it is told, and the wordmark goes home', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/shots');
+  await expect(page.locator('nav.tabbar')).toHaveCount(0);
+  await expect(page.locator('.tabbar').getByRole('link', { name: 'Log shot' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const menu = page.getByRole('menu', { name: 'Menu' });
+  // Out of reach past the open menu, so out of sight too.
+  await expect(page.locator('.tab-log')).toHaveCSS('opacity', '0');
+  await expect(menu.getByRole('menuitem', { name: 'Shot log' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await menu.getByRole('menuitem', { name: 'Grinders' }).click();
+  await expect(page).toHaveURL(/\/grinders$/);
+  await expect(menu).toBeHidden();
+  await expect(page.locator('.tab-log')).toHaveCSS('opacity', '1');
+
+  await page.locator('header.topbar').getByRole('link', { name: 'mousetail' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: /, E2E$/ })).toBeVisible();
+
+  // A click on the row's label, as a finger lands, opens Appearance.
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await menu.getByRole('menuitem', { name: 'Appearance' }).click();
+  await expect(page.getByRole('menu', { name: 'Appearance' })).toBeVisible();
+});
+
+test('the installed app keeps the tab bar, and a tab lights up when tapped', async ({ page }) => {
+  await asInstalledApp(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   const tabs = page.locator('nav.tabbar');
+  await expect(page.getByRole('button', { name: 'Menu' })).toHaveCount(0);
   const shots = tabs.getByRole('link', { name: 'Shots' });
   await expect(tabs.getByRole('link', { name: 'Home' })).toHaveClass(/active/);
 
@@ -111,6 +157,7 @@ test('a phone tab lights up when tapped', async ({ page }) => {
 test('the phone tab bar folds to icons on the way down, and opens on the way back up', async ({
   page,
 }) => {
+  await asInstalledApp(page);
   // Short enough that even an empty dashboard has room to scroll.
   await page.setViewportSize({ width: 390, height: 480 });
   await page.goto('/');

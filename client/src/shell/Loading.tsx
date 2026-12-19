@@ -2,6 +2,7 @@ import { NO_MACHINE_CAPABILITIES } from '@brewlab/shared';
 import { useLocation } from 'react-router-dom';
 import { usePlaceholderShown } from '../hooks/useDelayPassed';
 import { sidebarStartsOpen } from '../hooks/useSidebar';
+import { isStandalone } from '../hooks/useStandalone';
 import BrandLockup from '../components/BrandLockup';
 import { PageSkeleton } from '../pages/PageSkeleton';
 import { navFor } from './navLinks';
@@ -17,6 +18,7 @@ export default function Loading({ shell }: { shell: boolean }) {
 
   // The smallest nav, so a richer bench only adds rows when it lands.
   const groups = navFor(NO_MACHINE_CAPABILITIES);
+  const standalone = isStandalone();
   return (
     <div
       className="shell shell-loading"
@@ -45,6 +47,7 @@ export default function Loading({ shell }: { shell: boolean }) {
 
       <header className="topbar">
         <BrandLockup />
+        {standalone ? null : <span className="skel skel-menu" aria-hidden="true" />}
       </header>
 
       <main className="main" aria-hidden="true" inert>
@@ -52,13 +55,15 @@ export default function Loading({ shell }: { shell: boolean }) {
       </main>
 
       <div className="tabbar" aria-hidden="true">
-        <span className="tabbar-pill">
-          {[0, 1, 2, 3].map((i) => (
-            <span className="tab" key={i}>
-              <span className="skel skel-dot" />
-            </span>
-          ))}
-        </span>
+        {standalone ? (
+          <span className="tabbar-pill">
+            {[0, 1, 2, 3].map((i) => (
+              <span className="tab" key={i}>
+                <span className="skel skel-dot" />
+              </span>
+            ))}
+          </span>
+        ) : null}
         <span className="tab-log" />
       </div>
     </div>

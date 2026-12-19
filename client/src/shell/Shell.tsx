@@ -1,10 +1,11 @@
 import { Suspense, useRef, useState, type CSSProperties } from 'react';
-import { useLocation, useNavigationType } from 'react-router-dom';
+import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useMachines } from '../lib/machines';
 import { slideProgress, useSidebar } from '../hooks/useSidebar';
 import { useScrollToTop } from '../hooks/useScrollToTop';
+import { useStandalone } from '../hooks/useStandalone';
 import BrandLockup from '../components/BrandLockup';
 import RailLabel from '../components/RailLabel';
 import PageErrorBoundary from '../components/PageErrorBoundary';
@@ -12,7 +13,8 @@ import { PageFallback } from '../pages/PageSkeleton';
 import { navFor } from './navLinks';
 import { SidebarBrand, SidebarNav } from './Sidebar';
 import AccountSettings from './AccountSettings';
-import TabBar from './TabBar';
+import TabBar, { LogShotLink } from './TabBar';
+import TopMenu from './TopMenu';
 import MoreSheet from './MoreSheet';
 import Page from './Page';
 
@@ -20,9 +22,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const { capabilities } = useMachines();
   const nav = navFor(capabilities);
   const [more, setMore] = useState(false);
+  const standalone = useStandalone();
 
   const sidebar = useSidebar();
   const aside = useRef<HTMLElement>(null);
+  const header = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
 
@@ -76,8 +80,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         {sidebar.open ? null : <RailLabel sidebar={aside} />}
       </aside>
 
-      <header className="topbar">
-        <BrandLockup />
+      <header className="topbar" ref={header}>
+        <Link to="/" className="brand-link">
+          <BrandLockup />
+        </Link>
+        {/* Installed, the app has the tab bar and no browser bar to share the screen with. */}
+        {standalone ? null : <TopMenu groups={nav} header={header} />}
       </header>
 
       {/* The leaving page is lifted by the scroll it had, so it fades where it was on screen while the new page starts at the top. */}
@@ -95,8 +103,16 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </PageErrorBoundary>
       </main>
 
-      <TabBar moreOpen={more} onMore={() => setMore(true)} />
-      {more ? <MoreSheet groups={nav} onClose={() => setMore(false)} /> : null}
+      {standalone ? (
+        <>
+          <TabBar moreOpen={more} onMore={() => setMore(true)} />
+          {more ? <MoreSheet groups={nav} onClose={() => setMore(false)} /> : null}
+        </>
+      ) : (
+        <div className="tabbar">
+          <LogShotLink />
+        </div>
+      )}
     </div>
   );
 }
