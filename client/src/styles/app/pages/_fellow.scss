@@ -105,9 +105,8 @@
   color: var(--text);
   font-weight: 500;
 }
-.fellow-accept input {
-  flex-shrink: 0;
-  margin: 1px 0 0;
+.fellow-accept .check {
+  margin-top: 1px;
 }
 .fellow-actions {
   margin-top: 18px;

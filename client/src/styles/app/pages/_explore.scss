@@ -124,7 +124,7 @@
   margin: 0;
   cursor: pointer;
 }
-.explore-option svg {
+.explore-option > svg {
   width: 16px;
   height: 16px;
   margin-left: auto;
@@ -135,17 +135,10 @@
   font-weight: 600;
   color: var(--text);
 }
-.explore-option:has(input:checked) svg {
+.explore-option:has(input:checked) > svg {
   visibility: visible;
 }
-.explore-option input[type='checkbox'] {
-  width: 16px;
-  min-height: 0;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--action);
-}
-.explore-option:has(input[type='checkbox']) {
+.explore-option:has(.check) {
   color: var(--text);
 }
 .explore-rule {

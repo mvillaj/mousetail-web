@@ -45,6 +45,7 @@ import {
 import { fmt, fToC, roundF } from '../lib/format';
 import { SendResult, SendSteps, type SendOutcome } from '../components/SendFlow';
 import BrewLink from '../components/BrewLink';
+import Checkbox from '../components/Checkbox';
 
 const BLANK: Es1Profile = {
   id: 'new',
@@ -1068,11 +1069,7 @@ export default function ProfileEditor() {
               </Field>
             </div>
             <label className="checkbox profile-publish">
-              <input
-                type="checkbox"
-                checked={isPublic}
-                onChange={(e) => setIsPublic(e.target.checked)}
-              />
+              <Checkbox checked={isPublic} onCheckedChange={setIsPublic} />
               Publish to Explore so other people can clone it
             </label>
           </section>
