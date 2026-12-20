@@ -15,30 +15,28 @@ import {
 
 const SESSION = { email: 'me@example.com', accessToken: 'tok' };
 
-// A user profile, verbatim from a real account and trimmed.
+// Illustrative values: these tests cover requests and folders, not the profile's contents.
 const CUSTOM: Es1WireProfileRead = {
-  id: 'vB6YrHqqUllak3x',
-  title: 'My Brew3',
-  grindSize: 2,
-  dose: 18,
-  ratio: 2,
-  temperature: 93.5,
-  transition: 'fast',
+  id: 'fp_custom',
+  title: 'Weekday',
+  notes: 'Washed Ethiopia',
+  grindSize: 1,
+  dose: 17,
+  ratio: 2.2,
+  temperature: 92,
   adaptive: false,
-  decliningTemp: 'on',
-  preInfusionEnabled: true,
-  preInfusionHoldPressure: 9,
+  decliningTemp: 'off',
+  transition: 'smooth',
+  preInfusionEnabled: false,
+  preInfusionHoldPressure: 3,
   preInfusionFillFlowRate: 4.5,
-  preInfusionDuration: 1,
-  infusion: [{ duration: 20, pressure: 9 }],
-  rampDownEnabled: true,
-  rampDownEndPressure: 6,
-  rampDownDuration: 5,
+  preInfusionDuration: 5,
+  infusion: [{ duration: 25, pressure: 8 }],
+  rampDownEnabled: false,
+  rampDownEndPressure: null,
+  rampDownDuration: null,
   folder: 'custom',
-  notes: '',
-  settingsVersion: 1787926991,
-  synced: true,
-  version: 16,
+  settingsVersion: 0,
 };
 
 function answering(status: number, body: unknown) {
@@ -205,7 +203,7 @@ test('creating posts the payload, updating patches the profile', async () => {
   const { client, call } = answering(201, { id: 'fp_1' });
   assert.deepEqual(await client.createProfile(SESSION, 'FS_1', CUSTOM), { id: 'fp_1' });
   assert.equal(call(0)[1].method, 'POST');
-  assert.equal(JSON.parse(String(call(0)[1].body)).title, 'My Brew3');
+  assert.equal(JSON.parse(String(call(0)[1].body)).title, 'Weekday');
 
   await client.updateProfile(SESSION, 'FS_1', 'fp_1', CUSTOM);
   assert.equal(call(1)[0], 'https://fellow.test/v2/solo/devices/FS_1/profiles/fp_1');
