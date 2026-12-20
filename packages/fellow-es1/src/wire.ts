@@ -1,47 +1,59 @@
-// ES1 wire format: flat pre-infusion fields, `infusion[]` steps, one ramp. Only folder "custom" is ours; never send `version`.
-export interface Es1WireProfile {
-  title: string;
-  notes: string;
-  roasterName?: string | null;
-  grindSize: number;
-  dose: number;
-  ratio: number;
-  // Celsius. Not always a clean 0.5 step -- the machine displays Fahrenheit.
-  temperature: number;
-  adaptive: boolean;
-  // "off" | "on" observed.
-  decliningTemp: string;
-  // "smooth" | "fast" observed.
-  transition: string;
-  preInfusionEnabled: boolean;
-  // 1-9 bar.
-  preInfusionHoldPressure: number;
-  // 1-6.5 ml/s, 0.1 steps.
-  preInfusionFillFlowRate: number;
-  // 1-120 s.
-  preInfusionDuration: number;
-  infusion: { duration: number; pressure: number }[];
-  rampDownEnabled: boolean;
-  rampDownEndPressure: number | null;
-  rampDownDuration: number | null;
-  folder: string;
-  // Unix seconds at write time. The device record carries the last one applied.
-  settingsVersion: number;
-}
+import { z } from 'zod';
 
-// Server-managed fields that come back on a read but must not be sent.
-export interface Es1WireProfileRead extends Es1WireProfile {
-  id: string;
+// ES1 wire format: flat pre-infusion fields, `infusion[]` steps, one ramp. Only folder "custom" is ours; never send `version`.
+const profileFields = {
+  title: z.string(),
+  notes: z.string(),
+  roasterName: z.string().nullable().optional(),
+  grindSize: z.number(),
+  dose: z.number(),
+  ratio: z.number(),
+  // Celsius. Not always a clean 0.5 step -- the machine displays Fahrenheit.
+  temperature: z.number(),
+  adaptive: z.boolean(),
+  // "off" | "on" observed.
+  decliningTemp: z.string(),
+  // "smooth" | "fast" observed.
+  transition: z.string(),
+  preInfusionEnabled: z.boolean(),
+  preInfusionHoldPressure: z.number(),
+  preInfusionFillFlowRate: z.number(),
+  preInfusionDuration: z.number(),
+  infusion: z.array(z.object({ duration: z.number(), pressure: z.number() })),
+  rampDownEnabled: z.boolean(),
+  rampDownEndPressure: z.number().nullable(),
+  rampDownDuration: z.number().nullable(),
+  folder: z.string(),
+  // Unix seconds at write time. The device record carries the last one applied.
+  settingsVersion: z.number(),
+};
+
+// A payload Fellow will take. Parsing drops read-only fields such as `id` and `version`.
+export const es1WireProfileSchema = z.object({
+  ...profileFields,
+  // Whole bar: Fellow refuses a fraction.
+  preInfusionHoldPressure: z.number().int().min(1).max(9),
+  preInfusionFillFlowRate: z.number().min(1).max(6.5),
+  preInfusionDuration: z.number().min(1).max(120),
+});
+
+// A profile as Fellow returns it. Shape only, and fields this package doesn't know are kept.
+export const es1WireProfileReadSchema = z.looseObject({
+  ...profileFields,
+  id: z.string(),
   // True on exactly the factory profiles; stronger than `folder`, which Fellow spells inconsistently.
-  isDefaultProfile?: boolean;
-  synced?: boolean;
-  version?: number;
-  deviceId?: string;
-  createdAt?: string;
-  updatedAt?: string;
-  deletedAt?: string | null;
-  imageUrl?: string;
-}
+  isDefaultProfile: z.boolean().optional(),
+  synced: z.boolean().optional(),
+  version: z.number().optional(),
+  deviceId: z.string().optional(),
+  createdAt: z.string().optional(),
+  updatedAt: z.string().optional(),
+  deletedAt: z.string().nullable().optional(),
+  imageUrl: z.string().optional(),
+});
+
+export type Es1WireProfile = z.infer<typeof es1WireProfileSchema>;
+export type Es1WireProfileRead = z.infer<typeof es1WireProfileReadSchema>;
 
 // The only folder a client is entitled to write into.
 export const CUSTOM_FOLDER = 'custom';

@@ -41,6 +41,9 @@ jobs:
 
       - run: pnpm test
 
+      # The npm build of fellow-es1, so a tag never finds it broken.
+      - run: pnpm --filter fellow-es1 build
+
       # Vite inlines the Clerk key at build time; a dummy is fine because nothing here is deployed.
       - run: pnpm build
         env:

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
-import type { Es1WireProfileRead } from 'fellow-es1';
+import {
+  es1WireProfileReadSchema,
+  es1WireProfileSchema,
+  type Es1WireProfileRead,
+} from 'fellow-es1';
 import {
   describePayloadLoss,
   explainLoginFailure,
@@ -389,4 +393,15 @@ test('only an espresso machine is offered espresso profiles', async (t) => {
       ['FB_1', false],
     ],
   );
+});
+
+test("captured profiles match fellow-es1's read schema, and what we send matches its payload schema", () => {
+  for (const wire of [LEVER, CUSTOM]) {
+    assert.equal(es1WireProfileReadSchema.safeParse(wire).success, true, wire.title);
+    assert.equal(
+      es1WireProfileSchema.safeParse(toEs1Payload(fromEs1Wire(wire), preservedFrom(wire))).success,
+      true,
+      wire.title,
+    );
+  }
 });
