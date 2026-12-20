@@ -1,6 +1,6 @@
 {
   "name": "fellow-es1",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Unofficial client for the Fellow cloud API behind the Espresso Series 1. Not affiliated with or endorsed by Fellow.",
   "keywords": [
     "fellow",
