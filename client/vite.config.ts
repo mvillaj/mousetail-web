@@ -7,6 +7,7 @@ import { brotliCompressSync, constants as zlib } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { DROP, WORD } from './src/components/brandMark';
 
 // Shared with index.html, which cannot import it.
 const DESCRIPTION =
@@ -164,6 +165,33 @@ function precompressAssets(): Plugin {
   };
 }
 
+// The wordmark the installed app shows until React draws more than the bare ground. In the HTML, so it
+// paints before any script loads; index.html styles it.
+function launchScreen(): Plugin {
+  return {
+    name: 'mousetail:launch-screen',
+    transformIndexHtml() {
+      return [
+        {
+          tag: 'div',
+          attrs: { id: 'launch', 'aria-hidden': 'true' },
+          children: [
+            {
+              tag: 'svg',
+              attrs: { viewBox: '0 0 1289 292' },
+              children: [
+                { tag: 'path', attrs: { class: 'launch-drop', d: DROP } },
+                { tag: 'path', attrs: { d: WORD, 'fill-rule': 'evenodd' } },
+              ],
+            },
+          ],
+          injectTo: 'body-prepend',
+        },
+      ];
+    },
+  };
+}
+
 const CLERK_JS_VERSION = clerkJsVersion();
 
 export default defineConfig({
@@ -178,6 +206,7 @@ export default defineConfig({
     preloadFonts(),
     preloadClerkJs(CLERK_JS_VERSION),
     precompressAssets(),
+    launchScreen(),
     VitePWA({
       // Prompt, not auto: a reload mid-form throws the shot away.
       registerType: 'prompt',
