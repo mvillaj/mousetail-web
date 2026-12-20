@@ -820,8 +820,15 @@
 /* The spec label's ruled sheet, with the figures at reading size. */
 .shot-readout {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: var(--shot-columns);
   margin: 0;
+}
+/* "In → out" is the widest figure and doesn't wrap, so its column is wider. The recipe shares the tracks to line up. */
+.shot-body {
+  --shot-columns: minmax(0, 1fr) minmax(0, 1.4fr) repeat(2, minmax(0, 1fr));
+}
+.shot-recipe {
+  grid-template-columns: var(--shot-columns);
 }
 .shot-readout > div {
   padding-right: 14px;
@@ -963,6 +970,9 @@
   }
   .shot-readout {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shot-recipe {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   }
   /* With no notes between them, the recipe carries on the readout's sheet. */
   .shot-readout + .shot-recipe {
