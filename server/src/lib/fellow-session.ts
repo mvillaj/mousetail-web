@@ -1,5 +1,4 @@
-import type { FellowSession } from '../fellow/types.ts';
-import { isSessionExpired, tokenLifetime } from '../fellow/live.ts';
+import { isSessionExpired, tokenLifetime, type FellowSession } from 'fellow-es1';
 
 // One user's stored connection, as far as renewing it goes.
 export interface StoredSession {

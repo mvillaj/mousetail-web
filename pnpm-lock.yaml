@@ -282,6 +282,12 @@ importers:
         specifier: ^7.4.1
         version: 7.4.1
 
+  packages/fellow-es1:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.5
+        version: 22.20.5
+
   packages/shared:
     dependencies:
       zod:
@@ -312,6 +318,9 @@ importers:
       express-rate-limit:
         specifier: ^8.7.5
         version: 8.7.5(express@4.22.3(supports-color@11.0.0))(supports-color@11.0.0)
+      fellow-es1:
+        specifier: workspace:*
+        version: link:../packages/fellow-es1
       pino:
         specifier: ^10.4.0
         version: 10.4.0
