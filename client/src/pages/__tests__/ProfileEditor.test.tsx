@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   FELLOW_NAME_TAKEN,
   FELLOW_SESSION_EXPIRED,
+  PROFILE_DESCRIPTION_MAX,
   STOCK_PROFILES,
   formatRatio,
   roundF,
@@ -560,6 +561,37 @@ describe('Profile editor names', () => {
       await screen.findByText('Not saved: You already have a profile named “Classic 9 Bar”.'),
     ).toBeInTheDocument();
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+  });
+});
+
+describe('Profile editor description', () => {
+  const withDescription = (description: string) => ({
+    ...record('prf_lever', 'Lever'),
+    description,
+  });
+
+  it("edits a long description, like Fellow's own, in a box that shows all of it", async () => {
+    const answer = stubProfiles();
+    renderAt('/profiles/prf_lever');
+    const notes = 'Designed to reduce extraction. '.repeat(18).trim();
+    await answer('prf_lever', withDescription(notes));
+
+    const field = screen.getByLabelText('Description');
+    expect(field.tagName).toBe('TEXTAREA');
+    expect(field).toHaveValue(notes);
+    expect(field).toHaveAttribute('maxLength', String(PROFILE_DESCRIPTION_MAX));
+    // Well short of the limit, so no count.
+    expect(screen.queryByText(/characters$/)).toBeNull();
+  });
+
+  it('counts the characters once the description nears the limit', async () => {
+    const answer = stubProfiles();
+    renderAt('/profiles/prf_lever');
+    await answer('prf_lever', withDescription('x'.repeat(PROFILE_DESCRIPTION_MAX - 100)));
+
+    expect(
+      screen.getByText(`${PROFILE_DESCRIPTION_MAX - 100} of ${PROFILE_DESCRIPTION_MAX} characters`),
+    ).toBeInTheDocument();
   });
 });
 

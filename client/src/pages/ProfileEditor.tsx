@@ -23,6 +23,7 @@ import {
   type PreInfusionStep,
   type RampDownStep,
   type Transition,
+  PROFILE_DESCRIPTION_MAX,
 } from '@brewlab/shared';
 import { api, ApiError, useApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -1042,11 +1043,22 @@ export default function ProfileEditor() {
                   maxLength={50}
                 />
               </Field>
-              <Field label="Description">
-                <input
+              <Field
+                label="Description"
+                hint={
+                  // Only near the limit, where typing would stop without saying why.
+                  description.length > PROFILE_DESCRIPTION_MAX - 200
+                    ? `${description.length} of ${PROFILE_DESCRIPTION_MAX} characters`
+                    : undefined
+                }
+              >
+                <textarea
+                  className="profile-description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="When you reach for this one."
+                  maxLength={PROFILE_DESCRIPTION_MAX}
+                  rows={3}
                 />
               </Field>
             </div>

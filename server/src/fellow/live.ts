@@ -185,6 +185,9 @@ export function fromEs1Wire(wire: Es1WireProfileRead): Es1Profile {
   };
 }
 
+// The longest notes Fellow is known to accept: its own Dark Roast. Its real limit is unpublished.
+const FELLOW_NOTES_KNOWN_MAX = 542;
+
 // What the machine won't receive. Infusion flowLimitMlS is a placeholder the editor never shows, so it is not reported.
 export function describePayloadLoss(profile: Es1Profile): string[] {
   const loss: string[] = [];
@@ -197,6 +200,12 @@ export function describePayloadLoss(profile: Es1Profile): string[] {
   if (!isMachineText(profile.description ?? '')) {
     loss.push(
       'The ES1 shows only plain letters and punctuation, so accents and symbols in the notes are simplified.',
+    );
+  }
+  const notesLength = toMachineText(profile.description ?? '').length;
+  if (notesLength > FELLOW_NOTES_KNOWN_MAX) {
+    loss.push(
+      `Fellow doesn't publish a limit on notes. These run to ${notesLength} characters, past the ${FELLOW_NOTES_KNOWN_MAX} of Fellow's longest own profile, so if Fellow refused the send, shorten them first.`,
     );
   }
 

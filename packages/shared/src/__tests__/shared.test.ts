@@ -28,6 +28,7 @@ import {
   capabilitiesOf,
   specToUserMachine,
 } from '../machines.ts';
+import { PROFILE_DESCRIPTION_MAX, brewProfileInputSchema } from '../schemas.ts';
 import {
   coffeeExtractionSchema,
   fitProfileName,
@@ -176,6 +177,26 @@ test('grind buckets are ordered and cover the range', () => {
   assert.equal(grindBucket(250), 'Espresso');
   assert.equal(grindBucket(600), 'Medium (pour over)');
   assert.equal(grindBucket(1200), 'Extra coarse (cold brew)');
+});
+
+// Fellow's own Dark Roast notes, as the machine returns them: 542 characters.
+const DARK_ROAST_NOTES =
+  'Designed to reduce extraction and concentrate the best-tasting compounds from darker coffees by brewing at a lower-than-standard temperature and a shorter ratio and smaller beverage mass. Running a steady 8 bar keeps the extraction direct and consistent, emphasizing body and sweetness while helping avoid harsh, ashy, or overly bitter flavors that can show up when dark roasts are pushed too far. In the cup, expect a tighter, more syrupy espresso with dense texture, lower perceived acidity, and a more compact, roasty-sweet flavor profile.';
+
+test("a profile saves with Fellow's longest description, and refuses one past the limit", () => {
+  const stock = STOCK_PROFILES[0]!;
+  const input = (description: string) => ({
+    name: stock.name,
+    description,
+    profile: { ...stock, id: 'prf_1', description },
+  });
+  assert.equal(DARK_ROAST_NOTES.length, 542);
+  assert.ok(brewProfileInputSchema.safeParse(input(DARK_ROAST_NOTES)).success);
+  assert.ok(brewProfileInputSchema.safeParse(input('x'.repeat(PROFILE_DESCRIPTION_MAX))).success);
+  assert.equal(
+    brewProfileInputSchema.safeParse(input('x'.repeat(PROFILE_DESCRIPTION_MAX + 1))).success,
+    false,
+  );
 });
 
 test('every stock profile is inside the ES1 hardware limits', () => {

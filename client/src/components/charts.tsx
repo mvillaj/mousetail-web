@@ -43,6 +43,7 @@ export function ProfileCurve({
   height = 220,
   width = 720,
   bare = false,
+  spanS,
 }: {
   profile: Es1Profile;
   height?: number;
@@ -50,11 +51,13 @@ export function ProfileCurve({
   width?: number;
   // No axis labels; the caller draws them (curveBarFraction, timeTicks), since text in a stretched chart shrinks.
   bare?: boolean;
+  // The time axis's length. Charts given the same span compare at one scale; defaults to the profile's own.
+  spanS?: number;
 }) {
   const W = width;
   const H = height;
   const pad = bare ? BARE_PAD : CURVE_PAD;
-  const total = Math.max(1, totalDurationS(profile));
+  const total = Math.max(1, spanS ?? totalDurationS(profile));
   const maxBar = ES1_LIMITS.pressureBar.max;
   const maxFlow = ES1_LIMITS.flowMlS.max;
 

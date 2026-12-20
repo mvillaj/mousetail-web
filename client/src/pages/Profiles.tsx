@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { Trash2 } from 'lucide-react';
+import { Check, CloudOff, Globe, RefreshCw, Trash2, type LucideIcon } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   STOCK_PROFILES,
+  formatRatio,
   totalDurationS,
   uniqueProfileName,
   yieldG,
@@ -15,20 +16,29 @@ import { useAi } from '../lib/ai';
 import { useSuggestProfile } from '../hooks/useSuggestProfile';
 import { Banner, Empty, Modal, Skeleton, Working } from '../components/ui';
 import { useElapsed } from '../hooks/useElapsed';
-import { ProfileCurve } from '../components/charts';
-import { tempF } from '../lib/format';
+import { useWidth } from '../hooks/useWidth';
+import CardMenu from '../components/CardMenu';
+import { ProfileCurve, curveBarFraction, timeTicks } from '../components/charts';
+import { roundF, tempF } from '../lib/format';
 
-const ORIGIN_TAG: Partial<Record<BrewProfileRecord['origin'], { cls: string; label: string }>> = {
-  factory: { cls: '', label: "from Fellow's own" },
-  drop: { cls: 'cool', label: 'from a Drop' },
-  custom: { cls: 'accent', label: 'custom' },
+const SOURCE: Record<BrewProfileRecord['origin'], string> = {
+  local: 'Custom profile',
+  custom: 'Imported from Fellow',
+  factory: 'Fellow original',
+  drop: 'Fellow Drop',
 };
 
-const SYNC_TAG: Record<BrewProfileRecord['syncState'], { cls: string; label: string }> = {
-  local: { cls: '', label: 'not sent' },
-  pushed: { cls: 'good', label: 'on the machine' },
-  stale: { cls: 'bad', label: 'edited since sending' },
+const SYNC: Record<BrewProfileRecord['syncState'], { label: string; icon: LucideIcon }> = {
+  local: { label: 'Not sent to Fellow', icon: CloudOff },
+  pushed: { label: 'On machine', icon: Check },
+  stale: { label: 'Edited since sending', icon: RefreshCw },
 };
+
+// The chart's drawn height against its 720 width; the axis labels are placed against it too.
+// A narrow card (a phone, or three to a row) takes the taller shape so the curve stays readable.
+const CURVE_H = 245;
+const NARROW_CURVE_H = 340;
+const NARROW_PLOT_PX = 400;
 
 export default function Profiles() {
   const profiles = useApi<BrewProfileRecord[]>('/profiles');
@@ -41,6 +51,14 @@ export default function Profiles() {
   const designingFor = useElapsed(suggesting != null);
 
   const [stockError, setStockError] = useState<string | null>(null);
+  // Every card in the grid is as wide as the first, so one measurement sets the shape for all.
+  const [plotRef, plotWidth] = useWidth();
+  const curveH = plotWidth != null && plotWidth < NARROW_PLOT_PX ? NARROW_CURVE_H : CURVE_H;
+
+  // One time axis for every card, so curves compare by length too. It ends on a tick.
+  const longest = Math.max(1, ...(profiles.data ?? []).map((p) => totalDurationS(p.profile)));
+  const step = timeTicks(longest)[1] ?? longest;
+  const span = Math.ceil(longest / step) * step;
 
   async function createFromStock(name: string) {
     const stock = STOCK_PROFILES.find((p) => p.name === name)!;
@@ -67,6 +85,9 @@ export default function Profiles() {
   }
 
   async function remove(p: BrewProfileRecord) {
+    // Deleting here never touches the Fellow account, so a sent profile stays on the machine.
+    const machine = p.syncState === 'local' ? '' : ' The copy on your machine stays.';
+    if (!window.confirm(`Delete “${p.name}”? This cannot be undone.${machine}`)) return;
     await api(`/profiles/${p.id}`, { method: 'DELETE' });
     void profiles.reload();
   }
@@ -76,10 +97,7 @@ export default function Profiles() {
       <div className="page-head spread">
         <div>
           <h1>Brew profiles</h1>
-          <p>
-            Shots the ES1 runs as timed phases: each one targets a pressure and the machine
-            modulates flow to hold it. Build one here, then send it to your Fellow account.
-          </p>
+          <p>Create and manage extraction profiles for your Fellow ES1.</p>
         </div>
         <button className="btn btn-primary" onClick={() => setPicking(true)}>
           New profile
@@ -93,47 +111,109 @@ export default function Profiles() {
           <Skeleton label="Loading profiles" className="card" />
         )
       ) : profiles.data.length ? (
-        <div className="grid grid-2">
-          {profiles.data.map((p) => (
-            <div key={p.id} className="card">
-              <div className="spread align-start mb-2">
-                <div>
-                  <Link className="item-title" to={`/profiles/${p.id}`}>
-                    {p.name}
-                  </Link>
-                  {p.description ? <div className="small dim">{p.description}</div> : null}
+        <div className="grid profile-recipes">
+          {profiles.data.map((p, i) => {
+            const { label: syncLabel, icon: SyncMark } = SYNC[p.syncState];
+            return (
+              <article key={p.id} className="profile-recipe">
+                <div className="profile-recipe-head">
+                  <h2 className="profile-recipe-name">
+                    <Link to={`/profiles/${p.id}`}>{p.name}</Link>
+                  </h2>
+                  <CardMenu
+                    label={`More for ${p.name}`}
+                    items={[
+                      {
+                        label: 'Delete',
+                        icon: Trash2,
+                        onSelect: () => void remove(p),
+                        danger: true,
+                      },
+                    ]}
+                  />
                 </div>
-                <button
-                  className="btn btn-ghost btn-icon"
-                  onClick={() => remove(p)}
-                  aria-label={`Delete ${p.name}`}
-                  title="Delete"
-                >
-                  <Trash2 aria-hidden="true" />
-                </button>
-              </div>
+                <p className="profile-recipe-source">{SOURCE[p.origin]}</p>
 
-              <ProfileCurve profile={p.profile} height={150} />
+                <div className="profile-recipe-plot" ref={i === 0 ? plotRef : undefined}>
+                  <div className="profile-recipe-axis" aria-hidden="true">
+                    {[3, 6, 9].map((bar) => (
+                      <span key={bar} style={{ top: `${curveBarFraction(bar, curveH) * 100}%` }}>
+                        {bar}
+                      </span>
+                    ))}
+                    <span
+                      className="profile-recipe-unit"
+                      style={{ top: `${curveBarFraction(0, curveH) * 100}%` }}
+                    >
+                      bar
+                      {p.profile.stages[0]?.kind === 'preinfusion' ? <em>ml/s</em> : null}
+                    </span>
+                  </div>
+                  <div>
+                    <ProfileCurve profile={p.profile} height={curveH} spanS={span} bare />
+                    <div className="profile-recipe-ticks" aria-hidden="true">
+                      {timeTicks(span).map((t) => (
+                        <span
+                          key={t}
+                          style={{ left: `${(t / span) * 100}%` }}
+                          data-edge={t === 0 ? 'start' : t === span ? 'end' : undefined}
+                        >
+                          {t}s
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
 
-              <div className="row-wrap small mt-2">
-                <span className="tag mono">{tempF(p.profile.brewTempC)}</span>
-                <span className="tag mono">
-                  {p.profile.doseG} → {yieldG(p.profile)} g
-                </span>
-                <span className="tag mono">{totalDurationS(p.profile)}s</span>
-                <span className="tag">{p.profile.stages.length} stages</span>
-                <span className={`tag ${SYNC_TAG[p.syncState].cls}`}>
-                  {SYNC_TAG[p.syncState].label}
-                </span>
-                {ORIGIN_TAG[p.origin] ? (
-                  <span className={`tag ${ORIGIN_TAG[p.origin]!.cls}`}>
-                    {ORIGIN_TAG[p.origin]!.label}
+                <div className="profile-recipe-readout">
+                  <dl>
+                    <div>
+                      <dt>Temperature</dt>
+                      <dd>
+                        {roundF(p.profile.brewTempC)}
+                        <span className="unit">°F</span>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Dose → yield</dt>
+                      <dd>
+                        {p.profile.doseG}
+                        <span className="profile-recipe-arrow">→</span>
+                        {yieldG(p.profile)}
+                        <span className="unit">g</span>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Duration</dt>
+                      <dd>
+                        {totalDurationS(p.profile)}
+                        <span className="unit">s</span>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Ratio</dt>
+                      <dd>{formatRatio(p.profile.ratio)}</dd>
+                    </div>
+                  </dl>
+                </div>
+
+                {p.description ? <p className="profile-recipe-note">{p.description}</p> : null}
+
+                <div className="profile-recipe-foot">
+                  <span className="profile-recipe-sync" data-state={p.syncState}>
+                    <SyncMark aria-hidden="true" />
+                    {syncLabel}
                   </span>
-                ) : null}
-                {p.isPublic ? <span className="tag crema">shared</span> : null}
-              </div>
-            </div>
-          ))}
+                  {p.isPublic ? (
+                    <span className="profile-recipe-shared">
+                      <Globe aria-hidden="true" />
+                      Shared
+                    </span>
+                  ) : null}
+                </div>
+              </article>
+            );
+          })}
         </div>
       ) : (
         <Empty title="No profiles yet">

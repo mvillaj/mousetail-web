@@ -1,0 +1,228 @@
+/* Brew profiles: a set of recipe sheets, each built around its pressure curve. Every sheet spans six
+   rows of the page grid and takes them as a subgrid, so names, curves, readouts and footers line up
+   across a row whatever a name or description runs to. */
+.profile-recipes {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+}
+.profile-recipe {
+  /* A lighter fill than the other charts, so the line carries the curve. */
+  --chart-area-opacity: 0.07;
+  display: grid;
+  grid-row: span 6;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  align-items: start;
+  padding: 14px 18px 12px;
+  background: var(--surface);
+  border: 1px solid color-mix(in oklab, var(--border) 80%, var(--surface));
+  border-radius: var(--radius-sm);
+}
+:root[data-theme='dark'] .profile-recipe {
+  --chart-area-opacity: 0.1;
+  border-color: var(--border);
+}
+
+/* The name and its menu share a row; the menu sits on the name's first line. */
+.profile-recipe-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  /* The menu's hit area reaches into the padding; its dots line up with the sheet's edge. */
+  margin-right: -10px;
+}
+.profile-recipe-head .card-menu {
+  --menu-button: 36px;
+  flex: none;
+  /* Centred on the name's 1.56rem first line, and overhanging it rather than setting the row's height. */
+  margin-block: calc((1.56rem - var(--menu-button)) / 2);
+}
+@media (pointer: coarse) {
+  .profile-recipe-head .card-menu {
+    --menu-button: 44px;
+  }
+}
+
+.profile-recipe-name {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.3rem;
+  font-weight: 600;
+  font-variation-settings: 'opsz' 24;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.profile-recipe-name a {
+  color: inherit;
+  text-decoration: none;
+}
+.profile-recipe-name a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+/* Under the name, as a roaster sits under a coffee. */
+.profile-recipe-source {
+  margin: 3px 0 12px;
+  font-size: 0.86rem;
+  color: var(--text-dim);
+}
+
+/* The bar axis in its own narrow column; labels are HTML so they stay legible at any width. */
+.profile-recipe-plot {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 8px;
+  margin-bottom: 10px;
+}
+.profile-recipe-plot .chart {
+  height: auto;
+}
+.profile-recipe-plot .chart .chart-draw {
+  stroke-width: 2.6;
+}
+/* Pressure gridlines recede; dashed phase boundaries keep their weight. */
+.profile-recipe-plot .chart .grid-line:not([stroke-dasharray]) {
+  stroke: color-mix(in oklab, var(--border) 55%, var(--surface));
+}
+.profile-recipe-axis {
+  position: relative;
+  /* Ends at the chart's baseline, not under the time labels. */
+  margin-bottom: 22px;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+.profile-recipe-axis > span {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+  line-height: 1;
+}
+.profile-recipe-axis .profile-recipe-unit {
+  font-family: var(--sans);
+  text-align: right;
+  line-height: 1.25;
+  transform: translateY(-100%);
+  color: var(--chart-pressure);
+}
+.profile-recipe-unit em {
+  display: block;
+  font-style: normal;
+  color: var(--cool);
+}
+.profile-recipe-ticks {
+  position: relative;
+  height: 18px;
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+.profile-recipe-ticks > span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+}
+.profile-recipe-ticks > span[data-edge='start'] {
+  transform: none;
+}
+.profile-recipe-ticks > span[data-edge='end'] {
+  transform: translateX(-100%);
+}
+
+/* The readout is its own container, not the sheet: containment would stop the sheet being a subgrid.
+   Four across while they fit with room, two by two on a narrower card. */
+.profile-recipe-readout {
+  container: recipe-readout / inline-size;
+}
+.profile-recipe-readout dl {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+  column-gap: 12px;
+  row-gap: 10px;
+  margin: 0;
+}
+.profile-recipe-readout dt {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-faint);
+}
+.profile-recipe-readout dd {
+  margin: 3px 0 0;
+  font-family: var(--mono);
+  font-size: 1.12rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--text);
+}
+.profile-recipe-arrow {
+  margin: 0 5px;
+  font-family: var(--sans);
+  color: var(--text-dim);
+}
+.profile-recipe-readout .unit {
+  margin-left: 3px;
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-dim);
+}
+@container recipe-readout (max-width: 339px) {
+  .profile-recipe-readout dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Clamped, so a long description never sets the sheet's height. */
+.profile-recipe-note {
+  grid-row: 5;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin: 10px 0 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.profile-recipe-foot {
+  grid-row: 6;
+  align-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 0.82rem;
+  color: var(--text-dim);
+}
+.profile-recipe-foot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.profile-recipe-foot svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.profile-recipe-sync[data-state='pushed'] svg {
+  color: var(--good);
+}
+.profile-recipe-sync[data-state='stale'] svg {
+  color: var(--warn-text);
+}
+.profile-recipe-shared {
+  margin-left: auto;
+}
