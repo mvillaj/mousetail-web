@@ -15,6 +15,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useAuth } from '../lib/auth';
 import { coffeesViewAtStart, type CoffeesView } from '../hooks/useCoffeesView';
 import { Banner, Segmented } from '../components/ui';
+import Checkbox from '../components/Checkbox';
 import { ROAST_LEVELS } from '../lib/format';
 import {
   CoachSkeleton,
@@ -384,10 +385,9 @@ export function ExploreBar({
                       <>
                         <hr className="explore-rule" />
                         <label className="explore-option">
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={hideMine}
-                            onChange={(e) => onHideMine?.(e.target.checked)}
+                            onCheckedChange={(next) => onHideMine?.(next)}
                           />
                           Hide my coffees
                         </label>

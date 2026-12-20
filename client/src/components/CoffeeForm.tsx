@@ -4,6 +4,7 @@ import { api } from '../lib/api';
 import { useAi } from '../lib/ai';
 import { preparePhoto } from '../lib/photo';
 import { Banner, Field, Working } from './ui';
+import Checkbox from './Checkbox';
 import CoffeePhoto from './CoffeePhoto';
 import { PROCESSES, ROAST_LEVELS } from '../lib/format';
 
@@ -354,10 +355,9 @@ export default function CoffeeForm({
       </Field>
 
       <label className="checkbox">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={form.isPublic}
-          onChange={(e) => setForm((f) => ({ ...f, isPublic: e.target.checked }))}
+          onCheckedChange={(isPublic) => setForm((f) => ({ ...f, isPublic }))}
         />
         Publish to the shared library so other people can browse and clone it
       </label>

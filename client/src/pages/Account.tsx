@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useClerkAppearance } from '../hooks/useClerkAppearance';
 import { Banner, Field } from '../components/ui';
+import Checkbox from '../components/Checkbox';
 import { FinishPicker, ThemeToggle } from '../components/Appearance';
 
 const memberSince = (iso: string) =>
@@ -332,11 +333,10 @@ function PublicIdentityCard({
         {/* Without a first or last name there is nothing to opt in to, and the server refuses it. */}
         {user.realName ? (
           <label className="checkbox">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={showRealName}
-              onChange={(e) => {
-                setShowRealName(e.target.checked);
+              onCheckedChange={(next) => {
+                setShowRealName(next);
                 setSaved(false);
               }}
             />

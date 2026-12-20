@@ -107,10 +107,54 @@ input[type='range'] {
   cursor: pointer;
   font-size: 0.92rem;
 }
-.checkbox input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--action);
+.check {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  color: #fff8ef;
+  background: var(--field);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: box-shadow 0.15s;
+}
+/* The fill sits over the border and grows in from 70% as it fades, as animate-ui's does. */
+.check::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: var(--action);
+  opacity: 0;
+  scale: 0.7;
+  transition:
+    scale 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.check[data-checked]::before {
+  opacity: 1;
+  scale: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .check::before {
+    scale: 1;
+  }
+}
+.check:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.check-indicator {
+  position: relative;
+  display: grid;
+}
+.check-indicator svg {
+  width: 14px;
+  height: 14px;
 }
 
 /* An ink wash, not --surface-2, which left no visible edge off a card. */

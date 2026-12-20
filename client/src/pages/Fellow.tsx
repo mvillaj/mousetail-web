@@ -13,6 +13,7 @@ import {
 import { api, ApiError, useApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { Banner, Empty, Field, Modal } from '../components/ui';
+import Checkbox from '../components/Checkbox';
 import { Tabs, type Tab } from '../components/Tabs';
 import { EspressoMachineIcon } from '../components/EspressoMachineIcon';
 import { fmt, tempF } from '../lib/format';
@@ -103,7 +104,7 @@ export function OptInGate({ onEnabled }: { onEnabled: () => void }) {
         </li>
       </ul>
       <label className="checkbox fellow-accept">
-        <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+        <Checkbox checked={accepted} onCheckedChange={setAccepted} />
         <span>I understand this is experimental and unofficial, and I use it at my own risk.</span>
       </label>
       {error ? (

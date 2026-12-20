@@ -7,6 +7,7 @@ import { shortDate } from '../lib/format';
 import CardMenu from './CardMenu';
 import { CoffeeBagIcon } from './CoffeeBagIcon';
 import { Banner, Field, Modal } from './ui';
+import Checkbox from './Checkbox';
 
 const today = () => new Date().toLocaleDateString('en-CA');
 
@@ -64,11 +65,7 @@ export function AddSpareDialog({
           />
         </Field>
         <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={freezing}
-            onChange={(e) => setFreezing(e.target.checked)}
-          />
+          <Checkbox checked={freezing} onCheckedChange={setFreezing} />
           It's going straight into the freezer
         </label>
         {freezing ? (
