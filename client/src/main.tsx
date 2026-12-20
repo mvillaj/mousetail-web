@@ -16,11 +16,13 @@ import { loadMotionFeatures } from './lib/motion';
 import { ThemeProvider, applyTheme, storedPref } from './lib/theme';
 import { AiProvider } from './lib/ai';
 import { ToastProvider } from './components/Toast';
+import { releaseLaunchScreen } from './shell/launchScreen';
 import './styles/fonts.css';
 import './styles/app.scss';
 
 // Before render: child effects run before the parent's, and this avoids a wrong-theme flash.
 applyTheme(storedPref());
+releaseLaunchScreen(document.getElementById('launch'));
 
 const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
 

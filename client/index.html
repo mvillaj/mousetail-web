@@ -31,6 +31,13 @@
          purpose: anything deferred is already too late. -->
     <script>
       (function () {
+        // iOS before 16.4 only reports the installed app on navigator.standalone.
+        if (
+          (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+          navigator.standalone === true
+        ) {
+          document.documentElement.dataset.standalone = '';
+        }
         try {
           // No saved choice means light; only an explicit "auto" follows the OS.
           var p = localStorage.getItem('brewlab.theme');
@@ -57,6 +64,59 @@
         }
       })();
     </script>
+    <!-- The launch screen vite.config.ts writes into the body. Inline, so it is styled at first paint.
+         It shows in the installed app while the page is empty or on its bare boot ground, and wipes
+         away to the left once there is more to see. The mark waits out LOADING_DELAY_MS, so a quick launch
+         never flashes it. -->
+    <style>
+      #launch {
+        display: none;
+      }
+      [data-standalone] #launch {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: grid;
+        place-items: center;
+        background: var(--bg, #f7f3ee);
+        color: var(--text, #2b211c);
+        pointer-events: none;
+        clip-path: inset(0);
+        transition:
+          clip-path 0.4s cubic-bezier(0.45, 0, 0.2, 1),
+          visibility 0s 0.4s;
+      }
+      [data-standalone] body:not(:has(#root:empty, #root .boot)) #launch {
+        clip-path: inset(0 100% 0 0);
+        visibility: hidden;
+      }
+      /* No sweep across the screen: a plain fade instead. */
+      @media (prefers-reduced-motion: reduce) {
+        [data-standalone] #launch {
+          transition:
+            opacity 0.2s,
+            visibility 0s 0.2s;
+        }
+        [data-standalone] body:not(:has(#root:empty, #root .boot)) #launch {
+          clip-path: none;
+          opacity: 0;
+        }
+      }
+      #launch svg {
+        width: min(60vw, 240px);
+        fill: currentColor;
+        animation: launch-in 0.3s 0.25s both;
+      }
+      /* Always house orange, as in BrandLockup. */
+      #launch .launch-drop {
+        fill: #d9622b;
+      }
+      @keyframes launch-in {
+        from {
+          opacity: 0;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
