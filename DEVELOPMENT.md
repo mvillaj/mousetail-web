@@ -55,17 +55,14 @@ which maps Mousetail's profiles to the wire format and words what the user reads
 **Releasing `fellow-es1`.** Bump `version` in `packages/fellow-es1/package.json`,
 add the release to its `CHANGELOG.md`, merge, then push a tag named
 `fellow-es1-v<version>` from `main`. The `Publish fellow-es1` workflow builds it
-and publishes to npm with provenance through npm trusted publishing, so no npm
-token is stored. Inside this repo the package is still used as TypeScript
-source; only the published copy points at `dist/`.
-
-The first release, 0.1.0, is published by hand, because npm only lets a trusted
-publisher be added to a package that already exists: on `main`, run `pnpm pack`
-in `packages/fellow-es1` (pnpm, not npm, so `publishConfig` applies), then
-`npm publish fellow-es1-0.1.0.tgz --access public`. Then add the trusted
-publisher on npmjs.com (user `mvillaj`, repository `mousetail-web`, workflow
-`publish-fellow-es1.yml`, with direct `npm publish` allowed). Don't tag 0.1.0;
-tags start at the next version.
+and stages it on npm with provenance through npm trusted publishing, so no npm
+token is stored. Nothing goes live until an owner approves it, on npmjs.com
+under the package's **Staged Packages** tab or with `npm stage approve`; both
+ask for 2FA. The trusted publisher (user `mvillaj`, repository
+`mousetail-web`, workflow `publish-fellow-es1.yml`) allows `npm stage publish`
+only. Inside this repo the package is still used as TypeScript source; only the
+published copy points at `dist/`. 0.1.0 was published by hand, before the
+trusted publisher existed.
 
 **It is opt-in per user.** Every user starts with it off. The Fellow page shows
 a warning — experimental, unofficial, private API, writes reach the real machine,

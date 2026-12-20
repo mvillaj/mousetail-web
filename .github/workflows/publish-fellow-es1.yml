@@ -1,6 +1,6 @@
 name: Publish fellow-es1
 
-# A tag like fellow-es1-v0.1.0 publishes that version of packages/fellow-es1 to npm.
+# A tag like fellow-es1-v0.1.1 stages that version of packages/fellow-es1 on npm, to go live once approved there.
 on:
   push:
     tags: ['fellow-es1-v*']
@@ -20,7 +20,7 @@ jobs:
       # Before setup-node, whose pnpm cache needs pnpm on the path.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      # Node 24 bundles npm 11.5.1 or later, which trusted publishing needs.
+      # Current Node 24 bundles an npm with trusted publishing and `npm stage`.
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
@@ -47,4 +47,5 @@ jobs:
       - run: pnpm pack --pack-destination "$RUNNER_TEMP"
         working-directory: packages/fellow-es1
 
-      - run: npm publish "$RUNNER_TEMP"/fellow-es1-*.tgz --provenance --access public
+      # Staged, not live: an owner approves it on npmjs.com with 2FA. The trusted publisher allows only this.
+      - run: npm stage publish "$RUNNER_TEMP"/fellow-es1-*.tgz --provenance --access public
