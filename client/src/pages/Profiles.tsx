@@ -23,7 +23,8 @@ import { roundF, tempF } from '../lib/format';
 
 const SOURCE: Record<BrewProfileRecord['origin'], string> = {
   local: 'Custom profile',
-  custom: 'Imported from Fellow',
+  // 'custom' is the user's folder on Fellow, which a push also lands in, so it can't claim an import.
+  custom: 'Custom profile',
   factory: 'Fellow original',
   drop: 'Fellow Drop',
 };

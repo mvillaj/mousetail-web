@@ -1044,7 +1044,12 @@ export default function ProfileEditor() {
                 />
               </Field>
               <Field
-                label="Description"
+                label={
+                  <span className="profile-label-split">
+                    Description
+                    <span className="profile-label-note">Optional</span>
+                  </span>
+                }
                 hint={
                   // Only near the limit, where typing would stop without saying why.
                   description.length > PROFILE_DESCRIPTION_MAX - 200
