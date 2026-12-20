@@ -291,6 +291,7 @@
 }
 .logbook {
   --rule: color-mix(in oklab, var(--border) 55%, var(--surface));
+  --hairline: color-mix(in oklab, var(--border) 38%, var(--surface));
   container: logbook / inline-size;
   padding: 4px 12px 10px;
   background: var(--surface);
@@ -626,6 +627,17 @@
   .logbook-day th {
     padding: 18px 0 6px;
     font-size: 1.04rem;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  /* As on the wide table: a rule runs on from the date to the sheet's edge. */
+  .logbook-day th::after {
+    content: '';
+    display: inline-block;
+    width: 100%;
+    margin: 0 -100% 0 12px;
+    border-top: 1px solid color-mix(in oklab, var(--border-strong) 50%, var(--border));
+    vertical-align: middle;
   }
   .logbook-table tbody:first-of-type .logbook-day th {
     padding-top: 10px;
@@ -636,17 +648,27 @@
     flex-wrap: wrap;
     align-items: baseline;
     padding: 11px 0 12px;
-    border-top: 1px solid var(--rule);
   }
-  .logbook-day + tr.clickable {
-    border-top: none;
+  /* A short hairline under each pull, inset from both edges, so it is a background rather than a
+     row border. Set on every state: a state's own background shorthand would otherwise drop it. */
+  .logbook-table tbody tr.clickable,
+  .logbook-table tbody tr.clickable:hover,
+  .logbook-table tbody tr.clickable:has(:focus-visible) {
+    background-image: linear-gradient(var(--hairline), var(--hairline));
+    background-size: calc(100% - 24px) 1px;
+    background-position: center bottom;
+    background-repeat: no-repeat;
+  }
+  /* The date's rule closes a day, so its last pull needs no line. */
+  .logbook-table tbody tr.clickable:last-child {
+    background-image: none;
   }
   /* A tap leaves :hover behind on touch screens; only keyboard focus marks an entry here. */
   .logbook-table tbody tr.clickable:hover {
-    background: transparent;
+    background-color: transparent;
   }
   .logbook-table tbody tr.clickable:has(:focus-visible) {
-    background: color-mix(in oklab, var(--text) 4%, transparent);
+    background-color: color-mix(in oklab, var(--text) 4%, transparent);
   }
   /* Line breaks: after when/grinder, and after taste/score. */
   .logbook-table tr.clickable::before,
