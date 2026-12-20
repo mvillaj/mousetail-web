@@ -113,8 +113,7 @@ describe('Landing', () => {
     act(() => reveal!());
     act(() => vi.advanceTimersByTime(10_000));
     expect(again).toBeEnabled();
-    expect(screen.getByText(/g out$/)).toBeInTheDocument();
-    expect(screen.queryByText(/balanced/i)).toBeNull();
+    expect(document.querySelector('.pull-stage')).toHaveTextContent(/^36 g out$/);
   });
 
   it('shows the finished pull at once under reduced motion', () => {
