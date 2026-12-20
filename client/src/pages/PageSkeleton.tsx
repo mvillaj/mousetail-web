@@ -1,9 +1,12 @@
 import { Link, matchPath } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, LayoutGrid, List, Plus } from 'lucide-react';
 import { useAuth } from '../lib/auth';
+import { coffeesViewAtStart, type CoffeesView } from '../hooks/useCoffeesView';
+import { Segmented } from '../components/ui';
 import {
   CoachSkeleton,
   CoffeeCardSkeleton,
+  CoffeeRowSkeleton,
   fillScreen,
   LogbookRowSkeleton,
   Placeholder,
@@ -18,6 +21,8 @@ import {
 // The shelf's columns are at least this wide, and a card is its 4:3 photo over this much text.
 const SHELF_MIN_COLUMN = 300;
 const CARD_TEXT_HEIGHT = 110;
+// A row of the shelf's list view, with its hairline.
+const SHELF_ROW = 98;
 // The main column, after the sidebar and padding, as a share of the window.
 const MAIN_SHARE = 0.8;
 // A shot log entry: a table row on a wide screen, a stacked entry on a narrow one. The table only
@@ -150,21 +155,55 @@ export function DashboardBodySkeleton() {
   );
 }
 
-export function CoffeesHead({ onAdd }: { onAdd?: () => void }) {
+const COFFEES_VIEWS = [
+  { value: 'cards', label: 'Card view', icon: LayoutGrid },
+  { value: 'list', label: 'List view', icon: List },
+] as const;
+
+export function CoffeesHead({
+  view,
+  onView,
+  onAdd,
+}: {
+  view: CoffeesView;
+  onView?: (view: CoffeesView) => void;
+  onAdd?: () => void;
+}) {
   return (
     <div className="page-head spread">
-      <div>
-        <h1>My coffees</h1>
-        <p>The bags on your shelf. Publish one and it shows up in Explore for everyone else.</p>
+      <h1>My coffees</h1>
+      <div className="page-head-actions">
+        <Segmented
+          label="Show coffees as"
+          options={COFFEES_VIEWS}
+          value={view}
+          onChange={(v) => onView?.(v)}
+        />
+        <button className="btn btn-primary" onClick={onAdd}>
+          Add coffee
+        </button>
       </div>
-      <button className="btn btn-primary" onClick={onAdd}>
-        Add coffee
-      </button>
     </div>
   );
 }
 
-export function ShelfSkeleton() {
+export function ShelfSkeleton({ view }: { view: CoffeesView }) {
+  if (view === 'list') {
+    return (
+      <div className="shelf-sheet">
+        <section className="shelf-group">
+          <h2 className="shelf-label">
+            <SkeletonText>Pinned</SkeletonText>
+          </h2>
+          <div className="shelf-list">
+            {Array.from({ length: fillScreen(SHELF_ROW) }, (_, i) => (
+              <CoffeeRowSkeleton key={i} index={i} />
+            ))}
+          </div>
+        </section>
+      </div>
+    );
+  }
   return (
     <section className="shelf-group">
       {/* A shelf with a pinned, frozen or finished bag opens under a label; one with none moves up. */}
@@ -300,8 +339,8 @@ export function PageSkeleton({ pathname }: { pathname: string }) {
   if (at('/coffees')) {
     return (
       <>
-        <CoffeesHead />
-        <ShelfSkeleton />
+        <CoffeesHead view={coffeesViewAtStart()} />
+        <ShelfSkeleton view={coffeesViewAtStart()} />
       </>
     );
   }

@@ -70,6 +70,33 @@ export function CoffeeCardSkeleton({ index }: { index: number }) {
   );
 }
 
+export function CoffeeRowSkeleton({ index }: { index: number }) {
+  return (
+    <article className="coffee-row">
+      <div className="coffee-row-photo skeleton-photo" />
+      <div className="coffee-row-name">
+        <span className="coffee-row-title">
+          <SkeletonText>{sample(index).coffee}</SkeletonText>
+        </span>
+        <p className="coffee-row-meta">
+          <SkeletonText>{sample(index).meta}</SkeletonText>
+        </p>
+      </div>
+      <div className="coffee-row-facts">
+        <p className="coffee-row-state">
+          <span className="coffee-row-mark" />
+          <span className="coffee-row-lead">
+            <SkeletonText>12 days off roast</SkeletonText>
+          </span>
+          <span className="coffee-row-note">
+            <SkeletonText>In its window</SkeletonText>
+          </span>
+        </p>
+      </div>
+    </article>
+  );
+}
+
 // A row of the shot log, as Shots draws it: one table row on a wide screen, an entry on a narrow one.
 export function LogbookRowSkeleton({ index }: { index: number }) {
   return (

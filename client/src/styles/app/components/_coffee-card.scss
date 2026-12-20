@@ -294,3 +294,282 @@
 .card-menu-list > .danger {
   color: var(--bad);
 }
+
+/* The shelf's list view: a ruled shelf register. Photo, name, then the bag's state, its count and the
+   actions, in columns that line up down the list. Narrow lists stack the facts under the name. */
+/* The name's column is capped and the spare width falls before the actions, so the bag's state
+   sits beside the coffee rather than across the sheet from it. */
+.coffee-row {
+  --photo: 5.75rem;
+  --gap: 20px;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--photo) minmax(0, 24rem) 11rem 3.5rem minmax(0, 1fr) auto;
+  grid-template-areas: 'photo name state bags . actions';
+  align-items: center;
+  column-gap: var(--gap);
+  padding: 11px 0;
+}
+/* Between two coffees of a group, a hairline from the name's edge: the photos run on unbroken, and
+   it stays lighter than the heading rules, so a group reads as one. */
+.shelf-list > * + * .coffee-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(var(--photo) + var(--gap));
+  border-top: 1px solid var(--hairline);
+}
+.coffee-row-photo {
+  grid-area: photo;
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--wash);
+}
+.coffee-row .coffee-photo-empty span {
+  font-size: 1.35rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .coffee-row-photo .coffee-photo {
+    transition:
+      transform 0.5s var(--ease-out),
+      opacity 0.25s var(--ease-out);
+  }
+  .coffee-row-photo .coffee-photo[data-instant] {
+    transition: transform 0.5s var(--ease-out);
+  }
+  .coffee-row:hover .coffee-row-photo .coffee-photo {
+    transform: scale(1.04);
+  }
+}
+
+.coffee-row-name {
+  grid-area: name;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+/* A step under the group headings: smaller, lighter, and at the text optical size. */
+.coffee-row-title {
+  font-family: var(--display);
+  font-size: 1.02rem;
+  font-weight: 560;
+  font-variation-settings: 'opsz' 14;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  text-decoration: none;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.coffee-row-title:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 4px;
+}
+.coffee-row-meta {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--text-dim);
+}
+.coffee-row-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-top: 5px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+/* In the row the chip is a plain mark: the steaming cup and its words, with the tooltip kept. */
+.coffee-row .dialed-chip {
+  position: relative;
+  inset: auto;
+  gap: 5px;
+  padding: 0;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  border-radius: 4px;
+  font-size: inherit;
+  color: var(--text);
+}
+.coffee-row .dialed-chip-cup {
+  width: 16px;
+  height: 16px;
+}
+.coffee-row-shared {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.coffee-row-shared svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Its children take the state and bags columns; stacked, it becomes their line. */
+.coffee-row-facts {
+  display: contents;
+}
+.coffee-row-state {
+  grid-area: state;
+  display: grid;
+  grid-template-columns: 16px auto;
+  column-gap: 10px;
+  justify-content: start;
+  margin: 0;
+  color: var(--text-dim);
+}
+.coffee-row-mark {
+  grid-row: 1 / span 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.45em;
+}
+.coffee-row-mark svg {
+  width: 16px;
+  height: 16px;
+}
+.coffee-row-lead {
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text);
+}
+.coffee-row-days {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.coffee-row-note {
+  grid-column: 2;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+/* Freshness as a mark and a word, so colour is never the only signal. Resting is an open ring. */
+.coffee-row-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.coffee-row-state.is-resting .coffee-row-dot {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.coffee-row-state.is-window :is(.coffee-row-mark, .coffee-row-note) {
+  color: var(--good);
+}
+.coffee-row-state.is-past :is(.coffee-row-mark, .coffee-row-note) {
+  color: var(--bad);
+}
+.coffee-row-state.is-frozen .coffee-row-mark {
+  color: var(--cool);
+}
+.coffee-row-state:is(.is-undated, .is-frozen, .is-finished) .coffee-row-lead {
+  font-weight: 400;
+  color: var(--text-dim);
+}
+/* Under In the freezer or Finished the heading already says it; the mark's place stays, so the
+   words keep their column. A finished coffee left on the shelf still shows its mark. */
+.shelf-frozen .coffee-row-state.is-frozen .coffee-row-mark,
+.shelf-finished .coffee-row-state.is-finished .coffee-row-mark {
+  visibility: hidden;
+}
+
+.coffee-row-bags {
+  grid-area: bags;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  font-family: var(--mono);
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+.coffee-row-bags.is-frozen {
+  color: var(--cool);
+}
+.coffee-row-bags svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* Always two slots wide, so ⋯ keeps its place on a frozen or finished coffee, which has no pin. */
+.coffee-row-actions {
+  grid-area: actions;
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: calc(72px + 2px);
+}
+.coffee-row-actions .btn-icon {
+  border-radius: 999px;
+  color: var(--text-dim);
+}
+.coffee-row-actions .btn-icon:hover {
+  color: var(--text);
+}
+
+@container shelf (max-width: 860px) {
+  .coffee-row {
+    --photo: 4.75rem;
+    --gap: 16px;
+    grid-template-columns: var(--photo) minmax(0, 1fr) 10rem 3rem auto;
+    grid-template-areas: 'photo name state bags actions';
+  }
+}
+@container shelf (max-width: 640px) {
+  .coffee-row {
+    --photo: 4rem;
+    --gap: 14px;
+    grid-template-columns: var(--photo) minmax(0, 1fr) auto;
+    grid-template-areas:
+      'photo name actions'
+      'photo facts facts';
+    align-items: start;
+    row-gap: 8px;
+    padding: 12px 0;
+  }
+  .coffee-row-facts {
+    grid-area: facts;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
+  }
+  .coffee-row-state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 6px;
+  }
+  .coffee-row-mark {
+    width: 16px;
+    height: auto;
+  }
+  .coffee-row-mark:empty,
+  .shelf-frozen .coffee-row-state.is-frozen .coffee-row-mark,
+  .shelf-finished .coffee-row-state.is-finished .coffee-row-mark {
+    display: none;
+  }
+  .coffee-row-note::before {
+    content: '·' / '';
+    margin-right: 6px;
+  }
+  /* The icons' own padding, taken back so they sit level with the name's first line. */
+  .coffee-row-actions {
+    min-width: 0;
+    margin: -8px -8px 0 0;
+  }
+}
