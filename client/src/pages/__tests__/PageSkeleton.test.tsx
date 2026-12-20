@@ -3,18 +3,22 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PageSkeleton } from '../PageSkeleton';
 
+const session = vi.hoisted(() => ({ signedIn: true }));
 vi.mock('../../lib/auth', () => ({
-  useAuth: () => ({ user: { id: 'usr_1', displayName: 'Ada Lovelace' } }),
+  useAuth: () => ({ user: session.signedIn ? { id: 'usr_1', displayName: 'Ada Lovelace' } : null }),
 }));
 
 const drawAt = (pathname: string) =>
   render(
-    <MemoryRouter>
-      <PageSkeleton pathname={pathname} />
+    <MemoryRouter initialEntries={[pathname]}>
+      <PageSkeleton pathname={pathname.split('?')[0]} />
     </MemoryRouter>,
   );
 
-afterEach(() => localStorage.clear());
+afterEach(() => {
+  localStorage.clear();
+  session.signedIn = true;
+});
 
 describe('PageSkeleton', () => {
   it.each([
@@ -61,6 +65,27 @@ describe('PageSkeleton', () => {
   it("holds a shelf label's place above the coffee cards", () => {
     drawAt('/coffees');
     expect(document.querySelector('.shelf-group > .shelf-label .skeleton-text')).toBeTruthy();
+  });
+
+  it('draws Explore signed out as its heading, filters, banner and bylined cards', () => {
+    session.signedIn = false;
+    drawAt('/explore');
+    expect(screen.getByRole('heading', { level: 1, name: 'Explore' })).toBeTruthy();
+    expect(screen.getByPlaceholderText(/Search roaster/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Profiles' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Sign in' })).toBeTruthy();
+    expect(document.querySelector('.shelf-grid .coffee-card .skeleton-photo')).toBeTruthy();
+    expect(document.querySelector('.coffee-card-meta.faint .skeleton-text')).toBeTruthy();
+    expect(document.querySelector('.skel-card')).toBeNull();
+  });
+
+  it('draws the profiles tab of Explore signed out as profile cards', () => {
+    session.signedIn = false;
+    drawAt('/explore?tab=profiles');
+    expect(screen.getByText('Coffees and profiles other people have published.')).toBeTruthy();
+    expect(document.querySelector('.shelf-grid')).toBeNull();
+    expect(document.querySelector('.grid-2 > .card .skeleton-block')).toBeTruthy();
+    expect(screen.queryByPlaceholderText(/Search roaster/)).toBeNull();
   });
 
   it('falls back to bars for a page with no layout of its own', () => {

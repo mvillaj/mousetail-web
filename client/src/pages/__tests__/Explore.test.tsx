@@ -1,8 +1,9 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STOCK_PROFILES, type BrewProfileRecord, type Coffee } from '@brewlab/shared';
+import { LOADING_DELAY_MS } from '../../hooks/useDelayPassed';
 import Explore from '../Explore';
 
 const ME = { id: 'usr_me', displayName: 'Ada Lovelace' };
@@ -433,5 +434,27 @@ describe('signed out', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Profiles' }));
     await screen.findByText('No shared profiles yet');
     expect(calls.some((c) => c.key.startsWith('GET /api/fellow'))).toBe(false);
+  });
+});
+
+describe('while loading', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['/explore', '.shelf-grid .coffee-card'],
+    ['/explore?tab=profiles', '.grid-2 > .card'],
+  ])('holds the shape of the content at %s', (path, shape) => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {})),
+    );
+    renderExplore(path);
+    expect(document.querySelector(shape)).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(LOADING_DELAY_MS);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(/Loading (coffees|profiles)/);
+    expect(document.querySelector(shape)).toBeTruthy();
   });
 });

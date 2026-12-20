@@ -17,6 +17,7 @@ import ShotGlass, { QualityLegend, tasteLabel } from '../components/ShotGlass';
 import { ProfileCurve, STAGE_COLOUR, STAGE_NAME } from '../components/charts';
 import { baristaLine } from '../lib/coach';
 import { Confidence } from '../components/ui';
+import { SOURCE_URL } from '../components/LegalPage';
 import { pressureAt, smoothPressurePaths } from '../lib/curve';
 import pour640 from '../assets/hero/pour-640.jpg';
 import pour1080 from '../assets/hero/pour-1080.jpg';
@@ -192,7 +193,7 @@ function HeroPull() {
     <figure
       ref={figure}
       className="pull"
-      aria-label={`${HERO.name}: ${HERO.stages.map((s) => STAGE_NAME[s.kind]).join(', then ')}, over ${HERO_TOTAL} seconds, ${HERO_YIELD} g out`}
+      aria-label={`Illustration of ${HERO.name}, a programmed profile: ${HERO.stages.map((s) => STAGE_NAME[s.kind]).join(', then ')}, over ${HERO_TOTAL} seconds, ${HERO_YIELD} g out`}
     >
       <div className={done ? 'pull-plot done' : 'pull-plot'}>
         <div className="pull-track">
@@ -320,7 +321,7 @@ function HeroPull() {
               <span className="pull-stage">
                 {done ? (
                   <>
-                    <span className="mono">{HERO_YIELD}</span> g out, balanced
+                    <span className="mono">{HERO_YIELD}</span> g out
                   </>
                 ) : (
                   <>
@@ -371,9 +372,10 @@ function HeroPull() {
           Pull it again
         </button>
         <span>
-          {HERO.name}, one of Fellow’s factory profiles: <span className="mono">{HERO.doseG}</span>{' '}
-          g in, <span className="mono">{HERO_YIELD}</span> g out at{' '}
-          <span className="mono">{HERO.brewTempC}</span> °C.
+          {HERO.name}: <span className="mono">{HERO.doseG}</span> g in,{' '}
+          <span className="mono">{HERO_YIELD}</span> g out at{' '}
+          <span className="mono">{HERO.brewTempC}</span> °C. An illustration of the programmed
+          profile, not recorded data.
         </span>
       </figcaption>
     </figure>
@@ -488,7 +490,7 @@ function DialInDemo() {
       </div>
       <div className="dialin-legend" aria-hidden="true">
         <QualityLegend />
-        <span>Green time is on target</span>
+        <span>Green indicates the target shot time.</span>
       </div>
     </section>
   );
@@ -512,7 +514,6 @@ function CoachDemo() {
       <section className="card" aria-label="Your last shot">
         <div className="card-head">
           <h3>Your last shot</h3>
-          <span className="tag">Sample</span>
         </div>
         <div className="demo-controls stacked">
           <div className="field">
@@ -589,7 +590,7 @@ function CoachDemo() {
         </div>
         <div className="coach-actions">
           <Link to="/sign-up" className="btn btn-primary">
-            Coach my own shots
+            Get dial-in suggestions
             <ArrowRight aria-hidden="true" />
           </Link>
           <Confidence level={s.confidence} />
@@ -646,7 +647,6 @@ function ProfileDemo() {
     <section className="card" aria-label="A sample profile">
       <div className="card-head">
         <h3>{SAMPLE_PROFILE.name}</h3>
-        <span className="tag">Sample profile</span>
       </div>
       <ProfileCurve profile={SAMPLE_PROFILE} width={380} height={190} />
       <ol className="profile-stages">
@@ -708,7 +708,10 @@ function Splash() {
       <SiteBar />
       <div className="splash-copy">
         <h1>Better espresso, shot by shot.</h1>
-        <p>Track your shots, manage your recipes, and build custom extraction profiles.</p>
+        <p>
+          Track your shots, dial in your coffee, and build custom extraction profiles. Built with
+          the Fellow Espresso Series 1 in mind.
+        </p>
         <div className="landing-ctas">
           <a href="#pull" className="btn btn-primary btn-lg">
             Watch a shot pull
@@ -728,12 +731,14 @@ export default function Landing() {
       <div className="landing-sheet">
         <section className="intro" id="pull">
           <div className="intro-copy">
-            <h2>Every pull, as the machine runs it.</h2>
+            <h2>From first drip to last drop.</h2>
             <p className="lead">
-              Here’s Modern Arc, a factory profile on the Fellow Espresso Series&nbsp;1, from first
-              drip to glass. Mousetail builds profiles like it, logs every shot with the setting
-              that made it, and tells you the one change to make next. On another machine? The shot
-              log and coach work with any espresso machine.
+              This is Modern Arc, one of Fellow’s factory extraction profiles. Follow the shot from
+              pre-infusion to ramp down, and see the kind of profiles you can build in Mousetail.
+            </p>
+            <p className="lead">
+              Don’t have an ES1? You can still log your shots, manage your coffees, and get dial-in
+              suggestions with any espresso machine.
             </p>
           </div>
           <HeroPull />
@@ -742,10 +747,15 @@ export default function Landing() {
         <section className="stage" id="log">
           <StageMark kind="preinfusion" />
           <div className="stage-body">
-            <h2>Every shot, logged with the setting that made it.</h2>
+            <h2>See how your shots are coming along.</h2>
             <p className="lead">
-              Each shot is a cup, and its crema shows how it tasted. Grind is stored in microns too,
-              so grinders that disagree about what “15” means share one axis.
+              Keep track of your recipes, grind settings, and how each shot tasted. See what’s
+              changed from one shot to the next, with grind settings mapped to microns so you can
+              compare across different grinders.
+            </p>
+            <p className="lead">
+              Keep your coffees organized, too, from freshly opened bags to the ones tucked away in
+              your freezer.
             </p>
             <div className="solo-demo">
               <DialInDemo />
@@ -756,11 +766,11 @@ export default function Landing() {
         <section className="stage" id="coach">
           <StageMark kind="infusion" />
           <div className="stage-body">
-            <h2>Then exactly one adjustment.</h2>
+            <h2>One change at a time.</h2>
             <p className="lead">
-              The coach reads the time and the taste and answers finer, coarser, longer, shorter, or
-              hold. It’s a barista’s checklist written down, not science. Try it on this morning’s
-              shot.
+              Not sure what to adjust next? The dial-in coach uses your shot time and taste to
+              suggest one change: grind finer, grind coarser, adjust your yield, or leave things as
+              they are. Give it a try with your last shot.
             </p>
             <CoachDemo />
           </div>
@@ -769,25 +779,28 @@ export default function Landing() {
         <section className="stage" id="profiles">
           <StageMark kind="rampdown" />
           <div className="stage-body">
-            <h2>Profiles the machine can actually run.</h2>
+            <h2>Build your own extraction profiles.</h2>
             <p className="lead">
-              The editor builds only what the ES1 runs, inside its limits, and checks every profile
-              before it can reach the machine.
+              Set pressure, timing, and pre-infusion flow within what the Espresso Series 1
+              supports. Mousetail checks your profile against the machine’s limits before you send
+              it to your Fellow account.
             </p>
             <div className="profile-split">
               <ProfileDemo />
               <ul className="facts">
                 <li>
-                  <strong>Bring your own.</strong> Import the profiles on your Fellow account, edit
-                  them here, and push them back.
+                  <strong>Import, edit, and sync.</strong> Bring in your existing profiles, make
+                  changes, and send them back to your Fellow account.
                 </li>
                 <li>
-                  <strong>Never touches what isn’t yours.</strong> Factory profiles and Drops are
-                  left alone, and the editor says what will happen before it happens.
+                  <strong>Your profiles, your changes.</strong> Factory profiles and Fellow Drops
+                  are never overwritten, and edits to them are saved as a copy. You’ll see what will
+                  happen before you confirm.
                 </li>
                 <li>
-                  <strong>Candid about the plumbing.</strong> Fellow’s API is private and
-                  unofficial. If it changes, pushing breaks and says so; your log keeps working.
+                  <strong>An independent integration.</strong> Mousetail connects through Fellow’s
+                  private API. Changes on Fellow’s end may affect profile syncing, but won’t affect
+                  your shot log.
                 </li>
               </ul>
             </div>
@@ -799,12 +812,13 @@ export default function Landing() {
           <BrandLockup />
           <p>Pull a shot. Log it. Pull a better one.</p>
           <Ctas />
+          <p className="close-note">Free and open source</p>
         </section>
 
         <footer className="landing-foot">
           <p>
-            Mousetail is an independent project. It is not affiliated with, endorsed by, or
-            supported by Fellow Products. Fellow and Espresso Series 1 belong to their owner.
+            Mousetail is an independent, open-source project and is not affiliated with or endorsed
+            by Fellow Products. All trademarks belong to their respective owners.
           </p>
           <nav className="landing-foot-links" aria-label="Legal">
             <Link className="link" to="/privacy">
@@ -813,6 +827,9 @@ export default function Landing() {
             <Link className="link" to="/terms">
               Terms
             </Link>
+            <a className="link" href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
+              GitHub
+            </a>
           </nav>
         </footer>
       </div>

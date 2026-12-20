@@ -53,7 +53,7 @@ test('the splash press takes you to the pull', async ({ page }) => {
     .click();
   await expect(page).toHaveURL(/#pull$/);
   await expect(
-    page.getByRole('heading', { name: 'Every pull, as the machine runs it.', exact: true }),
+    page.getByRole('heading', { name: 'From first drip to last drop.', exact: true }),
   ).toBeInViewport();
 });
 
@@ -82,7 +82,7 @@ test('the hero pull links each stage to its section', async ({ page }) => {
   await stages.getByRole('link', { name: /Infusion/ }).click();
   await expect(page).toHaveURL(/#coach$/);
   await expect(
-    page.getByRole('heading', { name: 'Then exactly one adjustment.', exact: true }),
+    page.getByRole('heading', { name: 'One change at a time.', exact: true }),
   ).toBeInViewport();
 });
 

@@ -1,8 +1,9 @@
-import { Link, matchPath } from 'react-router-dom';
+import { Link, matchPath, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, LayoutGrid, List, Plus } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { coffeesViewAtStart, type CoffeesView } from '../hooks/useCoffeesView';
-import { Segmented } from '../components/ui';
+import { Banner, Segmented } from '../components/ui';
+import { ROAST_LEVELS } from '../lib/format';
 import {
   CoachSkeleton,
   CoffeeCardSkeleton,
@@ -219,6 +220,140 @@ export function ShelfSkeleton({ view }: { view: CoffeesView }) {
   );
 }
 
+export function ExploreHead({ canProfile, signedIn }: { canProfile: boolean; signedIn: boolean }) {
+  return (
+    <div className="page-head">
+      <h1>Explore</h1>
+      <p>
+        {canProfile ? 'Coffees and profiles' : 'Coffees'} other people have published.
+        {signedIn ? ' Clone anything onto your own shelf.' : null}
+      </p>
+    </div>
+  );
+}
+
+export type ExploreTab = 'coffees' | 'profiles';
+
+export function ExploreTabs({
+  tab,
+  onChange,
+}: {
+  tab: ExploreTab;
+  onChange?: (tab: ExploreTab) => void;
+}) {
+  return (
+    <Segmented
+      value={tab}
+      onChange={(t) => onChange?.(t)}
+      options={[
+        { value: 'coffees', label: 'Coffees' },
+        { value: 'profiles', label: 'Profiles' },
+      ]}
+    />
+  );
+}
+
+export function ExploreCoffeeFilters({
+  q = '',
+  onQ,
+  roast = '',
+  onRoast,
+}: {
+  q?: string;
+  onQ?: (q: string) => void;
+  roast?: string;
+  onRoast?: (roast: string) => void;
+}) {
+  return (
+    <>
+      <input
+        className="max-w-md"
+        placeholder="Search roaster, origin, varietal…"
+        value={q}
+        onChange={(e) => onQ?.(e.target.value)}
+      />
+      <select className="max-w-sm" value={roast} onChange={(e) => onRoast?.(e.target.value)}>
+        <option value="">Any roast level</option>
+        {ROAST_LEVELS.map((r) => (
+          <option key={r} value={r}>
+            {r}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+}
+
+export function ExploreSignInBanner({ tab }: { tab: ExploreTab }) {
+  return (
+    <div className="mb-4">
+      <Banner kind="info">
+        <Link className="link" to="/sign-in">
+          Sign in
+        </Link>{' '}
+        or{' '}
+        <Link className="link" to="/sign-up">
+          sign up
+        </Link>{' '}
+        {tab === 'coffees'
+          ? 'to clone coffees onto your shelf.'
+          : 'to send profiles straight to your machine, save a copy or share them.'}
+      </Banner>
+    </div>
+  );
+}
+
+export function ExploreCoffeesSkeleton() {
+  return (
+    <div className="grid grid-2 shelf-grid">
+      {Array.from({ length: shelfCards() }, (_, i) => (
+        <CoffeeCardSkeleton key={i} index={i} byline />
+      ))}
+    </div>
+  );
+}
+
+// A shared profile's card: name and owner, the curve, then its figures as tags.
+const PROFILE_CARD = 330;
+export const PROFILE_CURVE_HEIGHT = 150;
+
+function ProfileCardSkeleton({ index }: { index: number }) {
+  return (
+    <div className="card">
+      <div className="spread align-start mb-2">
+        <div className="grow min-w-0">
+          <span className="item-title card-title">
+            <SkeletonText>
+              {['Londinium Lever', 'Blooming Espresso', 'Turbo Shot'][index % 3]}
+            </SkeletonText>
+          </span>
+          <div className="small faint">
+            <SkeletonText>by Sample Name</SkeletonText>
+          </div>
+        </div>
+      </div>
+      <div className="skeleton-block" style={{ height: PROFILE_CURVE_HEIGHT }} />
+      <div className="row-wrap small mt-2">
+        {['200°F', '18 → 36 g', '1:2', '30s', '4 stages'].map((tag) => (
+          <span key={tag} className="tag mono skeleton-block">
+            {tag}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function ExploreProfilesSkeleton() {
+  return (
+    <div className="grid grid-2">
+      {Array.from({ length: 2 * fillScreen(PROFILE_CARD) }, (_, i) => (
+        <ProfileCardSkeleton key={i} index={i} />
+      ))}
+    </div>
+  );
+}
+
 export function ShotsHead({ back }: { back?: { back: string } }) {
   return (
     <div className="page-head spread">
@@ -327,6 +462,8 @@ function GenericSkeleton() {
 
 // The whole page as it loads, drawn at once: whoever shows it has already waited out the delay.
 export function PageSkeleton({ pathname }: { pathname: string }) {
+  const { user } = useAuth();
+  const [address] = useSearchParams();
   const at = (path: string) => matchPath(path, pathname) != null;
   if (at('/')) {
     return (
@@ -357,6 +494,21 @@ export function PageSkeleton({ pathname }: { pathname: string }) {
         <div className="logbook">
           <LogbookSkeleton />
         </div>
+      </>
+    );
+  }
+  // Signed out, both tabs are on show; a signed-in visitor's controls depend on their bench.
+  if (at('/explore') && !user) {
+    const tab = address.get('tab') === 'profiles' ? 'profiles' : 'coffees';
+    return (
+      <>
+        <ExploreHead canProfile signedIn={false} />
+        <div className="row-wrap mb-4">
+          <ExploreTabs tab={tab} />
+          {tab === 'coffees' ? <ExploreCoffeeFilters /> : null}
+        </div>
+        <ExploreSignInBanner tab={tab} />
+        {tab === 'coffees' ? <ExploreCoffeesSkeleton /> : <ExploreProfilesSkeleton />}
       </>
     );
   }
