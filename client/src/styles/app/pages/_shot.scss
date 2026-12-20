@@ -314,7 +314,11 @@
 }
 .logbook-table td {
   padding: 8px;
-  border-top: 1px solid var(--rule);
+  border-top: 1px solid var(--hairline);
+}
+/* As on the shelf, the hairline starts at the name's edge: the cups run on unbroken. */
+.logbook-table td.logbook-taste {
+  border-top: none;
 }
 .logbook-day th {
   padding: 22px 8px 7px;
