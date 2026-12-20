@@ -162,6 +162,18 @@ test('names and notes reach the ES1 as plain ASCII, and the change is said', () 
   assert.ok(loss.some((m) => m.includes('notes')));
 });
 
+test('notes longer than any Fellow is known to accept are flagged before sending', () => {
+  const at = { ...fromEs1Wire(LEVER), description: 'x'.repeat(542) };
+  assert.equal(
+    describePayloadLoss(at).some((m) => m.includes('limit on notes')),
+    false,
+    "Fellow's own 542-character notes send without a warning",
+  );
+
+  const past = { ...fromEs1Wire(LEVER), description: 'x'.repeat(543) };
+  assert.ok(describePayloadLoss(past).some((m) => m.includes('run to 543 characters')));
+});
+
 test('plain ASCII names and notes are sent exactly as written, with nothing said', () => {
   const p = {
     ...fromEs1Wire(LEVER),

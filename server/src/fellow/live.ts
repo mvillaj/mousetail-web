@@ -332,6 +332,9 @@ export function profileOrigin(wire: Es1WireProfileRead): 'factory' | 'drop' | 'c
   return 'factory';
 }
 
+// The longest notes Fellow is known to accept: its own Dark Roast. Its real limit is unpublished.
+const FELLOW_NOTES_KNOWN_MAX = 542;
+
 // Only our own profiles may be written in place.
 export function isEditable(wire: Es1WireProfileRead): boolean {
   return profileOrigin(wire) === 'custom';
@@ -349,6 +352,12 @@ export function describePayloadLoss(profile: Es1Profile): string[] {
   if (NOT_MACHINE_TEXT.test(profile.description ?? '')) {
     loss.push(
       'The ES1 shows only plain letters and punctuation, so accents and symbols in the notes are simplified.',
+    );
+  }
+  const notesLength = toMachineText(profile.description ?? '').length;
+  if (notesLength > FELLOW_NOTES_KNOWN_MAX) {
+    loss.push(
+      `Fellow doesn't publish a limit on notes. These run to ${notesLength} characters, past the ${FELLOW_NOTES_KNOWN_MAX} of Fellow's longest own profile, so if Fellow refused the send, shorten them first.`,
     );
   }
 

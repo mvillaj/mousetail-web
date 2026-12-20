@@ -1,8 +1,12 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   STOCK_PROFILES,
+  formatRatio,
+  roundF,
+  totalDurationS,
+  yieldG,
   type AiStatus,
   type BrewProfileRecord,
   type Coffee,
@@ -255,5 +259,137 @@ describe('Profiles loading', () => {
       await screen.findByText(/Couldn't load your profiles: The server fell over/),
     ).toBeTruthy();
     expect(screen.queryByText('No profiles yet')).toBeNull();
+  });
+});
+
+describe('Profiles list', () => {
+  const lever = STOCK_PROFILES.find((p) => p.name === 'Lever')!;
+  const classic = STOCK_PROFILES.find((p) => p.name === 'Classic 9 Bar')!;
+  const record = (over: Partial<BrewProfileRecord>): BrewProfileRecord => ({
+    id: 'prf_lever',
+    userId: 'usr_1',
+    name: 'Lever',
+    description: null,
+    isPublic: false,
+    profile: { ...lever, id: 'prf_lever' },
+    syncState: 'local',
+    fellowProfileId: null,
+    shareLink: null,
+    lastPushedAt: null,
+    origin: 'local',
+    sourceDeviceId: null,
+    createdAt: '2026-10-01T00:00:00.000Z',
+    updatedAt: '2026-10-01T00:00:00.000Z',
+    ...over,
+  });
+
+  it('labels where each profile came from, its readings, and whether it is on the machine or shared', async () => {
+    stubFetch((url) =>
+      url === '/api/profiles'
+        ? json(200, [
+            record({ origin: 'factory', syncState: 'pushed', isPublic: true }),
+            record({
+              id: 'prf_classic',
+              name: 'Classic 9 Bar',
+              origin: 'drop',
+              syncState: 'stale',
+              description: 'One flat stage at nine bar.',
+              profile: { ...classic, id: 'prf_classic' },
+            }),
+          ])
+        : json(404),
+    );
+    renderPage();
+
+    const leverSheet = (await screen.findByRole('heading', { name: 'Lever' })).closest('article')!;
+    const classicSheet = screen.getByRole('heading', { name: 'Classic 9 Bar' }).closest('article')!;
+
+    expect(within(leverSheet).getByText('Fellow original')).toBeInTheDocument();
+    expect(within(leverSheet).getByText('On machine')).toBeInTheDocument();
+    expect(within(leverSheet).getByText('Shared')).toBeInTheDocument();
+    expect(within(leverSheet).getByRole('link', { name: 'Lever' })).toHaveAttribute(
+      'href',
+      '/profiles/prf_lever',
+    );
+
+    expect(within(classicSheet).getByText('Fellow Drop')).toBeInTheDocument();
+    expect(within(classicSheet).getByText('Edited since sending')).toBeInTheDocument();
+    expect(within(classicSheet).queryByText('Shared')).toBeNull();
+    expect(within(classicSheet).getByText('One flat stage at nine bar.')).toBeInTheDocument();
+
+    const reading = (label: string) =>
+      within(classicSheet).getByText(label).nextElementSibling?.textContent;
+    expect(reading('Temperature')).toBe(`${roundF(classic.brewTempC)}°F`);
+    expect(reading('Dose → yield')).toBe(`${classic.doseG}→${yieldG(classic)}g`);
+    expect(reading('Duration')).toBe(`${totalDurationS(classic)}s`);
+    expect(reading('Ratio')).toBe(formatRatio(classic.ratio));
+  });
+
+  it('draws every curve on one time axis, as long as the longest profile', async () => {
+    const short = {
+      ...classic,
+      id: 'prf_short',
+      stages: [{ ...classic.stages[0]!, durationS: 20 }],
+    };
+    const long = { ...classic, id: 'prf_long', stages: [{ ...classic.stages[0]!, durationS: 47 }] };
+    stubFetch((url) =>
+      url === '/api/profiles'
+        ? json(200, [
+            record({ id: 'prf_short', name: 'Short', profile: short }),
+            record({ id: 'prf_long', name: 'Long', profile: long }),
+          ])
+        : json(404),
+    );
+    const { container } = renderPage();
+    await screen.findByRole('heading', { name: 'Short' });
+
+    const lastTicks = [...container.querySelectorAll('.profile-recipe-ticks')].map(
+      (ticks) => ticks.lastElementChild?.textContent,
+    );
+    expect(lastTicks).toEqual(['50s', '50s']);
+  });
+
+  it('deletes a profile from its menu once confirmed', async () => {
+    const confirm = vi.fn(() => true);
+    vi.stubGlobal('confirm', confirm);
+    let deleted = false;
+    const fetch = stubFetch((url, init) => {
+      if (url === '/api/profiles/prf_lever' && init?.method === 'DELETE') {
+        deleted = true;
+        return json(204);
+      }
+      if (url === '/api/profiles') return json(200, deleted ? [] : [record({})]);
+      return json(404);
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'More for Lever' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+
+    expect(await screen.findByText('No profiles yet')).toBeInTheDocument();
+    expect(
+      fetch.mock.calls.some(
+        ([url, init]) => url === '/api/profiles/prf_lever' && init?.method === 'DELETE',
+      ),
+    ).toBe(true);
+    expect(confirm).toHaveBeenCalledWith('Delete “Lever”? This cannot be undone.');
+  });
+
+  it('keeps the profile when the delete is cancelled, and says a sent one stays on the machine', async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    const fetch = stubFetch((url) =>
+      url === '/api/profiles' ? json(200, [record({ syncState: 'pushed' })]) : json(404),
+    );
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'More for Lever' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+
+    expect(confirm).toHaveBeenCalledWith(
+      'Delete “Lever”? This cannot be undone. The copy on your machine stays.',
+    );
+    expect(screen.getByRole('heading', { name: 'Lever' })).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
   });
 });

@@ -420,3 +420,27 @@ test('a profile on the machine can be shared as a brew.link with a QR code', asy
     await call(`/profiles/${created.id}`, 'DELETE');
   }
 });
+
+test('a profile is deleted from its menu on the profiles list, once confirmed', async ({
+  page,
+}) => {
+  await page.goto('/profiles/new');
+  await page.getByLabel('Name').fill('Delete me e2e');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+
+  await page.goto('/profiles');
+  const sheet = page.getByRole('article').filter({
+    has: page.getByRole('heading', { name: 'Delete me e2e' }),
+  });
+  await expect(sheet.getByText('Custom profile')).toBeVisible();
+  await expect(sheet.getByText('Not sent to Fellow')).toBeVisible();
+
+  page.once('dialog', (dialog) => {
+    expect(dialog.message()).toBe('Delete “Delete me e2e”? This cannot be undone.');
+    void dialog.accept();
+  });
+  await sheet.getByRole('button', { name: 'More for Delete me e2e' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(page.getByRole('heading', { name: 'Delete me e2e' })).toHaveCount(0);
+});
