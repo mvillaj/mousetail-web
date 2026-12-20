@@ -88,7 +88,7 @@ test('a visitor browses Explore from the landing page, read only', async ({ page
   await expect(page.getByText(/to clone coffees onto your shelf/)).toBeVisible();
 
   await page.getByRole('button', { name: 'Profiles' }).click();
-  const profileCard = page.locator('.card', { hasText: profile.name });
+  const profileCard = page.locator('.profile-recipe', { hasText: profile.name });
   await expect(profileCard).toBeVisible();
   await expect(profileCard.getByRole('button')).toHaveCount(0);
   await expect(page.getByText(/to send profiles straight to your machine/)).toBeVisible();

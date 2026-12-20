@@ -1,5 +1,17 @@
 import { Link, matchPath, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, LayoutGrid, List, Plus } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  LayoutGrid,
+  List,
+  Plus,
+  Search,
+  SlidersHorizontal,
+} from 'lucide-react';
+import { Popover } from '@base-ui/react/popover';
+import type { ReactNode } from 'react';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useAuth } from '../lib/auth';
 import { coffeesViewAtStart, type CoffeesView } from '../hooks/useCoffeesView';
 import { Banner, Segmented } from '../components/ui';
@@ -220,13 +232,14 @@ export function ShelfSkeleton({ view }: { view: CoffeesView }) {
   );
 }
 
-export function ExploreHead({ canProfile, signedIn }: { canProfile: boolean; signedIn: boolean }) {
+export function ExploreHead({ canProfile }: { canProfile: boolean }) {
   return (
     <div className="page-head">
       <h1>Explore</h1>
       <p>
-        {canProfile ? 'Coffees and profiles' : 'Coffees'} other people have published.
-        {signedIn ? ' Clone anything onto your own shelf.' : null}
+        {canProfile
+          ? 'Discover coffees and brew profiles shared by other users.'
+          : 'Discover coffees shared by other users.'}
       </p>
     </div>
   );
@@ -253,34 +266,158 @@ export function ExploreTabs({
   );
 }
 
-export function ExploreCoffeeFilters({
+// The phone's width, as in the stylesheet's breakpoints.
+const PHONE = '(max-width: 600px)';
+
+// The Explore controls. Wide, they run in one wrapping row: tabs, Hide mine, search, roast level.
+// On a phone the tabs take a row, then search and a Filters button share one; roast level and Hide
+// mine move into the button's popover, and what is on shows under the toolbar, only while it is on.
+// With no handlers it is the page's loading shape.
+export function ExploreBar({
+  tab,
+  onTab,
+  showTabs,
   q = '',
   onQ,
   roast = '',
   onRoast,
+  hideMine = false,
+  onHideMine,
+  mine,
 }: {
+  tab: ExploreTab;
+  onTab?: (tab: ExploreTab) => void;
+  showTabs: boolean;
   q?: string;
   onQ?: (q: string) => void;
   roast?: string;
   onRoast?: (roast: string) => void;
+  hideMine?: boolean;
+  onHideMine?: (hide: boolean) => void;
+  // The Hide mine toggle, for a signed-in visitor.
+  mine?: ReactNode;
 }) {
+  const phone = useMediaQuery(PHONE);
+  const tabs = showTabs ? <ExploreTabs tab={tab} onChange={onTab} /> : null;
+
+  if (!phone) {
+    return (
+      <div className="row-wrap mb-4">
+        {tabs}
+        {tab === 'coffees' ? (
+          <>
+            {mine}
+            <input
+              className="max-w-md"
+              placeholder="Search roaster, origin, varietal…"
+              value={q}
+              onChange={(e) => onQ?.(e.target.value)}
+            />
+            <select className="max-w-sm" value={roast} onChange={(e) => onRoast?.(e.target.value)}>
+              <option value="">Any roast level</option>
+              {ROAST_LEVELS.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
+          </>
+        ) : null}
+      </div>
+    );
+  }
+
+  // Sentence case: the first label starts the line.
+  const active = [
+    ...(roast ? [`${roast.charAt(0).toUpperCase()}${roast.slice(1)} roast`] : []),
+    ...(hideMine ? ['Hiding mine'] : []),
+  ];
+  const reset = () => {
+    onRoast?.('');
+    onHideMine?.(false);
+  };
   return (
-    <>
-      <input
-        className="max-w-md"
-        placeholder="Search roaster, origin, varietal…"
-        value={q}
-        onChange={(e) => onQ?.(e.target.value)}
-      />
-      <select className="max-w-sm" value={roast} onChange={(e) => onRoast?.(e.target.value)}>
-        <option value="">Any roast level</option>
-        {ROAST_LEVELS.map((r) => (
-          <option key={r} value={r}>
-            {r}
-          </option>
-        ))}
-      </select>
-    </>
+    <div className="explore-bar mb-4">
+      {tabs}
+      {tab === 'coffees' ? (
+        <>
+          <div className="explore-toolbar">
+            <div className="explore-search">
+              <Search aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Search coffees"
+                placeholder="Search coffees"
+                value={q}
+                onChange={(e) => onQ?.(e.target.value)}
+              />
+            </div>
+            <Popover.Root>
+              <Popover.Trigger
+                className="explore-filters"
+                data-active={active.length ? '' : undefined}
+              >
+                <SlidersHorizontal aria-hidden="true" />
+                Filters
+                {active.length ? (
+                  <span className="explore-filters-count">{active.length}</span>
+                ) : null}
+              </Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Positioner sideOffset={6} align="end">
+                  <Popover.Popup className="explore-popup" aria-label="Filters">
+                    <div role="radiogroup" aria-label="Roast level" className="explore-options">
+                      {['', ...ROAST_LEVELS].map((r) => (
+                        <label key={r} className="explore-option">
+                          <input
+                            type="radio"
+                            name="explore-roast"
+                            checked={roast === r}
+                            onChange={() => onRoast?.(r)}
+                          />
+                          {r ? r.charAt(0).toUpperCase() + r.slice(1) : 'Any roast'}
+                          <Check aria-hidden="true" />
+                        </label>
+                      ))}
+                    </div>
+                    {mine ? (
+                      <>
+                        <hr className="explore-rule" />
+                        <label className="explore-option">
+                          <input
+                            type="checkbox"
+                            checked={hideMine}
+                            onChange={(e) => onHideMine?.(e.target.checked)}
+                          />
+                          Hide my coffees
+                        </label>
+                      </>
+                    ) : null}
+                    {active.length ? (
+                      <button
+                        type="button"
+                        className="explore-option explore-reset"
+                        onClick={reset}
+                      >
+                        Reset filters
+                      </button>
+                    ) : null}
+                  </Popover.Popup>
+                </Popover.Positioner>
+              </Popover.Portal>
+            </Popover.Root>
+          </div>
+          {active.length ? (
+            <div className="explore-active">
+              <p>{active.join(' · ')}</p>
+              <button type="button" onClick={reset}>
+                Clear all
+              </button>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+    </div>
   );
 }
 
@@ -313,32 +450,34 @@ export function ExploreCoffeesSkeleton() {
   );
 }
 
-// A shared profile's card: name and owner, the curve, then its figures as tags.
-const PROFILE_CARD = 330;
-export const PROFILE_CURVE_HEIGHT = 150;
+// A shared profile's recipe sheet: name and owner, the curve, then its four figures. The page's
+// sheets are taller than this in a narrow column, but only run on below the screen.
+const PROFILE_CARD = 470;
+const PROFILE_CURVE_HEIGHT = 180;
 
 function ProfileCardSkeleton({ index }: { index: number }) {
   return (
-    <div className="card">
-      <div className="spread align-start mb-2">
-        <div className="grow min-w-0">
-          <span className="item-title card-title">
-            <SkeletonText>
-              {['Londinium Lever', 'Blooming Espresso', 'Turbo Shot'][index % 3]}
-            </SkeletonText>
-          </span>
-          <div className="small faint">
-            <SkeletonText>by Sample Name</SkeletonText>
-          </div>
-        </div>
+    <div className="profile-recipe">
+      <div className="profile-recipe-head">
+        <h2 className="profile-recipe-name">
+          <SkeletonText>
+            {['Londinium Lever', 'Blooming Espresso', 'Turbo Shot'][index % 3]}
+          </SkeletonText>
+        </h2>
       </div>
-      <div className="skeleton-block" style={{ height: PROFILE_CURVE_HEIGHT }} />
-      <div className="row-wrap small mt-2">
-        {['200°F', '18 → 36 g', '1:2', '30s', '4 stages'].map((tag) => (
-          <span key={tag} className="tag mono skeleton-block">
-            {tag}
-          </span>
-        ))}
+      <p className="profile-recipe-source">
+        <SkeletonText>by Sample Name</SkeletonText>
+      </p>
+      <div className="skeleton-block mb-2" style={{ height: PROFILE_CURVE_HEIGHT }} />
+      <div className="profile-recipe-readout">
+        <dl>
+          {['Temperature', 'Dose → yield', 'Duration', 'Ratio'].map((label) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd className="skeleton-block">00</dd>
+            </div>
+          ))}
+        </dl>
       </div>
     </div>
   );
@@ -346,7 +485,7 @@ function ProfileCardSkeleton({ index }: { index: number }) {
 
 export function ExploreProfilesSkeleton() {
   return (
-    <div className="grid grid-2">
+    <div className="grid profile-recipes">
       {Array.from({ length: 2 * fillScreen(PROFILE_CARD) }, (_, i) => (
         <ProfileCardSkeleton key={i} index={i} />
       ))}
@@ -502,11 +641,8 @@ export function PageSkeleton({ pathname }: { pathname: string }) {
     const tab = address.get('tab') === 'profiles' ? 'profiles' : 'coffees';
     return (
       <>
-        <ExploreHead canProfile signedIn={false} />
-        <div className="row-wrap mb-4">
-          <ExploreTabs tab={tab} />
-          {tab === 'coffees' ? <ExploreCoffeeFilters /> : null}
-        </div>
+        <ExploreHead canProfile />
+        <ExploreBar tab={tab} showTabs />
         <ExploreSignInBanner tab={tab} />
         {tab === 'coffees' ? <ExploreCoffeesSkeleton /> : <ExploreProfilesSkeleton />}
       </>

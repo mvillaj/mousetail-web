@@ -14,6 +14,7 @@ import {
   changeBag,
   changeFreezer,
   changeSpares,
+  clonesBy,
   coffeeFor,
   ownCoffee,
   pinCoffee,
@@ -286,6 +287,10 @@ coffeeRouter.post('/:id/clone', (req: AuthedRequest, res) => {
   const src = db.prepare('SELECT * FROM coffees WHERE id = ?').get(req.params.id) as any;
   if (!src || (!src.is_public && src.owner_id !== req.userId)) {
     res.status(404).json({ error: 'Coffee not found' });
+    return;
+  }
+  if (clonesBy(db, req.userId!).has(src.id)) {
+    res.status(409).json({ error: 'You have already cloned this coffee.' });
     return;
   }
   const cid = id('cof');

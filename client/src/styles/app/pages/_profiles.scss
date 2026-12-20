@@ -28,12 +28,12 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  /* The menu's hit area reaches into the padding; its dots line up with the sheet's edge. */
-  margin-right: -10px;
 }
 .profile-recipe-head .card-menu {
   --menu-button: 36px;
   flex: none;
+  /* The menu's hit area reaches into the padding; its dots line up with the sheet's edge. */
+  margin-right: -10px;
   /* Centred on the name's 1.56rem first line, and overhanging it rather than setting the row's height. */
   margin-block: calc((1.56rem - var(--menu-button)) / 2);
 }
@@ -202,8 +202,8 @@
   align-items: center;
   gap: 6px 16px;
   margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  border-top: 1px solid var(--divider-subtle);
   font-size: 0.82rem;
   color: var(--text-dim);
 }
@@ -212,7 +212,7 @@
   align-items: center;
   gap: 6px;
 }
-.profile-recipe-foot svg {
+.profile-recipe-foot > span svg {
   width: 14px;
   height: 14px;
   flex: none;
@@ -224,5 +224,13 @@
   color: var(--warn-text);
 }
 .profile-recipe-shared {
+  margin-left: auto;
+}
+
+/* A shared profile's actions sit at the foot's right, as a coffee card's do. */
+.profile-recipe-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   margin-left: auto;
 }

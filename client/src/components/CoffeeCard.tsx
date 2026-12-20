@@ -209,10 +209,7 @@ export default function CoffeeCard({
         )}
         <p className="coffee-card-meta">{coffeeMeta(coffee)}</p>
         {byline && coffee.ownerName ? (
-          <p className="coffee-card-meta faint">
-            by {coffee.ownerName}
-            {coffee.cloneCount ? ` · cloned ${coffee.cloneCount}×` : ''}
-          </p>
+          <p className="coffee-card-meta faint">by {coffee.ownerName}</p>
         ) : null}
 
         {status.length || action ? (

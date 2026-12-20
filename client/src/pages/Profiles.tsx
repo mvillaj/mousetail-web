@@ -4,10 +4,8 @@ import { Check, CloudOff, Globe, RefreshCw, Trash2, type LucideIcon } from 'luci
 import { Link, useNavigate } from 'react-router-dom';
 import {
   STOCK_PROFILES,
-  formatRatio,
   totalDurationS,
   uniqueProfileName,
-  yieldG,
   type BrewProfileRecord,
   type Coffee,
 } from '@brewlab/shared';
@@ -16,10 +14,10 @@ import { useAi } from '../lib/ai';
 import { useSuggestProfile } from '../hooks/useSuggestProfile';
 import { Banner, Empty, Modal, Skeleton, Working } from '../components/ui';
 import { useElapsed } from '../hooks/useElapsed';
-import { useWidth } from '../hooks/useWidth';
+import { useProfileCurves } from '../hooks/useProfileCurves';
 import CardMenu from '../components/CardMenu';
-import { ProfileCurve, curveBarFraction, timeTicks } from '../components/charts';
-import { roundF, tempF } from '../lib/format';
+import ProfileRecipeCard from '../components/ProfileRecipeCard';
+import { tempF } from '../lib/format';
 
 const SOURCE: Record<BrewProfileRecord['origin'], string> = {
   local: 'Custom profile',
@@ -35,12 +33,6 @@ const SYNC: Record<BrewProfileRecord['syncState'], { label: string; icon: Lucide
   stale: { label: 'Edited since sending', icon: RefreshCw },
 };
 
-// The chart's drawn height against its 720 width; the axis labels are placed against it too.
-// A narrow card (a phone, or three to a row) takes the taller shape so the curve stays readable.
-const CURVE_H = 245;
-const NARROW_CURVE_H = 340;
-const NARROW_PLOT_PX = 400;
-
 export default function Profiles() {
   const profiles = useApi<BrewProfileRecord[]>('/profiles');
   const navigate = useNavigate();
@@ -52,14 +44,7 @@ export default function Profiles() {
   const designingFor = useElapsed(suggesting != null);
 
   const [stockError, setStockError] = useState<string | null>(null);
-  // Every card in the grid is as wide as the first, so one measurement sets the shape for all.
-  const [plotRef, plotWidth] = useWidth();
-  const curveH = plotWidth != null && plotWidth < NARROW_PLOT_PX ? NARROW_CURVE_H : CURVE_H;
-
-  // One time axis for every card, so curves compare by length too. It ends on a tick.
-  const longest = Math.max(1, ...(profiles.data ?? []).map((p) => totalDurationS(p.profile)));
-  const step = timeTicks(longest)[1] ?? longest;
-  const span = Math.ceil(longest / step) * step;
+  const { plotRef, curveH, span } = useProfileCurves(profiles.data);
 
   async function createFromStock(name: string) {
     const stock = STOCK_PROFILES.find((p) => p.name === name)!;
@@ -116,11 +101,15 @@ export default function Profiles() {
           {profiles.data.map((p, i) => {
             const { label: syncLabel, icon: SyncMark } = SYNC[p.syncState];
             return (
-              <article key={p.id} className="profile-recipe">
-                <div className="profile-recipe-head">
-                  <h2 className="profile-recipe-name">
-                    <Link to={`/profiles/${p.id}`}>{p.name}</Link>
-                  </h2>
+              <ProfileRecipeCard
+                key={p.id}
+                record={p}
+                to={`/profiles/${p.id}`}
+                subtitle={SOURCE[p.origin]}
+                plotRef={i === 0 ? plotRef : undefined}
+                curveH={curveH}
+                span={span}
+                actions={
                   <CardMenu
                     label={`More for ${p.name}`}
                     items={[
@@ -132,87 +121,22 @@ export default function Profiles() {
                       },
                     ]}
                   />
-                </div>
-                <p className="profile-recipe-source">{SOURCE[p.origin]}</p>
-
-                <div className="profile-recipe-plot" ref={i === 0 ? plotRef : undefined}>
-                  <div className="profile-recipe-axis" aria-hidden="true">
-                    {[3, 6, 9].map((bar) => (
-                      <span key={bar} style={{ top: `${curveBarFraction(bar, curveH) * 100}%` }}>
-                        {bar}
+                }
+                foot={
+                  <>
+                    <span className="profile-recipe-sync" data-state={p.syncState}>
+                      <SyncMark aria-hidden="true" />
+                      {syncLabel}
+                    </span>
+                    {p.isPublic ? (
+                      <span className="profile-recipe-shared">
+                        <Globe aria-hidden="true" />
+                        Shared
                       </span>
-                    ))}
-                    <span
-                      className="profile-recipe-unit"
-                      style={{ top: `${curveBarFraction(0, curveH) * 100}%` }}
-                    >
-                      bar
-                      {p.profile.stages[0]?.kind === 'preinfusion' ? <em>ml/s</em> : null}
-                    </span>
-                  </div>
-                  <div>
-                    <ProfileCurve profile={p.profile} height={curveH} spanS={span} bare />
-                    <div className="profile-recipe-ticks" aria-hidden="true">
-                      {timeTicks(span).map((t) => (
-                        <span
-                          key={t}
-                          style={{ left: `${(t / span) * 100}%` }}
-                          data-edge={t === 0 ? 'start' : t === span ? 'end' : undefined}
-                        >
-                          {t}s
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="profile-recipe-readout">
-                  <dl>
-                    <div>
-                      <dt>Temperature</dt>
-                      <dd>
-                        {roundF(p.profile.brewTempC)}
-                        <span className="unit">°F</span>
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Dose → yield</dt>
-                      <dd>
-                        {p.profile.doseG}
-                        <span className="profile-recipe-arrow">→</span>
-                        {yieldG(p.profile)}
-                        <span className="unit">g</span>
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Duration</dt>
-                      <dd>
-                        {totalDurationS(p.profile)}
-                        <span className="unit">s</span>
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Ratio</dt>
-                      <dd>{formatRatio(p.profile.ratio)}</dd>
-                    </div>
-                  </dl>
-                </div>
-
-                {p.description ? <p className="profile-recipe-note">{p.description}</p> : null}
-
-                <div className="profile-recipe-foot">
-                  <span className="profile-recipe-sync" data-state={p.syncState}>
-                    <SyncMark aria-hidden="true" />
-                    {syncLabel}
-                  </span>
-                  {p.isPublic ? (
-                    <span className="profile-recipe-shared">
-                      <Globe aria-hidden="true" />
-                      Shared
-                    </span>
-                  ) : null}
-                </div>
-              </article>
+                    ) : null}
+                  </>
+                }
+              />
             );
           })}
         </div>

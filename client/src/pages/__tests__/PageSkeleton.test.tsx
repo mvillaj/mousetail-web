@@ -82,9 +82,13 @@ describe('PageSkeleton', () => {
   it('draws the profiles tab of Explore signed out as profile cards', () => {
     session.signedIn = false;
     drawAt('/explore?tab=profiles');
-    expect(screen.getByText('Coffees and profiles other people have published.')).toBeTruthy();
+    expect(
+      screen.getByText('Discover coffees and brew profiles shared by other users.'),
+    ).toBeTruthy();
     expect(document.querySelector('.shelf-grid')).toBeNull();
-    expect(document.querySelector('.grid-2 > .card .skeleton-block')).toBeTruthy();
+    expect(
+      document.querySelector('.profile-recipes > .profile-recipe .skeleton-block'),
+    ).toBeTruthy();
     expect(screen.queryByPlaceholderText(/Search roaster/)).toBeNull();
   });
 

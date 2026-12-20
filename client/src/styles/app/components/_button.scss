@@ -83,3 +83,74 @@
   min-height: 36px;
   padding: 0;
 }
+
+/* A quiet Clone button that answers itself: both labels sit on top of each other and the button's
+   width, set from the one showing, animates as "Cloned" and a drawn tick take over. */
+.clone-btn {
+  position: relative;
+  transition:
+    width 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s,
+    opacity 0.15s,
+    transform 0.22s var(--spring);
+}
+@media (prefers-reduced-motion: reduce) {
+  .clone-btn {
+    transition-property: background, border-color, color, opacity;
+  }
+}
+.clone-label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: opacity 0.15s;
+}
+.clone-label-done,
+.clone-btn[data-done] .clone-label:first-child {
+  opacity: 0;
+}
+.clone-btn[data-done] .clone-label-done {
+  opacity: 1;
+}
+.clone-btn[data-done] {
+  color: var(--good);
+}
+/* Cloned is a result, not a disabled control. */
+.clone-btn[data-done]:disabled {
+  opacity: 1;
+  cursor: default;
+}
+/* Quiet: no wash on hover, only the text firming up. */
+.btn-ghost.clone-btn:hover {
+  background: transparent;
+  color: var(--text);
+}
+.btn-ghost.clone-btn[data-done]:hover {
+  color: var(--good);
+}
+.clone-mark {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+/* The link that takes a Clone button's place: the same quiet button, with the tick beside it. */
+a.clone-btn .clone-shelf-check {
+  color: var(--good);
+}
+
+/* A card's filled action: a 10px corner, not a pill, and its arrow is the accent's, sliding ahead while hovered. */
+.send-action {
+  border-radius: 10px;
+}
+.send-action-arrow {
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: -2px;
+  color: var(--action);
+}

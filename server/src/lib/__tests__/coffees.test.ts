@@ -84,3 +84,16 @@ test('the public library leaves out your own coffees only when you ask it to', (
     'cof_theirs',
   ]);
 });
+
+test('the public library points to your clone of a coffee, for you alone', () => {
+  const db = bench();
+  db.prepare(
+    'INSERT INTO coffees (id, owner_id, name, roaster, is_public, cloned_from_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  ).run('cof_copy', 'usr_me', 'cof_theirs', 'Roaster', 0, 'cof_theirs', '2026-05-01');
+
+  const copyOf = (viewer: string | undefined) =>
+    publicCoffees(db, viewer, {}).find((c) => c.id === 'cof_theirs')?.myCloneId;
+  assert.equal(copyOf('usr_me'), 'cof_copy');
+  assert.equal(copyOf('usr_them'), null);
+  assert.equal(copyOf(undefined), undefined);
+});

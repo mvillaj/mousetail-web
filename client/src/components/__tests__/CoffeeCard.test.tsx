@@ -185,7 +185,7 @@ describe('CoffeeCard', () => {
   it('marks a shared coffee, and names who shared it where asked', () => {
     show(coffee({ isPublic: true, cloneCount: 2 }), { byline: true });
     expect(screen.getByText('Shared')).toBeInTheDocument();
-    expect(screen.getByText('by Sam · cloned 2×')).toBeInTheDocument();
+    expect(screen.getByText('by Sam')).toBeInTheDocument();
   });
 
   it('leaves the byline off by default', () => {
