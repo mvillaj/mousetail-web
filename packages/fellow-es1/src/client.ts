@@ -128,7 +128,8 @@ export interface FellowClient {
 }
 
 export function createFellowClient(options: FellowClientOptions): FellowClient {
-  const host = (options.host || DEFAULT_HOST).replace(/\/+$/, '');
+  let host = options.host || DEFAULT_HOST;
+  while (host.endsWith('/')) host = host.slice(0, -1);
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
   async function request<T>(
