@@ -9,6 +9,7 @@ RUN corepack enable pnpm
 # Manifests first so `pnpm install` is cached until a dependency actually changes.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/shared/package.json packages/shared/
+COPY packages/fellow-es1/package.json packages/fellow-es1/
 COPY server/package.json server/
 COPY client/package.json client/
 RUN pnpm install --frozen-lockfile

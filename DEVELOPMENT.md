@@ -46,9 +46,11 @@ same suite runs as the `e2e` job.
 
 ## Fellow integration
 
-The app talks to Fellow through one interface, `FellowClient`
-(`server/src/fellow/types.ts`), implemented against Fellow's real cloud API in
-`server/src/fellow/live.ts`. 
+The HTTP client for Fellow's cloud API is its own MIT-licensed workspace package,
+`fellow-es1` (`packages/fellow-es1`). It speaks Fellow's wire format and knows
+nothing of Mousetail. The app talks to it through one interface, `FellowClient`
+(`server/src/fellow/types.ts`), implemented in `server/src/fellow/live.ts`,
+which maps Mousetail's profiles to the wire format and words what the user reads.
 
 **It is opt-in per user.** Every user starts with it off. The Fellow page shows
 a warning — experimental, unofficial, private API, writes reach the real machine,
@@ -64,7 +66,7 @@ auth flow started from the reverse-engineered Aiden clients
 ([9b/fellow-aiden](https://github.com/9b/fellow-aiden),
 [simmerkaer/fellow-aiden-ts](https://github.com/simmerkaer/fellow-aiden-ts)); the
 espresso routes and the ES1 profile format were captured from the iOS app and a
-real account (see the notes at the top of `live.ts`). The API sends no CORS
+real account (see `NOTES.md`). The API sends no CORS
 headers and is picky about its `User-Agent`, which is why these calls go through
 the server rather than the browser. `pnpm probe`, `pnpm discover` and `pnpm har`
 are the scripts used for that capture work.

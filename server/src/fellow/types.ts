@@ -1,12 +1,6 @@
 import type { PreservedWireFields } from './live';
 import type { Es1Profile, FellowDevice } from '@brewlab/shared';
-
-export interface FellowSession {
-  email: string;
-  accessToken: string;
-  // Renews the access token without the password. Absent on rows stored before refresh.
-  refreshToken?: string;
-}
+import type { FellowSession } from 'fellow-es1';
 
 export interface PushResult {
   ok: boolean;

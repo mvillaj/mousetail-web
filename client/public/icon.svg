@@ -23,15 +23,4 @@
 <path fill="#E3A471" d="M492 264 C491 302 483 327 466 355 C452 378 443 393 443 410 C443 436 462 456 488 456 C477 451 466 441 464 426 C461 405 474 383 482 362 C496 326 499 294 492 264Z"/>
 <path fill="#F5EFE6" d="M469 383 C462 396 457 410 461 421 C463 428 469 427 469 421 C466 408 469 396 473 386 C475 380 472 378 469 383Z"/>
 </g>
-<g fill="none" stroke="#D9622B" stroke-linecap="round" opacity=".78">
-<path d="M240.13 286 L228.87 279.5" stroke-width="4"/>
-<path d="M251.46 261.46 L246.51 256.51" stroke-width="3"/>
-<path d="M273 244.93 L269.5 238.87" stroke-width="3"/>
-<path d="M298.08 234.54 L296.27 227.78" stroke-width="3"/>
-<path d="M325 237 L325 224" stroke-width="4"/>
-<path d="M351.92 234.54 L353.73 227.78" stroke-width="3"/>
-<path d="M377 244.93 L380.5 238.87" stroke-width="3"/>
-<path d="M398.54 261.46 L403.49 256.51" stroke-width="3"/>
-<path d="M409.87 286 L421.13 279.5" stroke-width="4"/>
-</g>
 </svg>

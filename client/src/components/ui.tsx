@@ -305,9 +305,15 @@ export function Skeleton({
   secondary?: boolean;
 }) {
   const show = usePlaceholderShown({ handOver: !secondary });
-  if (!show) return <div role="status" />;
+  // The launch screen waits for the page, not for a part of it.
+  const pageLoading = secondary ? undefined : '';
+  if (!show) return <div role="status" data-page-loading={pageLoading} />;
   return (
-    <div className={className ? `skeleton ${className}` : 'skeleton'} role="status">
+    <div
+      className={className ? `skeleton ${className}` : 'skeleton'}
+      role="status"
+      data-page-loading={pageLoading}
+    >
       <p className="sr-only">{label}</p>
       {Array.from({ length: lines }, (_, i) => (
         <span key={i} className="skeleton-line" aria-hidden="true" />

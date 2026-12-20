@@ -290,7 +290,7 @@ function ShotSheet({
               <Confidence level={advice.confidence} />
             </>
           ) : (
-            <Placeholder label="Loading what the coach said" immediate>
+            <Placeholder label="Loading what the coach said" immediate wholePage={false}>
               <p>
                 <SkeletonText>After this shot the coach said keep this grind.</SkeletonText>
               </p>

@@ -6,6 +6,6 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src/**/*", "../packages/shared/src/**/*"],
-  "exclude": ["../packages/shared/src/**/*.test.ts"]
+  "include": ["src/**/*", "../packages/shared/src/**/*", "../packages/fellow-es1/src/**/*"],
+  "exclude": ["../packages/shared/src/**/*.test.ts", "../packages/fellow-es1/src/**/*.test.ts"]
 }

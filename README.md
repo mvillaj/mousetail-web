@@ -92,6 +92,7 @@ The Fellow and AI integrations are optional.
 
 ```text
 packages/shared/    Shared types, schemas, registries and espresso logic
+packages/fellow-es1/ Unofficial client for Fellow's ES1 cloud API (MIT)
 server/             Express API, SQLite, authentication and Fellow integration
 client/             React application and SVG charts
 e2e/               Playwright browser tests
