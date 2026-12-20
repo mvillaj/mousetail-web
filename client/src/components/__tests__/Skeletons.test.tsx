@@ -50,6 +50,35 @@ describe('Placeholder', () => {
   });
 });
 
+// The launch screen stays up while a page is loading, and not for a part of one.
+describe('placeholders the launch screen waits for', () => {
+  it('marks a page placeholder, before and after the delay', () => {
+    render(<Stage name="page" />);
+    expect(screen.getByRole('status')).toHaveAttribute('data-page-loading');
+    act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
+    expect(screen.getByRole('status')).toHaveAttribute('data-page-loading');
+  });
+
+  it('leaves a part of a page unmarked', () => {
+    render(
+      <>
+        <Placeholder label="Loading the coach" wholePage={false}>
+          <p>coach</p>
+        </Placeholder>
+        <Skeleton label="Loading shots" secondary />
+      </>,
+    );
+    for (const status of screen.getAllByRole('status')) {
+      expect(status).not.toHaveAttribute('data-page-loading');
+    }
+  });
+
+  it('marks a page skeleton', () => {
+    render(<Skeleton label="Loading profiles" />);
+    expect(screen.getByRole('status')).toHaveAttribute('data-page-loading');
+  });
+});
+
 describe('Placeholder waiting on another', () => {
   // Sign-in can finish before the shell's placeholder shows; the page's MUST NOT start the wait again.
   it('finishes the wait of a placeholder it takes over from', () => {

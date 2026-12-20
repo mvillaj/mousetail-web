@@ -24,6 +24,7 @@ export default function Loading({ shell }: { shell: boolean }) {
       className="shell shell-loading"
       data-sidebar={sidebarStartsOpen() ? 'open' : 'rail'}
       aria-busy="true"
+      data-page-loading=""
     >
       <span className="sr-only" role="status">
         Loading

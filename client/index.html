@@ -65,9 +65,10 @@
       })();
     </script>
     <!-- The launch screen vite.config.ts writes into the body. Inline, so it is styled at first paint.
-         It shows in the installed app while the page is empty or on its bare boot ground, and wipes
-         away to the left once there is more to see. The mark waits out LOADING_DELAY_MS, so a quick launch
-         never flashes it. -->
+         It shows in the installed app while the page is empty, on its bare boot ground or drawing
+         placeholders for the first page, and wipes away to the left once that page has content.
+         launchScreen.ts gives up on the page's placeholders, though not on boot, after a few seconds. The mark waits out
+         LOADING_DELAY_MS, so a quick launch never flashes it. -->
     <style>
       #launch {
         display: none;
@@ -86,7 +87,8 @@
           clip-path 0.4s cubic-bezier(0.45, 0, 0.2, 1),
           visibility 0s 0.4s;
       }
-      [data-standalone] body:not(:has(#root:empty, #root .boot)) #launch {
+      [data-standalone] body:not(:has(#root:empty, #root .boot, #root [data-page-loading])) #launch,
+      [data-standalone] body:not(:has(#root:empty, #root .boot)) #launch[data-done] {
         clip-path: inset(0 100% 0 0);
         visibility: hidden;
       }
@@ -97,7 +99,10 @@
             opacity 0.2s,
             visibility 0s 0.2s;
         }
-        [data-standalone] body:not(:has(#root:empty, #root .boot)) #launch {
+        [data-standalone]
+          body:not(:has(#root:empty, #root .boot, #root [data-page-loading]))
+          #launch,
+        [data-standalone] body:not(:has(#root:empty, #root .boot)) #launch[data-done] {
           clip-path: none;
           opacity: 0;
         }
