@@ -283,6 +283,19 @@ describe('Profiles list', () => {
     ...over,
   });
 
+  it('does not call a profile sent from here "Imported from Fellow"', async () => {
+    stubFetch((url) =>
+      url === '/api/profiles'
+        ? json(200, [record({ origin: 'custom', syncState: 'pushed', fellowProfileId: 'f_1' })])
+        : json(404),
+    );
+    renderPage();
+
+    const sheet = (await screen.findByRole('heading', { name: 'Lever' })).closest('article')!;
+    expect(within(sheet).getByText('Custom profile')).toBeInTheDocument();
+    expect(screen.queryByText('Imported from Fellow')).toBeNull();
+  });
+
   it('labels where each profile came from, its readings, and whether it is on the machine or shared', async () => {
     stubFetch((url) =>
       url === '/api/profiles'

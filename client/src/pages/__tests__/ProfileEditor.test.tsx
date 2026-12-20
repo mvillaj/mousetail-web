@@ -576,7 +576,8 @@ describe('Profile editor description', () => {
     const notes = 'Designed to reduce extraction. '.repeat(18).trim();
     await answer('prf_lever', withDescription(notes));
 
-    const field = screen.getByLabelText('Description');
+    const field = screen.getByLabelText(/^Description/);
+    expect(screen.getByText('Optional')).toBeInTheDocument();
     expect(field.tagName).toBe('TEXTAREA');
     expect(field).toHaveValue(notes);
     expect(field).toHaveAttribute('maxLength', String(PROFILE_DESCRIPTION_MAX));
