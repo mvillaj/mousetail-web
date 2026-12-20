@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { FellowSession } from '../../fellow/types.ts';
+import type { FellowSession } from 'fellow-es1';
 import {
   CONNECTION_CHANGED_MESSAGE,
   createSessionRenewer,

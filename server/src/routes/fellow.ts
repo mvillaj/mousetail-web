@@ -22,18 +22,21 @@ import {
   type ShareableRow,
 } from '../lib/share-links';
 import { toProfile } from '../lib/rows';
-import { getFellowClient, type FellowSession } from '../fellow/index';
+import {
+  isSessionExpired,
+  profileOrigin,
+  tokenLifetime,
+  type Es1WireProfileRead,
+  type FellowSession,
+} from 'fellow-es1';
+import { getFellowClient } from '../fellow/index';
 import {
   fromEs1Wire,
   machineNameClash,
   preservedFrom,
-  profileOrigin,
   describePayloadLoss,
   explainLoginFailure,
-  isSessionExpired,
   SESSION_EXPIRED_MESSAGE,
-  tokenLifetime,
-  type Es1WireProfileRead,
 } from '../fellow/live';
 import { id } from '../lib/db';
 import { logger } from '../lib/logger';

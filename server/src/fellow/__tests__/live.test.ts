@@ -1,21 +1,16 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
+import type { Es1WireProfileRead } from 'fellow-es1';
 import {
   describePayloadLoss,
   explainLoginFailure,
   fromEs1Wire,
-  isEditable,
-  isSessionExpired,
   liveFellowClient,
   machineNameClash,
   preservedFrom,
-  profileOrigin,
   SESSION_EXPIRED_MESSAGE,
   toEs1Payload,
-  toMachineText,
-  tokenLifetime,
 } from '../live.ts';
-import type { Es1WireProfileRead } from '../live.ts';
 
 // Verbatim from a real account, trimmed: the mapping is reverse-engineered, so a wire change should fail here.
 
@@ -124,9 +119,6 @@ test('a round-tripped ramp-down keeps its end pressure and duration', () => {
 
 test('everything we write lands in the custom folder', () => {
   assert.equal(toEs1Payload(fromEs1Wire(LEVER)).folder, 'custom');
-  assert.equal(profileOrigin(LEVER), 'factory');
-  assert.equal(profileOrigin(CUSTOM), 'custom');
-  assert.equal(profileOrigin({ ...LEVER, folder: 'drops' }), 'drop');
 });
 
 test('a sloped infusion stage is reported as lossy, a flat one is not', () => {
@@ -177,7 +169,6 @@ test('plain ASCII names and notes are sent exactly as written, with nothing said
 test('a stand-in that lengthens a name is cut back to the limit, and a name with nothing left still has one', () => {
   assert.equal(toEs1Payload({ ...fromEs1Wire(LEVER), name: '…'.repeat(20) }).title.length, 50);
   assert.equal(toEs1Payload({ ...fromEs1Wire(LEVER), name: '☕' }).title, 'Profile');
-  assert.equal(toMachineText('Straße Øl Œuvre'), 'Strasse Ol OEuvre');
 });
 
 test('a fractional pre-infusion hold is sent as whole bar, and the loss is said', () => {
@@ -190,35 +181,6 @@ test('a fractional pre-infusion hold is sent as whole bar, and the loss is said'
     !describePayloadLoss(fromEs1Wire(LEVER)).some((m) => m.includes('whole bar')),
     'a whole-bar hold says nothing',
   );
-});
-
-// Real-account folder spellings, and an unrecognised folder must read as read-only.
-test('an unrecognised or missing folder is treated as read-only', () => {
-  assert.equal(profileOrigin({ ...CUSTOM, folder: '' }), 'factory');
-  assert.equal(profileOrigin({ ...CUSTOM, folder: 'somethingNew' }), 'factory');
-  assert.equal(profileOrigin({ ...CUSTOM, folder: undefined as any }), 'factory');
-  assert.equal(profileOrigin({ ...CUSTOM, folder: null as any }), 'factory');
-});
-
-test('folder matching is case- and whitespace-insensitive', () => {
-  // The captured account spells it "Fellow", and has both "drops" and "Drops".
-  assert.equal(profileOrigin({ ...LEVER, folder: 'Fellow' }), 'factory');
-  assert.equal(profileOrigin({ ...LEVER, folder: 'FELLOW' }), 'factory');
-  assert.equal(profileOrigin({ ...LEVER, folder: '  fellow ' }), 'factory');
-  assert.equal(profileOrigin({ ...LEVER, folder: 'Drops' }), 'drop');
-  assert.equal(profileOrigin({ ...CUSTOM, folder: 'Custom' }), 'custom');
-});
-
-test('isDefaultProfile marks a factory profile whatever the folder says', () => {
-  assert.equal(profileOrigin({ ...CUSTOM, isDefaultProfile: true }), 'factory');
-  assert.equal(profileOrigin({ ...CUSTOM, isDefaultProfile: false }), 'custom');
-});
-
-test('only a custom profile is editable', () => {
-  assert.equal(isEditable(CUSTOM), true);
-  assert.equal(isEditable(LEVER), false);
-  assert.equal(isEditable({ ...LEVER, folder: 'Fellow' }), false);
-  assert.equal(isEditable({ ...CUSTOM, folder: 'mystery' }), false);
 });
 
 test('preserved wire fields survive a round-trip instead of reverting', () => {
@@ -332,15 +294,6 @@ test('a Fellow that cannot be reached is not reported as a rejection', async (t)
   assert.equal(result.message, 'Could not reach Fellow: fetch failed');
 });
 
-test('every Fellow request is bounded in time', async (t) => {
-  const fetch = fellowAnswers(200, []);
-  t.after(() => fetch.mock.restore());
-
-  await liveFellowClient.listProfiles(SESSION, 'FS_1');
-  const init = fetch.mock.calls[0].arguments[1] as RequestInit;
-  assert.ok(init.signal instanceof AbortSignal);
-});
-
 test('a refused token is reported as an expired session on push and update', async (t) => {
   const fetch = fellowAnswers(401, { message: 'Unauthorized', statusCode: 401 });
   t.after(() => fetch.mock.restore());
@@ -365,16 +318,6 @@ test('any other rejection is not mistaken for an expired session', async (t) => 
 
   const result = await liveFellowClient.pushProfile(SESSION, 'FS_1', fromEs1Wire(CUSTOM));
   assert.equal(result.sessionExpired, false);
-});
-
-test('a 401 from a read carries the status the routes key off', async (t) => {
-  const fetch = fellowAnswers(401, { message: 'Unauthorized' });
-  t.after(() => fetch.mock.restore());
-
-  const err = await liveFellowClient.listProfiles(SESSION, 'FS_1').catch((e) => e);
-  assert.equal(isSessionExpired(err), true);
-  assert.equal(isSessionExpired(new Error('fetch failed')), false);
-  assert.equal(isSessionExpired(null), false);
 });
 
 test("explainLoginFailure never shows Fellow's raw answer", () => {
@@ -407,57 +350,6 @@ test('the profile description goes to Fellow as notes', () => {
   assert.equal(toEs1Payload({ ...p, description: undefined }).notes, '');
 });
 
-// A JWT-shaped token with the given claims; the signature is never checked here.
-const jwt = (claims: object) =>
-  `e30.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.sig`;
-
-test('signing in keeps the refresh token Fellow returns', async (t) => {
-  const fetch = fellowAnswers(201, { accessToken: 'a1', refreshToken: 'r1' });
-  t.after(() => fetch.mock.restore());
-
-  const session = await liveFellowClient.login('me@example.com', 'pw');
-  assert.equal(session.refreshToken, 'r1');
-});
-
-test('a refresh posts the refresh token to /v2, with the expired access token as bearer', async (t) => {
-  const fetch = fellowAnswers(201, { accessToken: 'a2', refreshToken: 'r2' });
-  t.after(() => fetch.mock.restore());
-
-  const next = await liveFellowClient.refresh({ ...SESSION, refreshToken: 'r1' });
-  const [url, init] = fetch.mock.calls[0].arguments as [string, RequestInit];
-  assert.match(url, /\/v2\/auth\/refresh-token$/);
-  assert.equal(init.method, 'POST');
-  assert.deepEqual(JSON.parse(String(init.body)), { refreshToken: 'r1' });
-  // Without it Fellow answers 401 "Invalid access token".
-  assert.equal((init.headers as Record<string, string>).Authorization, 'Bearer tok');
-  assert.deepEqual(next, { email: SESSION.email, accessToken: 'a2', refreshToken: 'r2' });
-});
-
-test('a refresh that returns no new refresh token keeps the old one', async (t) => {
-  const fetch = fellowAnswers(201, { accessToken: 'a2' });
-  t.after(() => fetch.mock.restore());
-
-  const next = await liveFellowClient.refresh({ ...SESSION, refreshToken: 'r1' });
-  assert.equal(next.refreshToken, 'r1');
-});
-
-test('a refused refresh carries its status', async (t) => {
-  const fetch = fellowAnswers(401, { message: 'Unauthorized' });
-  t.after(() => fetch.mock.restore());
-
-  const err = await liveFellowClient.refresh({ ...SESSION, refreshToken: 'r1' }).catch((e) => e);
-  assert.equal(isSessionExpired(err), true);
-});
-
-test("a token's lifetime is read from its claims, and anything else is null", () => {
-  const life = tokenLifetime(jwt({ iat: 1_000, exp: 1_900 }));
-  assert.equal(life?.expiresAt.getTime(), 1_900_000);
-  assert.equal(life!.expiresAt.getTime() - life!.issuedAt.getTime(), 900_000);
-  assert.equal(tokenLifetime('opaque-token'), null);
-  assert.equal(tokenLifetime(jwt({ sub: 'x' })), null);
-  assert.equal(tokenLifetime(undefined), null);
-});
-
 test('a name already on the machine clashes, except the profile being replaced', () => {
   const onMachine = [
     { id: 'f1', title: 'Medium roast' },
@@ -470,33 +362,19 @@ test('a name already on the machine clashes, except the profile being replaced',
   assert.equal(machineNameClash('Gone', onMachine), null);
 });
 
-test('sharing posts to the profile and returns the brew.link Fellow made', async (t) => {
-  const fetch = fellowAnswers(201, { link: 'https://brew.link/p/tOgFKQHSPZ/espresso' });
+test('only an espresso machine is offered espresso profiles', async (t) => {
+  const fetch = fellowAnswers(200, [
+    { id: 'FS_1', sku: '1SSE001', deviceType: 'Solo' },
+    { id: 'FB_1', sku: 'EBRWS1', displayName: 'Aiden' },
+  ]);
   t.after(() => fetch.mock.restore());
 
-  const link = await liveFellowClient.shareProfile(SESSION, 'FS_1', 'fp_1');
-  assert.equal(link, 'https://brew.link/p/tOgFKQHSPZ/espresso');
-  const [url, init] = fetch.mock.calls[0]!.arguments as [string, RequestInit];
-  assert.match(url, /\/v2\/solo\/devices\/FS_1\/profiles\/fp_1\/share$/);
-  assert.equal(init.method, 'POST');
-});
-
-test('ids from the route stay inside their path segment', async (t) => {
-  const fetch = fellowAnswers(200, []);
-  t.after(() => fetch.mock.restore());
-
-  await liveFellowClient.listProfiles(SESSION, 'FS_1/../../../v1/devices');
-  const [url] = fetch.mock.calls[0]!.arguments as [string];
-  assert.match(url, /\/v2\/solo\/devices\/FS_1%2F..%2F..%2F..%2Fv1%2Fdevices\/profiles$/);
-  assert.equal(new URL(url).pathname.split('/').length, 6);
-});
-
-test('a share answer that is not a brew.link is refused, not passed on', async (t) => {
-  const fetch = fellowAnswers(201, { link: 'https://example.com/p/1' });
-  t.after(() => fetch.mock.restore());
-
-  await assert.rejects(
-    liveFellowClient.shareProfile(SESSION, 'FS_1', 'fp_1'),
-    /without a brew\.link/,
+  const devices = await liveFellowClient.listDevices(SESSION);
+  assert.deepEqual(
+    devices.map((d) => [d.id, d.supportsEspressoProfiles]),
+    [
+      ['FS_1', true],
+      ['FB_1', false],
+    ],
   );
 });
