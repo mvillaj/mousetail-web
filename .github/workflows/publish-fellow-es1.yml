@@ -1,0 +1,50 @@
+name: Publish fellow-es1
+
+# A tag like fellow-es1-v0.1.0 publishes that version of packages/fellow-es1 to npm.
+on:
+  push:
+    tags: ['fellow-es1-v*']
+
+permissions:
+  contents: read
+  # npm trusted publishing and provenance: no npm token is stored.
+  id-token: write
+
+jobs:
+  publish:
+    name: publish to npm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Before setup-node, whose pnpm cache needs pnpm on the path.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      # Node 24 bundles npm 11.5.1 or later, which trusted publishing needs.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+          registry-url: 'https://registry.npmjs.org'
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Check the tag names the package's version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(node -p "require('./packages/fellow-es1/package.json').version")
+          if [ "$TAG" != "fellow-es1-v$version" ]; then
+            echo "Tag $TAG does not match fellow-es1 $version in package.json." >&2
+            exit 1
+          fi
+
+      - run: pnpm exec tsc -p packages/fellow-es1
+
+      - run: pnpm test:fellow
+
+      # pnpm applies publishConfig, so the tarball points at dist/; prepack builds it.
+      - run: pnpm pack --pack-destination "$RUNNER_TEMP"
+        working-directory: packages/fellow-es1
+
+      - run: npm publish "$RUNNER_TEMP"/fellow-es1-*.tgz --provenance --access public

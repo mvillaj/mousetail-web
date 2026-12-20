@@ -36,6 +36,7 @@ export interface FellowSession {
 export interface FellowClientOptions {
   // Fellow's API is picky about the User-Agent. No default is shipped: the caller chooses what to send.
   userAgent: string;
+  // An empty value means the default; a trailing slash is dropped.
   host?: string;
   // Defaults to the global fetch, looked up on each request.
   fetch?: typeof fetch;
@@ -127,7 +128,8 @@ export interface FellowClient {
 }
 
 export function createFellowClient(options: FellowClientOptions): FellowClient {
-  const host = options.host ?? DEFAULT_HOST;
+  let host = options.host || DEFAULT_HOST;
+  while (host.endsWith('/')) host = host.slice(0, -1);
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
   async function request<T>(

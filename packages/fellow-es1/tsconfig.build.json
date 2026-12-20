@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "outDir": "dist",
+    "rootDir": "src",
+    // Source imports end in .ts so Node's type stripping can run it; the published files import .js.
+    "rewriteRelativeImportExtensions": true
+  },
+  "exclude": ["src/**/__tests__/**"]
+}

@@ -67,6 +67,20 @@ test('the global fetch is used when none is given, looked up on each request', a
   assert.equal(fetch.mock.callCount(), 1);
 });
 
+test('an empty host means the default, and a trailing slash is dropped', async (t) => {
+  const fetch = mock.method(globalThis, 'fetch', async () => new Response('[]', { status: 200 }));
+  t.after(() => fetch.mock.restore());
+
+  await createFellowClient({ userAgent: 'Test/1', host: '' }).listProfiles(SESSION, 'FS_1');
+  await createFellowClient({ userAgent: 'Test/1', host: 'https://proxy.test/' }).listProfiles(
+    SESSION,
+    'FS_1',
+  );
+  const [first, second] = fetch.mock.calls.map((c) => String(c.arguments[0]));
+  assert.match(first, /^https:\/\/[^/]+\.amazonaws\.com\/v2\/solo\//);
+  assert.equal(second, 'https://proxy.test/v2/solo/devices/FS_1/profiles');
+});
+
 test('every Fellow request is bounded in time', async () => {
   const { client, call } = answering(200, []);
   await client.listProfiles(SESSION, 'FS_1');

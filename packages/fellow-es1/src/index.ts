@@ -15,6 +15,8 @@ export {
 } from './devices.ts';
 export {
   CUSTOM_FOLDER,
+  es1WireProfileReadSchema,
+  es1WireProfileSchema,
   isEditable,
   isMachineText,
   profileOrigin,

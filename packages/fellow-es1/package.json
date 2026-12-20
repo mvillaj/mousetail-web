@@ -1,17 +1,51 @@
 {
   "name": "fellow-es1",
   "version": "0.1.0",
-  "private": true,
   "description": "Unofficial client for the Fellow cloud API behind the Espresso Series 1. Not affiliated with or endorsed by Fellow.",
+  "keywords": [
+    "fellow",
+    "espresso",
+    "es1",
+    "espresso-series-1",
+    "coffee"
+  ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mvillaj/mousetail-web.git",
+    "directory": "packages/fellow-es1"
+  },
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts"
   },
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
   "scripts": {
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "prepack": "pnpm run build"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.5"
