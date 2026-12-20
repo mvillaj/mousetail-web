@@ -148,8 +148,10 @@ test("without the integration, Get profile shows a shared profile's brew.link an
   );
   await page.goto('/explore');
   await page.getByRole('button', { name: 'Profiles' }).click();
-  const card = page.locator('.card', { has: page.getByRole('link', { name: theirs.name }) });
-  await card.getByRole('button', { name: 'Get profile' }).click();
+  const card = page.locator('.profile-recipe', {
+    has: page.getByRole('link', { name: theirs.name }),
+  });
+  await card.getByRole('button', { name: 'Send to Fellow' }).click();
 
   const dialog = page.getByRole('dialog', { name: 'Get profile' });
   await expect(dialog.getByRole('link', { name: 'Open in Fellow app' })).toHaveAttribute(
@@ -196,8 +198,10 @@ test('with the integration, Get profile copies the profile and sends the copy', 
 
   await page.goto('/explore');
   await page.getByRole('button', { name: 'Profiles' }).click();
-  const card = page.locator('.card', { has: page.getByRole('link', { name: theirs.name }) });
-  await card.getByRole('button', { name: 'Get profile' }).click();
+  const card = page.locator('.profile-recipe', {
+    has: page.getByRole('link', { name: theirs.name }),
+  });
+  await card.getByRole('button', { name: 'Send to Fellow' }).click();
 
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText(/custom folder on Kitchen ES1/)).toBeVisible();

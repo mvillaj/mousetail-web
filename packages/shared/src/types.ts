@@ -93,6 +93,8 @@ export interface Coffee {
   // Shots rated DIALED_IN_MIN_RATING or higher; see isDialedIn.
   wellRatedShotCount?: number;
   cloneCount?: number;
+  // On the public library for a signed-in viewer: the id of their clone of it, if they have one.
+  myCloneId?: string | null;
 }
 
 export interface CoffeeBag {

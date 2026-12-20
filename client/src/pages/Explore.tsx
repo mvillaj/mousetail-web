@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, useReducedMotion, type Variants } from 'motion/react';
 import * as m from 'motion/react-m';
@@ -9,22 +9,21 @@ import { useMachines } from '../lib/machines';
 import { Banner, Empty } from '../components/ui';
 import { Placeholder } from '../components/Skeletons';
 import {
-  ExploreCoffeeFilters,
+  ExploreBar,
   ExploreCoffeesSkeleton,
   ExploreHead,
   ExploreProfilesSkeleton,
-  ExploreTabs,
   ExploreSignInBanner,
-  PROFILE_CURVE_HEIGHT,
 } from './PageSkeleton';
-import Tooltip from '../components/Tooltip';
-import { Copy as CopyIcon, SendHorizontal, type NavIcon } from '../components/NavIcons';
+import { Check } from 'lucide-react';
+import { ArrowRight, Copy as CopyIcon } from '../components/NavIcons';
 import GetProfileDialog, { espressoMachine } from '../components/GetProfileDialog';
 import CoffeeCard, { EAGER_CARDS } from '../components/CoffeeCard';
 import Toggle from '../components/Toggle';
-import { ProfileCurve } from '../components/charts';
-import { tempF } from '../lib/format';
-import { totalDurationS, yieldG } from '@brewlab/shared';
+import ProfileRecipeCard from '../components/ProfileRecipeCard';
+import CheckMark from '../components/CheckMark';
+import { useToast } from '../components/Toast';
+import { useProfileCurves } from '../hooks/useProfileCurves';
 
 // Lucide's eye. Turning it on, it blinks and a slash draws across; off, the slash draws back out.
 const slash: Variants = {
@@ -70,34 +69,139 @@ function HideEye({ hidden }: { hidden: boolean }) {
   );
 }
 
-// An icon button whose icon plays while hovered or focused; the tooltip and label name it.
-function CardAction({
-  label,
-  icon: Icon,
-  primary = false,
-  onClick,
-}: {
-  label: string;
-  icon: NavIcon;
-  primary?: boolean;
-  onClick: () => void;
-}) {
+// Hovered or keyboard-focused, for an icon that plays then. Keyboard focus only, so a click doesn't hold it.
+function useActive() {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
+  return [
+    hovered || focused,
+    {
+      onPointerEnter: () => setHovered(true),
+      onPointerLeave: () => setHovered(false),
+      onFocus: (e: FocusEvent<HTMLElement>) =>
+        setFocused(e.currentTarget.matches(':focus-visible')),
+      onBlur: () => setFocused(false),
+    },
+  ] as const;
+}
+
+// The card's main action, on a lighter wash: its arrow slides ahead while hovered, as Sign in's does.
+function SendAction({ label, onClick }: { label: string; onClick: () => void }) {
+  const [active, handlers] = useActive();
   return (
-    <Tooltip content={label}>
-      <button
-        className={`btn btn-icon${primary ? ' btn-primary' : ''}`}
-        aria-label={label}
-        onClick={onClick}
-        onPointerEnter={() => setHovered(true)}
-        onPointerLeave={() => setHovered(false)}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-      >
-        <Icon animate={hovered || focused} />
-      </button>
-    </Tooltip>
+    <button className="btn btn-sm send-action" onClick={onClick} {...handlers}>
+      {label}
+      <ArrowRight className="send-action-arrow" animate={active} />
+    </button>
+  );
+}
+
+// How long the tick stays on the button, before it gives way to a link to the copy.
+const CLONED_MS = 2000;
+
+// Clones once, and answers on the button itself, where the user is looking: it is held while the
+// request runs, then shows a tick in the copy icon's place. A failure is a toast, since the button resets.
+// With `shelf`, the tick then gives way to a link to the copy, and a copy made before (`copyId`) shows
+// that link from the start. Without it, the button keeps its tick and stays off.
+function CloneButton({
+  name,
+  clone,
+  copyId,
+  shelf,
+}: {
+  name: string;
+  clone: () => Promise<{ id: string }>;
+  copyId?: string | null;
+  shelf?: { label: string; to: (id: string) => string };
+}) {
+  const toast = useToast();
+  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
+  const [madeId, setMadeId] = useState<string>();
+  const [active, handlers] = useActive();
+
+  useEffect(() => {
+    if (state !== 'done' || !shelf) return;
+    const timer = setTimeout(() => setState('idle'), CLONED_MS);
+    return () => clearTimeout(timer);
+  }, [state, shelf]);
+
+  async function onClick() {
+    setState('busy');
+    try {
+      const made = await clone();
+      setMadeId(made.id);
+      setState('done');
+    } catch (err) {
+      setState('idle');
+      toast({
+        kind: 'error',
+        title: `Couldn't clone "${name}"`,
+        description: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  const done = state === 'done';
+  // The button is sized to the label showing, so it grows to fit "Cloned" and shrinks back.
+  const idleLabel = useRef<HTMLSpanElement>(null);
+  const doneLabel = useRef<HTMLSpanElement>(null);
+  const [widths, setWidths] = useState<{ idle: number; done: number }>();
+  useLayoutEffect(() => {
+    const idle = idleLabel.current;
+    const done = doneLabel.current;
+    if (!idle || !done) return;
+    const measure = () => {
+      if (idle.offsetWidth && done.offsetWidth) {
+        setWidths({ idle: idle.offsetWidth, done: done.offsetWidth });
+      }
+    };
+    measure();
+    // The web font arriving, or a text size change, moves the labels' widths after this first reading.
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(idle);
+    ro.observe(done);
+    return () => ro.disconnect();
+  }, []);
+  // Plus the button's padding (13px a side) and border (1px a side).
+  const width = widths ? (done ? widths.done : widths.idle) + 28 : undefined;
+  const shelfId = madeId ?? copyId;
+
+  return (
+    <>
+      {shelf && shelfId && !done ? (
+        <Link className="btn btn-sm btn-ghost clone-btn" to={shelf.to(shelfId)}>
+          <Check aria-hidden="true" className="clone-shelf-check" />
+          {shelf.label}
+        </Link>
+      ) : (
+        <button
+          className="btn btn-sm btn-ghost clone-btn"
+          data-done={done || undefined}
+          disabled={state !== 'idle'}
+          onClick={onClick}
+          style={{ width }}
+          {...handlers}
+        >
+          <span ref={idleLabel} aria-hidden={done || undefined} className="clone-label">
+            <CopyIcon animate={active} />
+            Clone
+          </span>
+          <span
+            ref={doneLabel}
+            aria-hidden={!done || undefined}
+            className="clone-label clone-label-done"
+          >
+            {/* Remounted on success so the tick draws in; otherwise it only holds the label's width. */}
+            <CheckMark key={String(done)} className="clone-mark" draw={done} />
+            Cloned
+          </span>
+        </button>
+      )}
+      <span className="sr-only" aria-live="polite">
+        {done ? `Cloned "${name}"` : ''}
+      </span>
+    </>
   );
 }
 
@@ -120,10 +224,17 @@ export default function Explore() {
   const [q, setQ] = useState('');
   const [roast, setRoast] = useState('');
   const [hideMine, setHideMine] = useState(false);
-  const [flash, setFlash] = useState<string | null>(null);
   const [getting, setGetting] = useState<BrewProfileRecord | null>(null);
   // Copies made from the dialog, by shared profile, so a retry sends the same copy.
   const [copies, setCopies] = useState<Record<string, string>>({});
+
+  // Search and filters on: an empty list is a miss, not an empty library.
+  const filtered = Boolean(q || roast || hideMine);
+  const clearAll = () => {
+    setQ('');
+    setRoast('');
+    setHideMine(false);
+  };
 
   const params = new URLSearchParams();
   if (q) params.set('q', q);
@@ -134,42 +245,33 @@ export default function Explore() {
   const fellow = useApi<FellowConnectionStatus>(user && canProfile ? '/fellow/status' : null);
   const machine = espressoMachine(fellow.data);
 
-  async function cloneCoffee(c: Coffee) {
-    await api(`/coffees/${c.id}/clone`, { method: 'POST' });
-    setFlash(`"${c.name}" is on your shelf.`);
-  }
-
-  async function cloneProfile(p: BrewProfileRecord) {
-    await api(`/profiles/${p.id}/clone`, { method: 'POST' });
-    setFlash(`"${p.name}" copied into your profiles.`);
-  }
+  const { plotRef, curveH, span } = useProfileCurves(profiles.data);
 
   return (
     <>
-      <ExploreHead canProfile={canProfile} signedIn={Boolean(user)} />
+      <ExploreHead canProfile={canProfile} />
 
-      <div className="row-wrap mb-4">
-        {canProfile ? <ExploreTabs tab={tab} onChange={setTab} /> : null}
-        {activeTab === 'coffees' ? (
-          <>
-            {user ? (
-              <Toggle pressed={hideMine} onPressedChange={setHideMine}>
-                <HideEye hidden={hideMine} />
-                Hide mine
-              </Toggle>
-            ) : null}
-            <ExploreCoffeeFilters q={q} onQ={setQ} roast={roast} onRoast={setRoast} />
-          </>
-        ) : null}
-      </div>
+      <ExploreBar
+        tab={activeTab}
+        onTab={setTab}
+        showTabs={canProfile}
+        q={q}
+        onQ={setQ}
+        roast={roast}
+        onRoast={setRoast}
+        hideMine={hideMine}
+        onHideMine={setHideMine}
+        mine={
+          user ? (
+            <Toggle pressed={hideMine} onPressedChange={setHideMine}>
+              <HideEye hidden={hideMine} />
+              Hide mine
+            </Toggle>
+          ) : null
+        }
+      />
 
       {user ? null : <ExploreSignInBanner tab={activeTab} />}
-
-      {flash ? (
-        <div className="mb-4">
-          <Banner kind="good">{flash}</Banner>
-        </div>
-      ) : null}
 
       {activeTab === 'coffees' ? (
         coffees.data == null ? (
@@ -191,14 +293,40 @@ export default function Explore() {
                 linked={Boolean(user)}
                 action={
                   !user || c.ownerId === user.id ? null : (
-                    <button className="btn btn-sm" onClick={() => cloneCoffee(c)}>
-                      Clone
-                    </button>
+                    <CloneButton
+                      name={c.name}
+                      copyId={c.myCloneId}
+                      shelf={{ label: 'On your shelf', to: (copy) => `/coffees/${copy}` }}
+                      clone={() =>
+                        api<{ id: string }>(`/coffees/${c.id}/clone`, { method: 'POST' }).catch(
+                          (err: unknown) => {
+                            // A refusal can mean this list is stale, such as a copy made in another tab.
+                            void coffees.reload();
+                            throw err;
+                          },
+                        )
+                      }
+                    />
                   )
                 }
               />
             ))}
           </div>
+        ) : filtered ? (
+          <Empty title="No matching coffees">
+            Nothing fits{' '}
+            {q && (roast || hideMine)
+              ? 'that search and these filters'
+              : q
+                ? 'that search'
+                : 'these filters'}
+            . Try something broader.
+            <div className="mt-2">
+              <button className="btn btn-sm btn-ghost" onClick={clearAll}>
+                Clear all
+              </button>
+            </div>
+          </Empty>
         ) : (
           <Empty title="Nothing published yet">
             Publish one of your own coffees to get this started.
@@ -213,45 +341,32 @@ export default function Explore() {
           </Placeholder>
         )
       ) : profiles.data.length ? (
-        <div className="grid grid-2">
-          {profiles.data.map((p) => (
-            <div key={p.id} className="card">
-              <div className="spread align-start mb-2">
-                <div className="grow min-w-0">
-                  <Link
-                    className="item-title card-title"
-                    to={p.userId === user?.id ? `/profiles/${p.id}` : `/explore/profiles/${p.id}`}
-                  >
-                    {p.name}
-                  </Link>
-                  <div className="small faint">by {p.ownerName}</div>
-                </div>
-                {!user || p.userId === user.id ? null : (
-                  <div className="card-actions">
+        <div className="grid profile-recipes">
+          {profiles.data.map((p, i) => (
+            <ProfileRecipeCard
+              key={p.id}
+              record={p}
+              to={p.userId === user?.id ? `/profiles/${p.id}` : `/explore/profiles/${p.id}`}
+              subtitle={`by ${p.ownerName}`}
+              plotRef={i === 0 ? plotRef : undefined}
+              curveH={curveH}
+              span={span}
+              foot={
+                !user || p.userId === user.id ? null : (
+                  <div className="profile-recipe-actions">
+                    <CloneButton
+                      name={p.name}
+                      clone={() =>
+                        api<{ id: string }>(`/profiles/${p.id}/clone`, { method: 'POST' })
+                      }
+                    />
                     {machine || p.shareLink ? (
-                      <CardAction
-                        label="Get profile"
-                        icon={SendHorizontal}
-                        primary
-                        onClick={() => setGetting(p)}
-                      />
+                      <SendAction label="Send to Fellow" onClick={() => setGetting(p)} />
                     ) : null}
-                    <CardAction label="Clone" icon={CopyIcon} onClick={() => cloneProfile(p)} />
                   </div>
-                )}
-              </div>
-              <ProfileCurve profile={p.profile} height={PROFILE_CURVE_HEIGHT} />
-              <div className="row-wrap small mt-2">
-                <span className="tag mono">{tempF(p.profile.brewTempC)}</span>
-                <span className="tag mono">
-                  {p.profile.doseG} → {yieldG(p.profile)} g
-                </span>
-                <span className="tag mono">1:{p.profile.ratio}</span>
-                <span className="tag mono">{totalDurationS(p.profile)}s</span>
-                <span className="tag">{p.profile.stages.length} stages</span>
-              </div>
-              {p.description ? <p className="small dim mb-0">{p.description}</p> : null}
-            </div>
+                )
+              }
+            />
           ))}
         </div>
       ) : (

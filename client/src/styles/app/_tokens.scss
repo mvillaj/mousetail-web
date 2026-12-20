@@ -254,6 +254,8 @@
   --wash: color-mix(in oklab, var(--text) 8%, transparent);
   --wash-strong: color-mix(in oklab, var(--text) 14%, transparent);
 
+  /* Rules inside a card: lighter than --border, which frames the card itself. */
+  --divider-subtle: color-mix(in oklab, var(--border) 65%, var(--surface));
   --action-hover: color-mix(in oklab, var(--action) 86%, var(--text));
   --action-soft: color-mix(in oklab, var(--action) 12%, var(--surface));
   --action-line: color-mix(in oklab, var(--action) 34%, var(--surface));

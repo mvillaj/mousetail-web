@@ -81,12 +81,28 @@ export function publicCoffees(
   // The viewer's own coffees show their bags here too, freezer and spares included, as on their shelf.
   const freezer = viewerId ? shelfFreezer(db, viewerId) : new Map<string, FreezerStint[]>();
   const spares = viewerId ? shelfSpares(db, viewerId) : new Map<string, SpareBag[]>();
+  const clones = viewerId ? clonesBy(db, viewerId) : new Map<string, string>();
   return rows.map((r) =>
     forViewer(
-      { ...toCoffee(r), freezer: freezer.get(r.id) ?? [], spareBags: spares.get(r.id) ?? [] },
+      {
+        ...toCoffee(r),
+        freezer: freezer.get(r.id) ?? [],
+        spareBags: spares.get(r.id) ?? [],
+        myCloneId: viewerId ? (clones.get(r.id) ?? null) : undefined,
+      },
       viewerId,
     ),
   );
+}
+
+// The viewer's clones, by the coffee each was cloned from.
+export function clonesBy(db: DatabaseSync, userId: string): Map<string, string> {
+  const rows = db
+    .prepare(
+      'SELECT id, cloned_from_id FROM coffees WHERE owner_id = ? AND cloned_from_id IS NOT NULL ORDER BY created_at',
+    )
+    .all(userId) as { id: string; cloned_from_id: string }[];
+  return new Map(rows.map((r) => [r.cloned_from_id, r.id]));
 }
 
 // One coffee as `viewerId` may see it: their own, or a public one. Null otherwise.

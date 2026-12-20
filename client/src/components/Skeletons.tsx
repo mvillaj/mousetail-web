@@ -68,7 +68,7 @@ export function CoffeeCardSkeleton({ index, byline = false }: { index: number; b
         </p>
         {byline ? (
           <p className="coffee-card-meta faint">
-            <SkeletonText>by Sample Name · cloned 3×</SkeletonText>
+            <SkeletonText>by Sample Name</SkeletonText>
           </p>
         ) : null}
         <div className="coffee-card-foot">
