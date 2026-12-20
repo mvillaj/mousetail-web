@@ -51,7 +51,7 @@
   grid-template-columns: auto 1fr auto;
   gap: 10px;
   align-items: start;
-  padding: 12px 10px 14px 14px;
+  padding: 14px;
   transition: opacity 0.2s;
 }
 /* Tucked: only its edge shows, so its words would be noise. */
@@ -89,7 +89,8 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  margin: -4px -2px 0 0;
+  /* Bleeds evenly past the title line, so the row is one line tall and the X sits as far in as the icon. */
+  margin: -4px -8px -4px 0;
   padding: 0;
   border: 0;
   border-radius: 8px;

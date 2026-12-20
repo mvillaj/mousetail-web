@@ -283,13 +283,65 @@
 }
 
 .dialin-card:has(> .empty) {
+  position: relative;
+  overflow: clip;
   display: flex;
   flex-direction: column;
 }
+/* A cup's ring left on the page, cropped by the card's corner. The SVG is a mask, so the colour follows the theme. */
+.dialin-card:has(> .empty)::after {
+  content: '';
+  position: absolute;
+  /* Centred just past the corner, so the arc stays below and right of the copy. */
+  right: -270px;
+  bottom: -250px;
+  width: 420px;
+  aspect-ratio: 1;
+  background: var(--roast-medium-dark);
+  opacity: 0.42;
+  -webkit-mask: url('../../../assets/coffee-ring.svg') center / contain no-repeat;
+  mask: url('../../../assets/coffee-ring.svg') center / contain no-repeat;
+  pointer-events: none;
+}
+:root[data-theme='dark'] .dialin-card:has(> .empty)::after {
+  opacity: 0.5;
+}
+.dialin-card:has(> .empty) > * {
+  position: relative;
+  z-index: 1;
+}
+/* Set like a passage in a brewing journal: a ruled, left-aligned excerpt, not a centred notice. */
 .dialin-card > .empty {
   flex: 1;
   display: grid;
-  place-content: center;
+  align-content: center;
+  justify-items: start;
+  padding: 28px 0 36px;
+  text-align: left;
+}
+.dialin-card > .empty > * {
+  max-width: 30ch;
+  padding-left: 18px;
+  border-left: 1px solid var(--border-strong);
+}
+.dialin-card > .empty h3 {
+  margin: 0;
+  padding-bottom: 6px;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.4rem;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+}
+.dialin-card > .empty .small {
+  margin: 0;
+  padding-top: 2px;
+  color: var(--text-dim);
+  font-size: 0.92rem;
+  line-height: 1.6;
+  text-wrap: pretty;
 }
 
 /* Oldest left. */
