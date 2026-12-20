@@ -6,14 +6,24 @@ import { type BrewProfileRecord, type Coffee, type FellowConnectionStatus } from
 import { api, useApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useMachines } from '../lib/machines';
-import { Banner, Empty, Segmented, Skeleton } from '../components/ui';
+import { Banner, Empty } from '../components/ui';
+import { Placeholder } from '../components/Skeletons';
+import {
+  ExploreCoffeeFilters,
+  ExploreCoffeesSkeleton,
+  ExploreHead,
+  ExploreProfilesSkeleton,
+  ExploreTabs,
+  ExploreSignInBanner,
+  PROFILE_CURVE_HEIGHT,
+} from './PageSkeleton';
 import Tooltip from '../components/Tooltip';
 import { Copy as CopyIcon, SendHorizontal, type NavIcon } from '../components/NavIcons';
 import GetProfileDialog, { espressoMachine } from '../components/GetProfileDialog';
 import CoffeeCard, { EAGER_CARDS } from '../components/CoffeeCard';
 import Toggle from '../components/Toggle';
 import { ProfileCurve } from '../components/charts';
-import { ROAST_LEVELS, tempF } from '../lib/format';
+import { tempF } from '../lib/format';
 import { totalDurationS, yieldG } from '@brewlab/shared';
 
 // Lucide's eye. Turning it on, it blinks and a slash draws across; off, the slash draws back out.
@@ -136,25 +146,10 @@ export default function Explore() {
 
   return (
     <>
-      <div className="page-head">
-        <h1>Explore</h1>
-        <p>
-          {canProfile ? 'Coffees and profiles' : 'Coffees'} other people have published.
-          {user ? ' Clone anything onto your own shelf.' : null}
-        </p>
-      </div>
+      <ExploreHead canProfile={canProfile} signedIn={Boolean(user)} />
 
       <div className="row-wrap mb-4">
-        {canProfile ? (
-          <Segmented
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: 'coffees', label: 'Coffees' },
-              { value: 'profiles', label: 'Profiles' },
-            ]}
-          />
-        ) : null}
+        {canProfile ? <ExploreTabs tab={tab} onChange={setTab} /> : null}
         {activeTab === 'coffees' ? (
           <>
             {user ? (
@@ -163,40 +158,12 @@ export default function Explore() {
                 Hide mine
               </Toggle>
             ) : null}
-            <input
-              className="max-w-md"
-              placeholder="Search roaster, origin, varietal…"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <select className="max-w-sm" value={roast} onChange={(e) => setRoast(e.target.value)}>
-              <option value="">Any roast level</option>
-              {ROAST_LEVELS.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
+            <ExploreCoffeeFilters q={q} onQ={setQ} roast={roast} onRoast={setRoast} />
           </>
         ) : null}
       </div>
 
-      {user ? null : (
-        <div className="mb-4">
-          <Banner kind="info">
-            <Link className="link" to="/sign-in">
-              Sign in
-            </Link>{' '}
-            or{' '}
-            <Link className="link" to="/sign-up">
-              sign up
-            </Link>{' '}
-            {activeTab === 'coffees'
-              ? 'to clone coffees onto your shelf.'
-              : 'to send profiles straight to your machine, save a copy or share them.'}
-          </Banner>
-        </div>
-      )}
+      {user ? null : <ExploreSignInBanner tab={activeTab} />}
 
       {flash ? (
         <div className="mb-4">
@@ -209,7 +176,9 @@ export default function Explore() {
           coffees.error ? (
             <Banner kind="bad">Couldn't load published coffees: {coffees.error}</Banner>
           ) : (
-            <Skeleton label="Loading coffees" className="card" />
+            <Placeholder label="Loading coffees">
+              <ExploreCoffeesSkeleton />
+            </Placeholder>
           )
         ) : coffees.data.length ? (
           <div className="grid grid-2 shelf-grid">
@@ -239,7 +208,9 @@ export default function Explore() {
         profiles.error ? (
           <Banner kind="bad">Couldn't load shared profiles: {profiles.error}</Banner>
         ) : (
-          <Skeleton label="Loading profiles" className="card" />
+          <Placeholder label="Loading profiles">
+            <ExploreProfilesSkeleton />
+          </Placeholder>
         )
       ) : profiles.data.length ? (
         <div className="grid grid-2">
@@ -269,7 +240,7 @@ export default function Explore() {
                   </div>
                 )}
               </div>
-              <ProfileCurve profile={p.profile} height={150} />
+              <ProfileCurve profile={p.profile} height={PROFILE_CURVE_HEIGHT} />
               <div className="row-wrap small mt-2">
                 <span className="tag mono">{tempF(p.profile.brewTempC)}</span>
                 <span className="tag mono">

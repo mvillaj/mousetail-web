@@ -137,6 +137,10 @@
   color: var(--text-dim);
   font-size: 1.04rem;
 }
+.landing .intro-copy .lead + .lead,
+.landing .stage-body .lead + .lead {
+  margin-top: -12px;
+}
 
 /* The profile as a ghost, the shot drawn over it with a playhead, and a filling glass. */
 .landing .pull {
@@ -553,6 +557,14 @@
   letter-spacing: -0.01em;
   font-variation-settings: 'opsz' 24;
   color: var(--text-dim);
+}
+.landing .close .close-note {
+  margin-top: 18px;
+  font-family: inherit;
+  font-weight: 400;
+  font-size: 0.84rem;
+  letter-spacing: 0;
+  font-variation-settings: normal;
 }
 .landing .close .landing-ctas {
   justify-content: center;

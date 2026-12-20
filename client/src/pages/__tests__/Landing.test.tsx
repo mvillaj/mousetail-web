@@ -62,10 +62,11 @@ describe('Landing', () => {
     );
     // The splash says what the app is for.
     expect(splash).toHaveTextContent(
-      'Track your shots, manage your recipes, and build custom extraction profiles.',
+      'Track your shots, dial in your coffee, and build custom extraction profiles.',
     );
-    // The page still says which machine it is for, below the splash.
-    expect(splash.closest('main')).toHaveTextContent(/builds only what the ES1 runs/);
+    expect(splash).toHaveTextContent('Built with the Fellow Espresso Series 1 in mind.');
+    // Owners of other machines are told the log and coach still work for them.
+    expect(splash.closest('main')).toHaveTextContent(/Don’t have an ES1\?/);
     // The headline and its press belong to the main landmark, not before it.
     expect(splash.closest('main')).not.toBeNull();
     // The one press shows the pull; the account ask waits until the coach has earned it.
@@ -74,7 +75,7 @@ describe('Landing', () => {
     expect(press[0]).toHaveAccessibleName(/watch a shot pull/i);
     expect(press[0]).toHaveAttribute('href', '#pull');
     expect(within(splash).queryByRole('link', { name: 'Create account' })).toBeNull();
-    expect(screen.getByRole('link', { name: /coach my own shots/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /get dial-in suggestions/i })).toHaveAttribute(
       'href',
       '/sign-up',
     );
@@ -89,6 +90,16 @@ describe('Landing', () => {
       '/sign-up',
     );
     expect(screen.queryByRole('heading', { name: /who it/i })).toBeNull();
+    expect(close).toHaveTextContent('Free and open source');
+  });
+
+  it('links the source beside the legal pages', () => {
+    renderLanding();
+    const legal = screen.getByRole('navigation', { name: 'Legal' });
+    expect(within(legal).getByRole('link', { name: 'GitHub' })).toHaveAttribute(
+      'href',
+      'https://github.com/mvillaj/mousetail-web',
+    );
   });
 
   it('holds the pull until it scrolls into view', () => {
@@ -102,7 +113,8 @@ describe('Landing', () => {
     act(() => reveal!());
     act(() => vi.advanceTimersByTime(10_000));
     expect(again).toBeEnabled();
-    expect(screen.getByText(/g out, balanced/)).toBeInTheDocument();
+    expect(screen.getByText(/g out$/)).toBeInTheDocument();
+    expect(screen.queryByText(/balanced/i)).toBeNull();
   });
 
   it('shows the finished pull at once under reduced motion', () => {

@@ -53,7 +53,7 @@ const SAMPLES = [
 ];
 const sample = (i: number) => SAMPLES[i % SAMPLES.length];
 
-export function CoffeeCardSkeleton({ index }: { index: number }) {
+export function CoffeeCardSkeleton({ index, byline = false }: { index: number; byline?: boolean }) {
   return (
     <article className="coffee-card">
       <div className="coffee-card-media">
@@ -66,6 +66,11 @@ export function CoffeeCardSkeleton({ index }: { index: number }) {
         <p className="coffee-card-meta">
           <SkeletonText>{sample(index).meta}</SkeletonText>
         </p>
+        {byline ? (
+          <p className="coffee-card-meta faint">
+            <SkeletonText>by Sample Name · cloned 3×</SkeletonText>
+          </p>
+        ) : null}
         <div className="coffee-card-foot">
           <span className="tag skeleton-block">12d off roast</span>
         </div>
