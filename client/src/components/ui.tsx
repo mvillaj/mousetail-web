@@ -487,26 +487,32 @@ export function Modal({
   );
 }
 
+// An option with an icon shows only the icon; its label names the button instead.
+// `label` names the whole set, for options that don't say what they choose between.
 export function Segmented<T extends string>({
   options,
   value,
   onChange,
+  label,
 }: {
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; icon?: LucideIcon }[];
   value: T;
   onChange: (v: T) => void;
+  label?: string;
 }) {
   return (
-    <div className="segmented">
-      {options.map((o) => (
+    <div className="segmented" role={label ? 'group' : undefined} aria-label={label}>
+      {options.map(({ value: v, label: name, icon: Icon }) => (
         <button
-          key={o.value}
+          key={v}
           type="button"
-          className={o.value === value ? 'on' : ''}
-          aria-pressed={o.value === value}
-          onClick={() => onChange(o.value)}
+          className={`${v === value ? 'on' : ''}${Icon ? ' segmented-icon' : ''}`}
+          aria-pressed={v === value}
+          aria-label={Icon ? name : undefined}
+          title={Icon ? name : undefined}
+          onClick={() => onChange(v)}
         >
-          {o.label}
+          {Icon ? <Icon aria-hidden="true" /> : name}
         </button>
       ))}
     </div>

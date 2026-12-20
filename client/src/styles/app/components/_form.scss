@@ -143,6 +143,13 @@ input[type='range'] {
     color 0.15s,
     box-shadow 0.15s;
 }
+.segmented button.segmented-icon {
+  padding: 0 10px;
+}
+.segmented-icon svg {
+  width: 18px;
+  height: 18px;
+}
 /* A pill the fields' height, like .segmented; pressed, it takes the action colour. */
 .toggle {
   font: inherit;
