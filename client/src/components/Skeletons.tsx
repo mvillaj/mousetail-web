@@ -7,20 +7,24 @@ import ShotGlass from './ShotGlass';
 // one's size at every width and the content lands where the bars were.
 
 // Holds placeholders back so a quick load shows none, then draws them hidden from screen readers and
-// out of reach of taps and the keyboard. `immediate` skips the wait.
+// out of reach of taps and the keyboard. `immediate` skips the wait. `wholePage` false marks a part
+// that loads on its own, which the launch screen does not wait for.
 export function Placeholder({
   label,
   immediate = false,
+  wholePage = true,
   children,
 }: {
   label: string;
   immediate?: boolean;
+  wholePage?: boolean;
   children: ReactNode;
 }) {
   const shown = usePlaceholderShown({ immediate });
-  if (!shown) return <div role="status" />;
+  const pageLoading = wholePage ? '' : undefined;
+  if (!shown) return <div role="status" data-page-loading={pageLoading} />;
   return (
-    <div role="status">
+    <div role="status" data-page-loading={pageLoading}>
       <p className="sr-only">{label}</p>
       <div aria-hidden="true" inert>
         {children}
