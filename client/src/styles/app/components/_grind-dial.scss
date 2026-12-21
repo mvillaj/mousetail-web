@@ -157,7 +157,6 @@
 }
 .grind-dial-track {
   --reserve: 26px;
-  --clearance: 5px;
   position: relative;
   padding-top: var(--reserve);
 }
@@ -226,12 +225,11 @@
 .grind-dial-track input.idle {
   opacity: 0.5;
 }
-/* Where the last shot sat: a word and a line that stops short of the thumb, even when they coincide. */
+/* Where the last shot sat: a word and a line centred between it and the dot, even when they coincide. */
 .grind-dial-last {
   position: absolute;
   top: 0;
   left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--p));
-  height: calc(var(--reserve) - var(--clearance));
   transform: translateX(-50%);
   font-size: 0.72rem;
   font-weight: 600;
@@ -243,7 +241,8 @@
   content: '';
   position: absolute;
   left: 50%;
-  bottom: 0;
+  /* Centred between the word and the visible dot, which starts below the thumb's 3px border. */
+  top: calc((0.72rem + var(--reserve) + 3px) / 2 - 4.5px);
   width: 1px;
   height: 9px;
   background: var(--text-faint);
