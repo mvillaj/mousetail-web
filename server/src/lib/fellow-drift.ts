@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { es1WireProfileReadSchema, type Es1WireProfileRead } from 'fellow-es1';
-import { formatRatio, roundF, uniqueProfileName } from '@brewlab/shared';
-import { fromEs1Wire } from '../fellow/live.ts';
+import { es1WireProfileReadSchema, type Es1WireProfile, type Es1WireProfileRead } from 'fellow-es1';
+import { formatRatio, roundF, uniqueProfileName, type Es1Profile } from '@brewlab/shared';
+import { fromEs1Wire, preservedFrom, toEs1Payload } from '../fellow/live.ts';
 import { jsonCol, nowIso } from './db.ts';
 import { profileNamesOf } from './profile-names.ts';
 
@@ -12,7 +12,7 @@ const onOff = (v: boolean | string | null | undefined) =>
   v === true || v === 'on' ? 'On' : v === false || v === 'off' ? 'Off' : '—';
 
 // What the user can see or change on the machine, as shown. Left out: id, timestamps and settingsVersion, which Fellow rewrites on its own.
-const FIELDS: { label: string; show: (w: Es1WireProfileRead) => string }[] = [
+const FIELDS: { label: string; show: (w: Es1WireProfile) => string }[] = [
   { label: 'Name', show: (w) => text(w.title) },
   { label: 'Description', show: (w) => text(w.notes) },
   { label: 'Roaster', show: (w) => text(w.roasterName) },
@@ -45,7 +45,7 @@ export interface WireChange {
 }
 
 // What differs between two copies of the same profile, as the user would read it.
-export function wireChanges(before: Es1WireProfileRead, after: Es1WireProfileRead): WireChange[] {
+export function wireChanges(before: Es1WireProfile, after: Es1WireProfile): WireChange[] {
   return FIELDS.flatMap(({ label, show }) => {
     const was = show(before);
     const now = show(after);
@@ -68,17 +68,49 @@ export function onMachineById(
   return null;
 }
 
+export type MachineCheck =
+  // Not on the machine any more, or Fellow marks it deleted.
+  | { status: 'gone' }
+  // On the machine, but there is no saved copy from the last sync to compare it with.
+  | { status: 'unknown' }
+  | { status: 'in_sync' }
+  | { status: 'changed'; changes: WireChange[] };
+
+// Where the machine's copy stands against what was saved at the last import or push.
+export function checkAgainstMachine(
+  syncedWire: unknown,
+  fellowProfileId: string | null,
+  onMachine: unknown[],
+): MachineCheck {
+  const current = onMachineById(onMachine, fellowProfileId);
+  if (!current) return { status: 'gone' };
+  const baseline = es1WireProfileReadSchema.safeParse(jsonCol<unknown>(syncedWire, null));
+  if (!baseline.success) return { status: 'unknown' };
+  const changes = wireChanges(baseline.data, current);
+  return changes.length ? { status: 'changed', changes } : { status: 'in_sync' };
+}
+
 // What changed on the machine since the last sync, or null when nothing did or there is nothing to compare.
 export function machineDrift(
   syncedWire: unknown,
   fellowProfileId: string | null,
   onMachine: unknown[],
 ): WireChange[] | null {
+  const check = checkAgainstMachine(syncedWire, fellowProfileId, onMachine);
+  return check.status === 'changed' ? check.changes : null;
+}
+
+// Whether sending the profile as it is now would leave the machine's copy as it already is, so an
+// edit that was undone does not leave it marked as unsent. No saved copy to compare means no.
+export function matchesSyncedCopy(
+  profile: Es1Profile,
+  sourceWire: unknown,
+  syncedWire: unknown,
+): boolean {
   const baseline = es1WireProfileReadSchema.safeParse(jsonCol<unknown>(syncedWire, null));
-  const current = onMachineById(onMachine, fellowProfileId);
-  if (!baseline.success || !current) return null;
-  const changes = wireChanges(baseline.data, current);
-  return changes.length ? changes : null;
+  if (!baseline.success) return false;
+  const preserved = preservedFrom(jsonCol<Es1WireProfileRead | null>(sourceWire, null));
+  return wireChanges(baseline.data, toEs1Payload(profile, preserved)).length === 0;
 }
 
 // Fellow's copy replaces ours, keeping the profile's id so shots and history still point at it.

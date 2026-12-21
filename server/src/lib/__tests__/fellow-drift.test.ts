@@ -4,8 +4,15 @@ import { test } from 'node:test';
 
 process.env.BREWLAB_DB = ':memory:';
 const { runMigrations } = await import('../migrate.ts');
-const { adoptMachineCopy, machineDrift, onMachineById, wireChanges } =
-  await import('../fellow-drift.ts');
+const {
+  adoptMachineCopy,
+  checkAgainstMachine,
+  machineDrift,
+  matchesSyncedCopy,
+  onMachineById,
+  wireChanges,
+} = await import('../fellow-drift.ts');
+const { fromEs1Wire } = await import('../../fellow/live.ts');
 
 const wire = {
   id: 'fp_1',
@@ -198,4 +205,51 @@ test("a create's answer reads as the profile and matches the machine's listing o
 test('a space at the end of the notes is not a change', () => {
   const listed = { ...UPDATE_ANSWER, notes: `${UPDATE_ANSWER.notes} ` };
   assert.deepEqual(wireChanges(UPDATE_ANSWER, listed), []);
+});
+
+test('a profile still as it was last synced is in sync', () => {
+  assert.deepEqual(checkAgainstMachine(JSON.stringify(wire), 'fp_1', [wire]), {
+    status: 'in_sync',
+  });
+});
+
+test('a profile edited on the machine is reported with what changed', () => {
+  assert.deepEqual(checkAgainstMachine(JSON.stringify(wire), 'fp_1', [{ ...wire, dose: 19 }]), {
+    status: 'changed',
+    changes: [{ label: 'Dose', was: '18 g', now: '19 g' }],
+  });
+});
+
+test('a profile with nothing saved from its last sync is unknown, not in sync', () => {
+  assert.deepEqual(checkAgainstMachine(null, 'fp_1', [wire]), { status: 'unknown' });
+});
+
+test('a profile no longer on the machine is gone, with or without a saved copy', () => {
+  assert.deepEqual(checkAgainstMachine(JSON.stringify(wire), 'fp_1', []), { status: 'gone' });
+  assert.deepEqual(checkAgainstMachine(null, 'fp_1', []), { status: 'gone' });
+});
+
+test('a profile saved as it was last synced matches the machine copy, so there is nothing to send', () => {
+  assert.equal(matchesSyncedCopy(fromEs1Wire(wire), wire, JSON.stringify(wire)), true);
+});
+
+test('a changed title is not a match, and putting it back is', () => {
+  const profile = fromEs1Wire(wire);
+  const baseline = JSON.stringify(wire);
+  assert.equal(matchesSyncedCopy({ ...profile, name: 'Other name' }, wire, baseline), false);
+  assert.equal(matchesSyncedCopy({ ...profile, name: wire.title }, wire, baseline), true);
+});
+
+test('a changed dose or stage is not a match', () => {
+  const profile = fromEs1Wire(wire);
+  const baseline = JSON.stringify(wire);
+  assert.equal(matchesSyncedCopy({ ...profile, doseG: 19 }, wire, baseline), false);
+  const stages = profile.stages.map((s) =>
+    s.kind === 'infusion' ? { ...s, pressureBar: s.pressureBar - 1 } : s,
+  );
+  assert.equal(matchesSyncedCopy({ ...profile, stages }, wire, baseline), false);
+});
+
+test('with no saved copy to compare, an edited profile stays unsent', () => {
+  assert.equal(matchesSyncedCopy(fromEs1Wire(wire), wire, null), false);
 });

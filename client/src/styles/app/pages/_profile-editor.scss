@@ -66,6 +66,21 @@
   flex: none;
   flex-wrap: nowrap;
 }
+.profile-send {
+  position: relative;
+}
+/* Changes the machine does not have yet. */
+.profile-send[data-unsent]::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--action);
+  box-shadow: 0 0 0 2px var(--surface);
+}
 .profile-dirty {
   font-size: 0.86rem;
   font-weight: 600;

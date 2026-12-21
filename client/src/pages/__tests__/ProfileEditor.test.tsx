@@ -1116,6 +1116,180 @@ describe('Profile editor curve notes', () => {
   });
 });
 
+describe('syncing with Fellow', () => {
+  const sent = {
+    origin: 'custom',
+    syncState: 'pushed',
+    fellowProfileId: 'fp_1',
+    sourceDeviceId: 'FS_1',
+  } as const;
+
+  // Records every call; the profile and what /fellow/check answers are the test's to set.
+  function serve(over: Partial<BrewProfileRecord>, check: () => Response) {
+    const calls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push(`${init?.method ?? 'GET'} ${url}`);
+        if (url === '/api/fellow/status') return json(200, { optedIn: true, connected: true });
+        if (url === '/api/fellow/check/prf_lever') return check();
+        if (url === '/api/fellow/push/prf_lever')
+          return json(200, { ok: true, message: 'Updated "Lever" on the machine.', warnings: [] });
+        return json(200, { ...record('prf_lever', 'Lever'), ...over });
+      }),
+    );
+    return calls;
+  }
+
+  const sync = async () => {
+    renderAt('/profiles/prf_lever');
+    await userEvent.click(await screen.findByRole('button', { name: 'Sync with Fellow' }));
+  };
+
+  it('is offered only for a profile that was sent from Mousetail', async () => {
+    serve({}, () => json(200, { status: 'in_sync' }));
+    renderAt('/profiles/prf_lever');
+    await screen.findByRole('button', { name: 'Send to Fellow' });
+    expect(screen.queryByRole('button', { name: 'Sync with Fellow' })).toBeNull();
+  });
+
+  it('replaces Send for a profile already on the machine, so there is one button', async () => {
+    serve(sent, () => json(200, { status: 'in_sync' }));
+    renderAt('/profiles/prf_lever');
+
+    expect(await screen.findByRole('button', { name: 'Sync with Fellow' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send to Fellow' })).toBeNull();
+  });
+
+  it('marks the button when there are changes the machine does not have', async () => {
+    serve({ ...sent, syncState: 'stale' }, () => json(200, { status: 'in_sync' }));
+    renderAt('/profiles/prf_lever');
+
+    const button = await screen.findByRole('button', { name: 'Sync with Fellow' });
+    expect(button).toHaveAttribute('data-unsent', 'true');
+    // The dot is explained on hover, and the browser's own title would only say it twice.
+    expect(button).not.toHaveAttribute('title');
+    // Said to screen readers always, and shown on hover.
+    expect(button).toHaveAccessibleDescription(/changes your machine doesn’t have yet/);
+    await userEvent.hover(button);
+    await vi.waitFor(() =>
+      expect(document.querySelector('.tooltip')).toHaveTextContent(/doesn’t have yet/),
+    );
+  });
+
+  it('marks the button for unsaved edits too', async () => {
+    serve(sent, () => json(200, { status: 'in_sync' }));
+    renderAt('/profiles/prf_lever');
+    await screen.findByRole('button', { name: 'Sync with Fellow' });
+    const group = screen.getByRole('group', { name: 'Transitions' });
+    await userEvent.click(within(group).getByRole('button', { name: 'Fast' }));
+
+    expect(screen.getByRole('button', { name: 'Sync with Fellow' })).toHaveAttribute(
+      'data-unsent',
+      'true',
+    );
+  });
+
+  it('is not marked when the machine already has everything', async () => {
+    serve(sent, () => json(200, { status: 'in_sync' }));
+    renderAt('/profiles/prf_lever');
+
+    const button = await screen.findByRole('button', { name: 'Sync with Fellow' });
+    expect(button).not.toHaveAttribute('data-unsent');
+    expect(button).toHaveAttribute('title', 'Sync with Fellow');
+  });
+
+  it('is not offered for a factory profile imported from the machine', async () => {
+    serve({ ...sent, origin: 'factory' }, () => json(200, { status: 'in_sync' }));
+    renderAt('/profiles/prf_lever');
+    await screen.findByRole('group', { name: 'Transitions' });
+    expect(screen.queryByRole('button', { name: 'Sync with Fellow' })).toBeNull();
+  });
+
+  it('says it is in sync, and sends nothing', async () => {
+    const calls = serve(sent, () => json(200, { status: 'in_sync' }));
+    await sync();
+
+    const dialog = await screen.findByRole('dialog', { name: 'In sync' });
+    expect(within(dialog).getByText(/matches the one on your machine/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /send/i })).toBeNull();
+    expect(calls.some((c) => c.includes('/fellow/push'))).toBe(false);
+  });
+
+  it('offers to send when Fellow is unchanged but this profile has unsent changes', async () => {
+    const calls = serve({ ...sent, syncState: 'stale' }, () => json(200, { status: 'in_sync' }));
+    await sync();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Fellow is unchanged' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send to Fellow' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Sent' })).toBeInTheDocument();
+    expect(calls).toContain('POST /api/fellow/push/prf_lever');
+  });
+
+  it('shows what changed in Fellow and lets the user choose a side', async () => {
+    serve(sent, () =>
+      json(200, {
+        status: 'changed',
+        changes: [{ label: 'Temperature', was: '199 °F', now: '203 °F' }],
+      }),
+    );
+    await sync();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Changed in Fellow' });
+    expect(within(dialog).getByRole('row', { name: /Temperature/ })).toHaveTextContent('203 °F');
+    expect(within(dialog).getByRole('button', { name: 'Use Fellow’s version' })).toBeEnabled();
+  });
+
+  it('warns that using Fellow’s version discards unsaved edits', async () => {
+    serve(sent, () =>
+      json(200, {
+        status: 'changed',
+        changes: [{ label: 'Temperature', was: '199 °F', now: '203 °F' }],
+      }),
+    );
+    renderAt('/profiles/prf_lever');
+    await userEvent.type(await screen.findByLabelText(/^Description/), ' and sweet');
+    await userEvent.click(screen.getByRole('button', { name: 'Sync with Fellow' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Changed in Fellow' });
+    expect(within(dialog).getByText(/unsaved changes here/)).toBeInTheDocument();
+  });
+
+  it('puts focus on the first action when the result arrives', async () => {
+    serve(sent, () => json(200, { status: 'in_sync' }));
+    await sync();
+
+    const dialog = await screen.findByRole('dialog', { name: 'In sync' });
+    expect(within(dialog).getByRole('button', { name: 'Done' })).toHaveFocus();
+  });
+
+  it.each([
+    ['unknown', 'Not checked', /no saved copy/],
+    ['gone', 'Not on your machine', /no longer on your machine/],
+  ])('says so when the answer is %s, with nothing to send', async (status, title, message) => {
+    serve(sent, () => json(200, { status }));
+    await sync();
+
+    const dialog = await screen.findByRole('dialog', { name: title });
+    expect(within(dialog).getByText(message)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /send/i })).toBeNull();
+  });
+
+  it('offers sign-in again when the Fellow session has expired', async () => {
+    serve(sent, () =>
+      json(424, { error: 'Your Fellow sign-in has expired.', code: FELLOW_SESSION_EXPIRED }),
+    );
+    await sync();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Not checked' });
+    expect(within(dialog).getByRole('link', { name: /sign in to fellow again/i })).toHaveAttribute(
+      'href',
+      '/fellow',
+    );
+  });
+});
+
 describe('sharing through Fellow', () => {
   const LINK = 'https://brew.link/p/tOgFKQHSPZ/espresso';
 
@@ -1171,7 +1345,7 @@ describe('sharing through Fellow', () => {
   it('offers Share only for our own profile while the machine has it as it is here', async () => {
     serve({ ...sent, syncState: 'stale' });
     const { unmount } = renderAt('/profiles/prf_lever');
-    await screen.findByRole('button', { name: 'Send to Fellow' });
+    await screen.findByRole('button', { name: 'Sync with Fellow' });
     expect(screen.queryByRole('button', { name: 'Share via Fellow' })).toBeNull();
     unmount();
 

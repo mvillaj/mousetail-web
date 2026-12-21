@@ -7,6 +7,7 @@ import {
 } from '@brewlab/shared';
 import { bool, db, id, nowIso } from '../lib/db';
 import { optionalAuth, requireAuth, type AuthedRequest } from '../lib/auth';
+import { matchesSyncedCopy } from '../lib/fellow-drift';
 import { nameTakenError, profileNamesOf } from '../lib/profile-names';
 import { profileFor, publicProfiles } from '../lib/profiles';
 import { OWNER_COLUMNS, required, toProfile } from '../lib/rows';
@@ -119,9 +120,22 @@ profileRouter.patch('/:id', (req: AuthedRequest, res) => {
     req.params.id,
     req.userId!,
   );
-  res.json(
-    toProfile(required(db.prepare(`${SELECT} WHERE p.id = ?`).get(req.params.id), 'profile')),
-  );
+  const readSaved = () =>
+    toProfile(required(db.prepare(`${SELECT} WHERE p.id = ?`).get(req.params.id), 'profile'));
+  let saved = readSaved();
+  // An edit that was undone leaves the machine's copy as it is, so there is nothing to send.
+  if (
+    syncState === 'stale' &&
+    matchesSyncedCopy(saved.profile, existing.source_wire, existing.synced_wire)
+  ) {
+    db.prepare("UPDATE brew_profiles SET sync_state='pushed' WHERE id=? AND user_id=?").run(
+      req.params.id,
+      req.userId!,
+    );
+    // Read again: a saved share link only shows while the profile counts as sent.
+    saved = readSaved();
+  }
+  res.json(saved);
 });
 
 profileRouter.delete('/:id', (req: AuthedRequest, res) => {
