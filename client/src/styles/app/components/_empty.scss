@@ -86,3 +86,7 @@
   margin: 0 auto 14px;
   display: block;
 }
+/* A button's stand-in keeps its icons' room but not their ink. */
+.btn.skeleton-block svg {
+  visibility: hidden;
+}

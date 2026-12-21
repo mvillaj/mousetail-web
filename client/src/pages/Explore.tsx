@@ -337,7 +337,7 @@ export default function Explore() {
           <Banner kind="bad">Couldn't load shared profiles: {profiles.error}</Banner>
         ) : (
           <Placeholder label="Loading profiles">
-            <ExploreProfilesSkeleton />
+            <ExploreProfilesSkeleton actions={user != null} />
           </Placeholder>
         )
       ) : profiles.data.length ? (

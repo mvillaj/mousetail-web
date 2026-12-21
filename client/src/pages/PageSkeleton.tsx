@@ -10,9 +10,13 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { Popover } from '@base-ui/react/popover';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import { ArrowRight as SendArrow, Copy as CopyIcon } from '../components/NavIcons';
+import { curveBarFraction } from '../components/charts';
+import { useProfileCurves } from '../hooks/useProfileCurves';
 import { useAuth } from '../lib/auth';
+import { useMachines } from '../lib/machines';
 import { coffeesViewAtStart, type CoffeesView } from '../hooks/useCoffeesView';
 import { Banner, Segmented } from '../components/ui';
 import Checkbox from '../components/Checkbox';
@@ -470,9 +474,20 @@ export function ExploreCoffeesSkeleton() {
 // A shared profile's recipe sheet: name and owner, the curve, then its four figures. The page's
 // sheets are taller than this in a narrow column, but only run on below the screen.
 const PROFILE_CARD = 470;
-const PROFILE_CURVE_HEIGHT = 180;
+// The chart's drawn width, which its height scales against.
+const PROFILE_CURVE_WIDTH = 720;
 
-function ProfileCardSkeleton({ index }: { index: number }) {
+function ProfileCardSkeleton({
+  index,
+  actions,
+  curveH,
+  plotRef,
+}: {
+  index: number;
+  actions: boolean;
+  curveH: number;
+  plotRef?: Ref<HTMLDivElement>;
+}) {
   return (
     <div className="profile-recipe">
       <div className="profile-recipe-head">
@@ -485,26 +500,74 @@ function ProfileCardSkeleton({ index }: { index: number }) {
       <p className="profile-recipe-source">
         <SkeletonText>by Sample Name</SkeletonText>
       </p>
-      <div className="skeleton-block mb-2" style={{ height: PROFILE_CURVE_HEIGHT }} />
+      <div className="profile-recipe-plot" ref={plotRef}>
+        <div className="profile-recipe-axis" aria-hidden="true" />
+        <div>
+          <div
+            className="skeleton-block"
+            style={{
+              aspectRatio: `${PROFILE_CURVE_WIDTH} / ${curveH}`,
+              // Only the plot is a bar, from the 9 bar gridline to the baseline, as the drawn chart's is.
+              clipPath: `inset(${curveBarFraction(9, curveH) * 100}% 0 ${(1 - curveBarFraction(0, curveH)) * 100}% 0)`,
+            }}
+          />
+          <div className="profile-recipe-ticks" />
+        </div>
+      </div>
       <div className="profile-recipe-readout">
         <dl>
-          {['Temperature', 'Dose → yield', 'Duration', 'Ratio'].map((label) => (
+          {[
+            ['Temperature', '201 °F'],
+            ['Dose → yield', '18→45 g'],
+            ['Duration', '30 s'],
+            ['Ratio', '1:2.5'],
+          ].map(([label, sample]) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd className="skeleton-block">00</dd>
+              <dd className="skeleton-block">{sample}</dd>
             </div>
           ))}
         </dl>
       </div>
+      {/* Most shared profiles carry a line of description, and a row's cards share its height. */}
+      <p className="profile-recipe-note">
+        <SkeletonText>
+          A short note on what this profile is for, and which coffees suit it.
+        </SkeletonText>
+      </p>
+      {actions ? (
+        <div className="profile-recipe-foot">
+          <div className="profile-recipe-actions">
+            <span className="btn btn-sm btn-ghost clone-btn skeleton-block">
+              <span className="clone-label-sample">
+                <CopyIcon animate={false} />
+                Clone
+              </span>
+            </span>
+            <span className="btn btn-sm send-action skeleton-block">
+              Send to Fellow
+              <SendArrow className="send-action-arrow" animate={false} />
+            </span>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
 
-export function ExploreProfilesSkeleton() {
+// `actions`: a signed-in visitor's cards close on Clone and Send to Fellow, which signed out has none of.
+export function ExploreProfilesSkeleton({ actions = false }: { actions?: boolean }) {
+  const { plotRef, curveH } = useProfileCurves(null);
   return (
     <div className="grid profile-recipes">
       {Array.from({ length: 2 * fillScreen(PROFILE_CARD) }, (_, i) => (
-        <ProfileCardSkeleton key={i} index={i} />
+        <ProfileCardSkeleton
+          key={i}
+          index={i}
+          actions={actions}
+          curveH={curveH}
+          plotRef={i === 0 ? plotRef : undefined}
+        />
       ))}
     </div>
   );
@@ -618,7 +681,8 @@ function GenericSkeleton() {
 
 // The whole page as it loads, drawn at once: whoever shows it has already waited out the delay.
 export function PageSkeleton({ pathname }: { pathname: string }) {
-  const { user } = useAuth();
+  const { signedIn } = useAuth();
+  const { capabilities, ready: benchReady } = useMachines();
   const [address] = useSearchParams();
   const at = (path: string) => matchPath(path, pathname) != null;
   if (at('/')) {
@@ -653,15 +717,34 @@ export function PageSkeleton({ pathname }: { pathname: string }) {
       </>
     );
   }
-  // Signed out, both tabs are on show; a signed-in visitor's controls depend on their bench.
-  if (at('/explore') && !user) {
+  if (at('/explore')) {
     const tab = address.get('tab') === 'profiles' ? 'profiles' : 'coffees';
+    // Signed out, both tabs are on show.
+    if (!signedIn) {
+      return (
+        <>
+          <ExploreHead canProfile />
+          <ExploreBar tab={tab} showTabs />
+          <ExploreSignInBanner tab={tab} />
+          {tab === 'coffees' ? <ExploreCoffeesSkeleton /> : <ExploreProfilesSkeleton />}
+        </>
+      );
+    }
+    // Signed in, the tabs depend on the bench. Once it has loaded, as when the page's code is on its
+    // way, the page is drawn as it will be. Before, the smallest page, plus Profiles when the address
+    // asks for it, which only a bench that can run one would have linked to. Keyed on the session, not
+    // the user: the user is null until `/auth/me` returns.
+    const canProfile = benchReady ? capabilities.profiling !== 'none' : tab === 'profiles';
+    const shown = canProfile ? tab : 'coffees';
     return (
       <>
-        <ExploreHead canProfile />
-        <ExploreBar tab={tab} showTabs />
-        <ExploreSignInBanner tab={tab} />
-        {tab === 'coffees' ? <ExploreCoffeesSkeleton /> : <ExploreProfilesSkeleton />}
+        <ExploreHead canProfile={canProfile} />
+        <ExploreBar
+          tab={shown}
+          showTabs={canProfile}
+          mine={<span className="toggle skeleton-block">Hide mine</span>}
+        />
+        {shown === 'coffees' ? <ExploreCoffeesSkeleton /> : <ExploreProfilesSkeleton actions />}
       </>
     );
   }
