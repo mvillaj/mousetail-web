@@ -12,13 +12,13 @@ test('renaming on the account page reaches Clerk and the sidebar', async ({ page
   await expect(page.getByRole('heading', { level: 1, name: 'My account' })).toBeVisible();
 
   const last = page.getByLabel('Last name');
-  const save = page.getByRole('button', { name: 'Save changes' });
+  const save = page.getByRole('button', { name: /^(Save changes|Saved)$/ });
   const renamed = `Tester ${Date.now().toString(36)}`;
 
   try {
     await last.fill(renamed);
     await save.click();
-    await expect(page.getByText('Saved.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
     await expect(page.locator('.sidebar .account-name')).toContainText(renamed);
 
     // A fresh load reads it back from Clerk, not from the form's own state.
@@ -28,7 +28,7 @@ test('renaming on the account page reaches Clerk and the sidebar', async ({ page
     await page.getByLabel('Last name').fill(E2E_LAST_NAME);
     if (await save.isEnabled()) {
       await save.click();
-      await expect(page.getByText('Saved.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
     }
   }
 });
@@ -39,14 +39,14 @@ test('a cleared name is saved to Clerk, not refilled from the old one', async ({
   // The form seeds its names on first render; read them only once the page is up.
   await expect(page.getByRole('heading', { level: 1, name: 'My account' })).toBeVisible();
   const last = page.getByLabel('Last name');
-  const save = page.getByRole('button', { name: 'Save changes' });
+  const save = page.getByRole('button', { name: /^(Save changes|Saved)$/ });
   const original = await last.inputValue();
   test.skip(original === '', 'The shared user has no last name to clear');
 
   try {
     await last.fill('');
     await save.click();
-    await expect(page.getByText('Saved.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
 
     // A fresh load reads it back from Clerk: an empty name must stay empty.
     await page.reload();
@@ -55,7 +55,7 @@ test('a cleared name is saved to Clerk, not refilled from the old one', async ({
     await page.getByLabel('Last name').fill(E2E_LAST_NAME);
     if (await save.isEnabled()) {
       await save.click();
-      await expect(page.getByText('Saved.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
     }
   }
 });
@@ -75,7 +75,7 @@ test('a username set on the account page is kept and previewed as the public nam
     await username.fill(handle);
     await realName.setChecked(false);
     await save.click();
-    await expect(page.getByText('Saved.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
 
     await page.reload();
     await expect(page.getByLabel('Username')).toHaveValue(handle);
@@ -85,7 +85,7 @@ test('a username set on the account page is kept and previewed as the public nam
     await page.getByLabel(/^Show my profile name/).setChecked(original.realName);
     if (await save.isEnabled()) {
       await save.click();
-      await expect(page.getByText('Saved.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
     }
   }
 });
