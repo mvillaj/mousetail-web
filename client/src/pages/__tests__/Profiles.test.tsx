@@ -406,3 +406,18 @@ describe('Profiles list', () => {
     expect(fetch.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
   });
 });
+
+describe('Profiles while loading', () => {
+  it('holds the cards’ places, under the real heading, until the list arrives', async () => {
+    stubFetch(() => new Promise<Response>(() => {}));
+    const { container } = renderPage();
+
+    expect(screen.getByRole('heading', { name: 'Brew profiles' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        container.querySelector('.profile-recipes > .profile-recipe .skeleton-block'),
+      ).toBeTruthy(),
+    );
+    expect(container.querySelector('.profile-recipe-foot .skeleton-text')).toBeTruthy();
+  });
+});
