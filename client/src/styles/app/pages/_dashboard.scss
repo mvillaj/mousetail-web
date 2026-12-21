@@ -467,3 +467,27 @@
     min-height: 216px;
   }
 }
+
+/* Recent shots: the shot log's sheet and day headings, set beneath a heading of its own. Hairlines
+   run between the pulls from the coffee's edge, so the cups run on unbroken; a day's last pull has
+   none beneath it, since the next date's rule closes the day. */
+.recent-log {
+  /* Its width, not the window's, decides when a row folds into an entry: see responsive. */
+  container: table-card / inline-size;
+}
+.recent-table thead th {
+  padding: 12px 12px 9px;
+}
+.recent-table td {
+  border-top: 1px solid var(--hairline);
+}
+.recent-table td.glass-cell {
+  border-top: none;
+}
+/* Quiet text lifts on a marked row: --text-faint holds 4.5:1 on the sheet but not on the tint. */
+.recent-table tbody tr.clickable:is(:hover, :has(:focus-visible)) {
+  background-color: color-mix(in oklab, var(--text) 4%, transparent);
+}
+.recent-table tbody tr.clickable:is(:hover, :has(:focus-visible)) .logbook-pulled {
+  color: var(--text-dim);
+}

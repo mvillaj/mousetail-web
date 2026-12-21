@@ -62,3 +62,17 @@ test('on a phone, the top bar and greeting hold still while the dashboard loads'
   expect((await bar.boundingBox())?.y).toBe(0);
   expect(Math.abs((await heading.boundingBox())!.y - before.heading!.y)).toBeLessThan(2);
 });
+
+test('a recent shot on the dashboard opens its own page', async ({ page }) => {
+  await page.goto('/log');
+  await page.getByLabel('Time (s)').fill('27');
+  await page.getByLabel('Yield (g)').fill('36');
+  await page.getByRole('button', { name: 'Log shot' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Shot logged' })).toBeVisible();
+
+  await page.goto('/');
+  const recent = page.locator('.recent-table');
+  await expect(recent.getByRole('rowheader', { name: 'Today' }).first()).toBeVisible();
+  await recent.locator('tr.clickable').first().click();
+  await expect(page).toHaveURL(/\/shots\/[^/]+$/);
+});

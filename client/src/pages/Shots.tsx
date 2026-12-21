@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import { Camera, RotateCcw } from 'lucide-react';
@@ -13,6 +13,8 @@ import { prefetchShot } from './shotRequests';
 import { Banner, Empty, Modal, RatingScore } from '../components/ui';
 import { Placeholder } from '../components/Skeletons';
 import { usePlaceholderDelay } from '../hooks/useDelayPassed';
+import { useNow } from '../hooks/useNow';
+import { byLocalDay, clock } from '../lib/shotDays';
 import {
   LOGBOOK_COLUMNS,
   LogbookColumns,
@@ -22,63 +24,12 @@ import {
 } from './PageSkeleton';
 import { fmt, pourCaption, ratio, relativeDate } from '../lib/format';
 
-// `near` is "Today" or "Yesterday", else null.
-type Day = { key: string; date: string; near: string | null; shots: Shot[] };
-
 // Mounts with each load, so a new filter waits out the delay again, as the list below does.
 function PendingCount() {
   return usePlaceholderDelay() ? <LogbookCountSkeleton /> : null;
 }
 
-const localDayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-
-function dayNames(d: Date, now: Date): Pick<Day, 'date' | 'near'> {
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  const date = d.toLocaleDateString([], {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric',
-  });
-  const near =
-    localDayKey(d) === localDayKey(now)
-      ? 'Today'
-      : localDayKey(d) === localDayKey(yesterday)
-        ? 'Yesterday'
-        : null;
-  return { date, near };
-}
-
-// The server sends newest first, so a day's shots are always next to each other.
-function byLocalDay(shots: Shot[], now: Date): Day[] {
-  const days: Day[] = [];
-  for (const s of shots) {
-    const brewed = new Date(s.brewedAt);
-    const key = localDayKey(brewed);
-    const last = days.at(-1);
-    if (last?.key === key) last.shots.push(s);
-    else days.push({ key, ...dayNames(brewed, now), shots: [s] });
-  }
-  return days;
-}
-
-const clock = (iso: string) =>
-  new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-
 const coffeeOf = (s: Shot) => s.coffeeName ?? 'Unnamed coffee';
-
-// Today and Yesterday move at midnight: a log left open overnight relabels itself then.
-function useNow() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const midnight = new Date(now);
-    midnight.setHours(24, 0, 0, 0);
-    const timer = setTimeout(() => setNow(new Date()), midnight.getTime() - Date.now());
-    return () => clearTimeout(timer);
-  }, [now]);
-  return now;
-}
 
 // A whole number keeps an invisible ".0", so decimal points line up down a right-aligned column.
 // Not before an arrow or a unit, where the gap would read as a missing digit.

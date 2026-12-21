@@ -289,14 +289,18 @@
   font-size: 0.84rem;
   color: var(--text-dim);
 }
-.logbook {
+/* The sheet is shared with the dashboard's recent shots, so the two keep one border and corner. */
+.logbook,
+.recent-log {
   --rule: color-mix(in oklab, var(--border) 55%, var(--surface));
   --hairline: color-mix(in oklab, var(--border) 38%, var(--surface));
-  container: logbook / inline-size;
   padding: 4px 12px 10px;
   background: var(--surface);
   border: 1px solid color-mix(in oklab, var(--border) 80%, var(--surface));
   border-radius: var(--radius-sm);
+}
+.logbook {
+  container: logbook / inline-size;
 }
 .logbook .empty {
   color: var(--text-dim);
@@ -330,8 +334,23 @@
   font-variation-settings: 'opsz' 24;
   letter-spacing: -0.01em;
   color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
 }
-.logbook-table tbody:first-of-type .logbook-day th {
+/* A rule runs from the date's end to the sheet's edge: the day's boundary, a step firmer than the
+   hairlines between pulls, so a day's last pull needs no line of its own. Full width, then pulled
+   back by as much, so it starts after the date on the same line and the cell clips it. */
+.logbook-day th::after {
+  content: '';
+  display: inline-block;
+  width: 100%;
+  margin: 0 -100% 0 14px;
+  /* Halfway between the two border steps: --border alone fades on the dark sheet. */
+  border-top: 1px solid color-mix(in oklab, var(--border-strong) 50%, var(--border));
+  vertical-align: middle;
+}
+.logbook-table tbody:first-of-type .logbook-day th,
+.recent-table tbody:first-of-type .logbook-day th {
   padding-top: 16px;
 }
 /* The figures get set widths, so the table's spare width goes to them before the coffee: grind
@@ -366,7 +385,8 @@
   letter-spacing: 0;
   color: var(--action-ink);
 }
-.logbook-table tbody tr.logbook-day:hover {
+.logbook-table tbody tr.logbook-day:hover,
+.recent-table tbody tr.logbook-day:hover {
   background: none;
 }
 /* A hairline separates pulls, not a date from its first pull. */
@@ -530,29 +550,15 @@
     letter-spacing: 0;
   }
   /* A journal's section head: room above so the date opens its pulls, less below so it holds onto
-     them, and a rule run from its end to the sheet's edge. The rule is the day's boundary, a step
-     firmer than the hairlines between pulls, so a day's last pull needs no line of its own. */
+     them. */
   .logbook-day th {
     padding-top: 26px;
     padding-bottom: 9px;
     font-size: 0.98rem;
     font-weight: 560;
-    white-space: nowrap;
-    overflow: hidden;
   }
   .logbook-table tbody:first-of-type .logbook-day th {
     padding-top: 16px;
-  }
-  /* Full width, then pulled back by as much, so it starts after the date on the same line and the
-     cell clips it at the sheet's edge. */
-  .logbook-day th::after {
-    content: '';
-    display: inline-block;
-    width: 100%;
-    margin: 0 -100% 0 14px;
-    /* Halfway between the two border steps: --border alone fades on the dark sheet. */
-    border-top: 1px solid color-mix(in oklab, var(--border-strong) 50%, var(--border));
-    vertical-align: middle;
   }
   /* Only the cup, leading the row, its left edge on the date's: its word is in its label and
      tooltip. Bitter cups face the other way, as in the taste picker, so sour and bitter read apart
@@ -627,17 +633,9 @@
   .logbook-day th {
     padding: 18px 0 6px;
     font-size: 1.04rem;
-    white-space: nowrap;
-    overflow: hidden;
   }
-  /* As on the wide table: a rule runs on from the date to the sheet's edge. */
   .logbook-day th::after {
-    content: '';
-    display: inline-block;
-    width: 100%;
-    margin: 0 -100% 0 12px;
-    border-top: 1px solid color-mix(in oklab, var(--border-strong) 50%, var(--border));
-    vertical-align: middle;
+    margin-left: 12px;
   }
   .logbook-table tbody:first-of-type .logbook-day th {
     padding-top: 10px;

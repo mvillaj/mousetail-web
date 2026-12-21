@@ -1,5 +1,5 @@
-import { act, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LOADING_DELAY_MS } from '../../hooks/useDelayPassed';
 import { ThemeProvider } from '../../lib/theme';
@@ -286,6 +286,86 @@ describe('Dashboard coach and finished bags', () => {
     renderPage();
     expect(screen.getByRole('heading', { name: 'That bag is in the freezer' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Log the next shot/ })).toBeNull();
+  });
+});
+
+describe('Dashboard recent shots', () => {
+  const shot = (id: string, brewedAt: Date) => ({
+    id,
+    coffeeId: null,
+    coffeeName: `Coffee ${id}`,
+    brewedAt: brewedAt.toISOString(),
+    doseG: 18,
+    yieldG: 36,
+    shotTimeS: 28,
+    grindSetting: 12,
+    rating: 4,
+    tasteBalance: 0,
+    flavourNotes: [],
+  });
+
+  it('sits its heading outside the table and groups the rows under Today and Yesterday', () => {
+    const today = new Date();
+    today.setHours(0, 5, 0, 0);
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+    answers = {
+      ...loaded,
+      '/shots/meta/stats': { ...loaded['/shots/meta/stats'], total: 3 },
+      '/shots?limit=200': [shot('a', today), shot('b', yesterday), shot('c', yesterday)],
+    };
+    renderPage();
+    const table = document.querySelector('.recent-table') as HTMLElement;
+    expect(within(table).queryByRole('heading', { name: 'Recent shots' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Recent shots' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /All shots/ })).toHaveAttribute('href', '/shots');
+    const groups = [...table.querySelectorAll('tbody')].map((g) => [
+      g.querySelector('.logbook-day')?.textContent,
+      g.querySelectorAll('tr:not(.logbook-day)').length,
+    ]);
+    expect(groups).toEqual([
+      ['Today', 1],
+      ['Yesterday', 2],
+    ]);
+  });
+
+  it('opens the shot from its row or its coffee name', () => {
+    answers = {
+      ...loaded,
+      '/shots/meta/stats': { ...loaded['/shots/meta/stats'], total: 1 },
+      '/shots?limit=200': [shot('a', new Date())],
+    };
+    render(
+      <MemoryRouter>
+        <ThemeProvider>
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/shots/:id" element={<p>Shot page</p>} />
+          </Routes>
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: 'Coffee a' })).toHaveAttribute('href', '/shots/a');
+    fireEvent.click(document.querySelector('.recent-table tr.clickable') as HTMLElement);
+    expect(screen.getByText('Shot page')).toBeTruthy();
+  });
+
+  it('shows the time each shot was pulled, not a relative date', () => {
+    const brewed = new Date();
+    brewed.setHours(7, 42, 0, 0);
+    answers = {
+      ...loaded,
+      '/shots/meta/stats': { ...loaded['/shots/meta/stats'], total: 1 },
+      '/shots?limit=200': [shot('a', brewed)],
+    };
+    renderPage();
+    const table = document.querySelector('.recent-table') as HTMLElement;
+    const time = table.querySelector('time') as HTMLElement;
+    expect(time.textContent).toBe(
+      brewed.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+    );
+    expect(time).toHaveAttribute('datetime', brewed.toISOString());
+    expect(within(table).queryByText(/Today, /)).toBeNull();
   });
 });
 
