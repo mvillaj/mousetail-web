@@ -6,7 +6,8 @@ import { jsonCol, nowIso } from './db.ts';
 import { profileNamesOf } from './profile-names.ts';
 
 const num = (n: number | null | undefined) => (n == null ? '—' : String(Math.round(n * 100) / 100));
-const text = (v: string | null | undefined) => (v ? v : '—');
+// Trimmed: trailing space in notes means nothing to the user, and the push answer and the listing may not agree on it.
+const text = (v: string | null | undefined) => v?.trim() || '—';
 const onOff = (v: boolean | string | null | undefined) =>
   v === true || v === 'on' ? 'On' : v === false || v === 'off' ? 'Off' : '—';
 

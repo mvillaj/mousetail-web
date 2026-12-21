@@ -486,7 +486,7 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
              share_link=NULL
        WHERE id=?`,
     ).run(result.fellowProfileId ?? null, nowIso(), nextOrigin, deviceId, record.id);
-    await recordSyncedWire(conn.stored, record.id, deviceId, result.fellowProfileId);
+    await recordSyncedWire(conn.stored, record.id, deviceId, result.fellowProfileId, result.raw);
   } else if (result.sessionExpired) {
     markExpired(conn.stored);
   } else {
@@ -505,19 +505,23 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
   });
 });
 
-// The baseline for spotting later edits in the Fellow app is read back from the machine, the same
-// listing a later push compares against. A failed read only costs the baseline, not the push.
+// A create or update answers with the whole profile, so that is the baseline for spotting later
+// edits in the Fellow app. Should Fellow change its answers, one that doesn't read as the profile
+// falls back to reading it off the machine. A failed read only costs the baseline, not the push.
 async function recordSyncedWire(
   stored: StoredSession,
   profileId: string,
   deviceId: string,
   fellowProfileId: string | undefined,
+  pushAnswer: unknown,
 ) {
-  let wire: Es1WireProfileRead | null = null;
-  try {
-    wire = onMachineById(await listMachine(stored, deviceId), fellowProfileId ?? null);
-  } catch (err) {
-    logger.warn({ err, profileId }, 'Could not read the machine copy back after a push');
+  let wire = onMachineById([pushAnswer], fellowProfileId ?? null);
+  if (!wire) {
+    try {
+      wire = onMachineById(await listMachine(stored, deviceId), fellowProfileId ?? null);
+    } catch (err) {
+      logger.warn({ err, profileId }, 'Could not read the machine copy back after a push');
+    }
   }
   db.prepare('UPDATE brew_profiles SET synced_wire = ? WHERE id = ?').run(
     wire ? JSON.stringify(wire) : null,

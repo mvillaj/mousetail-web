@@ -139,3 +139,63 @@ test('an edited description is reported as a change', () => {
     },
   ]);
 });
+
+// An update's answer as Fellow sent it, for a profile that was then listed unchanged.
+const UPDATE_ANSWER = {
+  id: 'fp_update',
+  title: 'Update answer',
+  grindSize: 2,
+  dose: 19,
+  ratio: 2.5,
+  temperature: 93.88888888888889,
+  transition: 'smooth',
+  adaptive: false,
+  decliningTemp: 'off',
+  preInfusionEnabled: true,
+  preInfusionHoldPressure: 3,
+  preInfusionFillFlowRate: 4.5,
+  preInfusionDuration: 12,
+  infusion: [{ pressure: 8.5, duration: 14 }],
+  rampDownEnabled: true,
+  rampDownEndPressure: 6,
+  rampDownDuration: 6,
+  folder: 'custom',
+  deviceId: 'FS_1',
+  synced: true,
+  updatedAt: '2026-12-21T05:49:43.945Z',
+  deletedAt: null,
+  settingsVersion: 1797832505,
+  version: 16,
+  notes: 'Peach and jasmine up front.',
+};
+
+test("an update's answer reads as the profile, so it can be the baseline", () => {
+  assert.equal(onMachineById([UPDATE_ANSWER], 'fp_update')?.title, UPDATE_ANSWER.title);
+  assert.equal(onMachineById([{ id: 'fp_update' }], 'fp_update'), null);
+  assert.equal(onMachineById([UPDATE_ANSWER], 'another'), null);
+});
+
+test("an update's answer matches the same profile as the machine lists it", () => {
+  const listed = { ...UPDATE_ANSWER, roasterName: null, settingsVersion: 1797832999 };
+  assert.equal(machineDrift(JSON.stringify(UPDATE_ANSWER), 'fp_update', [listed]), null);
+});
+
+// A create's answer as Fellow sent it.
+const CREATE_ANSWER = {
+  ...UPDATE_ANSWER,
+  id: 'fp_create',
+  title: 'Create answer',
+  createdAt: '2026-12-21T05:57:09.847Z',
+  roasterName: null,
+};
+
+test("a create's answer reads as the profile and matches the machine's listing of it", () => {
+  assert.equal(onMachineById([CREATE_ANSWER], 'fp_create')?.title, CREATE_ANSWER.title);
+  const listed = { ...CREATE_ANSWER, settingsVersion: CREATE_ANSWER.settingsVersion + 1 };
+  assert.equal(machineDrift(JSON.stringify(CREATE_ANSWER), 'fp_create', [listed]), null);
+});
+
+test('a space at the end of the notes is not a change', () => {
+  const listed = { ...UPDATE_ANSWER, notes: `${UPDATE_ANSWER.notes} ` };
+  assert.deepEqual(wireChanges(UPDATE_ANSWER, listed), []);
+});
