@@ -32,7 +32,16 @@ import { useDelayPassed } from '../hooks/useDelayPassed';
 import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import { useElapsed } from '../hooks/useElapsed';
 import { isSuggestionState, requestSuggestion } from '../hooks/useSuggestProfile';
-import { Banner, Field, fitNumber, Modal, NumberInput, Segmented, Working } from '../components/ui';
+import {
+  Banner,
+  Field,
+  fitNumber,
+  Modal,
+  NumberInput,
+  Segmented,
+  SaveButton,
+  Working,
+} from '../components/ui';
 import { useToast } from '../components/Toast';
 import CardMenu, { type CardMenuItem } from '../components/CardMenu';
 import {
@@ -157,11 +166,9 @@ export default function ProfileEditor() {
   const [isPublic, setIsPublic] = useState(false);
   const [description, setDescription] = useState(draft?.draft.description ?? '');
   // The shell remounts per address, so a newly created profile's page is told it was saved.
-  const [status, setStatus] = useState<{ kind: 'good' | 'bad' | 'info'; text: string } | null>(
-    typeof routeState === 'object' && routeState !== null && 'justSaved' in routeState
-      ? { kind: 'good', text: 'Saved.' }
-      : null,
-  );
+  const justSaved =
+    typeof routeState === 'object' && routeState !== null && 'justSaved' in routeState;
+  const [status, setStatus] = useState<{ kind: 'bad' | 'info'; text: string } | null>(null);
   const [sendFlow, setSendFlow] = useState<SendFlow | null>(null);
   const [shareFlow, setShareFlow] = useState<ShareFlow | null>(null);
   // The result replaces the focused Send button, so focus moves to what to do next.
@@ -172,6 +179,9 @@ export default function ProfileEditor() {
       doneActions.current?.querySelector<HTMLElement>('a, button')?.focus();
   }, [sendStep]);
   const [busy, setBusy] = useState(false);
+  // Saving locks the other actions but not the Save button, which would lose focus if disabled.
+  const [saving, setSaving] = useState(false);
+  const working = busy || saving;
   const [redesigning, setRedesigning] = useState<FlavorGoal | null>(null);
   const redesigningFor = useElapsed(redesigning != null);
   // Until loaded, the form holds the blank template; drawing it would flash the wrong curve.
@@ -422,7 +432,7 @@ export default function ProfileEditor() {
 
   // Saves what is on screen; the error says why when it wasn't.
   async function save(): Promise<{ saved: true } | { saved: false; error: string }> {
-    setBusy(true);
+    setSaving(true);
     setStatus(null);
     // iOS keeps focus in the field on Save, so the blur-time fit may not have run.
     const fit = fitRampDown(shot);
@@ -449,15 +459,18 @@ export default function ProfileEditor() {
         await record.reload();
       }
       setSavedSnapshot(sent);
-      setStatus({ kind: 'good', text: 'Saved.' });
       return { saved: true };
     } catch (err) {
-      const error = (err as Error).message;
-      setStatus({ kind: 'bad', text: `Not saved: ${error}` });
-      return { saved: false, error };
+      return { saved: false, error: (err as Error).message };
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
+  }
+
+  // The Save button reports a failure in a toast; Send reads the result instead.
+  async function saveFromButton() {
+    const result = await save();
+    if (!result.saved) throw new Error(result.error);
   }
 
   // A link loads the machine's copy, so it only stands for the profile while that copy is unedited.
@@ -632,7 +645,7 @@ export default function ProfileEditor() {
     <button
       className="btn profile-send"
       onClick={syncWithFellow}
-      disabled={busy}
+      disabled={working}
       aria-label="Sync with Fellow"
       aria-describedby={hasUnsent ? unsentNote : undefined}
       title={hasUnsent ? undefined : 'Sync with Fellow'}
@@ -660,7 +673,7 @@ export default function ProfileEditor() {
         <button
           className="btn profile-send"
           onClick={() => setSendFlow({ step: 'confirm' })}
-          disabled={busy || isNew || overLimit}
+          disabled={working || isNew || overLimit}
           aria-label={sendLabel}
           title={sendLabel}
         >
@@ -681,7 +694,7 @@ export default function ProfileEditor() {
         <button
           className="btn profile-send"
           onClick={shareViaFellow}
-          disabled={busy}
+          disabled={working}
           aria-label="Share via Fellow"
           title="Share via Fellow"
         >
@@ -689,20 +702,19 @@ export default function ProfileEditor() {
           <span className="profile-send-text">Share</span>
         </button>
       ) : null}
-      <button
-        className="btn btn-primary"
-        onClick={save}
+      <SaveButton
+        label="Save"
+        onSave={saveFromButton}
         disabled={busy || overLimit || (!isNew && !edited)}
-      >
-        {busy ? 'Working…' : 'Save'}
-      </button>
+        edited={edited}
+        initiallySaved={justSaved}
+      />
     </div>
   );
 
   const notices = (
     <>
-      {/* "Saved." is only true until the next edit. */}
-      {status && !(status.kind === 'good' && edited) ? (
+      {status ? (
         <div className="mb-4">
           <Banner kind={status.kind}>{status.text}</Banner>
         </div>
@@ -1387,12 +1399,12 @@ export default function ProfileEditor() {
                   <div className="send-actions fill" ref={doneActions}>
                     <button
                       className="btn btn-primary"
-                      disabled={busy}
+                      disabled={working}
                       onClick={() => pushToFellow(true)}
                     >
                       Keep Mousetail and send
                     </button>
-                    <button className="btn" disabled={busy} onClick={useFellowVersion}>
+                    <button className="btn" disabled={working} onClick={useFellowVersion}>
                       Use Fellow&rsquo;s version
                     </button>
                     <button className="btn" onClick={() => setSendFlow(null)}>

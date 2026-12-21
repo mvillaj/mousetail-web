@@ -116,11 +116,11 @@ test('a profile saves at a 1:5 ratio, and the ratio moves in half steps', async 
   const created = page.waitForResponse(
     (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/profiles',
   );
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: /^(Save|Saved)$/ }).click();
   const res = await created;
   expect(res.status(), await res.text()).toBeLessThan(300);
 
-  await expect(page.getByText('Saved.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
   await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
   await page.reload();
   await expect(page.getByLabel('Ratio (1:x)')).toHaveValue('5');
@@ -201,7 +201,7 @@ test('a profile saves a long ramp-down, fast transitions and declining temperatu
   const created = page.waitForResponse(
     (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/profiles',
   );
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: /^(Save|Saved)$/ }).click();
   const res = await created;
   expect(res.status(), await res.text()).toBeLessThan(300);
   await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
@@ -236,7 +236,7 @@ test('phases are removed from their menu, added back, and saved', async ({ page 
   const created = page.waitForResponse(
     (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/profiles',
   );
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: /^(Save|Saved)$/ }).click();
   const res = await created;
   expect(res.status(), await res.text()).toBeLessThan(300);
   await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
@@ -249,17 +249,17 @@ test('phases are removed from their menu, added back, and saved', async ({ page 
 test('an edit after saving is marked unsaved, and leaving asks first', async ({ page }) => {
   await page.goto('/profiles/new');
   await page.getByLabel('Name').fill('Unsaved e2e');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Saved.')).toBeVisible();
+  await page.getByRole('button', { name: /^(Save|Saved)$/ }).click();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
   await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
-  const save = page.getByRole('button', { name: 'Save', exact: true });
+  const save = page.getByRole('button', { name: /^(Save|Saved)$/ });
   await expect(save).toBeDisabled();
 
   await page
     .getByRole('group', { name: 'Transitions' })
     .getByRole('button', { name: 'Fast' })
     .click();
-  await expect(page.getByText('Saved.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Saved' })).toHaveCount(0);
   await expect(page.getByText('Unsaved changes')).toBeVisible();
   await expect(save).toBeEnabled();
 
@@ -280,10 +280,10 @@ test('the browser back button asks before leaving unsaved changes', async ({ pag
   await page.getByRole('button', { name: 'New profile' }).click();
   await page.getByRole('button', { name: /^Blank profile/ }).click();
   await page.getByLabel('Name').fill('Back button e2e');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: /^(Save|Saved)$/ }).click();
   await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
-  await expect(page.getByText('Saved.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(Save|Saved)$/ })).toBeDisabled();
   const here = page.url();
 
   await page.getByLabel('Pre-infusion seconds').fill('7');
@@ -306,10 +306,10 @@ test('the phone tab bar asks before Log shot leaves unsaved changes', async ({ p
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/profiles/new');
   await page.getByLabel('Name').fill('Tab bar e2e');
-  const save = page.getByRole('button', { name: 'Save', exact: true });
+  const save = page.getByRole('button', { name: /^(Save|Saved)$/ });
   await save.click();
   await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
-  await expect(page.getByText('Saved.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
   await expect(save).toBeDisabled();
   await page.getByLabel('Pre-infusion seconds').fill('7');
   await expect(save).toBeEnabled();
@@ -323,14 +323,14 @@ test('the phone tab bar asks before Log shot leaves unsaved changes', async ({ p
 test('a second profile with the same name is refused, and the edits stay', async ({ page }) => {
   await page.goto('/profiles/new');
   await page.getByLabel('Name').fill('Twin e2e');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Saved.')).toBeVisible();
+  await page.getByRole('button', { name: /^(Save|Saved)$/ }).click();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
 
   await page.goto('/profiles/new');
   await page.getByLabel('Name').fill('Twin e2e');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: /^(Save|Saved)$/ }).click();
   await expect(
-    page.getByText('Not saved: You already have a profile named “Twin e2e”.'),
+    page.getByText('You already have a profile named “Twin e2e”.').first(),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/profiles\/new$/);
   await expect(page.getByLabel('Name')).toHaveValue('Twin e2e');
@@ -426,8 +426,8 @@ test('a profile is deleted from its menu on the profiles list, once confirmed', 
 }) => {
   await page.goto('/profiles/new');
   await page.getByLabel('Name').fill('Delete me e2e');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Saved.')).toBeVisible();
+  await page.getByRole('button', { name: /^(Save|Saved)$/ }).click();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
 
   await page.goto('/profiles');
   const sheet = page.getByRole('article').filter({

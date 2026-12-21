@@ -71,10 +71,10 @@ function Driver() {
   return null;
 }
 
-const renderAt = (path: string) =>
+const renderAt = (path: string, state?: unknown) =>
   render(
     <ToastProvider>
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={[{ pathname: path, state }]}>
         <Driver />
         <Routes>
           <Route path="/profiles/:id" element={<ProfileEditor />} />
@@ -657,9 +657,11 @@ describe('Profile editor names', () => {
     await userEvent.type(name, 'Classic 9 Bar');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
+    // The toast title and its live-region copy both carry the message.
     expect(
-      await screen.findByText('Not saved: You already have a profile named “Classic 9 Bar”.'),
-    ).toBeInTheDocument();
+      (await screen.findAllByText('You already have a profile named “Classic 9 Bar”.')).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
   });
 });
@@ -881,7 +883,7 @@ describe('Profile editor stage chips', () => {
 });
 
 describe('Profile editor unsaved changes', () => {
-  it('drops "Saved." on the next edit and says the changes are unsaved', async () => {
+  it('drops the saved check on the next edit and says the changes are unsaved', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
@@ -902,13 +904,30 @@ describe('Profile editor unsaved changes', () => {
     expect(save).toBeEnabled();
 
     await userEvent.click(save);
-    expect(await screen.findByText('Saved.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Saved' })).toBeInTheDocument();
     expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
     // The reload returns the original record, so Smooth makes the form clean; Fast is a fresh edit.
     await userEvent.click(within(group).getByRole('button', { name: 'Smooth' }));
     await userEvent.click(within(group).getByRole('button', { name: 'Fast' }));
-    expect(screen.queryByText('Saved.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Saved' })).not.toBeInTheDocument();
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+  });
+});
+
+describe('Profile editor after creating a profile', () => {
+  it('lands on the new profile with the saved check showing in the button', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url === '/api/fellow/status'
+          ? json(200, { optedIn: false })
+          : json(200, record('prf_lever', 'Lever')),
+      ),
+    );
+    renderAt('/profiles/prf_lever', { justSaved: true });
+
+    expect(await screen.findByRole('button', { name: 'Saved' })).toBeInTheDocument();
+    expect(screen.queryByText('Saved.')).not.toBeInTheDocument();
   });
 });
 
