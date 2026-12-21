@@ -20,13 +20,13 @@ test('a published coffee is bylined with the username, not the real name', async
   const realName = /^Show my profile name, (.+), instead$/.exec(
     (await page.locator('label.checkbox', { has: realNameBox }).innerText()).trim(),
   )?.[1];
-  const save = page.getByRole('button', { name: 'Save public identity' });
+  const save = page.getByRole('button', { name: /^(Save public identity|Saved)$/ });
 
   try {
     await page.getByLabel('Username').fill(handle);
     await realNameBox.setChecked(false);
     await save.click();
-    await expect(page.getByText('Saved.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
 
     await page.goto('/coffees');
     await page.getByRole('button', { name: 'Add coffee' }).click();
@@ -50,7 +50,7 @@ test('a published coffee is bylined with the username, not the real name', async
     await page.getByLabel(/^Show my profile name/).setChecked(original.realName);
     if (await save.isEnabled()) {
       await save.click();
-      await expect(page.getByText('Saved.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
     }
   }
 });

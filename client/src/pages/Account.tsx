@@ -5,7 +5,7 @@ import { ANONYMOUS_BREWER, publicName, usernameProblem, type PublicUser } from '
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useClerkAppearance } from '../hooks/useClerkAppearance';
-import { Banner, Field } from '../components/ui';
+import { Banner, Field, SaveButton } from '../components/ui';
 import Checkbox from '../components/Checkbox';
 import { FinishPicker, ThemeToggle } from '../components/Appearance';
 
@@ -21,9 +21,6 @@ export default function Account() {
 
   const [firstName, setFirstName] = useState(clerkUser?.firstName ?? '');
   const [lastName, setLastName] = useState(clerkUser?.lastName ?? '');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
 
   // Clerk's dialog doesn't tell our server, so pull across a newer profile or unknown email.
   const stamp = clerkUser?.updatedAt?.getTime();
@@ -51,28 +48,17 @@ export default function Account() {
     firstName.trim() !== (clerkUser?.firstName ?? '') ||
     lastName.trim() !== (clerkUser?.lastName ?? '');
 
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    setSaved(false);
-    try {
-      const next = await api<PublicUser>('/auth/me', {
-        method: 'PATCH',
-        body: { firstName: firstName.trim(), lastName: lastName.trim() },
-      });
-      setUser(next);
-      // Remember the new stamp so the sync above doesn't fire for our own change.
-      const fresh = await clerkUser?.reload();
-      seen.current = fresh?.updatedAt?.getTime() ?? seen.current;
-      setFirstName(fresh?.firstName ?? firstName.trim());
-      setLastName(fresh?.lastName ?? lastName.trim());
-      setSaved(true);
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
+  async function save() {
+    const next = await api<PublicUser>('/auth/me', {
+      method: 'PATCH',
+      body: { firstName: firstName.trim(), lastName: lastName.trim() },
+    });
+    setUser(next);
+    // Remember the new stamp so the sync above doesn't fire for our own change.
+    const fresh = await clerkUser?.reload();
+    seen.current = fresh?.updatedAt?.getTime() ?? seen.current;
+    setFirstName(fresh?.firstName ?? firstName.trim());
+    setLastName(fresh?.lastName ?? lastName.trim());
   }
 
   return (
@@ -92,15 +78,12 @@ export default function Account() {
             <span className="small faint">Member since {memberSince(user.createdAt)}</span>
           ) : null}
         </div>
-        <form onSubmit={save} className="stack account-form">
+        <form className="stack account-form">
           <div className="grid grid-2">
             <Field label="First name">
               <input
                 value={firstName}
-                onChange={(e) => {
-                  setFirstName(e.target.value);
-                  setSaved(false);
-                }}
+                onChange={(e) => setFirstName(e.target.value)}
                 autoComplete="given-name"
                 maxLength={256}
               />
@@ -108,10 +91,7 @@ export default function Account() {
             <Field label="Last name">
               <input
                 value={lastName}
-                onChange={(e) => {
-                  setLastName(e.target.value);
-                  setSaved(false);
-                }}
+                onChange={(e) => setLastName(e.target.value)}
                 autoComplete="family-name"
                 maxLength={256}
               />
@@ -126,12 +106,8 @@ export default function Account() {
               </button>
             </div>
           </Field>
-          {error ? <Banner kind="bad">{error}</Banner> : null}
-          {saved ? <Banner kind="good">Saved.</Banner> : null}
           <div>
-            <button className="btn btn-primary" type="submit" disabled={busy || !dirty}>
-              {busy ? 'Saving…' : 'Save changes'}
-            </button>
+            <SaveButton label="Save changes" onSave={save} disabled={!dirty} />
           </div>
         </form>
       </section>
@@ -258,9 +234,6 @@ function PublicIdentityCard({
 }) {
   const [username, setUsername] = useState(user.username ?? '');
   const [showRealName, setShowRealName] = useState(user.showRealName);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
 
   // Clearing the name in the card above turns the opt-in off on the server. A name added back
   // MUST NOT bring a stale tick with it, so a changed name resets the box to the server's value.
@@ -281,25 +254,14 @@ function PublicIdentityCard({
     showRealName,
   });
 
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    setSaved(false);
-    try {
-      const next = await api<PublicUser>('/auth/me/public-identity', {
-        method: 'PATCH',
-        body: { username: trimmed || null, showRealName },
-      });
-      onSaved(next);
-      setUsername(next.username ?? '');
-      setShowRealName(next.showRealName);
-      setSaved(true);
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
+  async function save() {
+    const next = await api<PublicUser>('/auth/me/public-identity', {
+      method: 'PATCH',
+      body: { username: trimmed || null, showRealName },
+    });
+    onSaved(next);
+    setUsername(next.username ?? '');
+    setShowRealName(next.showRealName);
   }
 
   return (
@@ -307,7 +269,7 @@ function PublicIdentityCard({
       <div className="card-head">
         <h2>Public identity</h2>
       </div>
-      <form onSubmit={save} className="stack account-form">
+      <form className="stack account-form">
         <p className="small dim">
           How you appear on coffees and profiles you share. Without a username, others see{' '}
           {fallback}.
@@ -321,10 +283,7 @@ function PublicIdentityCard({
         >
           <input
             value={username}
-            onChange={(e) => {
-              setUsername(e.target.value);
-              setSaved(false);
-            }}
+            onChange={(e) => setUsername(e.target.value)}
             autoComplete="username"
             maxLength={30}
             aria-invalid={!valid}
@@ -333,25 +292,15 @@ function PublicIdentityCard({
         {/* Without a first or last name there is nothing to opt in to, and the server refuses it. */}
         {user.realName ? (
           <label className="checkbox">
-            <Checkbox
-              checked={showRealName}
-              onCheckedChange={(next) => {
-                setShowRealName(next);
-                setSaved(false);
-              }}
-            />
+            <Checkbox checked={showRealName} onCheckedChange={setShowRealName} />
             Show my profile name, {user.realName}, instead
           </label>
         ) : null}
         <p className="small">
           Others see you as <strong>{shownAs}</strong>
         </p>
-        {error ? <Banner kind="bad">{error}</Banner> : null}
-        {saved ? <Banner kind="good">Saved.</Banner> : null}
         <div>
-          <button className="btn btn-primary" type="submit" disabled={busy || !dirty || !valid}>
-            {busy ? 'Saving…' : 'Save public identity'}
-          </button>
+          <SaveButton label="Save public identity" onSave={save} disabled={!dirty || !valid} />
         </div>
       </form>
     </section>

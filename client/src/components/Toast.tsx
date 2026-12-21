@@ -41,6 +41,8 @@ interface ToastItem {
 }
 
 const DEFAULT_DURATION = 6000;
+// A failure is worth more reading time than a confirmation.
+const ERROR_DURATION = 12000;
 // Older toasts past this many are kept in the list but not shown.
 const MAX_VISIBLE = 3;
 // How far each tucked toast peeks out, and the gap once fanned out (0.75rem).
@@ -80,13 +82,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback((t: ToastInput) => {
     nextId.current += 1;
     const id = nextId.current;
+    const kind = t.kind ?? 'info';
     setToasts((prev) => [
       {
         id,
-        kind: t.kind ?? 'info',
+        kind,
         title: t.title,
         description: t.description,
-        duration: t.duration ?? DEFAULT_DURATION,
+        duration: t.duration ?? (kind === 'error' ? ERROR_DURATION : DEFAULT_DURATION),
       },
       ...prev,
     ]);

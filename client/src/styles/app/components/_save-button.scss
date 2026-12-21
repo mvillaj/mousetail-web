@@ -1,0 +1,48 @@
+/* Every state sits in one grid cell, so the button is as wide as the widest and never resizes. */
+.save-button {
+  display: inline-grid;
+  justify-items: center;
+  align-items: center;
+}
+.save-layer {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition:
+    opacity 0.15s,
+    visibility 0s 0.15s;
+}
+.save-layer[data-on='false'] {
+  opacity: 0;
+  visibility: hidden;
+}
+.save-layer[data-on='true'] {
+  transition-delay: 0s;
+}
+/* The button is disabled once the form is clean again; the check must still read at full strength. */
+.save-button[data-phase='saved']:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.save-check-ring,
+.save-check-tick {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .save-layer[data-on='true'] .save-check-ring {
+    animation: save-draw 0.38s var(--ease-out) both;
+  }
+  .save-layer[data-on='true'] .save-check-tick {
+    animation: save-draw 0.26s var(--ease-out) 0.26s both;
+  }
+}
+@keyframes save-draw {
+  from {
+    stroke-dashoffset: 1.05;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}

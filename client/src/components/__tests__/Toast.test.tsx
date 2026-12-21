@@ -71,6 +71,16 @@ describe('Toast', () => {
     );
   });
 
+  it('keeps an error up longer than a confirmation', () => {
+    renderToaster();
+    act(() => void show({ kind: 'success', title: 'Saved' }));
+    act(() => void show({ kind: 'error', title: 'Not saved' }));
+    const [error, success] = screen.getAllByTestId('toast-progress');
+    expect(Number.parseInt(error.style.animationDuration)).toBeGreaterThan(
+      Number.parseInt(success.style.animationDuration),
+    );
+  });
+
   it('holds every timer and fans out while the stack is focused', async () => {
     renderToaster();
     act(() => void show({ title: 'First' }));

@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { LazyMotion, domMax } from 'motion/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PublicUser } from '@brewlab/shared';
 import { ThemeProvider } from '../../lib/theme';
+import { ToastProvider } from '../../components/Toast';
 import Account from '../Account';
 
 const local: PublicUser = {
@@ -51,7 +53,11 @@ const renderPage = () =>
   render(
     <MemoryRouter>
       <ThemeProvider>
-        <Account />
+        <LazyMotion features={domMax}>
+          <ToastProvider>
+            <Account />
+          </ToastProvider>
+        </LazyMotion>
       </ThemeProvider>
     </MemoryRouter>,
   );
@@ -97,7 +103,7 @@ describe('Account page', () => {
     fireEvent.change(screen.getByLabelText('Last name'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Saved' })).toBeInTheDocument();
     const patch = fetch.mock.calls.find(([url]) => url === '/api/auth/me');
     expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ firstName: '', lastName: '' });
   });
@@ -112,7 +118,7 @@ describe('Account page', () => {
     fireEvent.change(screen.getByLabelText('First name'), { target: { value: '  Augusta ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    expect(await screen.findByText('Saved.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Saved' })).toBeInTheDocument();
     const patch = fetch.mock.calls.find(([url]) => url === '/api/auth/me');
     expect(JSON.parse(String(patch?.[1]?.body))).toEqual({
       firstName: 'Augusta',
@@ -192,7 +198,11 @@ describe('Account page', () => {
       rerender(
         <MemoryRouter>
           <ThemeProvider>
-            <Account />
+            <LazyMotion features={domMax}>
+              <ToastProvider>
+                <Account />
+              </ToastProvider>
+            </LazyMotion>
           </ThemeProvider>
         </MemoryRouter>,
       );
@@ -200,7 +210,7 @@ describe('Account page', () => {
 
       fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'countess' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save public identity' }));
-      expect(await screen.findByText('Saved.')).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: 'Saved' })).toBeInTheDocument();
       const patch = fetch.mock.calls.find(([url]) => url === '/api/auth/me/public-identity');
       expect(JSON.parse(String(patch?.[1]?.body))).toEqual({
         username: 'countess',
@@ -218,7 +228,11 @@ describe('Account page', () => {
       const page = () => (
         <MemoryRouter>
           <ThemeProvider>
-            <Account />
+            <LazyMotion features={domMax}>
+              <ToastProvider>
+                <Account />
+              </ToastProvider>
+            </LazyMotion>
           </ThemeProvider>
         </MemoryRouter>
       );
@@ -233,7 +247,7 @@ describe('Account page', () => {
       expect(screen.getByText('A.L.', { selector: 'strong' })).toBeInTheDocument();
       fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'countess' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save public identity' }));
-      expect(await screen.findByText('Saved.')).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: 'Saved' })).toBeInTheDocument();
       const patch = fetch.mock.calls.find(([url]) => url === '/api/auth/me/public-identity');
       expect(JSON.parse(String(patch?.[1]?.body))).toEqual({
         username: 'countess',
@@ -265,7 +279,7 @@ describe('Account page', () => {
       fireEvent.change(screen.getByLabelText('Username'), { target: { value: ' countess ' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save public identity' }));
 
-      expect(await screen.findByText('Saved.')).toBeInTheDocument();
+      expect(await screen.findByRole('button', { name: 'Saved' })).toBeInTheDocument();
       const patch = fetch.mock.calls.find(([url]) => url === '/api/auth/me/public-identity');
       expect(JSON.parse(String(patch?.[1]?.body))).toEqual({
         username: 'countess',
@@ -280,7 +294,7 @@ describe('Account page', () => {
       fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'countess' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save public identity' }));
 
-      expect(await screen.findByText('That username is taken')).toBeInTheDocument();
+      expect((await screen.findAllByText('That username is taken')).length).toBeGreaterThan(0);
       expect(setUser).not.toHaveBeenCalled();
     });
   });
