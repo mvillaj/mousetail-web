@@ -1153,6 +1153,52 @@ describe('syncing with Fellow', () => {
     expect(screen.queryByRole('button', { name: 'Sync with Fellow' })).toBeNull();
   });
 
+  it('replaces Send for a profile already on the machine, so there is one button', async () => {
+    serve(sent, () => json(200, { status: 'in_sync' }));
+    renderAt('/profiles/prf_lever');
+
+    expect(await screen.findByRole('button', { name: 'Sync with Fellow' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send to Fellow' })).toBeNull();
+  });
+
+  it('marks the button when there are changes the machine does not have', async () => {
+    serve({ ...sent, syncState: 'stale' }, () => json(200, { status: 'in_sync' }));
+    renderAt('/profiles/prf_lever');
+
+    const button = await screen.findByRole('button', { name: 'Sync with Fellow' });
+    expect(button).toHaveAttribute('data-unsent', 'true');
+    // The dot is explained on hover, and the browser's own title would only say it twice.
+    expect(button).not.toHaveAttribute('title');
+    // Said to screen readers always, and shown on hover.
+    expect(button).toHaveAccessibleDescription(/changes your machine doesn’t have yet/);
+    await userEvent.hover(button);
+    await vi.waitFor(() =>
+      expect(document.querySelector('.tooltip')).toHaveTextContent(/doesn’t have yet/),
+    );
+  });
+
+  it('marks the button for unsaved edits too', async () => {
+    serve(sent, () => json(200, { status: 'in_sync' }));
+    renderAt('/profiles/prf_lever');
+    await screen.findByRole('button', { name: 'Sync with Fellow' });
+    const group = screen.getByRole('group', { name: 'Transitions' });
+    await userEvent.click(within(group).getByRole('button', { name: 'Fast' }));
+
+    expect(screen.getByRole('button', { name: 'Sync with Fellow' })).toHaveAttribute(
+      'data-unsent',
+      'true',
+    );
+  });
+
+  it('is not marked when the machine already has everything', async () => {
+    serve(sent, () => json(200, { status: 'in_sync' }));
+    renderAt('/profiles/prf_lever');
+
+    const button = await screen.findByRole('button', { name: 'Sync with Fellow' });
+    expect(button).not.toHaveAttribute('data-unsent');
+    expect(button).toHaveAttribute('title', 'Sync with Fellow');
+  });
+
   it('is not offered for a factory profile imported from the machine', async () => {
     serve({ ...sent, origin: 'factory' }, () => json(200, { status: 'in_sync' }));
     renderAt('/profiles/prf_lever');
@@ -1299,7 +1345,7 @@ describe('sharing through Fellow', () => {
   it('offers Share only for our own profile while the machine has it as it is here', async () => {
     serve({ ...sent, syncState: 'stale' });
     const { unmount } = renderAt('/profiles/prf_lever');
-    await screen.findByRole('button', { name: 'Send to Fellow' });
+    await screen.findByRole('button', { name: 'Sync with Fellow' });
     expect(screen.queryByRole('button', { name: 'Share via Fellow' })).toBeNull();
     unmount();
 

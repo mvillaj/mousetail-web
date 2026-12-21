@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { ArrowDown, ArrowUp, Copy, Plus, QrCode, RefreshCw, Send, Sparkles, X } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -46,6 +46,7 @@ import {
 import { fmt, fToC, roundF } from '../lib/format';
 import { SendResult, SendSteps, type SendOutcome } from '../components/SendFlow';
 import ProfileDrift, { type DriftChange } from '../components/ProfileDrift';
+import Tooltip from '../components/Tooltip';
 import BrewLink from '../components/BrewLink';
 import Checkbox from '../components/Checkbox';
 
@@ -85,6 +86,9 @@ interface PushResult extends SendOutcome {
   // With FELLOW_DRIFTED: what was changed in the Fellow app.
   changes?: DriftChange[];
 }
+
+// Said by the Sync button's tooltip, and to screen readers, whenever its dot is showing.
+const UNSENT_NOTE = 'You have changes your machine doesn’t have yet.';
 
 // What /fellow/check says about the machine's copy.
 type FellowCheck =
@@ -470,6 +474,9 @@ export default function ProfileEditor() {
     Boolean(record.data.sourceDeviceId) &&
     !edited;
   const shareable = Boolean(savedLink) || canMakeLink;
+  // Edits that the machine's copy does not have yet: saved since the last send, or not saved at all.
+  const hasUnsent = edited || record.data?.syncState === 'stale';
+  const unsentNote = useId();
   // A profile Mousetail sent and can still reach: only those have a copy on the machine to compare.
   const canSync =
     !isNew &&
@@ -547,12 +554,11 @@ export default function ProfileEditor() {
     setSendFlow({ step: 'checking' });
     try {
       const check = await api<FellowCheck>(`/fellow/check/${id}`);
-      const unsent = edited || record.data?.syncState === 'stale';
       if (check.status === 'changed') {
         setSendFlow({ step: 'drifted', changes: check.changes });
       } else if (check.status === 'in_sync') {
         setSendFlow(
-          unsent
+          hasUnsent
             ? {
                 step: 'checked',
                 title: 'Fellow is unchanged',
@@ -622,6 +628,25 @@ export default function ProfileEditor() {
   }
 
   const sendLabel = clonesOnPush ? 'Save to Fellow as a copy' : 'Send to Fellow';
+  const syncButton = (
+    <button
+      className="btn profile-send"
+      onClick={syncWithFellow}
+      disabled={busy}
+      aria-label="Sync with Fellow"
+      aria-describedby={hasUnsent ? unsentNote : undefined}
+      title={hasUnsent ? undefined : 'Sync with Fellow'}
+      data-unsent={hasUnsent || undefined}
+    >
+      <RefreshCw size={16} aria-hidden="true" />
+      <span className="profile-send-text">Sync with Fellow</span>
+      {hasUnsent ? (
+        <span id={unsentNote} className="sr-only">
+          {UNSENT_NOTE}
+        </span>
+      ) : null}
+    </button>
+  );
   const actions = (
     <div className="row profile-actions">
       {!isNew ? (
@@ -629,8 +654,9 @@ export default function ProfileEditor() {
           {edited ? 'Unsaved changes' : ''}
         </span>
       ) : null}
-      {/* An untouched factory or Drop import would only send Fellow an identical copy. */}
-      {fellowOn && !(clonesOnPush && record.data?.syncState === 'pushed' && !edited) ? (
+      {/* A profile already on the machine is sent from Sync, which looks at the machine first.
+          An untouched factory or Drop import would only send Fellow an identical copy. */}
+      {fellowOn && !canSync && !(clonesOnPush && record.data?.syncState === 'pushed' && !edited) ? (
         <button
           className="btn profile-send"
           onClick={() => setSendFlow({ step: 'confirm' })}
@@ -644,16 +670,12 @@ export default function ProfileEditor() {
         </button>
       ) : null}
       {canSync ? (
-        <button
-          className="btn profile-send"
-          onClick={syncWithFellow}
-          disabled={busy}
-          aria-label="Sync with Fellow"
-          title="Sync with Fellow"
-        >
-          <RefreshCw size={16} aria-hidden="true" />
-          <span className="profile-send-text">Sync</span>
-        </button>
+        // A tooltip explains the dot; with no dot the plain title is enough.
+        hasUnsent ? (
+          <Tooltip content={UNSENT_NOTE}>{syncButton}</Tooltip>
+        ) : (
+          syncButton
+        )
       ) : null}
       {shareable ? (
         <button
