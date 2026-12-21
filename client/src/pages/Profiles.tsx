@@ -12,7 +12,9 @@ import {
 import { api, useApi } from '../lib/api';
 import { useAi } from '../lib/ai';
 import { useSuggestProfile } from '../hooks/useSuggestProfile';
-import { Banner, Empty, Modal, Skeleton, Working } from '../components/ui';
+import { Banner, Empty, Modal, Working } from '../components/ui';
+import { Placeholder } from '../components/Skeletons';
+import { ProfilesSkeleton } from './PageSkeleton';
 import { useElapsed } from '../hooks/useElapsed';
 import { useProfileCurves } from '../hooks/useProfileCurves';
 import CardMenu from '../components/CardMenu';
@@ -94,7 +96,9 @@ export default function Profiles() {
         profiles.error ? (
           <Banner kind="bad">Couldn't load your profiles: {profiles.error}</Banner>
         ) : (
-          <Skeleton label="Loading profiles" className="card" />
+          <Placeholder label="Loading profiles">
+            <ProfilesSkeleton />
+          </Placeholder>
         )
       ) : profiles.data.length ? (
         <div className="grid profile-recipes">

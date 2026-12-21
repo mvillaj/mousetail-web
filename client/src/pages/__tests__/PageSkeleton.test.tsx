@@ -83,6 +83,19 @@ describe('PageSkeleton', () => {
     expect(document.querySelector('.shelf-group > .shelf-label .skeleton-text')).toBeTruthy();
   });
 
+  it('draws My profiles as its heading, new-profile button and sync-footed cards', () => {
+    drawAt('/profiles');
+    expect(screen.getByRole('heading', { level: 1, name: 'Brew profiles' })).toBeTruthy();
+    expect(screen.getByText('New profile')).toBeTruthy();
+    expect(
+      document.querySelector('.profile-recipes > .profile-recipe .skeleton-block'),
+    ).toBeTruthy();
+    expect(
+      document.querySelector('.profile-recipe > .profile-recipe-foot .skeleton-text'),
+    ).toBeTruthy();
+    expect(document.querySelector('.skel-card')).toBeNull();
+  });
+
   it('draws Explore signed out as its heading, filters, banner and bylined cards', () => {
     session.signedIn = false;
     drawAt('/explore');

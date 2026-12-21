@@ -479,12 +479,14 @@ const PROFILE_CURVE_WIDTH = 720;
 
 function ProfileCardSkeleton({
   index,
-  actions,
+  source,
+  foot,
   curveH,
   plotRef,
 }: {
   index: number;
-  actions: boolean;
+  source: string;
+  foot: ReactNode;
   curveH: number;
   plotRef?: Ref<HTMLDivElement>;
 }) {
@@ -498,7 +500,7 @@ function ProfileCardSkeleton({
         </h2>
       </div>
       <p className="profile-recipe-source">
-        <SkeletonText>by Sample Name</SkeletonText>
+        <SkeletonText>{source}</SkeletonText>
       </p>
       <div className="profile-recipe-plot" ref={plotRef}>
         <div className="profile-recipe-axis" aria-hidden="true" />
@@ -535,8 +537,45 @@ function ProfileCardSkeleton({
           A short note on what this profile is for, and which coffees suit it.
         </SkeletonText>
       </p>
-      {actions ? (
-        <div className="profile-recipe-foot">
+      {foot ? <div className="profile-recipe-foot">{foot}</div> : null}
+    </div>
+  );
+}
+
+function ProfileCardsSkeleton({
+  source,
+  foot,
+  perRow,
+}: {
+  source: string;
+  foot: ReactNode;
+  perRow: number;
+}) {
+  const { plotRef, curveH } = useProfileCurves(null);
+  return (
+    <div className="grid profile-recipes">
+      {Array.from({ length: perRow * fillScreen(PROFILE_CARD) }, (_, i) => (
+        <ProfileCardSkeleton
+          key={i}
+          index={i}
+          source={source}
+          foot={foot}
+          curveH={curveH}
+          plotRef={i === 0 ? plotRef : undefined}
+        />
+      ))}
+    </div>
+  );
+}
+
+// `actions`: a signed-in visitor's cards close on Clone and Send to Fellow, which signed out has none of.
+export function ExploreProfilesSkeleton({ actions = false }: { actions?: boolean }) {
+  return (
+    <ProfileCardsSkeleton
+      source="by Sample Name"
+      perRow={2}
+      foot={
+        actions ? (
           <div className="profile-recipe-actions">
             <span className="btn btn-sm btn-ghost clone-btn skeleton-block">
               <span className="clone-label-sample">
@@ -549,27 +588,36 @@ function ProfileCardSkeleton({
               <SendArrow className="send-action-arrow" animate={false} />
             </span>
           </div>
-        </div>
-      ) : null}
+        ) : null
+      }
+    />
+  );
+}
+
+export function ProfilesHead() {
+  return (
+    <div className="page-head spread">
+      <div>
+        <h1>Brew profiles</h1>
+        <p>Create and manage extraction profiles for your Fellow ES1.</p>
+      </div>
+      <span className="btn btn-primary">New profile</span>
     </div>
   );
 }
 
-// `actions`: a signed-in visitor's cards close on Clone and Send to Fellow, which signed out has none of.
-export function ExploreProfilesSkeleton({ actions = false }: { actions?: boolean }) {
-  const { plotRef, curveH } = useProfileCurves(null);
+// The user's own profiles: each card closes on its sync state, as the page's do.
+export function ProfilesSkeleton() {
   return (
-    <div className="grid profile-recipes">
-      {Array.from({ length: 2 * fillScreen(PROFILE_CARD) }, (_, i) => (
-        <ProfileCardSkeleton
-          key={i}
-          index={i}
-          actions={actions}
-          curveH={curveH}
-          plotRef={i === 0 ? plotRef : undefined}
-        />
-      ))}
-    </div>
+    <ProfileCardsSkeleton
+      source="Custom profile"
+      perRow={2}
+      foot={
+        <span>
+          <SkeletonText>Not sent to Fellow</SkeletonText>
+        </span>
+      }
+    />
   );
 }
 
@@ -745,6 +793,14 @@ export function PageSkeleton({ pathname }: { pathname: string }) {
           mine={<span className="toggle skeleton-block">Hide mine</span>}
         />
         {shown === 'coffees' ? <ExploreCoffeesSkeleton /> : <ExploreProfilesSkeleton actions />}
+      </>
+    );
+  }
+  if (at('/profiles')) {
+    return (
+      <>
+        <ProfilesHead />
+        <ProfilesSkeleton />
       </>
     );
   }
