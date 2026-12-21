@@ -114,7 +114,7 @@ function describeCoffee(c: Coffee): string {
     c.roastLevel && `Roast level: ${c.roastLevel}`,
     c.altitudeMasl && `Altitude: ${c.altitudeMasl} masl`,
     c.tastingNotes.length ? `Tasting notes: ${c.tastingNotes.join(', ')}` : '',
-    c.notes && `Roaster notes: ${c.notes}`,
+    c.notes && `Your notes: ${c.notes}`,
   ]
     .filter(Boolean)
     .join('\n');
