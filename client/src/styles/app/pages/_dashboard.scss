@@ -350,7 +350,7 @@
   align-items: flex-end;
   gap: 6px;
   overflow-x: auto;
-  /* Room below for the latest shot's underline, and right for the last cup's shifted handle. */
+  /* Room right for the last cup's shifted handle. */
   padding: 4px 4px 8px 2px;
   margin: 0 -4px 0 -2px;
   scrollbar-width: thin;
@@ -388,18 +388,18 @@
 }
 .dialin-shot.latest .dialin-time {
   position: relative;
-  font-weight: 600;
+  font-weight: 700;
 }
-/* Absolute, so marking the latest shot shifts nothing. */
+/* Absolute, beside the time, so marking the latest shot shifts nothing and the time stays centred under its cup. */
 .dialin-shot.latest .dialin-time::after {
   content: '';
   position: absolute;
-  left: 50%;
-  bottom: -5px;
-  width: 18px;
-  height: 2px;
-  border-radius: 1px;
-  translate: -50% 0;
+  left: calc(100% + 4px);
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  translate: 0 -50%;
   background: var(--action);
 }
 :root[data-theme='dark'][data-finish='black'] .dialin-shot.latest .dialin-time::after {
