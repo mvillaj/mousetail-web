@@ -13,15 +13,26 @@ export function SaveButton({
   label,
   onSave,
   disabled,
+  edited,
+  initiallySaved,
 }: {
   label: string;
   onSave: () => Promise<void>;
   disabled?: boolean;
+  // "Saved" is only true until the next edit: the check never shows while this is true.
+  edited?: boolean;
+  // For a page that remounts once the save lands, so the check isn't lost with the old page.
+  initiallySaved?: boolean;
 }) {
   const toast = useToast();
-  const [phase, setPhase] = useState<Phase>('idle');
+  const [phase, setPhase] = useState<Phase>(initiallySaved ? 'saved' : 'idle');
   const reset = useRef<number>(undefined);
-  useEffect(() => () => window.clearTimeout(reset.current), []);
+  const startedSaved = useRef(initiallySaved);
+  useEffect(() => {
+    if (startedSaved.current) reset.current = window.setTimeout(() => setPhase('idle'), SAVED_MS);
+    return () => window.clearTimeout(reset.current);
+  }, []);
+  const shown: Phase = phase === 'saved' && edited ? 'idle' : phase;
 
   // A click, not the form's submit, so Enter in a field takes the same path and the page never reloads.
   async function save(e: MouseEvent) {
@@ -44,20 +55,20 @@ export function SaveButton({
       <button
         type="submit"
         className="btn btn-primary save-button"
-        data-phase={phase}
+        data-phase={shown}
         disabled={disabled}
         // Not `disabled` while saving: that would drop keyboard focus from the button.
-        aria-disabled={phase === 'saving' || undefined}
-        aria-busy={phase === 'saving'}
+        aria-disabled={shown === 'saving' || undefined}
+        aria-busy={shown === 'saving'}
         onClick={save}
       >
-        <span className="save-layer" data-on={phase === 'idle'} aria-hidden={phase !== 'idle'}>
+        <span className="save-layer" data-on={shown === 'idle'} aria-hidden={shown !== 'idle'}>
           {label}
         </span>
-        <span className="save-layer" data-on={phase === 'saving'} aria-hidden={phase !== 'saving'}>
+        <span className="save-layer" data-on={shown === 'saving'} aria-hidden={shown !== 'saving'}>
           <Working label="Saving…" />
         </span>
-        <span className="save-layer" data-on={phase === 'saved'} aria-hidden={phase !== 'saved'}>
+        <span className="save-layer" data-on={shown === 'saved'} aria-hidden={shown !== 'saved'}>
           <svg
             className="save-check"
             viewBox="0 0 24 24"
@@ -74,8 +85,8 @@ export function SaveButton({
           Saved
         </span>
       </button>
-      <span className="sr-only" role="status">
-        {phase === 'saved' ? 'Saved' : ''}
+      <span className="sr-only" aria-live="polite">
+        {shown === 'saved' ? 'Saved' : ''}
       </span>
     </>
   );

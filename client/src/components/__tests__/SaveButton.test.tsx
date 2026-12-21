@@ -5,17 +5,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../Toast';
 import { SaveButton } from '../ui';
 
-const renderButton = (onSave: () => Promise<void>, disabled?: boolean) =>
-  render(
-    <LazyMotion features={domMax}>
-      <ToastProvider>
-        <form aria-label="Test form">
-          <input aria-label="Name" />
-          <SaveButton label="Save changes" onSave={onSave} disabled={disabled} />
-        </form>
-      </ToastProvider>
-    </LazyMotion>,
-  );
+type Props = { disabled?: boolean; edited?: boolean; initiallySaved?: boolean };
+const noop = async () => {};
+
+const tree = (onSave: () => Promise<void>, props: Props) => (
+  <LazyMotion features={domMax}>
+    <ToastProvider>
+      <form aria-label="Test form">
+        <input aria-label="Name" />
+        <SaveButton label="Save changes" onSave={onSave} {...props} />
+      </form>
+    </ToastProvider>
+  </LazyMotion>
+);
+
+const renderButton = (onSave: () => Promise<void>, props: Props = {}) =>
+  render(tree(onSave, props));
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -36,7 +41,9 @@ describe('SaveButton', () => {
 
     await act(async () => finish());
     expect(screen.getByRole('button', { name: 'Saved' })).toBeInTheDocument();
-    expect(within(screen.getByRole('form')).getByRole('status')).toHaveTextContent('Saved');
+    expect(
+      within(screen.getByRole('form')).getByText('Saved', { selector: '[aria-live]' }),
+    ).toBeInTheDocument();
 
     act(() => void vi.advanceTimersByTime(2000));
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
@@ -66,8 +73,42 @@ describe('SaveButton', () => {
 
   it("doesn't save while disabled", () => {
     const onSave = vi.fn(async () => {});
-    renderButton(onSave, true);
+    renderButton(onSave, { disabled: true });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('shows the check from the start when the page remounted after the save', () => {
+    renderButton(async () => {}, { initiallySaved: true });
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeInTheDocument();
+
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
+  });
+
+  it('gives the check up when the form is edited again', async () => {
+    const view = renderButton(noop, { edited: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await act(async () => {});
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeInTheDocument();
+
+    view.rerender(tree(noop, { edited: false }));
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeInTheDocument();
+    view.rerender(tree(noop, { edited: true }));
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
+  });
+
+  it("doesn't show the check when the form was edited while the save ran", async () => {
+    let finish: () => void = () => {};
+    const view = renderButton(() => new Promise<void>((resolve) => (finish = resolve)), {
+      edited: false,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    view.rerender(tree(() => new Promise<void>((resolve) => (finish = resolve)), { edited: true }));
+
+    await act(async () => finish());
+
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Saved' })).toBeNull();
   });
 });
