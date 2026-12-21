@@ -215,6 +215,8 @@ export interface FellowConnectionStatus {
 export const FELLOW_SESSION_EXPIRED = 'fellow_session_expired';
 // The machine already has a profile by that name, so nothing was sent.
 export const FELLOW_NAME_TAKEN = 'fellow_name_taken';
+// The machine's copy was changed in the Fellow app since it was sent, so nothing was sent.
+export const FELLOW_DRIFTED = 'fellow_drifted';
 
 export type ChangeKind = 'new' | 'improved' | 'fixed';
 
