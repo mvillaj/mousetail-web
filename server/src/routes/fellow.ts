@@ -1,5 +1,6 @@
 import { Router, type Response } from 'express';
 import {
+  FELLOW_DRIFTED,
   FELLOW_NAME_TAKEN,
   FELLOW_SESSION_EXPIRED,
   fellowConnectSchema,
@@ -15,6 +16,7 @@ import { fellowOptInGate } from '../lib/fellow-opt-in';
 import { fellowConnectLimiter } from '../lib/limits';
 import { createSessionRenewer, type StoredSession } from '../lib/fellow-session';
 import { profileNamesOf } from '../lib/profile-names';
+import { adoptMachineCopy, machineDrift, onMachineById } from '../lib/fellow-drift';
 import {
   forgetLinksGoneFrom,
   saveShareLink,
@@ -347,8 +349,8 @@ fellowRouter.post('/import/:deviceId/:remoteId', async (req: AuthedRequest, res)
   db.prepare(
     `INSERT INTO brew_profiles
        (id, user_id, name, description, is_public, profile, sync_state, fellow_profile_id,
-        last_pushed_at, origin, source_device_id, source_wire, created_at, updated_at)
-     VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        last_pushed_at, origin, source_device_id, source_wire, synced_wire, created_at, updated_at)
+     VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     pid,
     req.userId!,
@@ -360,6 +362,7 @@ fellowRouter.post('/import/:deviceId/:remoteId', async (req: AuthedRequest, res)
     now,
     origin,
     req.params.deviceId,
+    JSON.stringify(wire),
     JSON.stringify(wire),
     now,
     now,
@@ -431,6 +434,25 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
     return;
   }
 
+  // A push replaces the machine's copy, so an edit made in the Fellow app since the last sync is surfaced first.
+  const drifted =
+    updatable && req.body?.overwrite !== true
+      ? machineDrift(row.synced_wire, row.fellow_profile_id, onMachine)
+      : null;
+  if (drifted) {
+    const message =
+      'This profile was changed in the Fellow app since it was last synced. Sending would replace those changes.';
+    res.status(409).json({
+      ok: false,
+      message,
+      error: message,
+      code: FELLOW_DRIFTED,
+      changes: drifted,
+      warnings: [],
+    });
+    return;
+  }
+
   let result: Awaited<ReturnType<typeof client.pushProfile>>;
   try {
     result = await renewer.withSession(
@@ -464,6 +486,7 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
              share_link=NULL
        WHERE id=?`,
     ).run(result.fellowProfileId ?? null, nowIso(), nextOrigin, deviceId, record.id);
+    await recordSyncedWire(conn.stored, record.id, deviceId, result.fellowProfileId, result.raw);
   } else if (result.sessionExpired) {
     markExpired(conn.stored);
   } else {
@@ -480,6 +503,75 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
     ...(result.sessionExpired ? { code: FELLOW_SESSION_EXPIRED } : {}),
     warnings: describePayloadLoss(record.profile),
   });
+});
+
+// A create or update answers with the whole profile, so that is the baseline for spotting later
+// edits in the Fellow app. Should Fellow change its answers, one that doesn't read as the profile
+// falls back to reading it off the machine. A failed read only costs the baseline, not the push.
+async function recordSyncedWire(
+  stored: StoredSession,
+  profileId: string,
+  deviceId: string,
+  fellowProfileId: string | undefined,
+  pushAnswer: unknown,
+) {
+  let wire = onMachineById([pushAnswer], fellowProfileId ?? null);
+  if (!wire) {
+    try {
+      wire = onMachineById(await listMachine(stored, deviceId), fellowProfileId ?? null);
+    } catch (err) {
+      logger.warn({ err, profileId }, 'Could not read the machine copy back after a push');
+    }
+  }
+  db.prepare('UPDATE brew_profiles SET synced_wire = ? WHERE id = ?').run(
+    wire ? JSON.stringify(wire) : null,
+    profileId,
+  );
+}
+
+interface PulledRow {
+  id: string;
+  user_id: string;
+  origin: string;
+  fellow_profile_id: string | null;
+  source_device_id: string | null;
+}
+
+// Fellow's copy replaces the one here: the way out of a drift warning without sending.
+fellowRouter.post('/pull/:profileId', async (req: AuthedRequest, res) => {
+  const conn = requireConnection(req.userId!, res);
+  if (!conn) return;
+  const row = db
+    .prepare('SELECT * FROM brew_profiles WHERE id = ? AND user_id = ?')
+    .get(req.params.profileId, req.userId!) as PulledRow | undefined;
+  if (!row) {
+    res.status(404).json({ error: 'Profile not found' });
+    return;
+  }
+  if (row.origin !== 'custom' || !row.fellow_profile_id || !row.source_device_id) {
+    res.status(409).json({ error: 'This profile was never sent to Fellow.' });
+    return;
+  }
+  let onMachine: unknown[];
+  try {
+    onMachine = await listMachine(conn.stored, row.source_device_id);
+  } catch (err) {
+    sendFellowFailure(conn.stored, res, err);
+    return;
+  }
+  const wire = onMachineById(onMachine, row.fellow_profile_id);
+  if (!wire) {
+    res.status(404).json({ error: 'That profile is no longer on the machine.' });
+    return;
+  }
+  adoptMachineCopy(db, row, wire);
+  res.json(
+    toProfile(
+      db.prepare('SELECT * FROM brew_profiles WHERE id = ?').get(row.id) as Parameters<
+        typeof toProfile
+      >[0],
+    ),
+  );
 });
 
 // A link that loads the profile in anyone's Fellow app. Kept until the next push, as each call makes a new one.

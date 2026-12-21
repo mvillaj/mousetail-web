@@ -1,0 +1,111 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { es1WireProfileReadSchema, type Es1WireProfileRead } from 'fellow-es1';
+import { formatRatio, roundF, uniqueProfileName } from '@brewlab/shared';
+import { fromEs1Wire } from '../fellow/live.ts';
+import { jsonCol, nowIso } from './db.ts';
+import { profileNamesOf } from './profile-names.ts';
+
+const num = (n: number | null | undefined) => (n == null ? '—' : String(Math.round(n * 100) / 100));
+// Trimmed: trailing space in notes means nothing to the user, and the push answer and the listing may not agree on it.
+const text = (v: string | null | undefined) => v?.trim() || '—';
+const onOff = (v: boolean | string | null | undefined) =>
+  v === true || v === 'on' ? 'On' : v === false || v === 'off' ? 'Off' : '—';
+
+// What the user can see or change on the machine, as shown. Left out: id, timestamps and settingsVersion, which Fellow rewrites on its own.
+const FIELDS: { label: string; show: (w: Es1WireProfileRead) => string }[] = [
+  { label: 'Name', show: (w) => text(w.title) },
+  { label: 'Description', show: (w) => text(w.notes) },
+  { label: 'Roaster', show: (w) => text(w.roasterName) },
+  { label: 'Dose', show: (w) => `${num(w.dose)} g` },
+  { label: 'Ratio', show: (w) => formatRatio(w.ratio) },
+  // Fellow shows Fahrenheit, so a change smaller than a degree there is not one.
+  { label: 'Temperature', show: (w) => `${roundF(w.temperature)} °F` },
+  { label: 'Grind', show: (w) => num(w.grindSize) },
+  { label: 'Transition', show: (w) => text(w.transition) },
+  { label: 'Declining temperature', show: (w) => onOff(w.decliningTemp) },
+  { label: 'Pre-infusion', show: (w) => onOff(w.preInfusionEnabled) },
+  { label: 'Pre-infusion pressure', show: (w) => `${num(w.preInfusionHoldPressure)} bar` },
+  { label: 'Pre-infusion flow', show: (w) => `${num(w.preInfusionFillFlowRate)} ml/s` },
+  { label: 'Pre-infusion time', show: (w) => `${num(w.preInfusionDuration)} s` },
+  {
+    label: 'Infusion',
+    show: (w) =>
+      w.infusion.map((i) => `${num(i.duration)} s at ${num(i.pressure)} bar`).join('\n') || '—',
+  },
+  { label: 'Ramp down', show: (w) => onOff(w.rampDownEnabled) },
+  { label: 'Ramp down pressure', show: (w) => `${num(w.rampDownEndPressure)} bar` },
+  { label: 'Ramp down time', show: (w) => `${num(w.rampDownDuration)} s` },
+  { label: 'Folder', show: (w) => text(w.folder) },
+];
+
+export interface WireChange {
+  label: string;
+  was: string;
+  now: string;
+}
+
+// What differs between two copies of the same profile, as the user would read it.
+export function wireChanges(before: Es1WireProfileRead, after: Es1WireProfileRead): WireChange[] {
+  return FIELDS.flatMap(({ label, show }) => {
+    const was = show(before);
+    const now = show(after);
+    return was === now ? [] : [{ label, was, now }];
+  });
+}
+
+// The live copy of a profile on a machine listing, or null once it is gone or can't be read.
+export function onMachineById(
+  onMachine: unknown[],
+  fellowProfileId: string | null,
+): Es1WireProfileRead | null {
+  if (!fellowProfileId) return null;
+  for (const entry of onMachine) {
+    const parsed = es1WireProfileReadSchema.safeParse(entry);
+    if (parsed.success && parsed.data.id === fellowProfileId && !parsed.data.deletedAt) {
+      return parsed.data;
+    }
+  }
+  return null;
+}
+
+// What changed on the machine since the last sync, or null when nothing did or there is nothing to compare.
+export function machineDrift(
+  syncedWire: unknown,
+  fellowProfileId: string | null,
+  onMachine: unknown[],
+): WireChange[] | null {
+  const baseline = es1WireProfileReadSchema.safeParse(jsonCol<unknown>(syncedWire, null));
+  const current = onMachineById(onMachine, fellowProfileId);
+  if (!baseline.success || !current) return null;
+  const changes = wireChanges(baseline.data, current);
+  return changes.length ? changes : null;
+}
+
+// Fellow's copy replaces ours, keeping the profile's id so shots and history still point at it.
+export function adoptMachineCopy(
+  db: DatabaseSync,
+  row: { id: string; user_id: string },
+  wire: Es1WireProfileRead,
+): void {
+  const fromMachine = fromEs1Wire(wire);
+  // The shelf allows a name once; Fellow allows it twice.
+  const name = uniqueProfileName(fromMachine.name, profileNamesOf(db, row.user_id, row.id));
+  const profile = { ...fromMachine, name, id: row.id };
+  // A renamed copy no longer matches the machine, so it is not 'pushed'.
+  const syncState = name === fromMachine.name ? 'pushed' : 'stale';
+  db.prepare(
+    `UPDATE brew_profiles
+       SET name = ?, description = ?, profile = ?, sync_state = ?, source_wire = ?, synced_wire = ?,
+           updated_at = ?
+     WHERE id = ?`,
+  ).run(
+    name,
+    profile.description ?? null,
+    JSON.stringify(profile),
+    syncState,
+    JSON.stringify(wire),
+    JSON.stringify(wire),
+    nowIso(),
+    row.id,
+  );
+}

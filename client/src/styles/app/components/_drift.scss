@@ -1,0 +1,26 @@
+/* The two copies of a profile side by side, in the send-to-Fellow dialog. */
+.drift {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+.drift th,
+.drift td {
+  padding: 8px 10px 8px 0;
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-line;
+  border-bottom: 1px solid var(--border);
+}
+.drift thead th {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-faint);
+}
+.drift tbody th {
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.drift td:last-child {
+  color: var(--text);
+}

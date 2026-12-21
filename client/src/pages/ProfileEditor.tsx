@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Copy, Plus, QrCode, Send, Sparkles, X } from 'lucid
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   DEFAULT_TRANSITION,
+  FELLOW_DRIFTED,
   FELLOW_NAME_TAKEN,
   FELLOW_SESSION_EXPIRED,
   ES1_LIMITS,
@@ -44,6 +45,7 @@ import {
 } from '../components/charts';
 import { fmt, fToC, roundF } from '../lib/format';
 import { SendResult, SendSteps, type SendOutcome } from '../components/SendFlow';
+import ProfileDrift, { type DriftChange } from '../components/ProfileDrift';
 import BrewLink from '../components/BrewLink';
 import Checkbox from '../components/Checkbox';
 
@@ -80,6 +82,8 @@ interface PushResult extends SendOutcome {
   warnings?: string[];
   // FELLOW_SESSION_EXPIRED when Fellow refused the stored token; FELLOW_NAME_TAKEN when the machine has the name.
   code?: string;
+  // With FELLOW_DRIFTED: what was changed in the Fellow app.
+  changes?: DriftChange[];
 }
 
 // The send dialog walks these in order; `done` holds what Fellow answered.
@@ -87,6 +91,8 @@ type SendFlow =
   | { step: 'confirm' }
   // `savesFirst` keeps the confirm step's copy on screen while saving clears `edited`.
   | { step: 'sending'; savesFirst: boolean }
+  // The machine's copy changed in the Fellow app, so nothing was sent until the user chooses a side.
+  | { step: 'drifted'; changes: DriftChange[] }
   | { step: 'done'; title: string; result: PushResult };
 
 const doneWith = (result: PushResult): SendFlow => ({
@@ -478,7 +484,7 @@ export default function ProfileEditor() {
   }
 
   // Fellow gets the saved record, never the form, so save first or "Sent" would be a lie.
-  async function pushToFellow() {
+  async function pushToFellow(overwrite = false) {
     if (isNew) {
       setSendFlow(null);
       setStatus({ kind: 'bad', text: 'Save the profile first.' });
@@ -499,13 +505,43 @@ export default function ProfileEditor() {
     }
     setBusy(true);
     try {
-      const res = await api<PushResult>(`/fellow/push/${id}`, { method: 'POST', body: {} });
+      const res = await api<PushResult>(`/fellow/push/${id}`, {
+        method: 'POST',
+        body: overwrite ? { overwrite: true } : {},
+      });
       setSendFlow(doneWith(res));
       await record.reload();
     } catch (err) {
       // A rejection still carries the warnings; keep them.
       const body = err instanceof ApiError ? (err.body as Partial<PushResult> | null) : null;
+      if (body?.code === FELLOW_DRIFTED && body.changes) {
+        setSendFlow({ step: 'drifted', changes: body.changes });
+        return;
+      }
       setSendFlow(doneWith({ ...body, ok: false, message: (err as Error).message }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Fellow's copy replaces this one; the form follows once the record reloads.
+  async function useFellowVersion() {
+    setBusy(true);
+    try {
+      await api(`/fellow/pull/${id}`, { method: 'POST' });
+      await record.reload();
+      setSendFlow({
+        step: 'done',
+        title: 'Updated from Fellow',
+        result: { ok: true, message: 'This profile now matches the version on your machine.' },
+      });
+    } catch (err) {
+      const body = err instanceof ApiError ? (err.body as Partial<PushResult> | null) : null;
+      setSendFlow({
+        step: 'done',
+        title: 'Not updated',
+        result: { ok: false, message: (err as Error).message, code: body?.code },
+      });
     } finally {
       setBusy(false);
     }
@@ -1181,7 +1217,9 @@ export default function ProfileEditor() {
                   : 'Send to Fellow?'
                 : sendFlow.step === 'sending'
                   ? 'Sending…'
-                  : sendFlow.title
+                  : sendFlow.step === 'drifted'
+                    ? 'Changed in Fellow'
+                    : sendFlow.title
             }
             dismissible={sendFlow.step !== 'sending'}
             narrow
@@ -1194,10 +1232,35 @@ export default function ProfileEditor() {
                   ? 'Sending'
                   : sendFlow.step === 'done'
                     ? `${sendFlow.title}. ${sendFlow.result.message}`
-                    : ''}
+                    : sendFlow.step === 'drifted'
+                      ? 'Changed in Fellow. Choose which version to keep.'
+                      : ''}
               </p>
-              <SendSteps flow={sendFlow} />
-              {sendFlow.step === 'done' ? (
+              {sendFlow.step === 'drifted' ? null : <SendSteps flow={sendFlow} />}
+              {sendFlow.step === 'drifted' ? (
+                <>
+                  <p className="m-0">
+                    This profile was changed in the Fellow app since it was last synced. Sending
+                    would replace those changes.
+                  </p>
+                  <ProfileDrift changes={sendFlow.changes} />
+                  <div className="send-actions fill">
+                    <button
+                      className="btn btn-primary"
+                      disabled={busy}
+                      onClick={() => pushToFellow(true)}
+                    >
+                      Keep Mousetail and send
+                    </button>
+                    <button className="btn" disabled={busy} onClick={useFellowVersion}>
+                      Use Fellow&rsquo;s version
+                    </button>
+                    <button className="btn" onClick={() => setSendFlow(null)}>
+                      Cancel
+                    </button>
+                  </div>
+                </>
+              ) : sendFlow.step === 'done' ? (
                 <>
                   <SendResult result={sendFlow.result} />
                   {sendFlow.result.warnings?.length ? (
@@ -1241,7 +1304,7 @@ export default function ProfileEditor() {
                         <Working label="Sending" />
                       </button>
                     ) : (
-                      <button className="btn btn-primary" onClick={pushToFellow}>
+                      <button className="btn btn-primary" onClick={() => pushToFellow()}>
                         <Send aria-hidden="true" />
                         {edited ? 'Save and send' : 'Send'}
                       </button>

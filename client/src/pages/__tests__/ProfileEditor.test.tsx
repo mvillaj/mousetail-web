@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  FELLOW_DRIFTED,
   FELLOW_NAME_TAKEN,
   FELLOW_SESSION_EXPIRED,
   PROFILE_DESCRIPTION_MAX,
@@ -536,6 +537,105 @@ describe('Sending to Fellow', () => {
       'href',
       '/fellow',
     );
+  });
+
+  describe('when the machine copy was changed in the Fellow app', () => {
+    const sent = record('prf_lever', 'Lever');
+    const drifted = {
+      ok: false,
+      message: 'This profile was changed in the Fellow app after you sent it.',
+      error: 'This profile was changed in the Fellow app after you sent it.',
+      code: FELLOW_DRIFTED,
+      changes: [{ label: 'Temperature', was: '199 °F', now: '203 °F' }],
+      warnings: [],
+    };
+
+    function serve(onCall: (url: string, init?: RequestInit) => Response | undefined) {
+      const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/fellow/status') return json(200, { optedIn: true, connected: true });
+        return (
+          onCall(url, init) ??
+          json(200, { ...sent, syncState: 'pushed', origin: 'custom', fellowProfileId: 'fp_1' })
+        );
+      });
+      vi.stubGlobal('fetch', fetch);
+      return fetch;
+    }
+
+    async function sendUntilDrift() {
+      renderAt('/profiles/prf_lever');
+      await userEvent.click(await screen.findByRole('button', { name: 'Send to Fellow' }));
+      await userEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', { name: 'Send' }),
+      );
+      return screen.findByRole('dialog', { name: 'Changed in Fellow' });
+    }
+
+    it('shows what differs and sends nothing until a side is chosen', async () => {
+      serve((url) => (url === '/api/fellow/push/prf_lever' ? json(409, drifted) : undefined));
+
+      const dialog = await sendUntilDrift();
+
+      const row = within(dialog).getByRole('row', { name: /Temperature/ });
+      expect(within(row).getAllByRole('cell')).toHaveLength(2);
+      expect(within(dialog).queryByRole('row', { name: /Dose/ })).not.toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Keep Mousetail and send' })).toBeEnabled();
+    });
+
+    it('sends again with overwrite when the user keeps the Mousetail copy', async () => {
+      let first = true;
+      const fetch = serve((url) => {
+        if (url !== '/api/fellow/push/prf_lever') return undefined;
+        if (first) {
+          first = false;
+          return json(409, drifted);
+        }
+        return json(200, { ok: true, message: 'Updated "Lever" on the machine.', warnings: [] });
+      });
+
+      const dialog = await sendUntilDrift();
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Keep Mousetail and send' }),
+      );
+
+      expect(await screen.findByRole('dialog', { name: 'Sent' })).toBeInTheDocument();
+      const pushes = fetch.mock.calls.filter(([url]) => url === '/api/fellow/push/prf_lever');
+      expect(JSON.parse(String(pushes[1][1]?.body))).toEqual({ overwrite: true });
+    });
+
+    it('offers sign-in again when the session expires while taking Fellow’s copy', async () => {
+      const expired = { error: 'Your Fellow sign-in has expired.', code: FELLOW_SESSION_EXPIRED };
+      serve((url) => {
+        if (url === '/api/fellow/push/prf_lever') return json(409, drifted);
+        if (url === '/api/fellow/pull/prf_lever') return json(424, expired);
+        return undefined;
+      });
+
+      const dialog = await sendUntilDrift();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Use Fellow’s version' }));
+
+      const failed = await screen.findByRole('dialog', { name: 'Not updated' });
+      expect(
+        within(failed).getByRole('link', { name: /sign in to fellow again/i }),
+      ).toHaveAttribute('href', '/fellow');
+    });
+
+    it("takes Fellow's copy without sending when the user chooses it", async () => {
+      const fetch = serve((url) =>
+        url === '/api/fellow/push/prf_lever' ? json(409, drifted) : undefined,
+      );
+
+      const dialog = await sendUntilDrift();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Use Fellow’s version' }));
+
+      expect(
+        await screen.findByRole('dialog', { name: 'Updated from Fellow' }),
+      ).toBeInTheDocument();
+      expect(fetch.mock.calls.some(([url]) => url === '/api/fellow/pull/prf_lever')).toBe(true);
+      expect(fetch.mock.calls.filter(([url]) => url === '/api/fellow/push/prf_lever')).toHaveLength(
+        1,
+      );
+    });
   });
 });
 

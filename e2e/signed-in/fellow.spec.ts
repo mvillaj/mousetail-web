@@ -139,3 +139,49 @@ test('sending a profile walks one dialog from confirm to sent', async ({ page })
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+// Fellow's side is stubbed: the first push finds the machine copy changed, so nothing is sent until a side is chosen.
+test('a profile changed in the Fellow app shows what changed before it is sent again', async ({
+  page,
+}) => {
+  await page.route('**/api/fellow/status', (route) =>
+    route.fulfill({ json: { optedIn: true, connected: true } }),
+  );
+  const pushes: unknown[] = [];
+  await page.route('**/api/fellow/push/*', async (route) => {
+    pushes.push(route.request().postDataJSON());
+    if (pushes.length === 1) {
+      await route.fulfill({
+        status: 409,
+        json: {
+          ok: false,
+          message: 'This profile was changed in the Fellow app since it was last synced.',
+          error: 'This profile was changed in the Fellow app since it was last synced.',
+          code: 'fellow_drifted',
+          changes: [{ label: 'Temperature', was: '199 °F', now: '203 °F' }],
+          warnings: [],
+        },
+      });
+      return;
+    }
+    await route.fulfill({ json: { ok: true, message: 'Sent to your ES1.', warnings: [] } });
+  });
+
+  await page.goto('/profiles/new');
+  await page.getByLabel('Name').fill('Drift e2e');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
+
+  await page.getByRole('button', { name: 'Send to Fellow' }).click();
+  await page
+    .getByRole('dialog', { name: 'Send to Fellow?' })
+    .getByRole('button', { name: 'Send', exact: true })
+    .click();
+
+  const drift = page.getByRole('dialog', { name: 'Changed in Fellow' });
+  await expect(drift.getByRole('row', { name: /Temperature/ })).toContainText('203 °F');
+
+  await drift.getByRole('button', { name: 'Keep Mousetail and send' }).click();
+  await expect(page.getByRole('dialog', { name: 'Sent' })).toBeVisible();
+  expect(pushes[1]).toEqual({ overwrite: true });
+});
