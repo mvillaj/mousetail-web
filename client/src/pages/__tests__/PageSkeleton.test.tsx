@@ -3,9 +3,23 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PageSkeleton } from '../PageSkeleton';
 
-const session = vi.hoisted(() => ({ signedIn: true }));
+const session = vi.hoisted(() => ({
+  signedIn: true,
+  userLoaded: true,
+  bench: null as string | null,
+}));
+vi.mock('../../lib/machines', () => ({
+  useMachines: () => ({
+    ready: session.bench != null,
+    capabilities: { profiling: session.bench ?? 'none' },
+  }),
+}));
 vi.mock('../../lib/auth', () => ({
-  useAuth: () => ({ user: session.signedIn ? { id: 'usr_1', displayName: 'Ada Lovelace' } : null }),
+  useAuth: () => ({
+    signedIn: session.signedIn,
+    user:
+      session.signedIn && session.userLoaded ? { id: 'usr_1', displayName: 'Ada Lovelace' } : null,
+  }),
 }));
 
 const drawAt = (pathname: string) =>
@@ -18,6 +32,8 @@ const drawAt = (pathname: string) =>
 afterEach(() => {
   localStorage.clear();
   session.signedIn = true;
+  session.userLoaded = true;
+  session.bench = null;
 });
 
 describe('PageSkeleton', () => {
@@ -90,10 +106,52 @@ describe('PageSkeleton', () => {
       document.querySelector('.profile-recipes > .profile-recipe .skeleton-block'),
     ).toBeTruthy();
     expect(screen.queryByPlaceholderText(/Search roaster/)).toBeNull();
+    expect(screen.queryByText('Clone')).toBeNull();
+  });
+
+  it('draws Explore for a signed-in visitor whose user is still loading, with no sign-in banner', () => {
+    session.userLoaded = false;
+    drawAt('/explore');
+    expect(screen.getByRole('heading', { level: 1, name: 'Explore' })).toBeTruthy();
+    expect(screen.getByText('Hide mine')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Profiles' })).toBeNull();
+    expect(document.querySelector('.shelf-grid .coffee-card .skeleton-photo')).toBeTruthy();
+  });
+
+  it('draws the profiles tab of Explore signed in, tabs included', () => {
+    drawAt('/explore?tab=profiles');
+    expect(screen.getByRole('button', { name: 'Profiles' })).toBeTruthy();
+    expect(screen.queryByText('Hide mine')).toBeNull();
+    expect(document.querySelector('.profile-recipes > .profile-recipe')).toBeTruthy();
+    expect(
+      document.querySelector('.profile-recipe > .profile-recipe-plot .profile-recipe-ticks'),
+    ).toBeTruthy();
+    expect(screen.getAllByText('Clone').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Send to Fellow').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
+  });
+
+  it('draws Explore as it will be once the bench is loaded: tabs with Profiles, none without', () => {
+    session.bench = 'pressure';
+    drawAt('/explore');
+    expect(screen.getByRole('button', { name: 'Profiles' })).toBeTruthy();
+    expect(screen.getByText('Hide mine')).toBeTruthy();
+    expect(
+      screen.getByText('Discover coffees and brew profiles shared by other users.'),
+    ).toBeTruthy();
+  });
+
+  it('draws Explore on Coffees for a loaded bench that cannot run profiles, whatever the address says', () => {
+    session.bench = 'none';
+    drawAt('/explore?tab=profiles');
+    expect(screen.queryByRole('button', { name: 'Profiles' })).toBeNull();
+    expect(document.querySelector('.shelf-grid .coffee-card')).toBeTruthy();
+    expect(document.querySelector('.profile-recipes')).toBeNull();
   });
 
   it('falls back to bars for a page with no layout of its own', () => {
-    drawAt('/explore');
+    drawAt('/grinders');
     expect(screen.queryByRole('heading')).toBeNull();
     expect(document.querySelector('.skel-card')).toBeTruthy();
   });

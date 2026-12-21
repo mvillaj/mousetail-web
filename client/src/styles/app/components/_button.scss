@@ -154,3 +154,9 @@ a.clone-btn .clone-shelf-check {
   margin-right: -2px;
   color: var(--action);
 }
+/* The clone button's label in a loading stand-in, where it sits in flow to give the button its width. */
+.clone-label-sample {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
