@@ -120,9 +120,9 @@ profileRouter.patch('/:id', (req: AuthedRequest, res) => {
     req.params.id,
     req.userId!,
   );
-  const saved = toProfile(
-    required(db.prepare(`${SELECT} WHERE p.id = ?`).get(req.params.id), 'profile'),
-  );
+  const readSaved = () =>
+    toProfile(required(db.prepare(`${SELECT} WHERE p.id = ?`).get(req.params.id), 'profile'));
+  let saved = readSaved();
   // An edit that was undone leaves the machine's copy as it is, so there is nothing to send.
   if (
     syncState === 'stale' &&
@@ -132,8 +132,8 @@ profileRouter.patch('/:id', (req: AuthedRequest, res) => {
       req.params.id,
       req.userId!,
     );
-    res.json({ ...saved, syncState: 'pushed' });
-    return;
+    // Read again: a saved share link only shows while the profile counts as sent.
+    saved = readSaved();
   }
   res.json(saved);
 });
