@@ -542,19 +542,11 @@ function ProfileCardSkeleton({
   );
 }
 
-function ProfileCardsSkeleton({
-  source,
-  foot,
-  perRow,
-}: {
-  source: string;
-  foot: ReactNode;
-  perRow: number;
-}) {
+function ProfileCardsSkeleton({ source, foot }: { source: string; foot: ReactNode }) {
   const { plotRef, curveH } = useProfileCurves(null);
   return (
     <div className="grid profile-recipes">
-      {Array.from({ length: perRow * fillScreen(PROFILE_CARD) }, (_, i) => (
+      {Array.from({ length: 2 * fillScreen(PROFILE_CARD) }, (_, i) => (
         <ProfileCardSkeleton
           key={i}
           index={i}
@@ -573,7 +565,6 @@ export function ExploreProfilesSkeleton({ actions = false }: { actions?: boolean
   return (
     <ProfileCardsSkeleton
       source="by Sample Name"
-      perRow={2}
       foot={
         actions ? (
           <div className="profile-recipe-actions">
@@ -594,14 +585,17 @@ export function ExploreProfilesSkeleton({ actions = false }: { actions?: boolean
   );
 }
 
-export function ProfilesHead() {
+// `onNew` is the page's own; the loading screen draws the button without one.
+export function ProfilesHead({ onNew }: { onNew?: () => void }) {
   return (
     <div className="page-head spread">
       <div>
         <h1>Brew profiles</h1>
         <p>Create and manage extraction profiles for your Fellow ES1.</p>
       </div>
-      <span className="btn btn-primary">New profile</span>
+      <button className="btn btn-primary" onClick={onNew}>
+        New profile
+      </button>
     </div>
   );
 }
@@ -611,7 +605,6 @@ export function ProfilesSkeleton() {
   return (
     <ProfileCardsSkeleton
       source="Custom profile"
-      perRow={2}
       foot={
         <span>
           <SkeletonText>Not sent to Fellow</SkeletonText>

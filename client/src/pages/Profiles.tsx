@@ -14,7 +14,7 @@ import { useAi } from '../lib/ai';
 import { useSuggestProfile } from '../hooks/useSuggestProfile';
 import { Banner, Empty, Modal, Working } from '../components/ui';
 import { Placeholder } from '../components/Skeletons';
-import { ProfilesSkeleton } from './PageSkeleton';
+import { ProfilesHead, ProfilesSkeleton } from './PageSkeleton';
 import { useElapsed } from '../hooks/useElapsed';
 import { useProfileCurves } from '../hooks/useProfileCurves';
 import CardMenu from '../components/CardMenu';
@@ -82,15 +82,7 @@ export default function Profiles() {
 
   return (
     <>
-      <div className="page-head spread">
-        <div>
-          <h1>Brew profiles</h1>
-          <p>Create and manage extraction profiles for your Fellow ES1.</p>
-        </div>
-        <button className="btn btn-primary" onClick={() => setPicking(true)}>
-          New profile
-        </button>
-      </div>
+      <ProfilesHead onNew={() => setPicking(true)} />
 
       {profiles.data == null ? (
         profiles.error ? (
