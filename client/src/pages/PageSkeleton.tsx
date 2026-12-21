@@ -57,6 +57,8 @@ function logbookRows(): number {
 }
 // The home page lists this many recent shots.
 export const RECENT_SHOTS = 6;
+// The cup, pulled time, coffee, grind, dose → yield, time and rating.
+export const RECENT_COLUMNS = 7;
 // Every column of the shot log, the cup's included, so a day's heading spans the whole table.
 export const LOGBOOK_COLUMNS = 10;
 
@@ -108,12 +110,23 @@ export function PendingSummary() {
   );
 }
 
+export function RecentShotsHeading() {
+  return (
+    <div className="card-head">
+      <h2>Recent shots</h2>
+      <Link to="/shots">
+        All shots <ArrowRight size={14} aria-hidden="true" />
+      </Link>
+    </div>
+  );
+}
+
 export function RecentShotsColumns() {
   return (
     <thead>
       <tr>
         <th aria-label="Glass" />
-        <th>When</th>
+        <th>Pulled</th>
         <th>Coffee</th>
         <th>Grind</th>
         <th className="num">Dose → Yield</th>
@@ -149,21 +162,25 @@ export function DashboardBodySkeleton() {
         </section>
       </div>
       <PendingSummary />
-      <section className="card">
-        <div className="card-head">
-          <h2>Recent shots</h2>
-          <Link to="/shots">
-            All shots <ArrowRight size={14} aria-hidden="true" />
-          </Link>
+      <section className="recent-shots">
+        <RecentShotsHeading />
+        <div className="recent-log">
+          <table className="table recent-table">
+            <RecentShotsColumns />
+            <tbody>
+              <tr className="logbook-day">
+                <th colSpan={RECENT_COLUMNS} scope="rowgroup">
+                  <span className="logbook-date">
+                    <SkeletonText>Today</SkeletonText>
+                  </span>
+                </th>
+              </tr>
+              {Array.from({ length: RECENT_SHOTS }, (_, i) => (
+                <RecentShotRowSkeleton key={i} index={i} />
+              ))}
+            </tbody>
+          </table>
         </div>
-        <table className="table">
-          <RecentShotsColumns />
-          <tbody>
-            {Array.from({ length: RECENT_SHOTS }, (_, i) => (
-              <RecentShotRowSkeleton key={i} index={i} />
-            ))}
-          </tbody>
-        </table>
       </section>
     </>
   );

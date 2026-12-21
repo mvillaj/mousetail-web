@@ -159,8 +159,8 @@ export function RecentShotRowSkeleton({ index }: { index: number }) {
       <td className="glass-cell">
         <ShotGlass yieldG={0} width={26} />
       </td>
-      <td data-label="When" className="dim">
-        <SkeletonText>2 days ago</SkeletonText>
+      <td data-label="Pulled" className="logbook-pulled">
+        <SkeletonText>7:42 AM</SkeletonText>
       </td>
       <td data-label="Coffee">
         <SkeletonText>{sample(index).coffee}</SkeletonText>

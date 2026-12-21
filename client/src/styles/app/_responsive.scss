@@ -200,11 +200,9 @@
   }
 }
 
-/* Tables become one line per row when their card is too narrow for every column. Measured on the
-   card, not the window, because the sidebar takes the room at some window widths and not others. */
-.card:has(.table) {
-  container: table-card / inline-size;
-}
+/* Tables become one line per row when their sheet is too narrow for every column. Measured on the
+   sheet (`.recent-log`, which names the container), not the window, because the sidebar takes the
+   room at some window widths and not others. */
 @container table-card (max-width: 720px) {
   .table thead {
     display: none;
@@ -214,22 +212,53 @@
     display: block;
     width: 100%;
   }
-  /* One shot per row: the cup beside its coffee and rating, then when, then the figures. */
+  /* One shot per row: the cup beside its coffee and rating, then when, then the figures. A short
+     hairline under each, from the coffee's edge on, is a background rather than a border, so the
+     row stays a flex box; a day's last has none, as its date's rule closes it. */
   .table tr {
     position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 3px 12px;
-    padding: 14px 0 14px 42px;
-    border-top: 1px solid var(--border);
+    padding: 12px 0 12px 42px;
+    background-image: linear-gradient(var(--hairline), var(--hairline));
+    background-size: calc(100% - 42px) 1px;
+    background-position: right bottom;
+    background-repeat: no-repeat;
   }
-  .table tbody tr:first-child {
-    border-top: none;
-    padding-top: 4px;
+  .table tbody tr:last-child {
+    background-image: none;
   }
-  .table tbody tr:hover {
-    background: transparent;
+  /* A tap leaves :hover behind on touch screens; only keyboard focus marks an entry here. */
+  .table tbody tr:hover,
+  .recent-table tbody tr.clickable:hover {
+    background-color: transparent;
+  }
+  .recent-table tbody tr.clickable:has(:focus-visible) {
+    background-color: color-mix(in oklab, var(--text) 4%, transparent);
+  }
+  /* The day's heading is not a row: a block, with no cup's room beside it. */
+  .table tbody tr.logbook-day {
+    display: block;
+    padding: 0;
+    background-image: none;
+  }
+  .table tr.logbook-day::before,
+  .table tr.logbook-day::after {
+    display: none;
+  }
+  .table tbody .logbook-day th {
+    display: block;
+    padding: 18px 0 6px;
+    font-size: 1.04rem;
+  }
+  /* As specific as the first-day padding in the shot log's styles, which load after this. */
+  .recent-log .recent-table tbody:first-of-type .logbook-day th {
+    padding-top: 10px;
+  }
+  .table .logbook-day th::after {
+    margin-left: 12px;
   }
   /* Line breaks: after the coffee line, and after the "when" line. */
   .table tr::before,
@@ -254,11 +283,8 @@
   .table td.glass-cell {
     position: absolute;
     left: 0;
-    top: 14px;
+    top: 12px;
     width: auto;
-  }
-  .table tbody tr:first-child td.glass-cell {
-    top: 4px;
   }
   .table td[data-label='Coffee'] {
     order: 1;
@@ -276,16 +302,19 @@
     order: 3;
     margin: -6px -8px -6px 0;
   }
-  .table td[data-label='When'],
+  .table td[data-label='Pulled'],
   .table td[data-label='Grinder'] {
     order: 5;
     font-size: 0.84rem;
     color: var(--text-dim);
   }
+  .table td.logbook-pulled {
+    width: auto;
+  }
   .table td[data-label='Grinder']::before {
     content: '· ';
   }
-  .table td[data-label='When'] + td + td[data-label='Grinder'] {
+  .table td[data-label='Pulled'] + td + td[data-label='Grinder'] {
     margin-left: -6px;
   }
   .table td.num {

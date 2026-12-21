@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Coffee as CoffeeIcon, Plus } from 'lucide-react';
+import { Coffee as CoffeeIcon, Plus } from 'lucide-react';
 import {
   earlierShots,
   frozenSince,
@@ -18,14 +18,20 @@ import {
   DashboardBodySkeleton,
   DashboardHead,
   PendingSummary,
+  RECENT_COLUMNS,
   RECENT_SHOTS,
   RecentShotsColumns,
+  RecentShotsHeading,
 } from './PageSkeleton';
 import { baristaLine } from '../lib/coach';
 import { Banner, Confidence, Empty, Modal, RatingScore } from '../components/ui';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
 import DialInStrip from '../components/DialInStrip';
 import Tooltip from '../components/Tooltip';
+import { byLocalDay, clock } from '../lib/shotDays';
+import { useNow } from '../hooks/useNow';
+import { usePrefetchOnIntent } from '../hooks/usePrefetchOnIntent';
+import { prefetchShot } from './shotRequests';
 import { fmt, relativeDate } from '../lib/format';
 
 interface Stats {
@@ -42,6 +48,8 @@ const STRIP_MAX = 8;
 export default function Dashboard() {
   const location = useLocation();
   const navigate = useNavigate();
+  const now = useNow();
+  const prefetchOnIntent = usePrefetchOnIntent();
   const shots = useApi<Shot[]>(DASHBOARD.shots);
   const stats = useApi<Stats>(DASHBOARD.stats);
   const coffees = useApi<Coffee[]>(DASHBOARD.coffees);
@@ -324,56 +332,74 @@ export default function Dashboard() {
             </p>
           ) : null}
 
-          <section className="card">
-            <div className="card-head">
-              <h2>Recent shots</h2>
-              <Link to="/shots">
-                All shots <ArrowRight size={14} aria-hidden="true" />
-              </Link>
-            </div>
-            {shots.data?.length ? (
-              <table className="table">
-                <RecentShotsColumns />
-                <tbody>
-                  {shots.data.slice(0, RECENT_SHOTS).map((s) => (
-                    <tr key={s.id}>
-                      <td className="glass-cell">
-                        <ShotGlass yieldG={s.yieldG} taste={s.tasteBalance} width={26} />
-                      </td>
-                      <td data-label="When" className="dim">
-                        {relativeDate(s.brewedAt)}
-                      </td>
-                      <td data-label="Coffee">{s.coffeeName ?? 'Shot'}</td>
-                      <td
-                        data-label="Grind"
-                        className="num dim"
-                        data-empty={s.grindSetting == null || undefined}
-                      >
-                        <span>
-                          {s.grindSetting ?? '—'}
-                          {s.grindMicrons ? (
-                            <span className="faint"> · {s.grindMicrons}µm</span>
-                          ) : null}
-                        </span>
-                      </td>
-                      <td data-label="Dose → Yield" className="num">
-                        {fmt(s.doseG)} → {fmt(s.yieldG)}
-                      </td>
-                      <td data-label="Time" className="num">
-                        {fmt(s.shotTimeS)}s
-                      </td>
-                      <td data-label="Rating">
-                        <RatingScore value={s.rating} />
-                      </td>
-                    </tr>
+          <section className="recent-shots">
+            <RecentShotsHeading />
+            <div className="recent-log">
+              {shots.data?.length ? (
+                <table className="table recent-table">
+                  <RecentShotsColumns />
+                  {byLocalDay(shots.data.slice(0, RECENT_SHOTS), now).map((day) => (
+                    <tbody key={day.key}>
+                      <tr className="logbook-day">
+                        <th colSpan={RECENT_COLUMNS} scope="rowgroup">
+                          <span className="logbook-date">{day.near ?? day.short}</span>
+                        </th>
+                      </tr>
+                      {day.shots.map((s) => (
+                        <tr
+                          key={s.id}
+                          className="clickable"
+                          // The coffee cell's link is the keyboard way in; the row is a bigger target for a pointer.
+                          onClick={() => navigate(`/shots/${s.id}`)}
+                          {...prefetchOnIntent(() => prefetchShot(s))}
+                        >
+                          <td className="glass-cell">
+                            <ShotGlass yieldG={s.yieldG} taste={s.tasteBalance} width={26} />
+                          </td>
+                          <td data-label="Pulled" className="logbook-pulled">
+                            <time dateTime={s.brewedAt}>{clock(s.brewedAt)}</time>
+                          </td>
+                          <td data-label="Coffee">
+                            <Link
+                              className="row-link"
+                              to={`/shots/${s.id}`}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {s.coffeeName ?? 'Shot'}
+                            </Link>
+                          </td>
+                          <td
+                            data-label="Grind"
+                            className="num dim"
+                            data-empty={s.grindSetting == null || undefined}
+                          >
+                            <span>
+                              {s.grindSetting ?? '—'}
+                              {s.grindMicrons ? (
+                                <span className="faint"> · {s.grindMicrons}µm</span>
+                              ) : null}
+                            </span>
+                          </td>
+                          <td data-label="Dose → Yield" className="num">
+                            {fmt(s.doseG)} → {fmt(s.yieldG)}
+                          </td>
+                          <td data-label="Time" className="num">
+                            {fmt(s.shotTimeS)}s
+                          </td>
+                          <td data-label="Rating">
+                            <RatingScore value={s.rating} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
                   ))}
-                </tbody>
-              </table>
-            ) : shots.error ? (
-              unavailable
-            ) : (
-              <Empty title="No shots yet">Your pulls show up here, newest first.</Empty>
-            )}
+                </table>
+              ) : shots.error ? (
+                unavailable
+              ) : (
+                <Empty title="No shots yet">Your pulls show up here, newest first.</Empty>
+              )}
+            </div>
           </section>
         </>
       )}
