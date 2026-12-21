@@ -185,3 +185,39 @@ test('a profile changed in the Fellow app shows what changed before it is sent a
   await expect(page.getByRole('dialog', { name: 'Sent' })).toBeVisible();
   expect(pushes[1]).toEqual({ overwrite: true });
 });
+
+// Fellow's side is stubbed, and the saved profile is shown as already sent so the Sync button has a copy to check.
+test('syncing with Fellow shows where the machine copy stands without sending', async ({
+  page,
+}) => {
+  await page.route('**/api/fellow/status', (route) =>
+    route.fulfill({ json: { optedIn: true, connected: true } }),
+  );
+  await page.route('**/api/fellow/check/*', (route) =>
+    route.fulfill({ json: { status: 'in_sync' } }),
+  );
+  const pushes: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/api/fellow/push/')) pushes.push(request.url());
+  });
+
+  await page.goto('/profiles/new');
+  await page.getByLabel('Name').fill('Sync e2e');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
+
+  await page.route(/\/api\/profiles\/(?!new)[^/?]+$/, async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    await route.fulfill({
+      response: res,
+      json: { ...body, origin: 'custom', fellowProfileId: 'fp_e2e', sourceDeviceId: 'FS_e2e' },
+    });
+  });
+  await page.reload();
+
+  await page.getByRole('button', { name: 'Sync with Fellow' }).click();
+  const dialog = page.getByRole('dialog', { name: 'In sync' });
+  await expect(dialog.getByText(/matches the one on your machine/)).toBeVisible();
+  expect(pushes).toHaveLength(0);
+});

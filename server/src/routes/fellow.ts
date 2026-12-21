@@ -16,7 +16,12 @@ import { fellowOptInGate } from '../lib/fellow-opt-in';
 import { fellowConnectLimiter } from '../lib/limits';
 import { createSessionRenewer, type StoredSession } from '../lib/fellow-session';
 import { profileNamesOf } from '../lib/profile-names';
-import { adoptMachineCopy, machineDrift, onMachineById } from '../lib/fellow-drift';
+import {
+  adoptMachineCopy,
+  checkAgainstMachine,
+  machineDrift,
+  onMachineById,
+} from '../lib/fellow-drift';
 import {
   forgetLinksGoneFrom,
   saveShareLink,
@@ -529,45 +534,64 @@ async function recordSyncedWire(
   );
 }
 
-interface PulledRow {
+interface SentRow {
   id: string;
   user_id: string;
   origin: string;
-  fellow_profile_id: string | null;
-  source_device_id: string | null;
+  fellow_profile_id: string;
+  source_device_id: string;
+  synced_wire: string | null;
 }
 
-// Fellow's copy replaces the one here: the way out of a drift warning without sending.
-fellowRouter.post('/pull/:profileId', async (req: AuthedRequest, res) => {
+// A profile of ours that was sent to a machine, with that machine's current listing. Answers for itself when it can't.
+async function loadSentProfile(req: AuthedRequest, res: Response) {
   const conn = requireConnection(req.userId!, res);
-  if (!conn) return;
+  if (!conn) return null;
   const row = db
     .prepare('SELECT * FROM brew_profiles WHERE id = ? AND user_id = ?')
-    .get(req.params.profileId, req.userId!) as PulledRow | undefined;
+    .get(req.params.profileId, req.userId!) as
+    | (Omit<SentRow, 'fellow_profile_id' | 'source_device_id'> & {
+        fellow_profile_id: string | null;
+        source_device_id: string | null;
+      })
+    | undefined;
   if (!row) {
     res.status(404).json({ error: 'Profile not found' });
-    return;
+    return null;
   }
   if (row.origin !== 'custom' || !row.fellow_profile_id || !row.source_device_id) {
     res.status(409).json({ error: 'This profile was never sent to Fellow.' });
-    return;
+    return null;
   }
-  let onMachine: unknown[];
   try {
-    onMachine = await listMachine(conn.stored, row.source_device_id);
+    const onMachine = await listMachine(conn.stored, row.source_device_id);
+    return { row: row as SentRow, onMachine };
   } catch (err) {
     sendFellowFailure(conn.stored, res, err);
-    return;
+    return null;
   }
-  const wire = onMachineById(onMachine, row.fellow_profile_id);
+}
+
+// Read-only: where the machine's copy stands against the last sync, so the user can look before sending.
+fellowRouter.get('/check/:profileId', async (req: AuthedRequest, res) => {
+  const sent = await loadSentProfile(req, res);
+  if (!sent) return;
+  res.json(checkAgainstMachine(sent.row.synced_wire, sent.row.fellow_profile_id, sent.onMachine));
+});
+
+// Fellow's copy replaces the one here: the way out of a drift warning without sending.
+fellowRouter.post('/pull/:profileId', async (req: AuthedRequest, res) => {
+  const sent = await loadSentProfile(req, res);
+  if (!sent) return;
+  const wire = onMachineById(sent.onMachine, sent.row.fellow_profile_id);
   if (!wire) {
     res.status(404).json({ error: 'That profile is no longer on the machine.' });
     return;
   }
-  adoptMachineCopy(db, row, wire);
+  adoptMachineCopy(db, sent.row, wire);
   res.json(
     toProfile(
-      db.prepare('SELECT * FROM brew_profiles WHERE id = ?').get(row.id) as Parameters<
+      db.prepare('SELECT * FROM brew_profiles WHERE id = ?').get(sent.row.id) as Parameters<
         typeof toProfile
       >[0],
     ),

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 process.env.BREWLAB_DB = ':memory:';
 const { runMigrations } = await import('../migrate.ts');
-const { adoptMachineCopy, machineDrift, onMachineById, wireChanges } =
+const { adoptMachineCopy, checkAgainstMachine, machineDrift, onMachineById, wireChanges } =
   await import('../fellow-drift.ts');
 
 const wire = {
@@ -198,4 +198,26 @@ test("a create's answer reads as the profile and matches the machine's listing o
 test('a space at the end of the notes is not a change', () => {
   const listed = { ...UPDATE_ANSWER, notes: `${UPDATE_ANSWER.notes} ` };
   assert.deepEqual(wireChanges(UPDATE_ANSWER, listed), []);
+});
+
+test('a profile still as it was last synced is in sync', () => {
+  assert.deepEqual(checkAgainstMachine(JSON.stringify(wire), 'fp_1', [wire]), {
+    status: 'in_sync',
+  });
+});
+
+test('a profile edited on the machine is reported with what changed', () => {
+  assert.deepEqual(checkAgainstMachine(JSON.stringify(wire), 'fp_1', [{ ...wire, dose: 19 }]), {
+    status: 'changed',
+    changes: [{ label: 'Dose', was: '18 g', now: '19 g' }],
+  });
+});
+
+test('a profile with nothing saved from its last sync is unknown, not in sync', () => {
+  assert.deepEqual(checkAgainstMachine(null, 'fp_1', [wire]), { status: 'unknown' });
+});
+
+test('a profile no longer on the machine is gone, with or without a saved copy', () => {
+  assert.deepEqual(checkAgainstMachine(JSON.stringify(wire), 'fp_1', []), { status: 'gone' });
+  assert.deepEqual(checkAgainstMachine(null, 'fp_1', []), { status: 'gone' });
 });

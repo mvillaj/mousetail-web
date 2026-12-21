@@ -68,17 +68,36 @@ export function onMachineById(
   return null;
 }
 
+export type MachineCheck =
+  // Not on the machine any more, or Fellow marks it deleted.
+  | { status: 'gone' }
+  // On the machine, but there is no saved copy from the last sync to compare it with.
+  | { status: 'unknown' }
+  | { status: 'in_sync' }
+  | { status: 'changed'; changes: WireChange[] };
+
+// Where the machine's copy stands against what was saved at the last import or push.
+export function checkAgainstMachine(
+  syncedWire: unknown,
+  fellowProfileId: string | null,
+  onMachine: unknown[],
+): MachineCheck {
+  const current = onMachineById(onMachine, fellowProfileId);
+  if (!current) return { status: 'gone' };
+  const baseline = es1WireProfileReadSchema.safeParse(jsonCol<unknown>(syncedWire, null));
+  if (!baseline.success) return { status: 'unknown' };
+  const changes = wireChanges(baseline.data, current);
+  return changes.length ? { status: 'changed', changes } : { status: 'in_sync' };
+}
+
 // What changed on the machine since the last sync, or null when nothing did or there is nothing to compare.
 export function machineDrift(
   syncedWire: unknown,
   fellowProfileId: string | null,
   onMachine: unknown[],
 ): WireChange[] | null {
-  const baseline = es1WireProfileReadSchema.safeParse(jsonCol<unknown>(syncedWire, null));
-  const current = onMachineById(onMachine, fellowProfileId);
-  if (!baseline.success || !current) return null;
-  const changes = wireChanges(baseline.data, current);
-  return changes.length ? changes : null;
+  const check = checkAgainstMachine(syncedWire, fellowProfileId, onMachine);
+  return check.status === 'changed' ? check.changes : null;
 }
 
 // Fellow's copy replaces ours, keeping the profile's id so shots and history still point at it.

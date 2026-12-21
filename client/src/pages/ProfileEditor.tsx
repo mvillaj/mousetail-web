@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { ArrowDown, ArrowUp, Copy, Plus, QrCode, Send, Sparkles, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, Plus, QrCode, RefreshCw, Send, Sparkles, X } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   DEFAULT_TRANSITION,
@@ -86,9 +86,16 @@ interface PushResult extends SendOutcome {
   changes?: DriftChange[];
 }
 
+// What /fellow/check says about the machine's copy.
+type FellowCheck =
+  { status: 'gone' | 'unknown' | 'in_sync' } | { status: 'changed'; changes: DriftChange[] };
+
 // The send dialog walks these in order; `done` holds what Fellow answered.
 type SendFlow =
   | { step: 'confirm' }
+  // Sync with Fellow: asking the machine where its copy stands, then what that means.
+  | { step: 'checking' }
+  | { step: 'checked'; title: string; message: string; canSend: boolean }
   // `savesFirst` keeps the confirm step's copy on screen while saving clears `edited`.
   | { step: 'sending'; savesFirst: boolean }
   // The machine's copy changed in the Fellow app, so nothing was sent until the user chooses a side.
@@ -157,7 +164,8 @@ export default function ProfileEditor() {
   const doneActions = useRef<HTMLDivElement>(null);
   const sendStep = sendFlow?.step;
   useEffect(() => {
-    if (sendStep === 'done') doneActions.current?.querySelector<HTMLElement>('a, button')?.focus();
+    if (sendStep === 'done' || sendStep === 'checked' || sendStep === 'drifted')
+      doneActions.current?.querySelector<HTMLElement>('a, button')?.focus();
   }, [sendStep]);
   const [busy, setBusy] = useState(false);
   const [redesigning, setRedesigning] = useState<FlavorGoal | null>(null);
@@ -462,6 +470,16 @@ export default function ProfileEditor() {
     Boolean(record.data.sourceDeviceId) &&
     !edited;
   const shareable = Boolean(savedLink) || canMakeLink;
+  // A profile Mousetail sent and can still reach: only those have a copy on the machine to compare.
+  const canSync =
+    !isNew &&
+    record.data?.userId === user?.id &&
+    fellow.data?.optedIn === true &&
+    fellow.data.connected &&
+    !fellow.data.expired &&
+    origin === 'custom' &&
+    Boolean(record.data?.fellowProfileId) &&
+    Boolean(record.data?.sourceDeviceId);
 
   async function shareViaFellow() {
     if (savedLink) {
@@ -524,6 +542,57 @@ export default function ProfileEditor() {
     }
   }
 
+  // Looks without sending: only a changed copy asks the user to choose.
+  async function syncWithFellow() {
+    setSendFlow({ step: 'checking' });
+    try {
+      const check = await api<FellowCheck>(`/fellow/check/${id}`);
+      const unsent = edited || record.data?.syncState === 'stale';
+      if (check.status === 'changed') {
+        setSendFlow({ step: 'drifted', changes: check.changes });
+      } else if (check.status === 'in_sync') {
+        setSendFlow(
+          unsent
+            ? {
+                step: 'checked',
+                title: 'Fellow is unchanged',
+                message:
+                  'Nothing changed in the Fellow app since the last sync. You have changes that are not on your machine yet.',
+                canSend: true,
+              }
+            : {
+                step: 'checked',
+                title: 'In sync',
+                message: 'This profile matches the one on your machine.',
+                canSend: false,
+              },
+        );
+      } else if (check.status === 'unknown') {
+        setSendFlow({
+          step: 'checked',
+          title: 'Not checked',
+          message:
+            'Mousetail has no saved copy from the last sync, so it cannot tell whether this changed in Fellow. It can after the next send.',
+          canSend: false,
+        });
+      } else {
+        setSendFlow({
+          step: 'checked',
+          title: 'Not on your machine',
+          message: 'This profile is no longer on your machine.',
+          canSend: false,
+        });
+      }
+    } catch (err) {
+      const body = err instanceof ApiError ? (err.body as Partial<PushResult> | null) : null;
+      setSendFlow({
+        step: 'done',
+        title: 'Not checked',
+        result: { ok: false, message: (err as Error).message, code: body?.code },
+      });
+    }
+  }
+
   // Fellow's copy replaces this one; the form follows once the record reloads.
   async function useFellowVersion() {
     setBusy(true);
@@ -572,6 +641,18 @@ export default function ProfileEditor() {
           <Send size={16} aria-hidden="true" />
           {/* Phones show just the icon: the bar has room for one word. */}
           <span className="profile-send-text">{sendLabel}</span>
+        </button>
+      ) : null}
+      {canSync ? (
+        <button
+          className="btn profile-send"
+          onClick={syncWithFellow}
+          disabled={busy}
+          aria-label="Sync with Fellow"
+          title="Sync with Fellow"
+        >
+          <RefreshCw size={16} aria-hidden="true" />
+          <span className="profile-send-text">Sync</span>
         </button>
       ) : null}
       {shareable ? (
@@ -1217,11 +1298,13 @@ export default function ProfileEditor() {
                   : 'Send to Fellow?'
                 : sendFlow.step === 'sending'
                   ? 'Sending…'
-                  : sendFlow.step === 'drifted'
-                    ? 'Changed in Fellow'
-                    : sendFlow.title
+                  : sendFlow.step === 'checking'
+                    ? 'Checking…'
+                    : sendFlow.step === 'drifted'
+                      ? 'Changed in Fellow'
+                      : sendFlow.title
             }
-            dismissible={sendFlow.step !== 'sending'}
+            dismissible={sendFlow.step !== 'sending' && sendFlow.step !== 'checking'}
             narrow
             onClose={() => setSendFlow(null)}
           >
@@ -1230,21 +1313,56 @@ export default function ProfileEditor() {
               <p className="sr-only" role="status">
                 {sendFlow.step === 'sending'
                   ? 'Sending'
-                  : sendFlow.step === 'done'
-                    ? `${sendFlow.title}. ${sendFlow.result.message}`
-                    : sendFlow.step === 'drifted'
-                      ? 'Changed in Fellow. Choose which version to keep.'
-                      : ''}
+                  : sendFlow.step === 'checking'
+                    ? 'Checking Fellow'
+                    : sendFlow.step === 'checked'
+                      ? sendFlow.title
+                      : sendFlow.step === 'done'
+                        ? `${sendFlow.title}. ${sendFlow.result.message}`
+                        : sendFlow.step === 'drifted'
+                          ? 'Changed in Fellow. Choose which version to keep.'
+                          : ''}
               </p>
-              {sendFlow.step === 'drifted' ? null : <SendSteps flow={sendFlow} />}
-              {sendFlow.step === 'drifted' ? (
+              {sendFlow.step === 'drifted' ||
+              sendFlow.step === 'checking' ||
+              sendFlow.step === 'checked' ? null : (
+                <SendSteps flow={sendFlow} />
+              )}
+              {sendFlow.step === 'checking' ? (
+                <p className="m-0">
+                  <Working label="Asking Fellow" />
+                </p>
+              ) : sendFlow.step === 'checked' ? (
+                <>
+                  <p className="m-0">{sendFlow.message}</p>
+                  <div className="send-actions fill" ref={doneActions}>
+                    {sendFlow.canSend ? (
+                      <button className="btn btn-primary" onClick={() => pushToFellow()}>
+                        <Send aria-hidden="true" />
+                        {edited ? 'Save and send' : 'Send to Fellow'}
+                      </button>
+                    ) : null}
+                    <button
+                      className={`btn${sendFlow.canSend ? '' : ' btn-primary'}`}
+                      onClick={() => setSendFlow(null)}
+                    >
+                      {sendFlow.canSend ? 'Not now' : 'Done'}
+                    </button>
+                  </div>
+                </>
+              ) : sendFlow.step === 'drifted' ? (
                 <>
                   <p className="m-0">
                     This profile was changed in the Fellow app since it was last synced. Sending
                     would replace those changes.
                   </p>
                   <ProfileDrift changes={sendFlow.changes} />
-                  <div className="send-actions fill">
+                  {edited ? (
+                    <p className="dim m-0">
+                      You have unsaved changes here. Using Fellow&rsquo;s version discards them.
+                    </p>
+                  ) : null}
+                  <div className="send-actions fill" ref={doneActions}>
                     <button
                       className="btn btn-primary"
                       disabled={busy}
