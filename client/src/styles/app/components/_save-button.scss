@@ -20,22 +20,71 @@
 .save-layer[data-on='true'] {
   transition-delay: 0s;
 }
-/* The button is disabled once the form is clean again; the check must still read at full strength. */
+/* The button is disabled once the form is clean again; the cup must still read at full strength. */
 .save-button[data-phase='saved']:disabled {
   opacity: 1;
   cursor: default;
 }
-.save-check-ring,
-.save-check-tick {
+
+/* Beats `.btn svg`, which sizes icons for text. The cup needs room for its steam. */
+.save-button svg.save-cup {
+  width: 27px;
+  height: 28px;
+  margin: -4px 0;
+}
+.save-steam,
+.save-cup-body {
+  fill: currentColor;
+}
+.save-cup-shade {
+  fill: var(--action);
+  opacity: 0.18;
+}
+.save-cup-handle {
+  fill: none;
+  stroke: currentColor;
+}
+.save-tick {
+  fill: none;
+  stroke: var(--action);
   stroke-dasharray: 1;
   stroke-dashoffset: 0;
 }
+.save-steam {
+  transform-box: fill-box;
+  transform-origin: center;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .save-layer[data-on='true'] .save-check-ring {
-    animation: save-draw 0.38s var(--ease-out) both;
+  .save-steam {
+    opacity: 0;
+    animation: save-steam 2.2s ease-in-out infinite;
+    animation-delay: calc(var(--i) * 0.28s);
   }
-  .save-layer[data-on='true'] .save-check-tick {
-    animation: save-draw 0.26s var(--ease-out) 0.26s both;
+  .save-layer[data-on='true'] .save-tick {
+    animation: save-draw 0.4s var(--ease-out) 0.12s both;
+  }
+  .save-layer[data-on='true'] .save-cup-body {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: save-pop 0.45s var(--spring);
+  }
+}
+@keyframes save-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scaleX(0.3);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(0) scaleX(1);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-1.5px) scaleX(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-5px) scaleX(0.2);
   }
 }
 @keyframes save-draw {
@@ -44,5 +93,13 @@
   }
   to {
     stroke-dashoffset: 0;
+  }
+}
+@keyframes save-pop {
+  from {
+    transform: scale(0.88);
+  }
+  to {
+    transform: scale(1);
   }
 }
