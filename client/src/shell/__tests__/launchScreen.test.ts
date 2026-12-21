@@ -16,6 +16,7 @@ afterEach(() => {
   launch.remove();
   delete document.documentElement.dataset.standalone;
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -64,6 +65,24 @@ describe('releaseLaunchScreen', () => {
     releaseLaunchScreen(launch);
     transitionEnds('visibility', 'hidden', mark);
     expect(launch.isConnected).toBe(true);
+  });
+
+  it('is held for a minimum time, so a quick load still shows it', () => {
+    vi.useFakeTimers();
+    vi.spyOn(performance, 'now').mockReturnValue(0);
+    releaseLaunchScreen(launch);
+    vi.advanceTimersByTime(999);
+    expect(launch.dataset.held).toBeUndefined();
+    vi.advanceTimersByTime(1);
+    expect(launch.dataset.held).toBe('');
+  });
+
+  it('counts the time already spent loading toward the hold', () => {
+    vi.useFakeTimers();
+    vi.spyOn(performance, 'now').mockReturnValue(800);
+    releaseLaunchScreen(launch);
+    vi.advanceTimersByTime(200);
+    expect(launch.dataset.held).toBe('');
   });
 
   it('gives up waiting for a slow first page', () => {

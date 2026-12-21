@@ -63,6 +63,11 @@
 .coach :is(.skeleton-text, .skeleton-block) {
   background: color-mix(in oklab, var(--on-body) 14%, transparent) !important;
 }
+/* The headline's lines sit at 1.04 line height, so full-height bars would fuse into one slab. */
+.coach .coach-headline .skeleton-text {
+  background: linear-gradient(color-mix(in oklab, var(--on-body) 14%, transparent) 0 0) center /
+    100% 0.82em no-repeat !important;
+}
 @media (prefers-reduced-motion: no-preference) {
   .skeleton-text,
   .skeleton-block,
