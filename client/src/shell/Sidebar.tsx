@@ -29,6 +29,21 @@ export function SidebarNav({ groups, rail }: { groups: ReturnType<typeof navFor>
   const scrolling = useScrolling(nav, placedAt);
   const { pathname } = useLocation();
   const [gutter, setGutter] = useState<number | null>(null);
+  const [settled, setSettled] = useState(false);
+
+  // The fades and scrollbar ease only once the nav has found its first position. Two frames: the
+  // first scroll event of the initial placement lands in the first one. Until then a reload would
+  // paint the last row, then fade it out.
+  useEffect(() => {
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => setSettled(true));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, []);
 
   // The scrollbar's reserved width: 4px where the custom one is drawn, 0 where it overlays (Safari).
   useLayoutEffect(() => {
@@ -88,6 +103,7 @@ export function SidebarNav({ groups, rail }: { groups: ReturnType<typeof navFor>
       data-more-above={above || undefined}
       data-more-below={below || undefined}
       data-scrolling={scrolling || undefined}
+      data-settled={settled || undefined}
       style={gutterStyle}
     >
       <Nav groups={groups} rail={rail} ref={nav} />

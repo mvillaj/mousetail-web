@@ -151,6 +151,8 @@
     #000 calc(100% - var(--fade-below)),
     transparent calc(100% - var(--fade-below) * 0.36)
   );
+}
+.nav-frame[data-settled] .nav {
   transition:
     --fade-above 0.2s var(--ease-out),
     --fade-below 0.2s var(--ease-out),
@@ -215,6 +217,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .nav-frame .nav,
+  .nav-frame[data-settled] .nav,
   .nav-more {
     transition: none;
   }
