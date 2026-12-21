@@ -156,8 +156,10 @@
   gap: 2px;
 }
 .grind-dial-track {
+  --reserve: 26px;
+  --clearance: 5px;
   position: relative;
-  padding-top: 16px;
+  padding-top: var(--reserve);
 }
 .grind-dial-track input[type='range'] {
   -webkit-appearance: none;
@@ -195,8 +197,7 @@
   margin-top: calc((6px - var(--thumb)) / 2);
   border-radius: 50%;
   background: var(--action);
-  border: 3px solid var(--surface);
-  box-shadow: 0 1px 4px rgba(40, 28, 20, 0.3);
+  border: 3px solid var(--field);
   transition: transform 0.2s var(--spring);
 }
 .grind-dial-track input[type='range']::-moz-range-thumb {
@@ -205,26 +206,32 @@
   box-sizing: border-box;
   border-radius: 50%;
   background: var(--action);
-  border: 3px solid var(--surface);
-  box-shadow: 0 1px 4px rgba(40, 28, 20, 0.3);
+  border: 3px solid var(--field);
 }
 .grind-dial-track input[type='range']:active::-webkit-slider-thumb {
   transform: scale(1.12);
 }
+/* The global input:focus border and ring would box the whole slider; the thumb shows keyboard focus instead. */
+.grind-dial-track input[type='range']:focus {
+  border-color: transparent;
+  box-shadow: none;
+}
 .grind-dial-track input[type='range']:focus-visible {
   outline: none;
 }
-.grind-dial-track input[type='range']:focus-visible::-webkit-slider-thumb {
+.grind-dial-track input[type='range']:focus-visible::-webkit-slider-thumb,
+.grind-dial-track input[type='range']:focus-visible::-moz-range-thumb {
   box-shadow: 0 0 0 4px var(--focus-ring);
 }
 .grind-dial-track input.idle {
   opacity: 0.5;
 }
-/* Where the last shot sat: a caret and a word above the track. */
+/* Where the last shot sat: a word and a line that stops short of the thumb, even when they coincide. */
 .grind-dial-last {
   position: absolute;
   top: 0;
   left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--p));
+  height: calc(var(--reserve) - var(--clearance));
   transform: translateX(-50%);
   font-size: 0.72rem;
   font-weight: 600;
@@ -236,9 +243,9 @@
   content: '';
   position: absolute;
   left: 50%;
-  top: calc(100% + 2px);
+  bottom: 0;
   width: 2px;
-  height: 14px;
+  height: 8px;
   margin-left: -1px;
   border-radius: 1px;
   background: var(--text-faint);
