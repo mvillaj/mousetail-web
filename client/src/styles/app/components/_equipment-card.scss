@@ -1,0 +1,229 @@
+/* Machines and grinders: equipment records, framed and set like the brew profile sheets. Each spans
+   three rows of the page grid as a subgrid, so readings and footers line up across a row whatever a
+   name runs to. */
+.equipment-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+}
+/* Clear of the grind translator, when there is one. */
+.equipment-panel + .equipment-cards {
+  margin-top: 18px;
+}
+.equipment-card {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  align-items: start;
+  min-width: 0;
+}
+/* A panel shares the cards' frame but stands alone above their grid. */
+.equipment-card,
+.equipment-panel {
+  padding: 14px 18px 12px;
+  background: var(--surface);
+  border: 1px solid color-mix(in oklab, var(--border) 80%, var(--surface));
+  border-radius: var(--radius-sm);
+}
+:root[data-theme='dark'] :is(.equipment-card, .equipment-panel) {
+  border-color: var(--border);
+}
+
+.equipment-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.equipment-card-head .card-menu {
+  --menu-button: 36px;
+  flex: none;
+  /* The menu's hit area reaches into the padding; its dots line up with the card's edge. */
+  margin-right: -10px;
+  /* Centred on the name's 2.03rem first line, overhanging it rather than setting the row's height. */
+  margin-block: calc((2.03rem - var(--menu-button)) / 2);
+}
+@media (pointer: coarse) {
+  .equipment-card-head .card-menu {
+    --menu-button: 44px;
+  }
+}
+.equipment-card-name {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.69rem;
+  font-weight: 600;
+  font-variation-settings: 'opsz' 28;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+/* Side by side while they fit, so a card without the default marker leaves no gap in its row. */
+.equipment-card-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 14px;
+}
+.equipment-card-meta {
+  margin: 5px 0 0;
+  font-size: 0.86rem;
+  color: var(--text-dim);
+}
+.equipment-card-meta::first-letter {
+  text-transform: uppercase;
+}
+.equipment-card-default {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  /* Level between the name's baseline and the labels' cap height. */
+  margin: 9px 0 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--action-ink);
+}
+.equipment-card-default svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+/* Centred by eye between the name's baseline and the rule below the header. */
+.equipment-card-byline > .equipment-card-meta {
+  margin-top: 7px;
+}
+.equipment-card-meta + .equipment-card-default {
+  margin-top: 7px;
+}
+
+/* A section ruled off from the header, as the footer is from it. */
+.equipment-card-section {
+  align-self: stretch;
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--divider-subtle);
+}
+/* What a set of readings is, and how far to trust it. */
+.equipment-card-spec {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+}
+.equipment-card-spec h3 {
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+}
+.calibration-status[data-source='measured'] {
+  color: var(--good);
+}
+.calibration-status[data-source='estimated'] {
+  color: var(--warn-text);
+}
+
+.equipment-card-readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 56px;
+  margin: 12px 0 0;
+}
+.equipment-card-readout dt {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-faint);
+}
+.equipment-card-readout dd {
+  margin: 3px 0 0;
+  font-family: var(--mono);
+  font-size: 1.12rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--text);
+}
+.equipment-card-readout .unit {
+  margin-left: 3px;
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-dim);
+}
+
+/* Equal columns, as many as fit. */
+.equipment-card-readout.even {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px 16px;
+  margin-top: 10px;
+}
+.equipment-card-readout .secondary {
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  letter-spacing: 0;
+  color: var(--text-dim);
+}
+
+.equipment-card-note {
+  margin: 10px 0 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  color: var(--text-dim);
+}
+
+.equipment-card-section .equipment-card-note {
+  margin-top: 16px;
+}
+
+.equipment-card-foot {
+  /* Fills its row, so the rules line up when one footer wraps. */
+  align-self: stretch;
+  align-content: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--divider-subtle);
+  list-style: none;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+}
+.equipment-card-foot li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.equipment-card-foot svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.equipment-card-foot > .btn {
+  margin-left: auto;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+.equipment-panel {
+  padding-bottom: 16px;
+}
+.equipment-panel-head {
+  margin-bottom: 14px;
+}
+.equipment-panel-scale {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 0.8rem;
+  color: var(--text-faint);
+}

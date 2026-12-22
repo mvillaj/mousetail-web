@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { Check, Minus, Trash2, Waves } from 'lucide-react';
+import { Minus, Waves } from 'lucide-react';
 import {
   BUILT_IN_MACHINES,
   MACHINES_BY_ID,
@@ -10,7 +10,7 @@ import {
 } from '@brewlab/shared';
 import { api } from '../lib/api';
 import { useMachines } from '../lib/machines';
-import CardMenu, { type CardMenuItem } from '../components/CardMenu';
+import EquipmentCardHead from '../components/EquipmentCardHead';
 import { FellowMark } from '../components/NavIcons';
 import { useToast } from '../components/Toast';
 import { Banner, Empty, Field, Modal } from '../components/ui';
@@ -34,28 +34,19 @@ function MachineCard({
   onRemove: () => void;
 }) {
   const note = ownNote(m);
-  const items: CardMenuItem[] = [
-    { label: 'Remove', icon: Trash2, onSelect: onRemove, danger: true },
-  ];
-  if (!isDefault) items.unshift({ label: 'Make default', icon: Check, onSelect: onMakeDefault });
 
   return (
-    <article className="machine-card">
-      <div className="machine-card-head">
-        <div>
-          <h2 className="machine-card-name">{m.name}</h2>
-          {isDefault ? (
-            <p className="machine-card-default">
-              <Check aria-hidden="true" />
-              Default machine
-            </p>
-          ) : null}
-        </div>
-        <CardMenu label={`More for ${m.name}`} items={items} />
-      </div>
+    <article className="equipment-card">
+      <EquipmentCardHead
+        kind="machine"
+        name={m.name}
+        isDefault={isDefault}
+        onMakeDefault={onMakeDefault}
+        onRemove={onRemove}
+      />
 
       <div>
-        <dl className="machine-card-readout">
+        <dl className="equipment-card-readout">
           <div>
             <dt>Temperature range</dt>
             <dd>
@@ -72,10 +63,10 @@ function MachineCard({
           </div>
         </dl>
 
-        {note ? <p className="machine-card-note">{note}</p> : null}
+        {note ? <p className="equipment-card-note">{note}</p> : null}
       </div>
 
-      <ul className="machine-card-foot">
+      <ul className="equipment-card-foot">
         <li>
           {m.capabilities.profiling === 'pressure' ? (
             <>
@@ -146,7 +137,7 @@ export default function Machines() {
       </div>
 
       {machines.length ? (
-        <div className="grid machine-cards">
+        <div className="grid equipment-cards">
           {machines.map((m) => (
             <MachineCard
               key={m.id}

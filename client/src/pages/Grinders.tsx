@@ -1,34 +1,162 @@
 import { useState } from 'react';
 import { AnimatePresence } from 'motion/react';
+import { SlidersHorizontal } from 'lucide-react';
 import {
   BUILT_IN_GRINDERS,
+  GRINDERS_BY_ID,
   calibrateFromTwoPoints,
   convertSetting,
   grindBucket,
+  grindSettingError,
   settingToMicrons,
   specToUserGrinder,
+  type CalibrationSource,
   type Grinder,
   type GrinderSpec,
 } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
+import EquipmentCardHead from '../components/EquipmentCardHead';
+import { useToast } from '../components/Toast';
 import { Banner, Empty, Field, Modal, Skeleton } from '../components/ui';
 import { Meter } from '../components/charts';
 
+const CALIBRATION_STATUS: Record<CalibrationSource, string> = {
+  measured: 'Measured',
+  community: 'Community',
+  estimated: 'Estimated',
+};
+
+// A two-point calibration rarely divides evenly.
+const round = (n: number, decimals: number) => Number(n.toFixed(decimals));
+
+// A catalogue grinder is saved with its spec's note; the card shows the short one where there is one.
+function cardNote(g: Grinder) {
+  const spec = g.builtInId ? GRINDERS_BY_ID[g.builtInId] : undefined;
+  return g.notes === spec?.notes ? (spec?.shortNotes ?? g.notes) : g.notes;
+}
+
+function GrinderCard({
+  grinder: g,
+  isDefault,
+  onMakeDefault,
+  onRemove,
+  onCalibrate,
+}: {
+  grinder: Grinder;
+  isDefault: boolean;
+  onMakeDefault: () => void;
+  onRemove: () => void;
+  onCalibrate: () => void;
+}) {
+  const spec = g.builtInId ? GRINDERS_BY_ID[g.builtInId] : undefined;
+  const espresso = spec?.espressoRange;
+  const note = cardNote(g);
+  const { umPerUnit, interceptUm, source } = g.calibration;
+  const meta = [
+    `${g.burrType ?? 'unknown'} burrs`,
+    spec?.burrSizeMm ? `${spec.burrSizeMm} mm` : null,
+    `${g.scale.min}–${g.scale.max} ${g.scale.unitLabel}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <article className="equipment-card">
+      <EquipmentCardHead
+        kind="grinder"
+        name={g.name}
+        meta={meta}
+        isDefault={isDefault}
+        onMakeDefault={onMakeDefault}
+        onRemove={onRemove}
+      />
+
+      <div className="equipment-card-section">
+        <div className="equipment-card-spec">
+          <h3>Micron model</h3>
+          <span aria-hidden="true">·</span>
+          <span className="calibration-status" data-source={source}>
+            {CALIBRATION_STATUS[source]}
+          </span>
+        </div>
+        <dl className="equipment-card-readout even">
+          <div>
+            <dt>Per dial unit</dt>
+            <dd>
+              {round(umPerUnit, 2)}
+              <span className="unit">µm</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Offset</dt>
+            <dd>
+              {round(interceptUm, 0)}
+              <span className="unit">µm</span>
+            </dd>
+          </div>
+          {espresso ? (
+            <div>
+              <dt>Espresso range</dt>
+              <dd>
+                {espresso[0]}–{espresso[1]}
+                <span className="unit">{g.scale.unitLabel}</span>
+              </dd>
+              <dd className="secondary">
+                {Math.round(settingToMicrons(g, espresso[0]))}–
+                {Math.round(settingToMicrons(g, espresso[1]))} µm
+              </dd>
+            </div>
+          ) : null}
+        </dl>
+
+        {note ? <p className="equipment-card-note">{note}</p> : null}
+      </div>
+
+      <div className="equipment-card-foot">
+        <button className="btn btn-sm" aria-label={`Calibrate ${g.name}`} onClick={onCalibrate}>
+          <SlidersHorizontal aria-hidden="true" />
+          Calibrate
+        </button>
+      </div>
+    </article>
+  );
+}
+
 export default function Grinders() {
   const grinders = useApi<Grinder[]>('/grinders');
+  const toast = useToast();
   const [adding, setAdding] = useState(false);
   const [calibrating, setCalibrating] = useState<Grinder | null>(null);
 
   const list = grinders.data ?? [];
+  // The grinder a new shot falls back to is the default in practice, flagged or not.
+  const defaultId = (list.find((g) => g.isDefault) ?? list[0])?.id;
 
-  async function remove(g: Grinder) {
-    await api(`/grinders/${g.id}`, { method: 'DELETE' });
+  async function change(failed: string, request: () => Promise<unknown>) {
+    try {
+      await request();
+    } catch (err) {
+      toast({
+        kind: 'error',
+        title: failed,
+        description: err instanceof Error ? err.message : undefined,
+      });
+      return;
+    }
     void grinders.reload();
   }
 
+  async function remove(g: Grinder) {
+    // The server keeps the shots and clears their grinder.
+    const shots = 'Shots ground on it stay in your log, without a grinder.';
+    if (!window.confirm(`Remove “${g.name}”? This cannot be undone. ${shots}`)) return;
+    await change('Grinder not removed', () => api(`/grinders/${g.id}`, { method: 'DELETE' }));
+  }
+
   async function makeDefault(g: Grinder) {
-    await api(`/grinders/${g.id}`, { method: 'PATCH', body: { isDefault: true } });
-    void grinders.reload();
+    await change('Default not changed', () =>
+      api(`/grinders/${g.id}`, { method: 'PATCH', body: { isDefault: true } }),
+    );
   }
 
   return (
@@ -36,15 +164,20 @@ export default function Grinders() {
       <div className="page-head spread">
         <div>
           <h1>Grinders</h1>
-          <p>
-            Every grinder speaks its own dialect. Mousetail translates settings into approximate
-            microns so a shot ground on one is comparable to a shot ground on another.
-          </p>
+          <p>Manage your grinders and calibrate their grind settings.</p>
         </div>
         <button className="btn btn-primary" onClick={() => setAdding(true)}>
           Add grinder
         </button>
       </div>
+
+      {grinders.data && grinders.error ? (
+        <div className="mb-4">
+          <Banner kind="bad">
+            Couldn't refresh your grinders, so this list may be out of date: {grinders.error}
+          </Banner>
+        </div>
+      ) : null}
 
       {list.length >= 2 ? <Converter grinders={list} /> : null}
 
@@ -52,68 +185,20 @@ export default function Grinders() {
         grinders.error ? (
           <Banner kind="bad">Couldn't load your grinders: {grinders.error}</Banner>
         ) : (
-          <Skeleton label="Loading grinders" className="card mt-4" />
+          <Skeleton label="Loading grinders" className="card" />
         )
       ) : list.length ? (
-        <div className="grid grid-2 mt-4">
-          {list.map((g) => {
-            const spec = BUILT_IN_GRINDERS.find((s) => s.id === g.builtInId);
-            const espresso = spec?.espressoRange;
-            return (
-              <div key={g.id} className="card">
-                <div className="spread align-start">
-                  <div>
-                    <div className="item-title">{g.name}</div>
-                    <div className="small dim">
-                      {g.burrType ?? 'unknown'} burrs
-                      {spec?.burrSizeMm ? ` · ${spec.burrSizeMm} mm` : ''} · {g.scale.min}–
-                      {g.scale.max} {g.scale.unitLabel}
-                    </div>
-                  </div>
-                  {g.isDefault ? (
-                    <span className="tag accent">default</span>
-                  ) : (
-                    <button className="btn btn-ghost btn-sm" onClick={() => makeDefault(g)}>
-                      Make default
-                    </button>
-                  )}
-                </div>
-
-                <div className="divider" />
-
-                <div className="small dim">Micron model</div>
-                <div className="mono small mt-1">
-                  {g.calibration.umPerUnit} µm per {g.scale.unitLabel.replace(/s$/, '')}
-                  {g.calibration.interceptUm ? ` + ${g.calibration.interceptUm} µm offset` : ''}
-                </div>
-                <div className="row-wrap small mt-2">
-                  <span
-                    className={`tag ${g.calibration.source === 'measured' ? 'good' : g.calibration.source === 'estimated' ? 'bad' : ''}`}
-                  >
-                    {g.calibration.source}
-                  </span>
-                  {espresso ? (
-                    <span className="tag mono">
-                      espresso {espresso[0]}–{espresso[1]} (
-                      {Math.round(settingToMicrons(g, espresso[0]))}–
-                      {Math.round(settingToMicrons(g, espresso[1]))} µm)
-                    </span>
-                  ) : null}
-                </div>
-
-                {g.notes ? <p className="small faint mt-2 mb-0">{g.notes}</p> : null}
-
-                <div className="row mt-3">
-                  <button className="btn btn-sm" onClick={() => setCalibrating(g)}>
-                    Calibrate
-                  </button>
-                  <button className="btn btn-ghost btn-sm" onClick={() => remove(g)}>
-                    Remove
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+        <div className="grid equipment-cards">
+          {list.map((g) => (
+            <GrinderCard
+              key={g.id}
+              grinder={g}
+              isDefault={g.id === defaultId}
+              onMakeDefault={() => void makeDefault(g)}
+              onRemove={() => void remove(g)}
+              onCalibrate={() => setCalibrating(g)}
+            />
+          ))}
         </div>
       ) : (
         <Empty title="No grinders yet">Add the one sitting next to your machine.</Empty>
@@ -155,29 +240,31 @@ export default function Grinders() {
 
 // The headline feature: "I know 4 on the Opus — what is that on the hand grinder?"
 function Converter({ grinders }: { grinders: Grinder[] }) {
-  const [fromId, setFromId] = useState(grinders.find((g) => g.isDefault)?.id ?? grinders[0].id);
-  const [toId, setToId] = useState(
-    grinders.find((g) => g.id !== (grinders.find((x) => x.isDefault)?.id ?? grinders[0].id))?.id ??
-      grinders[1].id,
-  );
+  const [fromId, setFromId] = useState<string | null>(null);
+  const [toId, setToId] = useState<string | null>(null);
   const [setting, setSetting] = useState('4');
 
-  const from = grinders.find((g) => g.id === fromId)!;
-  const to = grinders.find((g) => g.id === toId)!;
-  const value = Number(setting);
+  // Until one is picked, or once the picked one is removed: the default into the next on the shelf.
+  const first = grinders.find((g) => g.isDefault) ?? grinders[0];
+  const from = grinders.find((g) => g.id === fromId) ?? first;
+  const to =
+    grinders.find((g) => g.id === toId) ?? grinders.find((g) => g.id !== first.id) ?? first;
 
-  const result = Number.isFinite(value) ? convertSetting(from, value, to) : null;
+  const problem = setting === '' ? null : grindSettingError(from, Number(setting));
+  const result = setting === '' || problem ? null : convertSetting(from, Number(setting), to);
 
   return (
-    <div className="card">
-      <div className="card-head">
-        <h2>Grind translator</h2>
-        <span className="small faint">approximate — calibrate for better numbers</span>
+    <section className="equipment-panel" aria-labelledby="grind-translator">
+      <div className="equipment-panel-head">
+        <h2 id="grind-translator" className="equipment-card-name">
+          Grind translator
+        </h2>
+        <p className="equipment-card-meta">Approximate — calibrate for better numbers</p>
       </div>
 
       <div className="grid grid-3">
         <Field label="From">
-          <select value={fromId} onChange={(e) => setFromId(e.target.value)}>
+          <select value={from.id} onChange={(e) => setFromId(e.target.value)}>
             {grinders.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
@@ -196,7 +283,7 @@ function Converter({ grinders }: { grinders: Grinder[] }) {
           />
         </Field>
         <Field label="To">
-          <select value={toId} onChange={(e) => setToId(e.target.value)}>
+          <select value={to.id} onChange={(e) => setToId(e.target.value)}>
             {grinders.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
@@ -206,6 +293,12 @@ function Converter({ grinders }: { grinders: Grinder[] }) {
         </Field>
       </div>
 
+      {problem ? (
+        <div className="mt-3">
+          <Banner kind="bad">{problem}</Banner>
+        </div>
+      ) : null}
+
       {result ? (
         <>
           <div className="row-wrap mt-4 align-baseline">
@@ -213,18 +306,17 @@ function Converter({ grinders }: { grinders: Grinder[] }) {
             <span className="dim">
               {to.scale.unitLabel} on the {to.name}
             </span>
-            <span className="tag accent mono">≈ {result.microns} µm</span>
-            <span className="tag">{grindBucket(result.microns)}</span>
-            <span
-              className={`tag ${result.confidence === 'measured' ? 'good' : result.confidence === 'estimated' ? 'bad' : ''}`}
-            >
-              {result.confidence}
-            </span>
           </div>
+          <p className="equipment-card-meta">
+            ≈ {result.microns} µm · {grindBucket(result.microns)} ·{' '}
+            <span className="calibration-status" data-source={result.confidence}>
+              {CALIBRATION_STATUS[result.confidence]}
+            </span>
+          </p>
 
           <div className="mt-3">
             <Meter value={result.microns} min={120} max={700} />
-            <div className="spread small faint mt-1">
+            <div className="equipment-panel-scale">
               <span>120 µm</span>
               <span>espresso window 200–400 µm</span>
               <span>700 µm</span>
@@ -241,7 +333,7 @@ function Converter({ grinders }: { grinders: Grinder[] }) {
           ) : null}
         </>
       ) : null}
-    </div>
+    </section>
   );
 }
 
@@ -258,9 +350,22 @@ function AddGrinder({ onSaved }: { onSaved: () => void }) {
     umPerUnit: '25',
     interceptUm: '150',
   });
+  const [saving, setSaving] = useState(false);
+
+  const limitsFilled = custom.min !== '' && custom.max !== '';
+  const limitsReversed = limitsFilled && Number(custom.min) >= Number(custom.max);
+  const customReady =
+    custom.name.trim() !== '' &&
+    custom.unitLabel.trim() !== '' &&
+    limitsFilled &&
+    !limitsReversed &&
+    Number(custom.step) > 0 &&
+    Number(custom.umPerUnit) !== 0 &&
+    custom.interceptUm !== '';
 
   async function save() {
     setError(null);
+    setSaving(true);
     try {
       if (mode === 'catalog') {
         const spec = BUILT_IN_GRINDERS.find((s) => s.id === specId) as GrinderSpec;
@@ -294,6 +399,7 @@ function AddGrinder({ onSaved }: { onSaved: () => void }) {
       onSaved();
     } catch (err) {
       setError((err as Error).message);
+      setSaving(false);
     }
   }
 
@@ -375,6 +481,7 @@ function AddGrinder({ onSaved }: { onSaved: () => void }) {
               />
             </Field>
           </div>
+          {limitsReversed ? <Banner kind="bad">The min must be below the max.</Banner> : null}
           <div className="grid grid-2">
             <Field label="µm per step" hint="Rough is fine — calibrate later.">
               <input
@@ -398,7 +505,11 @@ function AddGrinder({ onSaved }: { onSaved: () => void }) {
       {error ? <Banner kind="bad">{error}</Banner> : null}
 
       <div>
-        <button className="btn btn-primary" onClick={save}>
+        <button
+          className="btn btn-primary"
+          onClick={save}
+          disabled={saving || (mode === 'custom' && !customReady)}
+        >
           Add to my shelf
         </button>
       </div>
@@ -418,21 +529,19 @@ function Calibrate({ grinder, onSaved }: { grinder: Grinder; onSaved: () => void
   });
   const [error, setError] = useState<string | null>(null);
 
-  let preview: ReturnType<typeof calibrateFromTwoPoints> | null = null;
-  try {
-    preview = calibrateFromTwoPoints(
-      { setting: Number(a.setting), microns: Number(a.microns) },
-      { setting: Number(b.setting), microns: Number(b.microns) },
-    );
-  } catch {
-    preview = null;
-  }
+  const filled = [a.setting, a.microns, b.setting, b.microns].every((v) => v !== '');
+  const distinct =
+    Number(a.setting) !== Number(b.setting) && Number(a.microns) !== Number(b.microns);
+  const preview =
+    filled && distinct
+      ? calibrateFromTwoPoints(
+          { setting: Number(a.setting), microns: Number(a.microns) },
+          { setting: Number(b.setting), microns: Number(b.microns) },
+        )
+      : null;
 
   async function save() {
-    if (!preview) {
-      setError('Use two different settings.');
-      return;
-    }
+    if (!preview) return;
     try {
       await api(`/grinders/${grinder.id}`, { method: 'PATCH', body: { calibration: preview } });
       onSaved();
@@ -480,10 +589,10 @@ function Calibrate({ grinder, onSaved }: { grinder: Grinder; onSaved: () => void
             {preview.interceptUm ? `, ${preview.interceptUm.toFixed(0)} µm at zero` : ''}
           </span>
           {' — was '}
-          <span className="mono">{grinder.calibration.umPerUnit} µm</span>
+          <span className="mono">{round(grinder.calibration.umPerUnit, 2)} µm</span>
         </Banner>
       ) : (
-        <Banner kind="bad">Pick two different settings.</Banner>
+        <Banner kind="bad">Give two different settings, each with a different size.</Banner>
       )}
 
       {error ? <Banner kind="bad">{error}</Banner> : null}

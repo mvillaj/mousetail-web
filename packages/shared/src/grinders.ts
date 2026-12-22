@@ -32,6 +32,8 @@ export interface GrinderSpec {
   // Typical espresso window expressed in the grinder's own units.
   espressoRange?: [number, number];
   notes?: string;
+  // The notes without what a grinder's card already shows as readings.
+  shortNotes?: string;
 }
 
 export const BUILT_IN_GRINDERS: GrinderSpec[] = [
@@ -62,6 +64,8 @@ export const BUILT_IN_GRINDERS: GrinderSpec[] = [
     espressoRange: [0, 2],
     notes:
       'Not the original Opus dial: a stepless side dial marked 0-10, with new 48 mm burrs. Fellow puts most espresso around 0-2. Calibrate it if you convert filter settings.',
+    shortNotes:
+      'A stepless side dial, unlike the original Opus. Calibrate it if you convert filter settings.',
   },
   {
     id: 'fellow-ode-2',
@@ -149,6 +153,8 @@ export const BUILT_IN_GRINDERS: GrinderSpec[] = [
     espressoRange: [74, 154],
     notes:
       '100 clicks per rotation, 5 rotations. 1Zpresso publishes 8 µm of burr travel per click; that is burr movement, not particle size. Espresso range from the Honest Coffee Guide chart.',
+    shortNotes:
+      '100 clicks per rotation. 1Zpresso publishes 8 µm per click, but that is burr travel, not particle size. Espresso range from the Honest Coffee Guide chart.',
   },
   {
     id: '1zpresso-j-max',
@@ -203,6 +209,7 @@ export const BUILT_IN_GRINDERS: GrinderSpec[] = [
     calibration: { umPerUnit: 30, interceptUm: 0, source: 'community' },
     espressoRange: [7, 14],
     notes: 'Roughly 30 µm per click. Espresso is possible but the range is coarse for it.',
+    shortNotes: 'Espresso is possible but the range is coarse for it.',
   },
   {
     id: 'kingrinder-k6',
@@ -215,6 +222,7 @@ export const BUILT_IN_GRINDERS: GrinderSpec[] = [
     calibration: { umPerUnit: 16, interceptUm: 0, source: 'measured' },
     espressoRange: [12, 25],
     notes: '16 µm per click, external adjustment.',
+    shortNotes: 'External adjustment.',
   },
   {
     id: 'timemore-c3-esp',
