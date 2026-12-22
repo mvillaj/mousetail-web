@@ -60,6 +60,16 @@ describe('SaveButton', () => {
     expect(screen.queryByRole('button', { name: 'Saved' })).toBeNull();
   });
 
+  it('still shows the error toast when the save rejects with something that is not an Error', async () => {
+    renderButton(() => Promise.reject(undefined));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await act(async () => {});
+
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+    expect(screen.getAllByText('Not saved').length).toBeGreaterThan(0);
+  });
+
   it('saves when Enter is pressed in a field', async () => {
     const onSave = vi.fn(async () => {});
     vi.useRealTimers();

@@ -6,54 +6,37 @@ type Phase = 'idle' | 'saving' | 'saved';
 // How long the check stays before the label returns.
 const SAVED_MS = 1600;
 
-// Steam dashes as [x, y, width]; the cup is drawn on a 32 unit grid and cropped to what it covers.
+// Steam dashes as [x1, x2, y, peak opacity], thinning towards the top. Drawn like the rest of the
+// app's icons: a 24 unit grid, 1.5 unit round strokes.
 const STEAM = [
-  [13, 3, 3.5],
-  [8, 5.6, 5],
-  [14, 8.2, 8],
-  [8.5, 10.8, 8],
-  [11, 13.4, 5],
+  [11, 13.5, 2.5, 0.35],
+  [7, 12.5, 5, 0.6],
+  [10.5, 16.5, 7.5, 1],
 ];
 
-// Flat cup, two-toned: the right half is the same fill under a faint wash.
-function Cup({ saved }: { saved: boolean }) {
+const CUP_BODY = 'M4 10.5h13v6a5.5 5.5 0 0 1-5.5 5.5h-2A5.5 5.5 0 0 1 4 16.5z';
+
+// Saving and saved are one drawing: the steam fades, the cup rises level with the text, fills in
+// like the checkbox, then the check draws inside it.
+function Cup() {
   return (
-    // Saved has no steam, so the frame drops to centre the cup against the text.
-    <svg className="save-cup" viewBox={`4 ${saved ? 8.5 : 1.5} 27 28`} aria-hidden="true">
-      {saved
-        ? null
-        : STEAM.map(([x, y, w], i) => (
-            <rect
-              key={y}
-              className="save-steam"
-              style={{ '--i': i } as CSSProperties}
-              x={x}
-              y={y}
-              width={w}
-              height="1.8"
-              rx=".9"
-            />
-          ))}
-      <g className="save-cup-body">
-        <path d="M6 16h16l-1.4 12q-.1 1-1.1 1H8.5q-1 0-1.1-1z" />
-        <path className="save-cup-shade" d="M14 16h8l-1.4 12q-.1 1-1.1 1H14z" />
+    <svg className="save-cup" viewBox="0 0 24 24" aria-hidden="true">
+      <g className="save-steam-group">
+        {STEAM.map(([x1, x2, y, o], i) => (
+          <path
+            key={y}
+            className="save-steam"
+            style={{ '--i': i, '--o': o } as CSSProperties}
+            d={`M${x1} ${y}H${x2}`}
+          />
+        ))}
       </g>
-      <path
-        className="save-cup-handle"
-        d="M21.6 18.4h1.5a3 3 0 0 1 0 6h-1.9"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-      {saved ? (
-        <path
-          className="save-tick"
-          pathLength="1"
-          d="M10.6 22.4l2.6 2.6 5-5.2"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      ) : null}
+      <g className="save-cup-mug">
+        <path className="save-cup-fill" d={CUP_BODY} />
+        <path className="save-cup-body" d={CUP_BODY} />
+        <path d="M17 12.5h1.5a3 3 0 0 1 0 6H17" />
+        <path className="save-tick" pathLength="1" d="M7.6 16l1.9 1.9 3.9-4.1" />
+      </g>
     </svg>
   );
 }
@@ -97,7 +80,11 @@ export function SaveButton({
       reset.current = window.setTimeout(() => setPhase('idle'), SAVED_MS);
     } catch (err) {
       setPhase('idle');
-      toast({ kind: 'error', title: 'Not saved', description: (err as Error).message });
+      toast({
+        kind: 'error',
+        title: 'Not saved',
+        description: err instanceof Error ? err.message : undefined,
+      });
     }
   }
 
@@ -116,13 +103,17 @@ export function SaveButton({
         <span className="save-layer" data-on={shown === 'idle'} aria-hidden={shown !== 'idle'}>
           {label}
         </span>
-        <span className="save-layer" data-on={shown === 'saving'} aria-hidden={shown !== 'saving'}>
-          <Cup saved={false} />
-          Saving…
-        </span>
-        <span className="save-layer" data-on={shown === 'saved'} aria-hidden={shown !== 'saved'}>
-          <Cup saved />
-          Saved
+        <span
+          className="save-layer save-layer-cup"
+          data-on={shown !== 'idle'}
+          aria-hidden={shown === 'idle'}
+        >
+          <Cup />
+          <span className="save-text" aria-hidden="true">
+            <span className="save-text-saving">Saving…</span>
+            <span className="save-text-saved">Saved</span>
+          </span>
+          <span className="sr-only">{shown === 'saving' ? 'Saving…' : 'Saved'}</span>
         </span>
       </button>
       <span className="sr-only" aria-live="polite">
