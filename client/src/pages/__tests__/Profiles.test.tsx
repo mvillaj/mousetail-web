@@ -86,23 +86,75 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('Profiles picker, starting from a coffee', () => {
-  it('designs a profile for the chosen coffee and opens it unsaved in the editor', async () => {
+const chooseCoffeeView = async () => {
+  openPicker();
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose a coffee' }));
+};
+const generate = () => fireEvent.click(screen.getByRole('button', { name: 'Generate profile' }));
+
+describe('Profiles picker menu', () => {
+  it('offers the three starts, with scratch going straight to the blank editor', async () => {
+    stubFetch(() => json(200, []));
+    renderPage();
+    openPicker();
+
+    const dialog = screen.getByRole('dialog', { name: 'New brew profile' });
+    expect(
+      within(dialog).getByRole('button', { name: /Use a Fellow profile/ }),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText('AI-assisted')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: /Start from scratch/ }));
+
+    expect(await screen.findByText(/editor for/)).toBeInTheDocument();
+  });
+
+  it('explains instead of offering coffees when AI is off', () => {
+    ai = { enabled: false, reason: 'Set ANTHROPIC_API_KEY on the server.' };
+    stubFetch(() => json(200, []));
+    renderPage();
+    openPicker();
+
+    expect(screen.getByText('Set ANTHROPIC_API_KEY on the server.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Choose a coffee' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Start from scratch/ })).toBeEnabled();
+  });
+});
+
+describe('Profiles picker, designing for a coffee', () => {
+  const library = (url: string) => {
+    if (url === '/api/profiles') return json(200, []);
+    if (url === '/api/coffees')
+      return json(200, [
+        coffee({}),
+        coffee({
+          id: 'cof_2',
+          name: 'Ethiopia Guji',
+          roaster: 'Tim Wendelboe',
+          origin: 'Ethiopia',
+        }),
+      ]);
+    return json(404);
+  };
+
+  it('designs a profile only once a coffee is chosen and Generate is pressed', async () => {
     const fetch = stubFetch((url) => {
-      if (url === '/api/profiles') return json(200, []);
-      if (url === '/api/coffees') return json(200, [coffee({})]);
       if (url === '/api/ai/suggest-profile/cof_1')
         return json(200, {
           profile: { id: 'draft', name: 'Kiambu', stages: [] },
           rationale: 'Dense and bright, so hotter and longer.',
           coffeeName: 'Kenya Kiambu',
         });
-      return json(404);
+      return library(url);
     });
     renderPage();
-    openPicker();
+    await chooseCoffeeView();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Kenya Kiambu/ }));
+    const kiambu = await screen.findByRole('radio', { name: /Kenya Kiambu/ });
+    expect(screen.getByRole('button', { name: 'Generate profile' })).toBeDisabled();
+    fireEvent.click(kiambu);
+    // Choosing is not asking.
+    expect(fetch.mock.calls.some(([url]) => String(url).startsWith('/api/ai/'))).toBe(false);
+    generate();
 
     expect(
       await screen.findByText('editor for Kenya Kiambu: Dense and bright, so hotter and longer.'),
@@ -115,70 +167,87 @@ describe('Profiles picker, starting from a coffee', () => {
     );
   });
 
-  it('holds the other coffees while one is designing', async () => {
+  it('keeps the chosen coffee when going back and returning', async () => {
+    stubFetch(library);
+    renderPage();
+    await chooseCoffeeView();
+    fireEvent.click(await screen.findByRole('radio', { name: /Ethiopia Guji/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('button', { name: /Start from scratch/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose a coffee' }));
+
+    expect(await screen.findByRole('radio', { name: /Ethiopia Guji/ })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Generate profile' })).toBeEnabled();
+  });
+
+  it('filters the list by what is typed', async () => {
+    stubFetch(library);
+    renderPage();
+    await chooseCoffeeView();
+    await screen.findByRole('radio', { name: /Kenya Kiambu/ });
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search coffees' }), {
+      target: { value: 'wendelboe' },
+    });
+
+    expect(screen.queryByRole('radio', { name: /Kenya Kiambu/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Ethiopia Guji/ })).toBeInTheDocument();
+  });
+
+  it('moves the choice with the arrow keys', async () => {
+    stubFetch(library);
+    renderPage();
+    await chooseCoffeeView();
+    const first = await screen.findByRole('radio', { name: /Kenya Kiambu/ });
+
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
+
+    expect(screen.getByRole('radio', { name: /Ethiopia Guji/ })).toBeChecked();
+  });
+
+  it('holds the list and navigation while one is designing', async () => {
     let answer: (r: Response) => void = () => {};
-    stubFetch((url) => {
-      if (url === '/api/profiles') return json(200, []);
-      if (url === '/api/coffees')
-        return json(200, [coffee({}), coffee({ id: 'cof_2', name: 'Ethiopia Guji' })]);
+    const fetch = stubFetch((url) => {
       // Left hanging so the in-flight state can be looked at.
       if (url.startsWith('/api/ai/')) return new Promise<Response>((r) => (answer = r));
-      return json(404);
+      return library(url);
     });
     renderPage();
-    openPicker();
+    await chooseCoffeeView();
+    fireEvent.click(await screen.findByRole('radio', { name: /Kenya Kiambu/ }));
+    generate();
 
-    const kiambu = await screen.findByRole('button', { name: /Kenya Kiambu/ });
-    fireEvent.click(kiambu);
-
-    await waitFor(() => expect(kiambu).toHaveAttribute('aria-busy', 'true'));
-    expect(screen.getByText('Designing')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Ethiopia Guji/ })).toBeDisabled();
+    const busy = await screen.findByRole('button', { name: 'Designing…' });
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    // A second press while designing is ignored.
+    fireEvent.click(busy);
+    expect(fetch.mock.calls.filter(([url]) => url.startsWith('/api/ai/'))).toHaveLength(1);
+    expect(screen.getByRole('radio', { name: /Ethiopia Guji/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled();
     answer(json(503, { error: 'nope' }));
   });
 
-  it('shows why a suggestion failed and lets you pick again', async () => {
-    stubFetch((url) => {
-      if (url === '/api/profiles') return json(200, []);
-      if (url === '/api/coffees') return json(200, [coffee({})]);
-      if (url === '/api/ai/suggest-profile/cof_1')
-        return json(429, { error: 'You have used this month’s AI budget.' });
-      return json(404);
-    });
+  it('shows why a suggestion failed and keeps the choice', async () => {
+    stubFetch((url) =>
+      url === '/api/ai/suggest-profile/cof_1'
+        ? json(429, { error: 'You have used this month’s AI budget.' })
+        : library(url),
+    );
     renderPage();
-    openPicker();
-
-    const tile = await screen.findByRole('button', { name: /Kenya Kiambu/ });
-    fireEvent.click(tile);
+    await chooseCoffeeView();
+    fireEvent.click(await screen.findByRole('radio', { name: /Kenya Kiambu/ }));
+    generate();
 
     expect(await screen.findByText('You have used this month’s AI budget.')).toBeInTheDocument();
-    expect(tile).toBeEnabled();
-  });
-
-  it('explains instead of listing coffees when AI is off', async () => {
-    ai = { enabled: false, reason: 'Set ANTHROPIC_API_KEY on the server.' };
-    stubFetch((url) => {
-      if (url === '/api/profiles') return json(200, []);
-      if (url === '/api/coffees') return json(200, [coffee({})]);
-      return json(404);
-    });
-    renderPage();
-    openPicker();
-
-    expect(screen.getByText('Set ANTHROPIC_API_KEY on the server.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Kenya Kiambu/ })).not.toBeInTheDocument();
-    // The factory starts are still there.
-    expect(screen.getByRole('button', { name: /Blank profile/ })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Kenya Kiambu/ })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Generate profile' })).toBeEnabled();
   });
 
   it('points to the coffees page when there are none yet', async () => {
-    stubFetch((url) => {
-      if (url === '/api/profiles') return json(200, []);
-      if (url === '/api/coffees') return json(200, []);
-      return json(404);
-    });
+    stubFetch(() => json(200, []));
     renderPage();
-    openPicker();
+    await chooseCoffeeView();
 
     expect(await screen.findByRole('link', { name: 'Add a coffee' })).toHaveAttribute(
       'href',
@@ -219,6 +288,7 @@ describe('Profiles picker, starting from a factory profile', () => {
     renderPage();
     await screen.findByText('Lever');
     openPicker();
+    fireEvent.click(screen.getByRole('button', { name: /Use a Fellow profile/ }));
     fireEvent.click(await screen.findByRole('button', { name: /^Lever/ }));
 
     expect(await screen.findByText('opened profile')).toBeInTheDocument();
@@ -234,6 +304,7 @@ describe('Profiles picker, starting from a factory profile', () => {
     });
     renderPage();
     openPicker();
+    fireEvent.click(screen.getByRole('button', { name: /Use a Fellow profile/ }));
     fireEvent.click(await screen.findByRole('button', { name: /^Lever/ }));
 
     expect(

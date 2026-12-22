@@ -122,3 +122,39 @@ export function SaveButton({
     </>
   );
 }
+
+// The same steaming cup for a wait that isn't a save. The caller owns `busy` and reports the outcome.
+export function BusyButton({
+  label,
+  busyLabel,
+  busy,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  busyLabel: string;
+  busy: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="btn btn-primary save-button"
+      data-phase={busy ? 'saving' : 'idle'}
+      disabled={disabled}
+      // Not `disabled` while busy: that would drop keyboard focus from the button.
+      aria-disabled={busy || undefined}
+      aria-busy={busy}
+      onClick={busy ? undefined : onClick}
+    >
+      <span className="save-layer" data-on={!busy} aria-hidden={busy}>
+        {label}
+      </span>
+      <span className="save-layer save-layer-cup" data-on={busy} aria-hidden={!busy}>
+        <Cup />
+        {busyLabel}
+      </span>
+    </button>
+  );
+}

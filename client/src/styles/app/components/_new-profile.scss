@@ -1,0 +1,305 @@
+/* The New brew profile dialog: one filled row for the main path, a quiet row, and a warm panel for the AI start. */
+.np-title {
+  display: block;
+  font-weight: 600;
+}
+.np-desc {
+  display: block;
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+.np-meta {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.84rem;
+  color: var(--text-dim);
+}
+
+/* The shared header top-aligns on phones, which drops the close button below a one-line title. */
+.modal:has(> .np-menu, > .np-view) > .spread {
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.np-menu {
+  display: grid;
+  gap: 8px;
+}
+.np-scratch,
+.np-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 44px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 10px;
+  transition:
+    background 0.15s,
+    transform 0.22s var(--spring);
+}
+.np-scratch:active,
+.np-row:active {
+  transform: scale(0.985);
+}
+.np-scratch svg:not(.np-lead),
+.np-row svg:not(.np-lead) {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.np-scratch,
+.np-row {
+  justify-content: flex-start;
+}
+.np-text {
+  flex: 1;
+  min-width: 0;
+}
+/* Both marks centre in the same 28px column; the ring is narrower than the note, so it is drawn a little larger. */
+.np-lead {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0 3px;
+  stroke-width: 1.75;
+}
+.np-row .np-lead {
+  color: var(--text);
+  width: 24px;
+  height: 24px;
+  margin: 0 2px;
+}
+.np-scratch {
+  padding: 18px 20px;
+  border: 0;
+  background: var(--action);
+  color: var(--on-action);
+}
+.np-scratch:hover {
+  background: var(--action-hover);
+}
+.np-scratch .np-desc {
+  margin-top: 2px;
+  color: inherit;
+}
+.np-row {
+  padding: 14px 20px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+}
+.np-row:hover {
+  background: var(--wash);
+}
+.np-row svg {
+  color: var(--text-dim);
+}
+
+/* The suggested-starting-point treatment, so the editor's panel reads as where this leads. */
+.np-ai {
+  margin-top: 8px;
+  padding: 14px 20px 16px;
+  background: var(--action-soft);
+  border: 1px solid var(--action-line);
+  border-radius: var(--radius-sm);
+}
+.np-ai h3 {
+  margin: 0 0 2px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  font-variation-settings: 'opsz' 24;
+}
+/* An unboxed text action, right-aligned under the copy. */
+.np-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0 0 -13px auto;
+  padding: 0;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--action-ink);
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.np-link svg {
+  width: 1.1em;
+  height: 1.1em;
+  transition: transform 0.15s;
+}
+.np-link:hover:not(:disabled) svg {
+  transform: translateX(3px);
+}
+.np-link:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.np-ai .note-eyebrow {
+  font-size: 0.82rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--action-ink);
+}
+.np-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.np-eyebrow svg {
+  width: 14px;
+  height: 14px;
+}
+
+.np-view {
+  display: block;
+}
+.np-back {
+  margin: -6px 0 6px -12px;
+}
+.np-heading {
+  margin: 0 0 6px;
+  outline: none;
+}
+
+.np-stock {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.np-stock li + li {
+  border-top: 1px solid var(--divider-subtle);
+}
+.np-stock button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 14px 16px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.np-stock button:hover {
+  background: var(--wash);
+}
+.np-stock .profile-shape {
+  flex: none;
+  width: 112px;
+  height: 30px;
+}
+.np-figures {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+
+.np-search {
+  position: relative;
+  margin-top: 14px;
+}
+.np-search svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  color: var(--text-faint);
+  pointer-events: none;
+}
+/* Specific enough to beat the form partial's input rule. */
+.np-view .np-search input[type='search'] {
+  padding-left: 36px;
+}
+/* Long libraries scroll here, so the dialog keeps its height and the footer stays in reach. */
+.np-coffees {
+  margin-top: 10px;
+  max-height: min(42vh, 20rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.np-coffees button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 14px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.np-coffees button + button {
+  border-top: 1px solid var(--divider-subtle);
+}
+.np-coffees button:hover:not(:disabled) {
+  background: var(--wash);
+}
+.np-coffees button[aria-checked='true'] {
+  background: var(--action-soft);
+}
+.np-coffees button:disabled:not([aria-checked='true']) {
+  opacity: 0.55;
+  cursor: progress;
+}
+.np-thumb {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.np-thumb .coffee-photo-empty span {
+  font-size: 1.3rem;
+}
+.np-coffee-text {
+  flex: 1;
+  min-width: 0;
+}
+.np-disclosure {
+  margin: 14px 0 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+.np-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+@media (max-width: 520px) {
+  .np-foot .btn-primary {
+    flex: 1;
+  }
+  .np-stock .profile-shape {
+    width: 84px;
+  }
+}
