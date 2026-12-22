@@ -195,6 +195,21 @@ describe('Profiles picker, designing for a coffee', () => {
     expect(screen.getByRole('radio', { name: /Ethiopia Guji/ })).toBeInTheDocument();
   });
 
+  it('will not generate for a chosen coffee the search has hidden', async () => {
+    stubFetch(library);
+    renderPage();
+    await chooseCoffeeView();
+    fireEvent.click(await screen.findByRole('radio', { name: /Kenya Kiambu/ }));
+    const search = screen.getByRole('searchbox', { name: 'Search coffees' });
+
+    fireEvent.change(search, { target: { value: 'wendelboe' } });
+    expect(screen.getByRole('button', { name: 'Generate profile' })).toBeDisabled();
+
+    fireEvent.change(search, { target: { value: '' } });
+    expect(screen.getByRole('radio', { name: /Kenya Kiambu/ })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Generate profile' })).toBeEnabled();
+  });
+
   it('moves the choice with the arrow keys', async () => {
     stubFetch(library);
     renderPage();
@@ -225,6 +240,9 @@ describe('Profiles picker, designing for a coffee', () => {
     expect(fetch.mock.calls.filter(([url]) => url.startsWith('/api/ai/'))).toHaveLength(1);
     expect(screen.getByRole('radio', { name: /Ethiopia Guji/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled();
+    // Nor can the dialog be closed, which would drop the draft.
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Designing…' })).toBeInTheDocument();
     answer(json(503, { error: 'nope' }));
   });
 

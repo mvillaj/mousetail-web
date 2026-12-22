@@ -173,6 +173,11 @@
   outline: none;
 }
 
+/* Inside the row: both lists clip whatever sits outside it. */
+.np-stock button:focus-visible,
+.np-coffees button:focus-visible {
+  outline-offset: -3px;
+}
 .np-stock {
   list-style: none;
   margin: 12px 0 0;

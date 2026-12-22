@@ -104,9 +104,10 @@ export default function NewProfileDialog({
 
   const all = coffees.data ?? [];
   const visible = all.filter((c) => matches(c, query));
-  const selected = all.find((c) => c.id === selectedId) ?? null;
+  // Only a coffee on screen counts, so a search can't leave Generate pointing at a hidden one.
+  const selected = visible.find((c) => c.id === selectedId) ?? null;
   // One stop in the tab order: the chosen row, else the first.
-  const tabStop = visible.find((c) => c.id === selectedId)?.id ?? visible[0]?.id;
+  const tabStop = (selected ?? visible[0])?.id;
 
   function onListKey(e: KeyboardEvent<HTMLDivElement>) {
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
@@ -131,7 +132,8 @@ export default function NewProfileDialog({
   );
 
   return (
-    <Modal title="New brew profile" onClose={onClose}>
+    // Closing drops the draft while its cost still counts, so a stray click can't while one is designing.
+    <Modal title="New brew profile" onClose={onClose} dismissible={suggesting == null}>
       {view === 'menu' ? (
         <div className="np-menu">
           <button type="button" className="np-scratch" onClick={() => navigate('/profiles/new')}>
