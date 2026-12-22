@@ -8,6 +8,7 @@ import {
   FELLOW_NAME_TAKEN,
   FELLOW_SESSION_EXPIRED,
   PROFILE_DESCRIPTION_MAX,
+  PROFILE_ROASTER_MAX,
   STOCK_PROFILES,
   formatRatio,
   roundF,
@@ -679,7 +680,7 @@ describe('Profile editor description', () => {
     await answer('prf_lever', withDescription(notes));
 
     const field = screen.getByLabelText(/^Description/);
-    expect(screen.getByText('Optional')).toBeInTheDocument();
+    expect(screen.getAllByText('Optional')).toHaveLength(2);
     expect(field.tagName).toBe('TEXTAREA');
     expect(field).toHaveValue(notes);
     expect(field).toHaveAttribute('maxLength', String(PROFILE_DESCRIPTION_MAX));
@@ -831,6 +832,42 @@ describe('Profile editor transitions', () => {
     );
     const [, patch] = fetch.mock.calls.find(([, init]) => init?.method === 'PATCH')!;
     expect(JSON.parse(String(patch!.body)).profile.transition).toBe('fast');
+  });
+});
+
+describe('Profile editor roaster', () => {
+  it('shows an imported roaster under Name, and saves an edit to it', async () => {
+    const lever = record('prf_lever', 'Lever');
+    lever.profile = { ...lever.profile, roasterName: 'Onyx' };
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/fellow/status') return json(200, { optedIn: false });
+      if (init?.method === 'PATCH') return json(200, {});
+      return json(200, lever);
+    });
+    vi.stubGlobal('fetch', fetch);
+    renderAt('/profiles/prf_lever');
+
+    const roaster = await screen.findByLabelText(/^Roaster/);
+    expect(roaster).toHaveValue('Onyx');
+    expect(roaster).toHaveAttribute('maxLength', String(PROFILE_ROASTER_MAX));
+    const name = screen.getByLabelText('Name');
+    expect(name.compareDocumentPosition(roaster) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await userEvent.clear(roaster);
+    await userEvent.type(roaster, 'Tim Wendelboe');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() =>
+      expect(fetch.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true),
+    );
+    const [, patch] = fetch.mock.calls.find(([, init]) => init?.method === 'PATCH')!;
+    expect(JSON.parse(String(patch!.body)).profile.roasterName).toBe('Tim Wendelboe');
+  });
+
+  it('is empty for a profile without one', async () => {
+    const answer = stubProfiles();
+    renderAt('/profiles/prf_lever');
+    await answer('prf_lever', record('prf_lever', 'Lever'));
+    expect(await screen.findByLabelText(/^Roaster/)).toHaveValue('');
   });
 });
 

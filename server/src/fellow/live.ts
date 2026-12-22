@@ -41,10 +41,7 @@ const DEFAULT_GRIND_SIZE = 2;
 const ASSUMED_INFUSION_FLOW_ML_S = 4.5;
 
 // Wire fields our model can't hold; an import replays its original so a write doesn't pin them to OBSERVED_DEFAULTS.
-export type PreservedWireFields = Pick<
-  Es1WireProfile,
-  'adaptive' | 'decliningTemp' | 'transition' | 'roasterName'
->;
+export type PreservedWireFields = Pick<Es1WireProfile, 'adaptive' | 'decliningTemp' | 'transition'>;
 
 export function preservedFrom(
   wire: Es1WireProfileRead | null | undefined,
@@ -54,7 +51,6 @@ export function preservedFrom(
     adaptive: wire.adaptive,
     decliningTemp: wire.decliningTemp,
     transition: wire.transition,
-    roasterName: wire.roasterName ?? null,
   };
 }
 
@@ -116,6 +112,8 @@ export function toEs1Payload(
     // Defaults first so a preserved original wins.
     ...OBSERVED_DEFAULTS,
     ...(preserved ?? {}),
+    // The profile owns the roaster, so a stored original's is ignored and an empty one clears it.
+    roasterName: profile.roasterName ? toMachineText(profile.roasterName) : null,
     // Both are editable, so the profile beats the original.
     ...(profile.transition ? { transition: profile.transition } : {}),
     ...(profile.decliningTemp === undefined
@@ -174,6 +172,7 @@ export function fromEs1Wire(wire: Es1WireProfileRead): Es1Profile {
     id: wire.id,
     name: wire.title,
     description: wire.notes || undefined,
+    roasterName: wire.roasterName || undefined,
     doseG: wire.dose,
     ratio: wire.ratio,
     brewTempC: wire.temperature,
@@ -200,6 +199,11 @@ export function describePayloadLoss(profile: Es1Profile): string[] {
   if (!isMachineText(profile.description ?? '')) {
     loss.push(
       'The ES1 shows only plain letters and punctuation, so accents and symbols in the notes are simplified.',
+    );
+  }
+  if (!isMachineText(profile.roasterName ?? '')) {
+    loss.push(
+      'The ES1 shows only plain letters and punctuation, so accents and symbols in the roaster are simplified.',
     );
   }
   const notesLength = toMachineText(profile.description ?? '').length;

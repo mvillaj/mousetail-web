@@ -148,17 +148,21 @@ export const toShot = (r: Row): Shot => ({
   createdAt: r.created_at,
 });
 
-// Older imports have neither setting stored, but a push replays them from `source_wire`, so show those.
+// Older imports have none of these stored, but a push replays the settings from `source_wire` and the roaster used to be, so show them.
 function withImportedSettings(profile: Es1Profile, sourceWire: unknown): Es1Profile {
   if (!profile) return profile;
-  const original = jsonCol<{ transition?: unknown; decliningTemp?: unknown } | null>(
-    sourceWire,
-    null,
-  );
+  const original = jsonCol<{
+    transition?: unknown;
+    decliningTemp?: unknown;
+    roasterName?: unknown;
+  } | null>(sourceWire, null);
   if (!original) return profile;
   return {
     ...(isTransition(original.transition) ? { transition: original.transition } : {}),
     ...decliningTempFromWire(original.decliningTemp),
+    ...(typeof original.roasterName === 'string' && original.roasterName
+      ? { roasterName: original.roasterName }
+      : {}),
     // Whatever was saved on the profile itself wins.
     ...profile,
   };

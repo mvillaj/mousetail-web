@@ -28,7 +28,11 @@ import {
   capabilitiesOf,
   specToUserMachine,
 } from '../machines.ts';
-import { PROFILE_DESCRIPTION_MAX, brewProfileInputSchema } from '../schemas.ts';
+import {
+  PROFILE_DESCRIPTION_MAX,
+  PROFILE_ROASTER_MAX,
+  brewProfileInputSchema,
+} from '../schemas.ts';
 import {
   coffeeExtractionSchema,
   fitProfileName,
@@ -1240,4 +1244,19 @@ test('a pour names its drink before its pattern, and can be cleared', () => {
   assert.equal(patternOnly.success, false);
   assert.match(patternOnly.error?.issues[0]?.message ?? '', /drink before the pattern/);
   assert.equal(pourInputSchema.safeParse({ milkDrink: 'mocha', latteArt: null }).success, false);
+});
+
+test('a roaster name saves up to its limit, and is refused past it', () => {
+  const stock = STOCK_PROFILES[0]!;
+  const input = (roasterName: string) => ({
+    name: stock.name,
+    profile: { ...stock, id: 'prf_1', roasterName },
+  });
+  const ok = brewProfileInputSchema.safeParse(input('x'.repeat(PROFILE_ROASTER_MAX)));
+  assert.ok(ok.success);
+  assert.equal(ok.data.profile.roasterName, 'x'.repeat(PROFILE_ROASTER_MAX));
+  assert.equal(
+    brewProfileInputSchema.safeParse(input('x'.repeat(PROFILE_ROASTER_MAX + 1))).success,
+    false,
+  );
 });

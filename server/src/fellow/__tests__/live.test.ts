@@ -405,3 +405,24 @@ test("captured profiles match fellow-es1's read schema, and what we send matches
     );
   }
 });
+
+test('a roaster on the machine is read into the profile, and an empty one is left off', () => {
+  assert.equal(fromEs1Wire({ ...CUSTOM, roasterName: 'Onyx' }).roasterName, 'Onyx');
+  assert.equal(fromEs1Wire({ ...CUSTOM, roasterName: '' }).roasterName, undefined);
+  assert.equal(fromEs1Wire({ ...CUSTOM, roasterName: null }).roasterName, undefined);
+});
+
+test("the profile's roaster is sent, beats a stored original, and empty clears it", () => {
+  const p = { ...fromEs1Wire(CUSTOM), roasterName: 'Onyx' };
+  assert.equal(toEs1Payload(p).roasterName, 'Onyx');
+  const stale = { ...preservedFrom(CUSTOM)!, roasterName: 'Old Roaster' };
+  assert.equal(toEs1Payload(p, stale).roasterName, 'Onyx');
+  assert.equal(toEs1Payload({ ...p, roasterName: undefined }, stale).roasterName, null);
+});
+
+test('a roaster with accents is sent as plain ASCII, and the change is said', () => {
+  const p = { ...fromEs1Wire(CUSTOM), roasterName: 'Café Ñandú' };
+  assert.equal(toEs1Payload(p).roasterName, 'Cafe Nandu');
+  assert.ok(describePayloadLoss(p).some((m) => m.includes('roaster')));
+  assert.ok(!describePayloadLoss({ ...p, roasterName: 'Onyx' }).some((m) => m.includes('roaster')));
+});
