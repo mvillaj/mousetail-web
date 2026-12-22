@@ -592,8 +592,8 @@ export default function ProfileEditor() {
           step: 'checked',
           title: 'Not checked',
           message:
-            'Mousetail has no saved copy from the last sync, so it cannot tell whether this changed in Fellow. It can after the next send.',
-          canSend: false,
+            'Mousetail has no saved copy from the last sync, so it cannot tell whether this changed in Fellow. Sending replaces the version on your machine, and later changes can then be checked.',
+          canSend: true,
         });
       } else {
         setSendFlow({

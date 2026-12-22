@@ -221,3 +221,42 @@ test('syncing with Fellow shows where the machine copy stands without sending', 
   await expect(dialog.getByText(/matches the one on your machine/)).toBeVisible();
   expect(pushes).toHaveLength(0);
 });
+
+// A profile sent before Mousetail kept a copy has nothing to compare, and Sync is the only way to send it.
+test('a profile with no saved copy to compare can be sent from Sync', async ({ page }) => {
+  await page.route('**/api/fellow/status', (route) =>
+    route.fulfill({ json: { optedIn: true, connected: true } }),
+  );
+  await page.route('**/api/fellow/check/*', (route) =>
+    route.fulfill({ json: { status: 'unknown' } }),
+  );
+  const pushes: string[] = [];
+  await page.route('**/api/fellow/push/*', async (route) => {
+    pushes.push(route.request().url());
+    await route.fulfill({ json: { ok: true, message: 'Sent to your ES1.', warnings: [] } });
+  });
+
+  await page.goto('/profiles/new');
+  await page.getByLabel('Name').fill('No copy e2e');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
+
+  await page.route(/\/api\/profiles\/(?!new)[^/?]+$/, async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    await route.fulfill({
+      response: res,
+      json: { ...body, origin: 'custom', fellowProfileId: 'fp_e2e', sourceDeviceId: 'FS_e2e' },
+    });
+  });
+  await page.reload();
+
+  await page.getByRole('button', { name: 'Sync with Fellow' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Not checked' });
+  await expect(dialog.getByText(/replaces the version on your machine/)).toBeVisible();
+  expect(pushes).toHaveLength(0);
+
+  await dialog.getByRole('button', { name: 'Send to Fellow' }).click();
+  await expect(page.getByRole('dialog', { name: 'Sent' })).toBeVisible();
+  expect(pushes).toHaveLength(1);
+});
