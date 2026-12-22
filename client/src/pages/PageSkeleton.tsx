@@ -91,25 +91,26 @@ export function DashboardHead({ line, log }: { line?: string; log: boolean }) {
   );
 }
 
-// Same labels as the totals, so it wraps to the strip's height and nothing shifts.
+// Same labels as the totals and values as wide as real ones, so it wraps as they do and nothing shifts.
+const SAMPLE_TOTALS = [
+  { value: '120', label: 'shots logged' },
+  { value: '64', label: 'rated 4 stars or better' },
+  { value: '27.6s', label: 'average time' },
+  { value: '1:2.1', label: 'average ratio' },
+  { value: '12', label: 'days brewing in the past month' },
+];
+
 export function PendingSummary() {
   return (
     <p className="dash-summary is-pending" aria-hidden="true">
-      <span>
-        <b>–</b>shots logged
-      </span>
-      <span>
-        <b>–</b>rated 4 stars or better
-      </span>
-      <span>
-        <b>–</b>average time
-      </span>
-      <span>
-        <b>–</b>average ratio
-      </span>
-      <span>
-        <b>–</b>days brewing this month
-      </span>
+      {SAMPLE_TOTALS.map(({ value, label }) => (
+        <span key={label}>
+          <b>
+            <SkeletonText>{value}</SkeletonText>
+          </b>
+          {label}
+        </span>
+      ))}
     </p>
   );
 }
@@ -150,9 +151,13 @@ export function LogbookCountSkeleton() {
   );
 }
 
+// Between one day's shots and a shot a day: every day has a heading, so the rows move least either way.
+const SAMPLE_DAYS = ['Today', 'Yesterday', 'Friday'];
+const SHOTS_PER_DAY = RECENT_SHOTS / SAMPLE_DAYS.length;
+
 // Shaped for a regular: a coach suggestion over their recent shots. Who it is isn't known until the
 // shots land, so a first visit (the coach's welcome) or a bag just finished or frozen still changes
-// the coach card's height, and the dial-in card holds a narrow screen's height, not the strip's.
+// the coach card's height, and stacked, the dial-in card holds the height of a strip with changes.
 export function DashboardBodySkeleton() {
   return (
     <>
@@ -171,18 +176,20 @@ export function DashboardBodySkeleton() {
         <div className="recent-log">
           <table className="table recent-table">
             <RecentShotsColumns />
-            <tbody>
-              <tr className="logbook-day">
-                <th colSpan={RECENT_COLUMNS} scope="rowgroup">
-                  <span className="logbook-date">
-                    <SkeletonText>Today</SkeletonText>
-                  </span>
-                </th>
-              </tr>
-              {Array.from({ length: RECENT_SHOTS }, (_, i) => (
-                <RecentShotRowSkeleton key={i} index={i} />
-              ))}
-            </tbody>
+            {SAMPLE_DAYS.map((day, d) => (
+              <tbody key={day}>
+                <tr className="logbook-day">
+                  <th colSpan={RECENT_COLUMNS} scope="rowgroup">
+                    <span className="logbook-date">
+                      <SkeletonText>{day}</SkeletonText>
+                    </span>
+                  </th>
+                </tr>
+                {Array.from({ length: SHOTS_PER_DAY }, (_, i) => (
+                  <RecentShotRowSkeleton key={i} index={d * SHOTS_PER_DAY + i} />
+                ))}
+              </tbody>
+            ))}
           </table>
         </div>
       </section>

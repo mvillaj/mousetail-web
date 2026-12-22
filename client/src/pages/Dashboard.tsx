@@ -97,8 +97,21 @@ export default function Dashboard() {
   const loadingStats = stats.data == null && !stats.error;
   // A quick first load waits for the stats too, so the page lands in one piece; a slow one draws what's in.
   const slow = usePlaceholderDelay();
-  const waiting = loadingShots || (loadingStats && !slow);
-  const loadError = shots.error ?? stats.error;
+  // The coffees say which bags are put away: without them the coach could advise on a finished one, then switch.
+  const loadingCoffees = Boolean(shots.data?.length) && coffees.data == null && !coffees.error;
+  const waiting = loadingShots || loadingCoffees || (loadingStats && !slow);
+  // Without the shots there is no page to speak of, so only that failure is named.
+  const loadErrors: string[] = [];
+  if (shots.error) {
+    loadErrors.push(`Couldn't load your shots: ${shots.error}`);
+  } else {
+    if (coffees.error && shots.data?.length) {
+      loadErrors.push(
+        `Couldn't load your coffees, so the coach's advice may be for a finished or frozen bag: ${coffees.error}`,
+      );
+    }
+    if (stats.error) loadErrors.push(`Couldn't load your totals: ${stats.error}`);
+  }
   // Hold the strip's place unless the shots show there's nothing to total.
   const statsPending = loadingStats && Boolean(shots.data?.length);
   const unavailable = <p className="faint small">Unavailable until your shots load.</p>;
@@ -123,11 +136,11 @@ export default function Dashboard() {
         </Placeholder>
       ) : (
         <>
-          {loadError ? (
-            <div className="dash-error">
-              <Banner kind="bad">Couldn't load your shots: {loadError}</Banner>
+          {loadErrors.map((message) => (
+            <div className="dash-error" key={message}>
+              <Banner kind="bad">{message}</Banner>
             </div>
-          ) : null}
+          ))}
 
           <div className="dash-top">
             {latest && suggestion ? (
@@ -307,7 +320,8 @@ export default function Dashboard() {
           ) : stats.data && stats.data.total > 0 ? (
             <p className="dash-summary">
               <span>
-                <b>{stats.data.total}</b>shots logged
+                <b>{stats.data.total}</b>
+                {stats.data.total === 1 ? 'shot' : 'shots'} logged
               </span>
               <span>
                 <b>{stats.data.goodShots}</b>rated 4 stars or better
@@ -327,7 +341,8 @@ export default function Dashboard() {
                 </span>
               ) : null}
               <span>
-                <b>{stats.data.activeDaysLast30}</b>days brewing this month
+                <b>{stats.data.activeDaysLast30}</b>
+                {stats.data.activeDaysLast30 === 1 ? 'day' : 'days'} brewing in the past month
               </span>
             </p>
           ) : null}

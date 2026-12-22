@@ -11,11 +11,12 @@ vi.mock('../../lib/auth', () => ({
 
 // What each endpoint has answered so far. Null data with no error is still loading.
 let answers: Record<string, unknown> = {};
+let errors: Record<string, string> = {};
 vi.mock('../../lib/api', () => ({
   useApi: (path: string) => ({
     data: path in answers ? answers[path] : null,
-    error: null,
-    loading: !(path in answers),
+    error: errors[path] ?? null,
+    loading: !(path in answers) && !(path in errors),
     reload: vi.fn(),
     setData: vi.fn(),
   }),
@@ -36,18 +37,19 @@ const loaded = {
   '/profiles': [],
 };
 
-const renderPage = () =>
-  render(
-    <MemoryRouter>
-      <ThemeProvider>
-        <Dashboard />
-      </ThemeProvider>
-    </MemoryRouter>,
-  );
+const page = () => (
+  <MemoryRouter>
+    <ThemeProvider>
+      <Dashboard />
+    </ThemeProvider>
+  </MemoryRouter>
+);
+const renderPage = () => render(page());
 
 beforeEach(() => {
   vi.useFakeTimers();
   answers = {};
+  errors = {};
 });
 
 afterEach(() => {
@@ -144,6 +146,89 @@ describe('Dashboard coach and finished bags', () => {
     flavourNotes: [],
   });
   const stats = { ...loaded['/shots/meta/stats'], total: 2 };
+
+  it('waits for the coffees, so it never advises on a finished bag first', () => {
+    answers = {
+      ...loaded,
+      '/shots/meta/stats': stats,
+      '/shots?limit=200': [
+        pull('s_done', 'cof_done', 'Done Bag', 1),
+        pull('s_open', 'cof_open', 'Open Bag', 5),
+      ],
+    };
+    delete answers['/coffees'];
+    const { rerender } = renderPage();
+    act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
+    expect(screen.getByRole('status')).toHaveTextContent('Loading your shots');
+    expect(screen.queryByRole('region', { name: 'What to change next' })).toBeNull();
+
+    answers['/coffees'] = [
+      { id: 'cof_done', finishedAt: new Date().toISOString(), freezer: [] },
+      { id: 'cof_open', finishedAt: null, freezer: [] },
+    ];
+    rerender(page());
+    expect(screen.getByRole('heading', { name: 'Dialing in Open Bag' })).toBeTruthy();
+  });
+
+  it('still coaches when the coffees fail to load, and says why the bag may be wrong', () => {
+    answers = {
+      ...loaded,
+      '/shots/meta/stats': stats,
+      '/shots?limit=200': [pull('s_open', 'cof_open', 'Open Bag', 5)],
+    };
+    delete answers['/coffees'];
+    errors = { '/coffees': 'Request failed (500)' };
+    renderPage();
+    expect(screen.getByRole('heading', { name: 'Dialing in Open Bag' })).toBeTruthy();
+    expect(
+      screen.getByText(/Couldn't load your coffees, .*: Request failed \(500\)$/),
+    ).toBeTruthy();
+  });
+
+  it('labels the brewing days as a rolling month, not the calendar one', () => {
+    answers = {
+      ...loaded,
+      '/shots/meta/stats': { ...stats, activeDaysLast30: 20 },
+      '/shots?limit=200': [pull('s_open', 'cof_open', 'Open Bag', 5)],
+    };
+    renderPage();
+    expect(document.querySelector('.dash-summary')).toHaveTextContent(
+      '20days brewing in the past month',
+    );
+  });
+
+  it('counts one shot and one day in the singular', () => {
+    answers = {
+      ...loaded,
+      '/shots/meta/stats': { ...stats, total: 1, activeDaysLast30: 1 },
+      '/shots?limit=200': [pull('s_open', 'cof_open', 'Open Bag', 5)],
+    };
+    renderPage();
+    const totals = document.querySelector('.dash-summary');
+    expect(totals).toHaveTextContent('1shot logged');
+    expect(totals).toHaveTextContent('1day brewing in the past month');
+  });
+
+  it('names the totals when only they fail', () => {
+    answers = {
+      ...loaded,
+      '/shots?limit=200': [pull('s_open', 'cof_open', 'Open Bag', 5)],
+      '/coffees': [{ id: 'cof_open', finishedAt: null, freezer: [] }],
+    };
+    delete answers['/shots/meta/stats'];
+    errors = { '/shots/meta/stats': 'Request failed (500)' };
+    renderPage();
+    expect(screen.getByText("Couldn't load your totals: Request failed (500)")).toBeTruthy();
+    expect(screen.queryByText(/Couldn't load your shots/)).toBeNull();
+  });
+
+  it('names both the coffees and the totals when both fail', () => {
+    answers = { '/shots?limit=200': [pull('s_open', 'cof_open', 'Open Bag', 5)] };
+    errors = { '/coffees': 'Coffees down', '/shots/meta/stats': 'Totals down' };
+    renderPage();
+    expect(screen.getByText(/Couldn't load your coffees, .*: Coffees down$/)).toBeTruthy();
+    expect(screen.getByText("Couldn't load your totals: Totals down")).toBeTruthy();
+  });
 
   it('coaches the latest shot of a bag still open, not one just finished', () => {
     answers = {
