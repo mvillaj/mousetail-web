@@ -661,10 +661,11 @@
   .logbook-table tbody tr.clickable:last-child {
     background-image: none;
   }
-  /* A tap leaves :hover behind on touch screens; only keyboard focus marks an entry here. */
+  /* A tap leaves :hover behind on touch screens; only a press or keyboard focus marks an entry here. */
   .logbook-table tbody tr.clickable:hover {
     background-color: transparent;
   }
+  .logbook-table tbody tr.clickable:active,
   .logbook-table tbody tr.clickable:has(:focus-visible) {
     background-color: color-mix(in oklab, var(--text) 4%, transparent);
   }

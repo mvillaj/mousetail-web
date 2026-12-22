@@ -100,8 +100,6 @@
     background: none;
     border: none;
     cursor: pointer;
-    /* iOS flashes a grey box on tap otherwise; the press shows on the icon instead. */
-    -webkit-tap-highlight-color: transparent;
     transition: color 0.2s var(--ease-out);
   }
   /* Reach over the pill's padding, so a folded tab still takes a 44px-tall tap. */
@@ -186,7 +184,6 @@
     /* On its own in a browser tab, it keeps to the right. */
     margin-left: auto;
     width: var(--tab-size);
-    -webkit-tap-highlight-color: transparent;
   }
   .tab-log-disc {
     display: grid;
