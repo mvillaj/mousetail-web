@@ -20,27 +20,156 @@
 .save-layer[data-on='true'] {
   transition-delay: 0s;
 }
-/* The button is disabled once the form is clean again; the check must still read at full strength. */
+/* The button is disabled once the form is clean again; the cup must still read at full strength. */
 .save-button[data-phase='saved']:disabled {
   opacity: 1;
   cursor: default;
 }
-.save-check-ring,
-.save-check-tick {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
+
+/* Beats `.btn svg`, which sizes icons for text. The steam rises above the cup, inside the frame. */
+.save-button svg.save-cup {
+  /* About the text's cap height plus a little, so the cup's foot sits on the baseline. */
+  width: 22px;
+  height: 22px;
+  margin: -1px 0;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.save-cup-body {
+  fill: currentColor;
+  fill-opacity: 0.18;
+}
+.save-steam {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.save-steam-group {
+  transition: opacity 0.2s;
+}
+/* On a dark outline the cup fills with a dark shade of the button and the check is light; on a light
+   outline the cup fills light and the check takes the button's own colour. */
+.save-button {
+  --save-tick: #f5c7a8;
+  --save-fill: color-mix(in srgb, var(--action) 55%, black);
+}
+:root[data-theme='dark'][data-finish='sesame-walnut'] .save-button {
+  --save-tick: #f9f0dc;
+}
+:root[data-theme='dark'][data-finish='black'] .save-button {
+  --save-tick: var(--action);
+}
+:root:not([data-theme='dark'])[data-finish='sesame-walnut'] .save-button,
+:root:not([data-theme='dark'])[data-finish='black'] .save-button,
+:root[data-finish='cherry-walnut'] .save-button,
+:root[data-finish='marine-walnut'] .save-button,
+:root[data-finish='woodland-walnut'] .save-button,
+:root[data-finish='chocolate-maple'] .save-button {
+  --save-fill: color-mix(in srgb, var(--on-action) 80%, var(--action));
+  --save-tick: var(--action);
+}
+.save-cup-fill {
+  fill: var(--save-fill);
+  stroke: none;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.save-tick {
+  stroke: var(--save-tick);
+  /* A gap longer than the path, so a hidden check leaves no round cap behind. */
+  stroke-dasharray: 1 2;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.save-button[data-phase='saved'] .save-steam-group {
+  opacity: 0;
+}
+.save-button[data-phase='saved'] .save-tick,
+.save-button[data-phase='saved'] .save-cup-fill {
+  opacity: 1;
+}
+/* "Saving…" gives way to "Saved" in the same spot, so the text never changes width. */
+.save-text {
+  display: grid;
+  justify-items: start;
+}
+.save-text > span {
+  grid-area: 1 / 1;
+}
+.save-text-saved,
+.save-button[data-phase='saved'] .save-text-saving {
+  opacity: 0;
+}
+.save-button[data-phase='saved'] .save-text-saved {
+  opacity: 1;
+}
+/* The button's own tamp would read as a shift, since the cup is already moving inside it. */
+.save-button:active:not(:disabled) {
+  transform: none;
+}
+/* Saved has no steam, so the cup rises level with the text before the check draws. */
+.save-button[data-phase='saved'] .save-cup-mug {
+  transform: translateY(-3.2px);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .save-layer[data-on='true'] .save-check-ring {
-    animation: save-draw 0.38s var(--ease-out) both;
+  .save-text > span {
+    transition: opacity 0.2s;
   }
-  .save-layer[data-on='true'] .save-check-tick {
-    animation: save-draw 0.26s var(--ease-out) 0.26s both;
+  .save-cup-mug {
+    /* Slow off the mark, quicker through the middle, then easing into place. */
+    transition: transform 0.45s cubic-bezier(0.5, 0, 0.2, 1);
+  }
+  .save-steam {
+    opacity: 0;
+  }
+  .save-layer-cup[data-on='true'] .save-steam {
+    animation: save-steam 2.2s ease-in-out infinite;
+    animation-delay: calc(var(--i) * 0.28s);
+  }
+  /* As the checkbox does: the fill grows and fades in, then the check draws. Animations, not
+     transitions, so they also play when the page mounts already saved. */
+  .save-button[data-phase='saved'] .save-cup-fill {
+    animation: save-fill 0.3s cubic-bezier(0.4, 0, 0.2, 1) 0.35s both;
+  }
+  .save-button[data-phase='saved'] .save-tick {
+    animation: save-draw 0.25s ease-out 0.55s both;
+  }
+}
+@keyframes save-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scaleX(0.3);
+  }
+  25% {
+    opacity: var(--o);
+    transform: translateY(0) scaleX(1);
+  }
+  70% {
+    opacity: var(--o);
+    transform: translateY(-1px) scaleX(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-3px) scaleX(0.2);
+  }
+}
+@keyframes save-fill {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
   }
 }
 @keyframes save-draw {
   from {
-    stroke-dashoffset: 1.05;
+    stroke-dashoffset: 1.2;
   }
   to {
     stroke-dashoffset: 0;
