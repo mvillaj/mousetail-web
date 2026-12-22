@@ -191,11 +191,15 @@ export const es1StageSchema = z
 // Fellow's own notes run past 500 characters (Dark Roast is 542), so imports must fit.
 export const PROFILE_DESCRIPTION_MAX = 1000;
 
+// Fellow publishes no limit on the roaster; this is a cautious cap, well above real names.
+export const PROFILE_ROASTER_MAX = 100;
+
 export const es1ProfileSchema = z
   .object({
     id: z.string(),
     name: z.string().min(1).max(50),
     description: z.string().max(PROFILE_DESCRIPTION_MAX).optional(),
+    roasterName: z.string().max(PROFILE_ROASTER_MAX).optional(),
     doseG: z.number().min(L.doseG.min).max(L.doseG.max),
     ratio: z.number().min(L.ratio.min).max(L.ratio.max),
     brewTempC: z.number().min(L.tempC.min).max(L.tempC.max),

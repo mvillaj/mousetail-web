@@ -25,6 +25,7 @@ import {
   type RampDownStep,
   type Transition,
   PROFILE_DESCRIPTION_MAX,
+  PROFILE_ROASTER_MAX,
 } from '@brewlab/shared';
 import { api, ApiError, useApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
@@ -1193,6 +1194,23 @@ export default function ProfileEditor() {
                   value={profile.name}
                   onChange={(e) => patch({ name: e.target.value })}
                   maxLength={50}
+                />
+              </Field>
+              <Field
+                label={
+                  <span className="profile-label-split">
+                    Roaster
+                    <span className="profile-label-note">Optional</span>
+                  </span>
+                }
+              >
+                <input
+                  value={profile.roasterName ?? ''}
+                  onChange={(e) =>
+                    // Kept as '' when cleared, so it still beats the imported original's roaster.
+                    patch({ roasterName: e.target.value })
+                  }
+                  maxLength={PROFILE_ROASTER_MAX}
                 />
               </Field>
               <Field

@@ -63,3 +63,17 @@ test("a profile's share link is shown only while the machine has it as it is her
   assert.equal(toProfile({ ...shared, sync_state: 'stale' }).shareLink, null);
   assert.equal(toProfile(row(lever, null)).shareLink, null);
 });
+
+test("a profile imported before roasters were stored shows the machine's roaster", () => {
+  assert.equal(toProfile(row(lever, { roasterName: 'Onyx' })).profile.roasterName, 'Onyx');
+  assert.equal(toProfile(row(lever, { roasterName: null })).profile.roasterName, undefined);
+});
+
+test('a roaster saved on the profile wins over the original, and a cleared one stays cleared', () => {
+  const edited = toProfile(
+    row({ ...lever, roasterName: 'Tim Wendelboe' }, { roasterName: 'Onyx' }),
+  );
+  assert.equal(edited.profile.roasterName, 'Tim Wendelboe');
+  const cleared = toProfile(row({ ...lever, roasterName: '' }, { roasterName: 'Onyx' }));
+  assert.equal(cleared.profile.roasterName, '');
+});

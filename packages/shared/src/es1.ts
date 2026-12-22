@@ -60,6 +60,7 @@ export interface Es1Profile {
   id: string;
   name: string;
   description?: string;
+  roasterName?: string;
   doseG: number;
   // Yield expressed as a ratio: 2 means 1:2, i.e. 18 g in → 36 g out.
   ratio: number;
