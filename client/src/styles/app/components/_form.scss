@@ -122,6 +122,11 @@ input[type='range'] {
   cursor: pointer;
   transition: box-shadow 0.15s;
 }
+/* These finishes have a light accent in dark, where the cream tick would vanish. */
+:root[data-theme='dark'][data-finish='sesame-walnut'] .check,
+:root[data-theme='dark'][data-finish='black'] .check {
+  color: var(--on-action);
+}
 /* The fill sits over the border and grows in from 70% as it fades, as animate-ui's does. */
 .check::before {
   content: '';
@@ -155,6 +160,13 @@ input[type='range'] {
 .check-indicator svg {
   width: 14px;
   height: 14px;
+}
+/* Sits inside a row that is the control, so the row sets the cursor. */
+.check-round {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  cursor: inherit;
 }
 
 /* An ink wash, not --surface-2, which left no visible edge off a card. */

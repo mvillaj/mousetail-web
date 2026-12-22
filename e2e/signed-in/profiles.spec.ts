@@ -6,14 +6,22 @@ test.beforeEach(async ({ page }) => {
 });
 
 // No model key in the suite, so check the coffee start is offered without spending a suggestion.
-test('the new-profile picker offers a coffee start next to the factory ones', async ({ page }) => {
+test('the new-profile dialog leads with scratch and offers factory and coffee starts', async ({
+  page,
+}) => {
   await page.goto('/profiles');
   await page.getByRole('button', { name: 'New profile' }).click();
 
-  const dialog = page.getByRole('dialog', { name: 'Start from' });
-  await expect(dialog.getByRole('heading', { name: 'Designed for a coffee' })).toBeVisible();
+  const dialog = page.getByRole('dialog', { name: 'New brew profile' });
+  await expect(dialog.getByRole('heading', { name: 'Design for a coffee' })).toBeVisible();
   await expect(dialog.getByText(/ANTHROPIC_API_KEY/)).toBeVisible();
-  await expect(dialog.getByRole('button', { name: /Blank profile/ })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Choose a coffee' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: /Start from scratch/ })).toBeVisible();
+
+  await dialog.getByRole('button', { name: /Use a Fellow profile/ }).click();
+  await expect(dialog.getByRole('button', { name: /^Lever/ })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Back' }).click();
+  await expect(dialog.getByRole('button', { name: /Start from scratch/ })).toBeVisible();
 });
 
 // The model is stubbed, so the flow runs without a key and spends nothing.
@@ -82,10 +90,10 @@ test('a suggested profile lists its changes and designs again for another goal',
 
   await page.goto('/profiles');
   await page.getByRole('button', { name: 'New profile' }).click();
-  await page
-    .getByRole('dialog', { name: 'Start from' })
-    .getByRole('button', { name: /Suggest e2e/ })
-    .click();
+  const dialog = page.getByRole('dialog', { name: 'New brew profile' });
+  await dialog.getByRole('button', { name: 'Choose a coffee' }).click();
+  await dialog.getByRole('radio', { name: /Suggest e2e/ }).click();
+  await dialog.getByRole('button', { name: 'Generate profile' }).click();
 
   const note = page.getByRole('region', { name: 'For Suggest e2e' });
   await expect(note).toContainText('Lower pressure for a cleaner cup.');
@@ -278,7 +286,7 @@ test('an edit after saving is marked unsaved, and leaving asks first', async ({ 
 test('the browser back button asks before leaving unsaved changes', async ({ page }) => {
   await page.goto('/profiles');
   await page.getByRole('button', { name: 'New profile' }).click();
-  await page.getByRole('button', { name: /^Blank profile/ }).click();
+  await page.getByRole('button', { name: /^Start from scratch/ }).click();
   await page.getByLabel('Name').fill('Back button e2e');
   await page.getByRole('button', { name: /^(Save|Saved)$/ }).click();
   await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
