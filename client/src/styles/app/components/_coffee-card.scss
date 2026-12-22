@@ -84,13 +84,12 @@
   }
 }
 
-/* Chips over the photo: frosted so they read on any bag. */
+/* Chips over the photo: near-solid so they read on any bag. They MUST NOT use backdrop-filter:
+   over a photo it can flash that photo across the whole screen for a frame. */
 .coffee-card-badge,
 .dialed-chip,
 .coffee-card-corner .btn-icon {
-  background: color-mix(in oklab, var(--surface) 86%, transparent);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  background: color-mix(in oklab, var(--surface) 94%, transparent);
   box-shadow: var(--shadow-chip);
 }
 .coffee-card-badge {
@@ -402,8 +401,6 @@
   gap: 5px;
   padding: 0;
   background: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
   box-shadow: none;
   border-radius: 4px;
   font-size: inherit;
