@@ -1,5 +1,5 @@
 import { setupClerkTestingToken } from '@clerk/testing/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
   await setupClerkTestingToken({ page });
@@ -187,22 +187,13 @@ test('a profile changed in the Fellow app shows what changed before it is sent a
 });
 
 // Fellow's side is stubbed, and the saved profile is shown as already sent so the Sync button has a copy to check.
-test('syncing with Fellow shows where the machine copy stands without sending', async ({
-  page,
-}) => {
+async function openSentProfile(page: Page, name: string) {
   await page.route('**/api/fellow/status', (route) =>
     route.fulfill({ json: { optedIn: true, connected: true } }),
   );
-  await page.route('**/api/fellow/check/*', (route) =>
-    route.fulfill({ json: { status: 'in_sync' } }),
-  );
-  const pushes: string[] = [];
-  page.on('request', (request) => {
-    if (request.url().includes('/api/fellow/push/')) pushes.push(request.url());
-  });
 
   await page.goto('/profiles/new');
-  await page.getByLabel('Name').fill('Sync e2e');
+  await page.getByLabel('Name').fill(name);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
 
@@ -215,6 +206,20 @@ test('syncing with Fellow shows where the machine copy stands without sending', 
     });
   });
   await page.reload();
+}
+
+test('syncing with Fellow shows where the machine copy stands without sending', async ({
+  page,
+}) => {
+  await page.route('**/api/fellow/check/*', (route) =>
+    route.fulfill({ json: { status: 'in_sync' } }),
+  );
+  const pushes: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/api/fellow/push/')) pushes.push(request.url());
+  });
+
+  await openSentProfile(page, 'Sync e2e');
 
   await page.getByRole('button', { name: 'Sync with Fellow' }).click();
   const dialog = page.getByRole('dialog', { name: 'In sync' });
@@ -224,9 +229,6 @@ test('syncing with Fellow shows where the machine copy stands without sending', 
 
 // A profile sent before Mousetail kept a copy has nothing to compare, and Sync is the only way to send it.
 test('a profile with no saved copy to compare can be sent from Sync', async ({ page }) => {
-  await page.route('**/api/fellow/status', (route) =>
-    route.fulfill({ json: { optedIn: true, connected: true } }),
-  );
   await page.route('**/api/fellow/check/*', (route) =>
     route.fulfill({ json: { status: 'unknown' } }),
   );
@@ -236,20 +238,7 @@ test('a profile with no saved copy to compare can be sent from Sync', async ({ p
     await route.fulfill({ json: { ok: true, message: 'Sent to your ES1.', warnings: [] } });
   });
 
-  await page.goto('/profiles/new');
-  await page.getByLabel('Name').fill('No copy e2e');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
-
-  await page.route(/\/api\/profiles\/(?!new)[^/?]+$/, async (route) => {
-    const res = await route.fetch();
-    const body = await res.json();
-    await route.fulfill({
-      response: res,
-      json: { ...body, origin: 'custom', fellowProfileId: 'fp_e2e', sourceDeviceId: 'FS_e2e' },
-    });
-  });
-  await page.reload();
+  await openSentProfile(page, 'No copy e2e');
 
   await page.getByRole('button', { name: 'Sync with Fellow' }).click();
   const dialog = page.getByRole('dialog', { name: 'Not checked' });
