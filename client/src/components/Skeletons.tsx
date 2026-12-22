@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Coffee, Plus, RotateCcw } from 'lucide-react';
+import { Coffee, Plus, RotateCcw, Star } from 'lucide-react';
 import { usePlaceholderShown } from '../hooks/useDelayPassed';
 import ShotGlass from './ShotGlass';
 
@@ -175,13 +175,16 @@ export function RecentShotRowSkeleton({ index }: { index: number }) {
         <SkeletonText>28s</SkeletonText>
       </td>
       <td data-label="Rating">
-        <SkeletonText>4.5</SkeletonText>
+        <span className="rating-score skeleton-text">
+          <Star />4
+        </span>
       </td>
     </tr>
   );
 }
 
-// The coach card as it reads with a suggestion, its most common state.
+// The coach card as it reads with a suggestion, its most common state. The sample text is as long as
+// typical advice, so it takes as many lines.
 export function CoachSkeleton() {
   return (
     // aria-busy takes the loading card's held height on a narrow screen.
@@ -191,10 +194,12 @@ export function CoachSkeleton() {
       </span>
       <div>
         <h2 className="coach-headline">
-          <SkeletonText>Grind two steps finer</SkeletonText>
+          <SkeletonText>Grind 2 steps finer</SkeletonText>
         </h2>
         <p className="coach-reason">
-          <SkeletonText>It ran fast and tasted sour, so slow the next one down.</SkeletonText>
+          <SkeletonText>
+            17s is 11s short of your usual 28s. Tighten the grind before touching anything else.
+          </SkeletonText>
         </p>
         <div className="coach-readings-fit">
           <dl className="coach-readings">
@@ -216,10 +221,10 @@ export function CoachSkeleton() {
         </span>
         <span className="btn btn-ghost coach-coffee skeleton-block">
           <Coffee />
-          Menu check
+          <span className="coach-coffee-name">Ethiopia Guji Hambela</span>
         </span>
         <span className="confidence">
-          <SkeletonText>Confident</SkeletonText>
+          <SkeletonText>Fairly sure</SkeletonText>
         </span>
       </div>
     </section>

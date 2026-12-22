@@ -76,3 +76,93 @@ test('a recent shot on the dashboard opens its own page', async ({ page }) => {
   await recent.locator('tr.clickable').first().click();
   await expect(page).toHaveURL(/\/shots\/[^/]+$/);
 });
+
+// Placeholders that hold too little room push the page down as each answer lands.
+for (const { screen, width, height } of [
+  { screen: 'a phone', width: 390, height: 844 },
+  { screen: 'a tablet', width: 820, height: 1180 },
+  { screen: 'a small laptop', width: 1180, height: 820 },
+  { screen: 'a desktop', width: 1440, height: 900 },
+]) {
+  test(`on ${screen}, the cards land where their placeholders were`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const hour = 3600_000;
+    const shots = Array.from({ length: 8 }, (_, i) => ({
+      id: `shot_${i}`,
+      coffeeId: 'cof_1',
+      coffeeName: 'Ethiopia Guji Hambela',
+      brewedAt: new Date(Date.now() - i * 13 * hour).toISOString(),
+      grindSetting: 4 + (i % 3) * 0.5,
+      grindMicrons: null,
+      doseG: 18,
+      yieldG: 36,
+      shotTimeS: i === 0 ? 17 : 28,
+      rating: 4,
+      tasteBalance: i === 0 ? -1 : 0,
+      flavourNotes: [],
+    }));
+    const answers = {
+      '/api/shots': shots,
+      '/api/coffees': [{ id: 'cof_1', finishedAt: null, freezer: [], spareBags: [] }],
+      '/api/shots/meta/stats': {
+        total: 90,
+        avgRating: 4,
+        avgTimeS: 27.6,
+        avgRatio: 2.1,
+        goodShots: 50,
+        activeDaysLast30: 10,
+      },
+    };
+    // Each answer waits for its release, so every stage is on screen to measure.
+    const release: Record<string, () => void> = {};
+    for (const [path, json] of Object.entries(answers)) {
+      const released = new Promise<void>((resolve) => (release[path] = resolve));
+      await page.route(
+        (url) => url.pathname === path,
+        async (route) => {
+          await released;
+          await route.fulfill({ json });
+        },
+      );
+    }
+    const tops = async () => {
+      const top = async (selector: string) =>
+        (await page.locator(`main ${selector}`).boundingBox())?.y ?? NaN;
+      return {
+        dialIn: await top('.dialin-card'),
+        totals: await top('.dash-summary'),
+        recent: await top('.recent-shots'),
+      };
+    };
+    const expectHeld = (now: Awaited<ReturnType<typeof tops>>, before: typeof now) => {
+      for (const part of ['dialIn', 'totals', 'recent'] as const) {
+        expect(Math.abs(now[part] - before[part]), `${part} moved`).toBeLessThan(2);
+      }
+    };
+
+    await page.goto('/');
+    await expect(page.locator('.shell:not(.shell-loading) .coach[aria-busy]')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const placeholders = await tops();
+
+    release['/api/coffees']();
+    release['/api/shots']();
+    await expect(page.getByRole('region', { name: 'What to change next' })).toBeVisible();
+    await expect(page.locator('.dash-summary.is-pending')).toBeVisible();
+    expectHeld(await tops(), placeholders);
+
+    release['/api/shots/meta/stats']();
+    await expect(page.locator('.dash-summary:not(.is-pending)')).toBeVisible();
+    expectHeld(await tops(), placeholders);
+  });
+}
+
+test('in forced colours, the sample text in the placeholders stays hidden', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.route('**/api/shots**', () => {});
+  await page.goto('/');
+  const sample = page.locator('.shell:not(.shell-loading) .dash-summary .skeleton-text').first();
+  await expect(sample).toBeVisible();
+  await expect(sample).toHaveCSS('color', 'rgba(0, 0, 0, 0)');
+  await expect(sample).toHaveCSS('forced-color-adjust', 'none');
+});

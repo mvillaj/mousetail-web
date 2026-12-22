@@ -444,9 +444,6 @@
   margin-right: 6px;
   font-variant-numeric: tabular-nums;
 }
-.dash-summary.is-pending b {
-  color: var(--text-faint);
-}
 .dash-summary b small {
   font-family: var(--sans);
   font-size: 0.8em;
@@ -462,9 +459,9 @@
   .dash-top > [aria-busy='true'] {
     min-height: 255px;
   }
-  /* Stacked, the dial-in card stands alone; this is its height with no change row. */
+  /* Stacked, the dial-in card stands alone; this is its height with a change row. */
   .dash-top > .dialin-card[aria-busy='true'] {
-    min-height: 216px;
+    min-height: 252px;
   }
 }
 

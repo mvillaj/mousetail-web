@@ -49,6 +49,8 @@
   border-color: transparent !important;
   box-shadow: none !important;
   user-select: none;
+  /* Forced colours would paint the sample text, and it would read as real. */
+  forced-color-adjust: none;
 }
 .skeleton-text {
   border-radius: 0.35em;
@@ -86,7 +88,7 @@
   margin: 0 auto 14px;
   display: block;
 }
-/* A button's stand-in keeps its icons' room but not their ink. */
-.btn.skeleton-block svg {
+/* A stand-in keeps its icons' room but not their ink. */
+:is(.skeleton-text, .skeleton-block) svg {
   visibility: hidden;
 }
