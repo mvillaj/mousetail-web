@@ -1320,15 +1320,25 @@ describe('syncing with Fellow', () => {
     expect(within(dialog).getByRole('button', { name: 'Done' })).toHaveFocus();
   });
 
-  it.each([
-    ['unknown', 'Not checked', /no saved copy/],
-    ['gone', 'Not on your machine', /no longer on your machine/],
-  ])('says so when the answer is %s, with nothing to send', async (status, title, message) => {
-    serve(sent, () => json(200, { status }));
+  it('offers to send when there is no saved copy to compare, even with nothing unsent', async () => {
+    const calls = serve(sent, () => json(200, { status: 'unknown' }));
     await sync();
 
-    const dialog = await screen.findByRole('dialog', { name: title });
-    expect(within(dialog).getByText(message)).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Not checked' });
+    expect(within(dialog).getByText(/replaces the version on your machine/)).toBeInTheDocument();
+    expect(calls).not.toContain('POST /api/fellow/push/prf_lever');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send to Fellow' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Sent' })).toBeInTheDocument();
+    expect(calls).toContain('POST /api/fellow/push/prf_lever');
+  });
+
+  it('says so when the profile is gone from the machine, with nothing to send', async () => {
+    serve(sent, () => json(200, { status: 'gone' }));
+    await sync();
+
+    const dialog = await screen.findByRole('dialog', { name: 'Not on your machine' });
+    expect(within(dialog).getByText(/no longer on your machine/)).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: /send/i })).toBeNull();
   });
 
