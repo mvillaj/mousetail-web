@@ -49,6 +49,16 @@ vi.mock('../pages/GettingStarted', () => ({ default: () => <h1>Getting started p
 vi.mock('../pages/Explore', () => ({ default: () => <h1>Explore page</h1> }));
 vi.mock('../pages/ProfilePage', () => ({ default: () => <h1>Profile page</h1> }));
 vi.mock('../pages/Landing', () => ({ default: () => <h1>Landing page</h1> }));
+// A page whose code is slow to arrive: it waits for `machinesPage.arrive()`.
+const machinesPage = vi.hoisted(() => {
+  let arrive = () => {};
+  const arrived = new Promise<void>((done) => (arrive = done));
+  return { arrive, arrived };
+});
+vi.mock('../pages/Machines', async () => {
+  await machinesPage.arrived;
+  return { default: () => <h1>Machines page</h1> };
+});
 // A page with state of its own, to see whether a navigation remounts it.
 vi.mock('../pages/CoffeeDetail', async () => {
   const { useState } = await import('react');
@@ -315,16 +325,9 @@ describe('page transitions', () => {
       </MemoryRouter>,
     );
 
-  it('swaps the old page for the new one', async () => {
-    authUser = { displayName: 'Old', onboardedAt: '2026-10-01T00:00:00.000Z' };
-    renderApp();
-    expect(screen.getByRole('heading', { name: 'Dashboard page' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: 'Go' }));
-    expect(await screen.findByRole('heading', { name: 'Getting started page' })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'Dashboard page' })).toBeNull();
-  });
+  const pages = () => document.querySelectorAll('.page');
 
-  it('holds the old page while the new one fades in, but swaps at once on back', async () => {
+  it('drops the old page as the new one arrives, and fades only the new one', async () => {
     authUser = { displayName: 'Old', onboardedAt: '2026-10-01T00:00:00.000Z' };
     render(
       <LazyMotion features={domMax}>
@@ -332,63 +335,33 @@ describe('page transitions', () => {
           <ThemeProvider>
             <App />
             <Link to="/getting-started">Go</Link>
-            <Back />
           </ThemeProvider>
         </MemoryRouter>
       </LazyMotion>,
     );
+    expect(screen.getByRole('heading', { name: 'Dashboard page' })).toBeTruthy();
+    // Launch has nothing to fade from.
+    expect(pages()[0]).not.toHaveAttribute('data-arriving');
 
     fireEvent.click(screen.getByRole('link', { name: 'Go' }));
     await screen.findByRole('heading', { name: 'Getting started page' });
-    // The leaving page still draws its own route, not the new one, and is out of reach while it fades.
-    const leaving = screen.getByText('Dashboard page').closest('.page');
-    expect(leaving).toHaveAttribute('inert');
-    expect(screen.getByText('Getting started page').closest('.page')).not.toHaveAttribute('inert');
-    await waitFor(() => expect(screen.queryByText('Dashboard page')).toBeNull());
+    // Gone in the same commit: the two are never on screen together.
+    expect(screen.queryByText('Dashboard page')).toBeNull();
+    expect(pages()).toHaveLength(1);
+    expect(pages()[0]).toHaveAttribute('data-arriving');
+  });
+
+  it('swaps with no fade on back', async () => {
+    authUser = { displayName: 'Old', onboardedAt: '2026-10-01T00:00:00.000Z' };
+    renderApp();
+    fireEvent.click(screen.getByRole('link', { name: 'Go' }));
+    await screen.findByRole('heading', { name: 'Getting started page' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await screen.findByRole('heading', { name: 'Dashboard page' });
-    // Gone in the same commit: nothing of the left page fades under the one restored.
     expect(screen.queryByText('Getting started page')).toBeNull();
-    expect(document.querySelectorAll('.page')).toHaveLength(1);
-    expect(document.querySelector('.page')).toHaveStyle({ opacity: '1' });
-  });
-
-  it('drops a page still fading out when back is pressed', async () => {
-    authUser = { displayName: 'Old', onboardedAt: '2026-10-01T00:00:00.000Z' };
-    render(
-      <LazyMotion features={domMax}>
-        <MemoryRouter initialEntries={['/']}>
-          <ThemeProvider>
-            <App />
-            <Link to="/getting-started">Go</Link>
-            <Back />
-          </ThemeProvider>
-        </MemoryRouter>
-      </LazyMotion>,
-    );
-
-    fireEvent.click(screen.getByRole('link', { name: 'Go' }));
-    await screen.findByRole('heading', { name: 'Getting started page' });
-    expect(screen.getByText('Dashboard page')).toBeTruthy();
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    });
-    // One dashboard: the copy that was fading out went with the back press.
-    expect(screen.getAllByText('Dashboard page')).toHaveLength(1);
-    expect(screen.queryByText('Getting started page')).toBeNull();
-  });
-
-  it('lifts the leaving page by the scroll it had, as the new page starts at the top', async () => {
-    authUser = { displayName: 'Old', onboardedAt: '2026-10-01T00:00:00.000Z' };
-    window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
-    vi.spyOn(window, 'scrollY', 'get').mockReturnValue(420);
-    renderApp();
-
-    fireEvent.click(screen.getByRole('link', { name: 'Go' }));
-    await screen.findByRole('heading', { name: 'Getting started page' });
-    expect(document.querySelector('main')).toHaveStyle({ '--left-scroll': '-420px' });
+    expect(pages()).toHaveLength(1);
+    expect(pages()[0]).not.toHaveAttribute('data-arriving');
   });
 
   it('starts a new page at the top, and leaves back and forward to the browser', async () => {
@@ -564,6 +537,45 @@ describe('the phone menu in a browser tab', () => {
     fireEvent.click(within(about).getByRole('menuitem', { name: 'Changelog' }));
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/changelog'));
     await waitFor(() => expect(screen.queryByRole('menu', { name: 'Menu' })).toBeNull());
+  });
+
+  it('stays up while a page is slow, can be dismissed by hand, and closes as the page arrives', async () => {
+    renderAt('/');
+    const trigger = () => screen.getByRole('button', { name: 'Menu', hidden: true });
+    const tap = async () => {
+      const link = within(await openMenu()).getByRole('menuitem', { name: 'Machines' });
+      fireEvent.click(link);
+      return link;
+    };
+
+    const link = await tap();
+    expect(link).toHaveAttribute('data-going');
+    // Waiting, but not marked as the page you are on.
+    expect(link).not.toHaveAttribute('data-active');
+    expect(link).not.toHaveAttribute('aria-current');
+    expect(trigger()).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Dashboard page')).toBeInTheDocument();
+
+    fireEvent.keyDown(link, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu', { name: 'Menu' })).toBeNull());
+    expect(screen.getByText('Dashboard page')).toBeInTheDocument();
+
+    await tap();
+    machinesPage.arrive();
+    await screen.findByText('Machines page');
+    // In the same commit: the menu is never left over the new page, nor gone before it.
+    expect(trigger()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Dashboard page')).toBeNull();
+  });
+
+  it('stays open when a link is opened in a new tab', async () => {
+    renderAt('/');
+    const link = within(await openMenu()).getByRole('menuitem', { name: 'Grinders' });
+    // jsdom would try to follow it. From the window, so the app sees the click first, unprevented.
+    window.addEventListener('click', (e) => e.preventDefault(), { once: true });
+    fireEvent.click(link, { metaKey: true });
+    expect(link).not.toHaveAttribute('data-going');
+    expect(screen.getByRole('menu', { name: 'Menu' })).toBeInTheDocument();
   });
 
   it('closes when the window widens out of the phone layout', async () => {

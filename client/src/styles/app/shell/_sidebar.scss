@@ -202,7 +202,7 @@
   pointer-events: none;
   transition:
     opacity 0.2s var(--ease-out),
-    color 0.15s;
+    color var(--motion-press);
 }
 .nav-more svg {
   width: 16px;
@@ -242,8 +242,8 @@
   font-size: 0.95rem;
   font-weight: 500;
   transition:
-    background 0.15s,
-    color 0.15s;
+    background var(--motion-press),
+    color var(--motion-press);
 }
 .nav a:hover {
   background: var(--wash);
@@ -255,10 +255,10 @@
   color: var(--text);
   font-weight: 600;
 }
-.nav a.active .nav-icon {
+.nav a:is(.active, [data-going]) .nav-icon {
   color: var(--action);
 }
-:root[data-theme='dark'][data-finish='black'] .nav a.active .nav-icon {
+:root[data-theme='dark'][data-finish='black'] .nav a:is(.active, [data-going]) .nav-icon {
   color: var(--text);
 }
 .nav-icon {
@@ -308,7 +308,7 @@
   border-radius: var(--radius-md);
   padding: 14px;
   box-shadow: var(--shadow-pop);
-  animation: modal-in 0.22s var(--ease-out);
+  animation: fade-in var(--motion-popover) var(--ease-out);
 }
 :root[data-theme='dark'] .settings-pop {
   border: 1px solid var(--border-strong);
@@ -349,7 +349,7 @@
 }
 button.account-initial {
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background var(--motion-press);
 }
 button.account-initial:is(:hover, [aria-expanded='true']) {
   background: color-mix(in oklab, var(--text) 18%, transparent);
@@ -381,8 +381,8 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
   text-align: left;
   cursor: pointer;
   transition:
-    background 0.15s,
-    color 0.15s;
+    background var(--motion-press),
+    color var(--motion-press);
 }
 .sidebar-toggle:hover {
   background: var(--wash);

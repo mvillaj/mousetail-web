@@ -29,7 +29,7 @@ const add = (path: string, by: number) => {
 // shows at once if one is on screen, or finishes the wait of one still waiting. With `handOver`
 // false it waits on its own, and nothing takes over from it.
 export function usePlaceholderDelay(handOver = true): boolean {
-  // The page it mounted on: a page fading out keeps its own, not the one replacing it.
+  // The page it mounted on: the address moves on before a slow page replaces this one.
   const [path] = useState(() => (handOver ? window.location.pathname : null));
   // Read while rendering, before the commit that unmounts the placeholder being taken over from.
   const [handedOver] = useState(() => path != null && (shownFor.get(path) ?? 0) > 0);

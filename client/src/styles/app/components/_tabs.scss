@@ -1,4 +1,3 @@
-/* The panels box leaves 12px for the slide before it clips. */
 .tabs-list {
   display: flex;
   background: color-mix(in oklab, var(--text) 8%, transparent);
@@ -23,7 +22,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  transition: color 0.2s ease;
+  transition: color var(--motion-press);
 }
 .tabs-tab:hover,
 .tabs-tab.on {
@@ -55,6 +54,7 @@
   background: var(--border-strong);
   box-shadow: none;
 }
+/* Clips as its height changes; the side padding keeps focus rings and shadows clear of the cut. */
 .tabs-panels {
   overflow: hidden;
   margin: 0 -14px;

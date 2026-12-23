@@ -96,7 +96,7 @@ describe('Placeholder hand-over limits', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  // A page fading out with its placeholders up MUST NOT make the next page's skip the delay.
+  // A page being left with its placeholders up MUST NOT make the next page's skip the delay.
   it("doesn't take over from another page's placeholder", () => {
     window.history.replaceState(null, '', '/coffees');
     const { rerender } = render(<Stage name="shell" />);

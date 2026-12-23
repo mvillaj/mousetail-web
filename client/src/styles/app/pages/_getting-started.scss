@@ -48,8 +48,8 @@
   padding: 20px 22px;
   box-shadow: var(--shadow-card);
   transition:
-    border-color 0.15s,
-    transform 0.22s var(--spring);
+    border-color var(--motion-press),
+    transform var(--motion-settle) var(--spring);
 }
 .choice strong {
   font-size: 1.05rem;

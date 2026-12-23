@@ -74,6 +74,14 @@
 
   --spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Defaults for routine interface; coffee visuals set their own timing. The copies in lib/motion.ts MUST match. */
+  --motion-press: 100ms;
+  --motion-settle: 220ms;
+  --motion-popover: 120ms;
+  --motion-page: 140ms;
+  --motion-enter: 180ms;
+  --motion-exit: 120ms;
 }
 
 /* Dark: warm charcoal, with clear steps between ground, cards and inner layers so panels need no borders. */

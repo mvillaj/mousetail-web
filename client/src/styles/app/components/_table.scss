@@ -17,7 +17,7 @@
   vertical-align: middle;
 }
 .table tbody tr {
-  transition: background 0.12s;
+  transition: background var(--motion-press);
 }
 .table tbody tr:hover {
   background: var(--surface-2);

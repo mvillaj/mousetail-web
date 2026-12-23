@@ -146,25 +146,21 @@
   box-shadow: var(--shadow-pop);
   opacity: 0;
   visibility: hidden;
-  transform: translateY(4px);
   transition:
-    opacity 0.15s,
-    transform 0.15s var(--ease-out),
-    visibility 0.15s;
+    opacity var(--motion-popover) var(--ease-out),
+    visibility var(--motion-popover);
   pointer-events: none;
 }
 .dialed-chip:hover .dialed-chip-tip,
 .dialed-chip:focus-visible .dialed-chip-tip {
   opacity: 1;
   visibility: visible;
-  transform: none;
 }
 /* No hover on touch: a tap focuses without :focus-visible, so show on any focus. */
 @media (hover: none) {
   .dialed-chip:focus .dialed-chip-tip {
     opacity: 1;
     visibility: visible;
-    transform: none;
   }
 }
 .coffee-card-corner {
@@ -273,6 +269,7 @@
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-pop);
+  animation: fade-in var(--motion-popover) var(--ease-out);
 }
 .card-menu-list > * {
   display: flex;

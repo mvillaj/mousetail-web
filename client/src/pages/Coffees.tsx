@@ -1,12 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { PackageCheck, PackageOpen, Pencil, Pin, Snowflake, Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import {
-  AnimatePresence,
-  LayoutGroup,
-  useInstantLayoutTransition,
-  useIsPresent,
-} from 'motion/react';
+import { AnimatePresence, LayoutGroup, useInstantLayoutTransition } from 'motion/react';
 import * as m from 'motion/react-m';
 import { splitShelf, type Coffee } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
@@ -33,11 +28,7 @@ function pinStamp(shelf: readonly Coffee[]): string {
 export default function Coffees() {
   const navigate = useNavigate();
   const coffees = useApi<Coffee[]>('/coffees');
-  // A leaving page is lifted while the window scrolls to the top, which reads to Motion as every card moving by the scroll.
-  // Even an instant layout transition paints one frame at the old scroll, so the leaving render MUST skip layout animation.
-  // Motion lifts the block once this commit's layout nodes have updated.
   const instantLayout = useInstantLayoutTransition();
-  if (!useIsPresent()) instantLayout();
   const [view, setView] = useCoffeesView();
   const [editing, setEditing] = useState<Coffee | null | undefined>(undefined);
   const [pinError, setPinError] = useState<string | null>(null);

@@ -1,15 +1,35 @@
-/* Relative so App's page fade can move `top`. */
+/* Holds absolutely placed content, such as .sr-only, within the page. */
 .main > .page {
   position: relative;
 }
-/* popLayout's `top` counts the old scroll, which the new page resets: back to the flow position, lifted by that scroll. */
-.main > .page[inert] {
-  top: auto !important;
-  margin-top: var(--left-scroll, 0px);
+/* New content replacing old, such as a page or a tab's panel. It plays once, as the element is added.
+   Opacity only: a transform would pin a page's fixed bars and sheets to the page while it runs.
+   Plain ease-out: --ease-out is so quick at the start that the fade is over in a few frames. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-arriving] {
+    animation: arrive var(--motion-page) ease-out;
+  }
+  /* A fading page holds its dialog under the bars. Not `animation: none`, which would replay the fade as the dialog closes. */
+  .main > .page:has(.overlay) {
+    animation-duration: 0s;
+  }
 }
-/* A dialog left open goes with its page at once; inside the fading page it would sit under the bars. */
-.main > .page[inert] .overlay {
-  display: none;
+/* A tapped destination whose page is slow to load. Most arrive inside the wait, and never show it. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-going] .nav-icon {
+    animation: skeleton-pulse 1.6s ease-in-out 250ms infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-going] .nav-icon {
+    opacity: 0.55;
+    transition: opacity 0s 250ms;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0.8;
+  }
 }
 
 @keyframes pour {
@@ -35,6 +55,8 @@
   .brand-pour .brand-drop,
   .sheet,
   .sheet-overlay,
+  .sheet-overlay[data-closing],
+  .sheet-overlay[data-closing] .sheet,
   .skel,
   .shell-loading {
     animation: none;

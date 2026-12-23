@@ -1,16 +1,8 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { LazyMotion, MotionGlobalConfig, domMax } from 'motion/react';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { LazyMotion, domMax } from 'motion/react';
+import { describe, expect, it } from 'vitest';
 import { Tabs, type Tab } from '../Tabs';
-
-beforeAll(() => {
-  // The outgoing panel leaves at once, so the next one is in straight away.
-  MotionGlobalConfig.skipAnimations = true;
-});
-afterAll(() => {
-  MotionGlobalConfig.skipAnimations = false;
-});
 
 type Fruit = 'apple' | 'pear' | 'plum';
 const TABS: Tab<Fruit>[] = [
@@ -54,11 +46,13 @@ describe('Tabs', () => {
     expect(screen.getByRole('tabpanel')).toHaveTextContent('Tart');
   });
 
-  it('swaps the panel when another tab is clicked', async () => {
+  it('swaps the panel at once when another tab is clicked, fading in only the new one', async () => {
     renderTabs();
+    expect(screen.getByRole('tabpanel')).not.toHaveAttribute('data-arriving');
     await userEvent.click(screen.getByRole('tab', { name: 'Pears (0)' }));
     expect(screen.getByRole('tab', { name: 'Pears (0)' })).toHaveAttribute('aria-selected', 'true');
-    await waitFor(() => expect(screen.getByRole('tabpanel')).toHaveTextContent('Soft'));
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('Soft');
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('data-arriving');
     expect(screen.queryByText('Crisp')).not.toBeInTheDocument();
   });
 
@@ -78,6 +72,6 @@ describe('Tabs', () => {
     expect(tabs[2]).toHaveFocus();
     await userEvent.keyboard('{Home}');
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
-    await waitFor(() => expect(screen.getByRole('tabpanel')).toHaveTextContent('Crisp'));
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('Crisp');
   });
 });
