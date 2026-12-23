@@ -452,3 +452,27 @@ test('a profile is deleted from its menu on the profiles list, once confirmed', 
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   await expect(page.getByRole('heading', { name: 'Delete me e2e' })).toHaveCount(0);
 });
+
+test('a profile is duplicated from its menu, and the copy opens in the editor', async ({
+  page,
+}) => {
+  await page.goto('/profiles/new');
+  await page.getByLabel('Name').fill('Duplicate me e2e');
+  await page.getByLabel('Dose (g)').fill('19.5');
+  await page.getByRole('button', { name: /^(Save|Saved)$/ }).click();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+
+  await page.goto('/profiles');
+  await page.getByRole('button', { name: 'More for Duplicate me e2e' }).click();
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+
+  await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
+  await expect(page.getByLabel('Name')).toHaveValue('Duplicate me e2e copy');
+  await expect(page.getByLabel('Dose (g)')).toHaveValue('19.5');
+
+  await page.goto('/profiles');
+  await expect(page.getByRole('heading', { name: 'Duplicate me e2e', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Duplicate me e2e copy', exact: true }),
+  ).toBeVisible();
+});

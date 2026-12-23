@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   STOCK_PROFILES,
@@ -11,6 +11,7 @@ import {
   type BrewProfileRecord,
   type Coffee,
 } from '@brewlab/shared';
+import { ToastProvider } from '../../components/Toast';
 import Profiles from '../Profiles';
 
 let ai: AiStatus;
@@ -64,15 +65,25 @@ function EditorStub() {
   );
 }
 
+function OpenedStub() {
+  return (
+    <>
+      <p>opened profile</p>
+      <p>{useParams().id}</p>
+    </>
+  );
+}
+
 const renderPage = () =>
   render(
     <MemoryRouter initialEntries={['/profiles']}>
       <Routes>
         <Route path="/profiles" element={<Profiles />} />
         <Route path="/profiles/new" element={<EditorStub />} />
-        <Route path="/profiles/:id" element={<p>opened profile</p>} />
+        <Route path="/profiles/:id" element={<OpenedStub />} />
       </Routes>
     </MemoryRouter>,
+    { wrapper: ToastProvider },
   );
 
 const openPicker = () => fireEvent.click(screen.getByRole('button', { name: 'New profile' }));
@@ -484,6 +495,99 @@ describe('Profiles list', () => {
     expect(lastTicks).toEqual(['50s', '50s']);
   });
 
+  const choose = async (item: string) => {
+    fireEvent.click(await screen.findByRole('button', { name: 'More for Lever' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: item }));
+  };
+
+  // Chooses Duplicate and leaves the request open; `finish` answers it and puts the copy on the list.
+  async function startDuplicate() {
+    const copy = record({ id: 'prf_copy', name: 'Lever copy' });
+    const list = [record({})];
+    let answer: (r: Response) => void = () => {};
+    const fetch = stubFetch((url) => {
+      if (url === '/api/profiles/prf_lever/clone') return new Promise((r) => (answer = r));
+      return url === '/api/profiles' ? json(200, list) : json(404);
+    });
+    const requests = () => fetch.mock.calls.filter(([url]) => url.endsWith('/clone'));
+    renderPage();
+    await choose('Duplicate');
+    await waitFor(() => expect(requests()).toHaveLength(1));
+    const finish = () => {
+      list.push(copy);
+      answer(json(201, copy));
+    };
+    return { requests, finish };
+  }
+
+  it('duplicates a profile once from its menu, then opens the copy', async () => {
+    const { requests, finish } = await startDuplicate();
+    // Asking again while the first is on its way makes no second copy.
+    await choose('Duplicating…');
+    finish();
+
+    expect(await screen.findByText('prf_copy')).toBeInTheDocument();
+    expect(requests()).toHaveLength(1);
+    expect(requests()[0]?.[1]?.method).toBe('POST');
+  });
+
+  it('stays where the person went when the copy arrives after they left', async () => {
+    const { finish } = await startDuplicate();
+    fireEvent.click(screen.getByRole('link', { name: 'Lever' }));
+    expect(screen.getByText('prf_lever')).toBeInTheDocument();
+
+    await act(async () => {
+      finish();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(screen.getByText('prf_lever')).toBeInTheDocument();
+    expect(screen.queryByText('prf_copy')).toBeNull();
+  });
+
+  it('keeps an open New profile dialog when the copy arrives, and lists the copy', async () => {
+    const { finish } = await startDuplicate();
+    openPicker();
+    finish();
+
+    expect(await screen.findByText('Lever copy')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'New brew profile' })).toBeInTheDocument();
+  });
+
+  it('drops a profile deleted elsewhere from the list when duplicating it is refused', async () => {
+    let gone = false;
+    stubFetch((url) => {
+      if (url === '/api/profiles/prf_lever/clone') {
+        gone = true;
+        return json(404, { error: 'Profile not found' });
+      }
+      return url === '/api/profiles' ? json(200, gone ? [] : [record({})]) : json(404);
+    });
+    renderPage();
+    await choose('Duplicate');
+
+    expect(await screen.findByText('No profiles yet')).toBeInTheDocument();
+  });
+
+  it('says why a profile could not be duplicated, and lets it be tried again', async () => {
+    let tries = 0;
+    stubFetch((url) => {
+      if (url === '/api/profiles/prf_lever/clone')
+        return ++tries === 1
+          ? json(500, { error: 'The server fell over' })
+          : json(201, record({ id: 'prf_copy' }));
+      return url === '/api/profiles' ? json(200, [record({})]) : json(404);
+    });
+    renderPage();
+    await choose('Duplicate');
+
+    const toasts = screen.getByRole('region', { name: 'Notifications' });
+    expect(await within(toasts).findByText('Couldn’t duplicate “Lever”')).toBeInTheDocument();
+    expect(within(toasts).getByText('The server fell over')).toBeInTheDocument();
+
+    await choose('Duplicate');
+    expect(await screen.findByText('prf_copy')).toBeInTheDocument();
+  });
+
   it('deletes a profile from its menu once confirmed', async () => {
     const confirm = vi.fn(() => true);
     vi.stubGlobal('confirm', confirm);
@@ -508,6 +612,24 @@ describe('Profiles list', () => {
       ),
     ).toBe(true);
     expect(confirm).toHaveBeenCalledWith('Delete “Lever”? This cannot be undone.');
+  });
+
+  it('says why a profile could not be deleted, and keeps it on the list', async () => {
+    vi.stubGlobal(
+      'confirm',
+      vi.fn(() => true),
+    );
+    stubFetch((url, init) => {
+      if (init?.method === 'DELETE') return json(500, { error: 'The server fell over' });
+      return url === '/api/profiles' ? json(200, [record({})]) : json(404);
+    });
+    renderPage();
+    await choose('Delete');
+
+    const toasts = screen.getByRole('region', { name: 'Notifications' });
+    expect(await within(toasts).findByText('Couldn’t delete “Lever”')).toBeInTheDocument();
+    expect(within(toasts).getByText('The server fell over')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Lever' })).toBeInTheDocument();
   });
 
   it('keeps the profile when the delete is cancelled, and says a sent one stays on the machine', async () => {
