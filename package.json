@@ -29,6 +29,11 @@
     "test:fellow": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test \"packages/fellow-es1/src/__tests__/*.test.ts\"",
     "test:server": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test \"server/src/**/*.test.ts\"",
     "test:client": "pnpm --filter @brewlab/client test",
+    "test:coverage": "mkdir -p coverage && pnpm test:shared:coverage && pnpm test:fellow:coverage && pnpm test:server:coverage && pnpm test:client:coverage",
+    "test:shared:coverage": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test --experimental-test-coverage --test-coverage-exclude=\"**/__tests__/**\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/shared.info \"packages/shared/src/__tests__/*.test.ts\"",
+    "test:fellow:coverage": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test --experimental-test-coverage --test-coverage-exclude=\"**/__tests__/**\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/fellow.info \"packages/fellow-es1/src/__tests__/*.test.ts\"",
+    "test:server:coverage": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test --experimental-test-coverage --test-coverage-exclude=\"**/__tests__/**\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/server.info \"server/src/**/*.test.ts\"",
+    "test:client:coverage": "pnpm --filter @brewlab/client test --coverage",
     "test:e2e": "playwright test"
   },
   "devDependencies": {

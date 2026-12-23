@@ -29,6 +29,7 @@ show you on day one, and there is no password to sign in as them.
 
 ```bash
 pnpm test         # shared + server (node:test) and client (Vitest)
+pnpm test:coverage # the same unit tests, writing lcov reports to coverage/
 pnpm test:e2e     # Playwright browser tests (see below)
 pnpm typecheck    # tsc across all three packages
 pnpm lint         # ESLint
