@@ -180,26 +180,35 @@ async function watchFrames(page: Page, panel: string) {
   return () => page.evaluate(() => (window as unknown as { frames: string[] }).frames);
 }
 
-for (const [where, button, panel] of [
+// Where a phone keeps its other destinations, the button that opens it, and the panel it opens.
+const PHONE_MENUS = [
   ['a browser tab', 'Menu', '.top-menu'],
   ['the installed app', 'More', '.sheet'],
-] as const) {
+] as const;
+
+// Opens the menu over the shot log, with the grinders page held back until `arrive()`.
+async function openOverSlowGrinders(page: Page, button: 'Menu' | 'More', panel: string) {
+  if (button === 'More') await asInstalledApp(page);
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await page.route(/pages\/Grinders/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/shots');
+  await expect(page.getByRole('heading', { level: 1, name: 'Shot log' })).toBeVisible();
+  await page.getByRole('button', { name: button, exact: true }).click();
+  const link = page.locator(panel).locator('a[href="/grinders"]');
+  await expect(link).toBeVisible();
+  return { link, arrive };
+}
+
+for (const [where, button, panel] of PHONE_MENUS) {
   test(`in ${where}, a slow page keeps the menu up, which then uncovers only that page`, async ({
     page,
   }) => {
-    if (button === 'More') await asInstalledApp(page);
     await page.setViewportSize({ width: 390, height: 844 });
-    let arrive = () => {};
-    const held = new Promise<void>((done) => (arrive = done));
-    await page.route(/pages\/Grinders/, async (route) => {
-      await held;
-      await route.continue();
-    });
-    await page.goto('/shots');
-    await expect(page.getByRole('heading', { level: 1, name: 'Shot log' })).toBeVisible();
-    await page.getByRole('button', { name: button, exact: true }).click();
-    const link = page.locator(panel).locator('a[href="/grinders"]');
-    await expect(link).toBeVisible();
+    const { link, arrive } = await openOverSlowGrinders(page, button, panel);
     const frames = await watchFrames(page, panel);
 
     await link.click();
@@ -218,18 +227,8 @@ for (const [where, button, panel] of [
   test(`in ${where}, back during a slow load stops the wait, and the link works again`, async ({
     page,
   }) => {
-    if (button === 'More') await asInstalledApp(page);
     await page.setViewportSize({ width: 390, height: 844 });
-    let arrive = () => {};
-    const held = new Promise<void>((done) => (arrive = done));
-    await page.route(/pages\/Grinders/, async (route) => {
-      await held;
-      await route.continue();
-    });
-    await page.goto('/shots');
-    await expect(page.getByRole('heading', { level: 1, name: 'Shot log' })).toBeVisible();
-    await page.getByRole('button', { name: button, exact: true }).click();
-    const link = page.locator(panel).locator('a[href="/grinders"]');
+    const { link, arrive } = await openOverSlowGrinders(page, button, panel);
     await link.click();
     await expect(link).toHaveAttribute('data-going', 'true');
 
@@ -246,25 +245,11 @@ for (const [where, button, panel] of [
 test.describe('by touch', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
-  for (const [where, button, panel] of [
-    ['a browser tab', 'Menu', '.top-menu'],
-    ['the installed app', 'More', '.sheet'],
-  ] as const) {
+  for (const [where, button, panel] of PHONE_MENUS) {
     test(`in ${where}, a tap washes the row while pressed, then only its icon is coloured`, async ({
       page,
     }) => {
-      if (button === 'More') await asInstalledApp(page);
-      let arrive = () => {};
-      const held = new Promise<void>((done) => (arrive = done));
-      await page.route(/pages\/Grinders/, async (route) => {
-        await held;
-        await route.continue();
-      });
-      await page.goto('/shots');
-      await expect(page.getByRole('heading', { level: 1, name: 'Shot log' })).toBeVisible();
-      await page.getByRole('button', { name: button, exact: true }).tap();
-      const link = page.locator(panel).locator('a[href="/grinders"]');
-      await expect(link).toBeVisible();
+      const { link, arrive } = await openOverSlowGrinders(page, button, panel);
       const css = (el: Locator, property: string) =>
         el.evaluate((e, name) => getComputedStyle(e).getPropertyValue(name), property);
       const icon = link.locator('.nav-icon');
