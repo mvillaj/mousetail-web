@@ -181,7 +181,7 @@ describe('Profiles picker, designing for a coffee', () => {
     expect(screen.getByRole('button', { name: 'Generate profile' })).toBeEnabled();
   });
 
-  it('keeps the search and Generate in place while the coffees load, and applies a search typed early', async () => {
+  it('holds the search and Generate in place, disabled, until the coffees load', async () => {
     let arrive = () => {};
     const arrived = new Promise<void>((resolve) => (arrive = resolve));
     stubFetch(async (url) => {
@@ -194,14 +194,24 @@ describe('Profiles picker, designing for a coffee', () => {
     expect(screen.getByText('Loading your coffees')).toBeInTheDocument();
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Generate profile' })).toBeDisabled();
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search coffees' }), {
-      target: { value: 'wendelboe' },
-    });
+    expect(screen.getByRole('searchbox', { name: 'Search coffees' })).toBeDisabled();
     arrive();
 
     expect(await screen.findByRole('radio', { name: /Ethiopia Guji/ })).toBeInTheDocument();
-    expect(screen.queryByRole('radio', { name: /Kenya Kiambu/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Search coffees' })).toBeEnabled();
     expect(screen.queryByText('Loading your coffees')).not.toBeInTheDocument();
+  });
+
+  it('says why when the coffees fail to load', async () => {
+    stubFetch((url) =>
+      url === '/api/coffees' ? json(500, { error: 'Coffees down' }) : library(url),
+    );
+    renderPage();
+    await chooseCoffeeView();
+
+    expect(await screen.findByText(/Couldn't load your coffees: Coffees down/)).toBeInTheDocument();
+    expect(screen.queryByText('Loading your coffees')).not.toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   });
 
   it('filters the list by what is typed', async () => {

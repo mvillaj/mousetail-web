@@ -246,7 +246,8 @@ export default function NewProfileDialog({
                   aria-label="Search coffees"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  disabled={suggesting != null}
+                  // An empty or failed load removes it, which would drop its focus out of the dialog.
+                  disabled={coffees.data == null || suggesting != null}
                 />
               </div>
               {coffees.data == null ? (
