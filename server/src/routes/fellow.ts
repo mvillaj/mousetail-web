@@ -47,6 +47,7 @@ import {
   SESSION_EXPIRED_MESSAGE,
 } from '../fellow/live';
 import { id } from '../lib/db';
+import { endFellowSession } from '../lib/fellow-sign-out';
 import { logger } from '../lib/logger';
 
 export const fellowRouter: Router = Router();
@@ -170,8 +171,26 @@ function optedIn(userId: string): boolean {
   return Boolean(row?.fellow_opt_in_at);
 }
 
-function disconnect(userId: string) {
+// Read before the row is deleted or replaced, to sign the session out afterwards.
+export function storedFellowSession(userId: string): FellowSession | null {
+  return loadConnection(userId)?.session ?? null;
+}
+
+export async function signOutOfFellow(userId: string, session: FellowSession | null) {
+  if (!session) return;
+  const client = getFellowClient();
+  await endFellowSession(session, {
+    signOut: (s) => client.signOut(s),
+    refresh: (s) => client.refresh(s),
+    log: (message) => logger.info({ userId }, message),
+  });
+}
+
+// Our copy goes first, so it is gone whatever Fellow answers.
+async function disconnect(userId: string) {
+  const session = storedFellowSession(userId);
   db.prepare('DELETE FROM fellow_connections WHERE user_id = ?').run(userId);
+  await signOutOfFellow(userId, session);
 }
 
 const WARNING =
@@ -212,16 +231,24 @@ fellowRouter.post('/opt-in', (req: AuthedRequest, res) => {
 });
 
 // Turning it off also drops the stored token: off means nothing is held for Fellow.
-fellowRouter.post('/opt-out', (req: AuthedRequest, res) => {
-  db.prepare('UPDATE users SET fellow_opt_in_at = NULL WHERE id = ?').run(req.userId!);
-  disconnect(req.userId!);
-  res.status(204).end();
+fellowRouter.post('/opt-out', async (req: AuthedRequest, res, next) => {
+  try {
+    db.prepare('UPDATE users SET fellow_opt_in_at = NULL WHERE id = ?').run(req.userId!);
+    await disconnect(req.userId!);
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
 });
 
 // Ungated too: removing a credential should never need permission.
-fellowRouter.post('/disconnect', (req: AuthedRequest, res) => {
-  disconnect(req.userId!);
-  res.status(204).end();
+fellowRouter.post('/disconnect', async (req: AuthedRequest, res, next) => {
+  try {
+    await disconnect(req.userId!);
+    res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
 });
 
 // Everything below talks to Fellow and needs the user's opt-in.
@@ -260,6 +287,7 @@ fellowRouter.post('/connect', fellowConnectLimiter, async (req: AuthedRequest, r
     return;
   }
   try {
+    const replaced = storedFellowSession(req.userId!);
     db.prepare(
       `INSERT INTO fellow_connections
          (user_id, mode, email, access_token, refresh_token, devices, connected_at, expired_at)
@@ -276,6 +304,8 @@ fellowRouter.post('/connect', fellowConnectLimiter, async (req: AuthedRequest, r
       JSON.stringify(devices),
       nowIso(),
     );
+    // Not awaited: the new connection is ready, and this never throws.
+    void signOutOfFellow(req.userId!, replaced);
     const status: FellowConnectionStatus = {
       optedIn: true,
       connected: true,
@@ -497,10 +527,7 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
     markExpired(conn.stored);
   } else {
     // The only place Fellow's reason is kept once the response has gone.
-    req.log.warn(
-      { profileId: record.id, deviceId, reason: result.message, raw: result.raw },
-      'Fellow push failed',
-    );
+    req.log.warn({ profileId: record.id, deviceId, reason: result.message }, 'Fellow push failed');
   }
   // `error` is what api() surfaces; the rest rides on ApiError for the modal.
   res.status(result.ok ? 200 : UPSTREAM_FAILED).json({

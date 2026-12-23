@@ -10,6 +10,8 @@ const API = {
   login: '/v1/auth/login',
   // Needs the expired access token as bearer, or Fellow answers 401; returns a new 15-minute token, no new refresh token.
   refresh: '/v2/auth/refresh-token',
+  // Ends one session: its refresh token stops working, other sign-ins carry on. The access token lives out its 15 minutes.
+  signOut: '/v2/auth/sign-out',
   devices: '/v1/devices?dataType=real',
   // Ids may come from untrusted input; encoding keeps a `../` in one from reaching another Fellow endpoint.
   profiles: (deviceId: string) =>
@@ -43,28 +45,37 @@ export interface FellowClientOptions {
   timeoutMs?: number;
 }
 
+// Fellow's NestJS validation `message` is a list of complaints or a string.
+function reasonIn(body: unknown): string | null {
+  const message = (body as { message?: unknown } | null | undefined)?.message;
+  if (Array.isArray(message) && message.length) return message.map(String).join('; ');
+  if (typeof message === 'string' && message) return message;
+  return null;
+}
+
 // Fellow answered with a non-2xx status. Network failures and timeouts are thrown as they come.
 export class FellowApiError extends Error {
   readonly status: number;
-  readonly body: unknown;
   readonly path: string;
+  // Private, so logging the error leaves it out: Fellow's refusals can carry a refreshToken.
+  readonly #body: unknown;
 
   constructor(status: number, path: string, body: unknown) {
-    super(
-      `Fellow API ${status} on ${path}: ${typeof body === 'string' ? body : JSON.stringify(body)}`,
-    );
+    const reason = reasonIn(body);
+    super(`Fellow API ${status} on ${path}${reason ? `: ${reason}` : ''}`);
     this.name = 'FellowApiError';
     this.status = status;
-    this.body = body;
     this.path = path;
+    this.#body = body;
   }
 
-  // Fellow's NestJS validation `message` is a list of complaints or a string.
+  // Fellow's whole answer. It MUST NOT be logged or shown.
+  get body(): unknown {
+    return this.#body;
+  }
+
   get reason(): string | null {
-    const message = (this.body as { message?: unknown } | null | undefined)?.message;
-    if (Array.isArray(message) && message.length) return message.map(String).join('; ');
-    if (typeof message === 'string' && message) return message;
-    return null;
+    return reasonIn(this.#body);
   }
 }
 
@@ -106,6 +117,8 @@ export interface FellowClient {
   login(email: string, password: string): Promise<FellowSession>;
   // A new access token (and the refresh token to use next) from the session's refresh token.
   refresh(session: FellowSession): Promise<FellowSession>;
+  // Revokes this session's refresh token. Needs a live access token: on a 401, refresh and call it again.
+  signOut(session: FellowSession): Promise<void>;
   listDevices(session: FellowSession): Promise<FellowDevice[]>;
   // Unvalidated: Fellow's answer as it came.
   listProfiles(session: FellowSession, deviceId: string): Promise<unknown[]>;
@@ -190,6 +203,14 @@ export function createFellowClient(options: FellowClientOptions): FellowClient {
       };
     },
 
+    async signOut(session) {
+      await request(API.signOut, {
+        method: 'POST',
+        token: session.accessToken,
+        body: JSON.stringify(session.refreshToken ? { refreshToken: session.refreshToken } : {}),
+      });
+    },
+
     async listDevices(session) {
       const devices = await request<Record<string, unknown>[]>(API.devices, {
         token: session.accessToken,
@@ -227,7 +248,7 @@ export function createFellowClient(options: FellowClientOptions): FellowClient {
       });
       // Likely shown to other people as a link, so only Fellow's own domain is accepted.
       if (typeof body?.link !== 'string' || !body.link.startsWith(BREW_LINK_ORIGIN)) {
-        throw new Error(`Fellow answered the share without a brew.link: ${JSON.stringify(body)}`);
+        throw new Error('Fellow answered the share without a brew.link');
       }
       return body.link;
     },

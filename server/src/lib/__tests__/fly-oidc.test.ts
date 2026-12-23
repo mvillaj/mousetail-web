@@ -47,12 +47,12 @@ test('mints a new token on every call', async () => {
   assert.equal(calls, 2);
 });
 
-test('a refusal from Fly surfaces with its status', async () => {
+test('a refusal from Fly surfaces with its status, without its body', async () => {
   respond = (_req, _body, res) => {
     res.statusCode = 403;
-    res.end('forbidden');
+    res.end('secret-ish');
   };
-  await assert.rejects(flyIdentityToken(socket), /\(403\): forbidden/);
+  await assert.rejects(flyIdentityToken(socket), /request failed \(403\)$/);
 });
 
 test('a body that is not a JWT is rejected without being echoed', async () => {

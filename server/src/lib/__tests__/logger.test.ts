@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { Writable } from 'node:stream';
 import { after, before, beforeEach, test } from 'node:test';
 import express from 'express';
+import { FellowApiError } from 'fellow-es1';
 import { createLogger, requestLogger } from '../logger.ts';
 
 interface LogLine {
@@ -128,6 +129,17 @@ test('never logs the body of a request that fails to parse', async () => {
 
   assert.equal(lines[0].err?.message.includes('JSON'), true);
   assert.ok(!JSON.stringify(lines).includes('hunter2'), 'log contains the password');
+});
+
+test('never logs the body of a Fellow error, even as the cause of another', () => {
+  const refused = new FellowApiError(503, '/v2/auth/refresh-token', { refreshToken: 'leaked' });
+  const log = createLogger(sink);
+  log.warn({ err: refused }, 'direct');
+  log.warn({ err: new Error('Could not renew', { cause: refused }) }, 'wrapped');
+
+  assert.equal(lines.length, 2);
+  assert.match(lines[0].err?.message ?? '', /^Fellow API 503 on/);
+  assert.ok(!JSON.stringify(lines).includes('leaked'), 'log contains the token');
 });
 
 test('skips health checks, photos and static files that succeed', async () => {

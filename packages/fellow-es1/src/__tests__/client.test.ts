@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
+import { inspect } from 'node:util';
 import {
   createFellowClient,
   FellowApiError,
@@ -123,6 +124,20 @@ test("a rejection throws FellowApiError with Fellow's status, body and reasons",
   assert.match(err.message, /^Fellow API 400 on \/v2\/solo\/devices\/FS_1\/profiles: /);
 });
 
+test("Fellow's answer stays out of the error's message, JSON and printed form", async () => {
+  const { client } = answering(401, { message: 'Unauthorized', refreshToken: 'leaked-token' });
+  const err = await client.refresh({ ...SESSION, refreshToken: 'r1' }).catch((e: unknown) => e);
+  assert.ok(err instanceof FellowApiError);
+  assert.equal(err.message, 'Fellow API 401 on /v2/auth/refresh-token: Unauthorized');
+  assert.doesNotMatch(`${err.stack} ${JSON.stringify(err)} ${inspect(err)}`, /leaked-token/);
+});
+
+test('an answer with no reason leaves just the status and path', async () => {
+  const { client } = answering(400, { refreshToken: 'leaked-token' });
+  const err = await client.listProfiles(SESSION, 'FS_1').catch((e: unknown) => e);
+  assert.equal((err as Error).message, 'Fellow API 400 on /v2/solo/devices/FS_1/profiles');
+});
+
 test('a server error is retried before it is thrown', async () => {
   const { client, fetch } = answering(503, { message: 'down' });
   const err = await client.listProfiles(SESSION, 'FS_1').catch((e: unknown) => e);
@@ -181,6 +196,16 @@ test('a session without a refresh token is not sent to Fellow', async () => {
   const { client, fetch } = answering(201, { accessToken: 'a2' });
   await assert.rejects(client.refresh(SESSION), /No Fellow refresh token/);
   assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('signing out posts the refresh token to /v2, with the access token as bearer', async () => {
+  const { client, call } = answering(201, {});
+  await client.signOut({ ...SESSION, refreshToken: 'r1' });
+  const [url, init] = call();
+  assert.equal(url, 'https://fellow.test/v2/auth/sign-out');
+  assert.equal(init.method, 'POST');
+  assert.deepEqual(JSON.parse(String(init.body)), { refreshToken: 'r1' });
+  assert.equal((init.headers as Record<string, string>).Authorization, 'Bearer tok');
 });
 
 // A JWT-shaped token with the given claims; the signature is never checked here.
@@ -242,7 +267,7 @@ test('sharing posts to the profile and returns the brew.link Fellow made', async
 
 test('a share answer that is not a brew.link is refused, not passed on', async () => {
   const { client } = answering(201, { link: 'https://example.com/p/1' });
-  await assert.rejects(client.shareProfile(SESSION, 'FS_1', 'fp_1'), /without a brew\.link/);
+  await assert.rejects(client.shareProfile(SESSION, 'FS_1', 'fp_1'), /without a brew\.link$/);
 });
 
 test('folders map to an origin, and an unrecognised or missing one is read-only', () => {

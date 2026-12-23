@@ -26,10 +26,10 @@ export function flyIdentityToken(
         res.on('data', (chunk) => (body += chunk));
         res.on('end', () => {
           const token = body.trim();
+          // Errors MUST NOT echo the body: it may be a token after all.
           if (res.statusCode !== 200) {
-            reject(new Error(`Fly OIDC token request failed (${res.statusCode}): ${token}`));
+            reject(new Error(`Fly OIDC token request failed (${res.statusCode})`));
           } else if (token.split('.').length !== 3) {
-            // Never echo the body: it may be a token after all.
             reject(new Error('Fly OIDC token endpoint returned something other than a JWT'));
           } else {
             resolve(token);

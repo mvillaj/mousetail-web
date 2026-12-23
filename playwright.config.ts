@@ -22,7 +22,8 @@ export default defineConfig({
   globalTeardown: './e2e/global.teardown.ts',
   use: {
     baseURL: `http://localhost:${WEB_PORT}`,
-    trace: 'retain-on-failure',
+    // CI uploads its report from a public repo, and a trace records session tokens.
+    trace: process.env.CI ? 'off' : 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
   projects: [

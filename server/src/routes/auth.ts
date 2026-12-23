@@ -8,6 +8,7 @@ import { clerkErrorMessage, profileFromClerk } from '../lib/clerk-profile';
 import { markOnboarded } from '../lib/onboarding';
 import { savePublicIdentity } from '../lib/public-identity';
 import { saveTempUnit } from '../lib/temp-unit';
+import { signOutOfFellow, storedFellowSession } from './fellow';
 import { machinesFor } from './machines';
 
 export const authRouter: Router = Router();
@@ -91,7 +92,9 @@ authRouter.delete('/me', requireAuth, async (req: AuthedRequest, res) => {
     res.status(401).json({ error: 'Sign in to continue' });
     return;
   }
+  const fellowSession = storedFellowSession(req.userId!);
   deleteClerkUser(db, subject);
+  await signOutOfFellow(req.userId!, fellowSession);
   try {
     await clerkClient.users.deleteUser(subject);
   } catch (err) {
