@@ -4,7 +4,11 @@ import { Minus, Waves } from 'lucide-react';
 import {
   BUILT_IN_MACHINES,
   MACHINES_BY_ID,
+  TEMP_STEP,
+  formatTemp,
+  shownTemp,
   specToUserMachine,
+  storedTemp,
   type Machine,
   type MachineSpec,
 } from '@brewlab/shared';
@@ -14,7 +18,7 @@ import EquipmentCardHead from '../components/EquipmentCardHead';
 import { FellowMark } from '../components/NavIcons';
 import { useToast } from '../components/Toast';
 import { Banner, Empty, Field, Modal } from '../components/ui';
-import { fToC, roundF } from '../lib/format';
+import { useTempUnit } from '../hooks/useTempUnit';
 
 // A catalogue machine is saved with its spec's note, which the footer already says in fewer words.
 function ownNote(m: Machine) {
@@ -34,6 +38,7 @@ function MachineCard({
   onRemove: () => void;
 }) {
   const note = ownNote(m);
+  const tempUnit = useTempUnit();
 
   return (
     <article className="equipment-card">
@@ -50,8 +55,8 @@ function MachineCard({
           <div>
             <dt>Temperature range</dt>
             <dd>
-              {roundF(m.limits.tempC.min)}–{roundF(m.limits.tempC.max)}
-              <span className="unit">°F</span>
+              {shownTemp(m.limits.tempC.min, tempUnit)}–{shownTemp(m.limits.tempC.max, tempUnit)}
+              <span className="unit">°{tempUnit}</span>
             </dd>
           </div>
           <div>
@@ -170,14 +175,15 @@ export default function Machines() {
 }
 
 function AddMachine({ onSaved }: { onSaved: () => void }) {
+  const tempUnit = useTempUnit();
   const [mode, setMode] = useState<'catalog' | 'custom'>('catalog');
   const [specId, setSpecId] = useState(BUILT_IN_MACHINES[0].id);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [custom, setCustom] = useState({
     name: '',
-    tempMin: '176',
-    tempMax: '221',
+    tempMin: String(shownTemp(80, tempUnit)),
+    tempMax: String(shownTemp(105, tempUnit)),
     maxPressureBar: '15',
     profiling: 'none' as 'none' | 'pressure',
   });
@@ -185,7 +191,12 @@ function AddMachine({ onSaved }: { onSaved: () => void }) {
   const spec = BUILT_IN_MACHINES.find((s) => s.id === specId) as MachineSpec;
 
   const tempsFilled = custom.tempMin !== '' && custom.tempMax !== '';
-  const tempsReversed = tempsFilled && Number(custom.tempMin) >= Number(custom.tempMax);
+  // As stored, not as typed: two close values can round to the same step.
+  const tempC = {
+    min: storedTemp(Number(custom.tempMin), tempUnit),
+    max: storedTemp(Number(custom.tempMax), tempUnit),
+  };
+  const tempsReversed = tempsFilled && tempC.min >= tempC.max;
   const customReady = custom.name.trim() !== '' && tempsFilled && !tempsReversed;
 
   async function save() {
@@ -204,7 +215,7 @@ function AddMachine({ onSaved }: { onSaved: () => void }) {
             // Unknown machines get no cloud: there's no vendor API to talk to.
             capabilities: { profiling: custom.profiling, cloud: null },
             limits: {
-              tempC: { min: fToC(Number(custom.tempMin)), max: fToC(Number(custom.tempMax)) },
+              tempC,
               maxPressureBar: Number(custom.maxPressureBar),
             },
           },
@@ -250,7 +261,8 @@ function AddMachine({ onSaved }: { onSaved: () => void }) {
                 <span className="tag cool">Fellow account</span>
               ) : null}
               <span className="tag mono">
-                {roundF(spec.limits.tempC.min)}–{roundF(spec.limits.tempC.max)} °F
+                {shownTemp(spec.limits.tempC.min, tempUnit)}–
+                {formatTemp(spec.limits.tempC.max, tempUnit)}
               </span>
               <span className="tag mono">{spec.limits.maxPressureBar} bar</span>
             </div>
@@ -268,16 +280,18 @@ function AddMachine({ onSaved }: { onSaved: () => void }) {
             />
           </Field>
           <div className="grid grid-3">
-            <Field label="Min temp (°F)">
+            <Field label={`Min temp (°${tempUnit})`}>
               <input
                 type="number"
+                step={TEMP_STEP[tempUnit]}
                 value={custom.tempMin}
                 onChange={(e) => setCustom({ ...custom, tempMin: e.target.value })}
               />
             </Field>
-            <Field label="Max temp (°F)">
+            <Field label={`Max temp (°${tempUnit})`}>
               <input
                 type="number"
+                step={TEMP_STEP[tempUnit]}
                 value={custom.tempMax}
                 onChange={(e) => setCustom({ ...custom, tempMax: e.target.value })}
               />

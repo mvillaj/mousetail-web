@@ -8,6 +8,7 @@ import {
   type Transition,
 } from './es1.ts';
 import { formatRatio } from './dialin.ts';
+import { DEFAULT_TEMP_UNIT, fToC, formatTemp, shownTemp, type TempUnit } from './temp.ts';
 import type { Process, RoastLevel } from './types.ts';
 
 export interface CoffeeTraits {
@@ -430,10 +431,16 @@ export function applyTargets(base: BaselineShot, t: ShotTargets): BaselineShot {
 }
 
 // What the edits changed, in plain words. Written by code so it always matches the curve.
-export function describeEdits(base: BaselineShot, shot: BaselineShot): string[] {
+export function describeEdits(
+  base: BaselineShot,
+  shot: BaselineShot,
+  unit: TempUnit = DEFAULT_TEMP_UNIT,
+): string[] {
   const changes: string[] = [];
   if (shot.brewTempF !== base.brewTempF)
-    changes.push(`Temperature ${base.brewTempF} → ${shot.brewTempF} °F`);
+    changes.push(
+      `Temperature ${shownTemp(fToC(base.brewTempF), unit)} → ${formatTemp(fToC(shot.brewTempF), unit)}`,
+    );
   if (shot.ratio !== base.ratio)
     changes.push(`Ratio ${formatRatio(base.ratio)} → ${formatRatio(shot.ratio)}`);
 

@@ -1,8 +1,14 @@
 import type { ReactNode, Ref } from 'react';
 import { Link } from 'react-router-dom';
-import { formatRatio, totalDurationS, yieldG, type BrewProfileRecord } from '@brewlab/shared';
+import {
+  formatRatio,
+  shownTemp,
+  totalDurationS,
+  yieldG,
+  type BrewProfileRecord,
+} from '@brewlab/shared';
 import { ProfileCurve, curveBarFraction, timeTicks } from './charts';
-import { roundF } from '../lib/format';
+import { useTempUnit } from '../hooks/useTempUnit';
 
 // A recipe sheet built around its pressure curve. The page sets `curveH` and `span` for the whole grid.
 // `to` opens the profile, `subtitle` sits under its name, `actions` beside it, and `foot` closes the sheet.
@@ -26,6 +32,7 @@ export default function ProfileRecipeCard({
   span: number;
 }) {
   const p = record;
+  const tempUnit = useTempUnit();
   return (
     <article className="profile-recipe">
       <div className="profile-recipe-head">
@@ -72,8 +79,8 @@ export default function ProfileRecipeCard({
           <div>
             <dt>Temperature</dt>
             <dd>
-              {roundF(p.profile.brewTempC)}
-              <span className="unit">°F</span>
+              {shownTemp(p.profile.brewTempC, tempUnit)}
+              <span className="unit">°{tempUnit}</span>
             </dd>
           </div>
           <div>

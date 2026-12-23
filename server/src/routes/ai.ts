@@ -16,6 +16,7 @@ import { aiLimiter } from '../lib/limits';
 import { budgetRefusal, recordUsage } from '../lib/ai-budget';
 import { OWNER_COLUMNS, toCoffee } from '../lib/rows';
 import { suggestProfile } from '../lib/suggest';
+import { tempUnitOf } from '../lib/temp-unit';
 import {
   AI_EFFORT,
   AI_FALLBACK,
@@ -182,7 +183,12 @@ aiRouter.post('/suggest-profile/:coffeeId', async (req: AuthedRequest, res) => {
   const coffee = toCoffee(row);
 
   try {
-    const outcome = await suggestProfile(coffee, body.data.goal, (i) => `sug${i}_${id('stg')}`);
+    const outcome = await suggestProfile(
+      coffee,
+      body.data.goal,
+      (i) => `sug${i}_${id('stg')}`,
+      tempUnitOf(db, req.userId!),
+    );
     recordUsage(req.userId!, 'suggest-profile', outcome.model, outcome.usage);
     if (!outcome.ok) {
       if (outcome.detail) req.log.warn({ detail: outcome.detail }, 'Suggested profile rejected');

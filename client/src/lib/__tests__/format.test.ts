@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addDays, daysOffRoast, fmt, ratio, relativeDate, shortDate, tempF } from '../format';
+import { addDays, daysOffRoast, fmt, ratio, relativeDate, shortDate } from '../format';
 
 describe('fmt', () => {
   it('renders a dash for missing values', () => {
@@ -23,17 +23,6 @@ describe('ratio', () => {
   it('formats yield over dose to one decimal, a whole ratio without one', () => {
     expect(ratio(18, 36)).toBe('1:2');
     expect(ratio(18, 40.5)).toBe('1:2.3');
-  });
-});
-
-describe('tempF', () => {
-  it('converts stored Celsius to a whole Fahrenheit label', () => {
-    expect(tempF(93)).toBe('199 °F');
-    expect(tempF(100)).toBe('212 °F');
-  });
-
-  it('renders a dash for missing values', () => {
-    expect(tempF(null)).toBe('—');
   });
 });
 

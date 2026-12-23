@@ -16,7 +16,9 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { ArrowRight as SendArrow, Copy as CopyIcon } from '../components/NavIcons';
 import { curveBarFraction } from '../components/charts';
 import { useProfileCurves } from '../hooks/useProfileCurves';
+import { formatTemp } from '@brewlab/shared';
 import { useAuth } from '../lib/auth';
+import { useTempUnit } from '../hooks/useTempUnit';
 import { useMachines } from '../lib/machines';
 import { coffeesViewAtStart, type CoffeesView } from '../hooks/useCoffeesView';
 import { Banner, Segmented } from '../components/ui';
@@ -502,6 +504,7 @@ function ProfileCardSkeleton({
   curveH: number;
   plotRef?: Ref<HTMLDivElement>;
 }) {
+  const tempUnit = useTempUnit();
   return (
     <div className="profile-recipe">
       <div className="profile-recipe-head">
@@ -531,7 +534,7 @@ function ProfileCardSkeleton({
       <div className="profile-recipe-readout">
         <dl>
           {[
-            ['Temperature', '201 °F'],
+            ['Temperature', formatTemp(93.88, tempUnit)],
             ['Dose → yield', '18→45 g'],
             ['Duration', '30 s'],
             ['Ratio', '1:2.5'],

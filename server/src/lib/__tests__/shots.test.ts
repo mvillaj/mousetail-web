@@ -124,7 +124,12 @@ test('a changed grind or temperature is checked; one left alone is not', () => {
 
   const tooHot = updateShot(db, 'usr_me', 'sht_1', input({ brewTempC: 92 }));
   assert.ok(tooHot && 'error' in tooHot);
-  assert.match(tooHot.error, /between 50 and 90/);
+  assert.match(tooHot.error, /between 122 and 194 °F/);
+
+  db.prepare("UPDATE users SET temp_unit = 'C' WHERE id = 'usr_me'").run();
+  const inCelsius = updateShot(db, 'usr_me', 'sht_1', input({ brewTempC: 92 }));
+  assert.ok(inCelsius && 'error' in inCelsius);
+  assert.match(inCelsius.error, /between 50 and 90 °C/);
 });
 
 test('a shot with no machine keeps none when edited; a new one falls back to the bench machine', () => {

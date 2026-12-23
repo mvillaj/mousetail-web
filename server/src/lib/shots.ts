@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import {
+  formatTemp,
   grindSettingError,
   settingToMicrons,
+  shownTemp,
   type PourInput,
   type Shot,
   type ShotInput,
@@ -10,6 +12,7 @@ import {
 import { bool, inTransaction, nowIso } from './db.ts';
 import { deletePhotoObjects, putPhotoObject, type PhotoObject } from './photo-store.ts';
 import { required, toGrinder, toMachine, toShot } from './rows.ts';
+import { tempUnitOf } from './temp-unit.ts';
 
 // Write rules for shots live here, not in the route, so they can be tested in memory.
 
@@ -115,12 +118,17 @@ function linkError(db: DatabaseSync, userId: string, s: Links, kept: Links = {})
 }
 
 // The schema bounds temperature loosely; the real range depends on the machine.
-function tempError(machine: ReturnType<typeof ownMachine>, brewTempC: number | null | undefined) {
+function tempError(
+  db: DatabaseSync,
+  userId: string,
+  machine: ReturnType<typeof ownMachine>,
+  brewTempC: number | null | undefined,
+) {
   if (!machine || brewTempC == null) return null;
   const { min, max } = machine.limits.tempC;
-  return brewTempC < min || brewTempC > max
-    ? `${machine.name} brews between ${min} and ${max} °C`
-    : null;
+  if (brewTempC >= min && brewTempC <= max) return null;
+  const unit = tempUnitOf(db, userId);
+  return `${machine.name} brews between ${shownTemp(min, unit)} and ${formatTemp(max, unit)}`;
 }
 
 // Microns are frozen when the grind is written, so a later recalibration doesn't rewrite history.
@@ -150,7 +158,7 @@ export function createShot(
   const badLink = linkError(db, userId, s);
   if (badLink) return { error: badLink };
   const machine = s.machineId ? ownMachine(db, userId, s.machineId) : benchMachine(db, userId);
-  const badTemp = tempError(machine, s.brewTempC);
+  const badTemp = tempError(db, userId, machine, s.brewTempC);
   if (badTemp) return { error: badTemp };
   const grind = micronsFor(db, userId, s.grinderId, s.grindSetting);
   if ('error' in grind) return grind;
@@ -204,7 +212,7 @@ export function updateShot(
   // No machine stays no machine: the bench default is only for a shot being logged now.
   const machine = s.machineId ? ownMachine(db, userId, s.machineId) : null;
   if (s.brewTempC !== before.brewTempC || (machine?.id ?? null) !== before.machineId) {
-    const badTemp = tempError(machine, s.brewTempC);
+    const badTemp = tempError(db, userId, machine, s.brewTempC);
     if (badTemp) return { error: badTemp };
   }
 

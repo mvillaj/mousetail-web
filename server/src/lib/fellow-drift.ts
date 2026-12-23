@@ -1,6 +1,15 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { es1WireProfileReadSchema, type Es1WireProfile, type Es1WireProfileRead } from 'fellow-es1';
-import { formatRatio, roundF, uniqueProfileName, type Es1Profile } from '@brewlab/shared';
+import {
+  DEFAULT_TEMP_UNIT,
+  cToF,
+  formatRatio,
+  formatTemp,
+  sameTemp,
+  uniqueProfileName,
+  type Es1Profile,
+  type TempUnit,
+} from '@brewlab/shared';
 import { fromEs1Wire, preservedFrom, toEs1Payload } from '../fellow/live.ts';
 import { jsonCol, nowIso } from './db.ts';
 import { profileNamesOf } from './profile-names.ts';
@@ -12,14 +21,27 @@ const onOff = (v: boolean | string | null | undefined) =>
   v === true || v === 'on' ? 'On' : v === false || v === 'off' ? 'Off' : '—';
 
 // What the user can see or change on the machine, as shown. Left out: id, timestamps and settingsVersion, which Fellow rewrites on its own.
-const FIELDS: { label: string; show: (w: Es1WireProfile) => string }[] = [
+const FIELDS: {
+  label: string;
+  show: (w: Es1WireProfile, unit: TempUnit) => string;
+  // For a value whose rounded text can hide a change; otherwise the text decides.
+  same?: (a: Es1WireProfile, b: Es1WireProfile) => boolean;
+  // Used when a change is too small for `show` to tell the two apart.
+  showFine?: (w: Es1WireProfile, unit: TempUnit) => string;
+}[] = [
   { label: 'Name', show: (w) => text(w.title) },
   { label: 'Description', show: (w) => text(w.notes) },
   { label: 'Roaster', show: (w) => text(w.roasterName) },
   { label: 'Dose', show: (w) => `${num(w.dose)} g` },
   { label: 'Ratio', show: (w) => formatRatio(w.ratio) },
-  // Fellow shows Fahrenheit, so a change smaller than a degree there is not one.
-  { label: 'Temperature', show: (w) => `${roundF(w.temperature)} °F` },
+  // Compared as stored: 92.5 and 93 °C both round to 199 °F, but are different settings.
+  {
+    label: 'Temperature',
+    show: (w, unit) => formatTemp(w.temperature, unit),
+    same: (a, b) => sameTemp(a.temperature, b.temperature),
+    showFine: (w, unit) =>
+      `${(unit === 'C' ? w.temperature : cToF(w.temperature)).toFixed(1)} °${unit}`,
+  },
   { label: 'Grind', show: (w) => num(w.grindSize) },
   { label: 'Transition', show: (w) => text(w.transition) },
   { label: 'Declining temperature', show: (w) => onOff(w.decliningTemp) },
@@ -45,11 +67,19 @@ export interface WireChange {
 }
 
 // What differs between two copies of the same profile, as the user would read it.
-export function wireChanges(before: Es1WireProfile, after: Es1WireProfile): WireChange[] {
-  return FIELDS.flatMap(({ label, show }) => {
-    const was = show(before);
-    const now = show(after);
-    return was === now ? [] : [{ label, was, now }];
+export function wireChanges(
+  before: Es1WireProfile,
+  after: Es1WireProfile,
+  unit: TempUnit = DEFAULT_TEMP_UNIT,
+): WireChange[] {
+  return FIELDS.flatMap(({ label, show, same, showFine }) => {
+    const was = show(before, unit);
+    const now = show(after, unit);
+    if (same ? same(before, after) : was === now) return [];
+    if (was === now && showFine) {
+      return [{ label, was: showFine(before, unit), now: showFine(after, unit) }];
+    }
+    return [{ label, was, now }];
   });
 }
 
@@ -81,12 +111,13 @@ export function checkAgainstMachine(
   syncedWire: unknown,
   fellowProfileId: string | null,
   onMachine: unknown[],
+  unit: TempUnit = DEFAULT_TEMP_UNIT,
 ): MachineCheck {
   const current = onMachineById(onMachine, fellowProfileId);
   if (!current) return { status: 'gone' };
   const baseline = es1WireProfileReadSchema.safeParse(jsonCol<unknown>(syncedWire, null));
   if (!baseline.success) return { status: 'unknown' };
-  const changes = wireChanges(baseline.data, current);
+  const changes = wireChanges(baseline.data, current, unit);
   return changes.length ? { status: 'changed', changes } : { status: 'in_sync' };
 }
 
@@ -95,8 +126,9 @@ export function machineDrift(
   syncedWire: unknown,
   fellowProfileId: string | null,
   onMachine: unknown[],
+  unit: TempUnit = DEFAULT_TEMP_UNIT,
 ): WireChange[] | null {
-  const check = checkAgainstMachine(syncedWire, fellowProfileId, onMachine);
+  const check = checkAgainstMachine(syncedWire, fellowProfileId, onMachine, unit);
   return check.status === 'changed' ? check.changes : null;
 }
 

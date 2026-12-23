@@ -4,6 +4,7 @@ import { Coffee, TriangleAlert, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
   FELLOW_SESSION_EXPIRED,
+  formatTemp,
   peakPressureBar,
   type Es1Profile,
   type FellowConnectionStatus,
@@ -16,7 +17,8 @@ import { Banner, Empty, Field, Modal } from '../components/ui';
 import Checkbox from '../components/Checkbox';
 import { Tabs, type Tab } from '../components/Tabs';
 import { EspressoMachineIcon } from '../components/EspressoMachineIcon';
-import { fmt, tempF } from '../lib/format';
+import { fmt } from '../lib/format';
+import { useTempUnit } from '../hooks/useTempUnit';
 
 interface RemoteProfile {
   remoteId: string;
@@ -202,6 +204,7 @@ function RemoteProfileRow({
   onImport: () => void;
 }) {
   const peak = peakPressureBar(p.profile);
+  const tempUnit = useTempUnit();
   return (
     <div className="fellow-row">
       <div className="min-w-0">
@@ -218,7 +221,7 @@ function RemoteProfileRow({
             </>
           ) : null}
           {' · '}
-          {tempF(p.profile.brewTempC)}
+          {formatTemp(p.profile.brewTempC, tempUnit)}
         </div>
       </div>
       <div className="fellow-row-actions">

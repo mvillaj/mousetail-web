@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FELLOW_DRIFTED,
   FELLOW_NAME_TAKEN,
@@ -21,8 +21,10 @@ import type { SuggestionState } from '../../hooks/useSuggestProfile';
 import { ToastProvider } from '../../components/Toast';
 
 // The records below belong to usr_1, so the page is viewed by their owner unless a test says otherwise.
-const auth = vi.hoisted(() => ({ viewer: 'usr_1' }));
-vi.mock('../../lib/auth', () => ({ useAuth: () => ({ user: { id: auth.viewer } }) }));
+const auth = vi.hoisted(() => ({ viewer: 'usr_1', tempUnit: 'F' }));
+vi.mock('../../lib/auth', () => ({
+  useAuth: () => ({ user: { id: auth.viewer, tempUnit: auth.tempUnit } }),
+}));
 
 const record = (id: string, stock: string): BrewProfileRecord => {
   const s = STOCK_PROFILES.find((p) => p.name === stock)!;
@@ -741,6 +743,52 @@ describe('Profile editor limits', () => {
     expect(toast).toHaveTextContent(
       '93 °F is past what the ES1 takes. Temperatures here are in Fahrenheit.',
     );
+  });
+});
+
+describe('Profile editor in Celsius', () => {
+  const lever = record('prf_lever', 'Lever');
+  const patched = (over: Partial<BrewProfileRecord> = {}) => {
+    const fetch = vi.fn(async (url: string, _init?: RequestInit) =>
+      url === '/api/profiles/prf_lever'
+        ? json(200, { ...lever, ...over })
+        : json(200, { optedIn: false }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    return () => {
+      const call = fetch.mock.calls.find(([, init]) => init?.method === 'PATCH');
+      return JSON.parse(String(call?.[1]?.body)).profile.brewTempC as number;
+    };
+  };
+  beforeEach(() => {
+    auth.tempUnit = 'C';
+  });
+  afterEach(() => {
+    auth.tempUnit = 'F';
+  });
+
+  it('moves in half degrees from 50 to 94 and saves what was typed', async () => {
+    const saved = patched();
+    renderAt('/profiles/prf_lever');
+    const temp = await screen.findByLabelText('Temp (°C)');
+    expect(temp).toHaveAttribute('min', '50');
+    expect(temp).toHaveAttribute('max', '94');
+    expect(temp).toHaveAttribute('step', '0.5');
+    await userEvent.clear(temp);
+    await userEvent.type(temp, '92.5');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saved()).toBe(92.5));
+  });
+
+  it('keeps the exact stored temperature when something else is edited', async () => {
+    const saved = patched({ profile: { ...lever.profile, brewTempC: 93.88 } });
+    renderAt('/profiles/prf_lever');
+    expect(await screen.findByLabelText('Temp (°C)')).toHaveValue(94);
+    const dose = screen.getByLabelText('Dose (g)');
+    await userEvent.clear(dose);
+    await userEvent.type(dose, '17');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saved()).toBe(93.88));
   });
 });
 

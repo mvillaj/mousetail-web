@@ -9,10 +9,14 @@ import {
   FELLOW_SESSION_EXPIRED,
   ES1_LIMITS,
   RANGE_NOTES,
+  TEMP_STEP,
   buildStages,
   makeStage,
   formatRatio,
+  formatTemp,
+  shownTemp,
   splitStages,
+  storedTemp,
   totalDurationS,
   yieldG,
   type BrewProfileRecord,
@@ -23,6 +27,7 @@ import {
   type InfusionStep,
   type PreInfusionStep,
   type RampDownStep,
+  type TempUnit,
   type Transition,
   PROFILE_DESCRIPTION_MAX,
   PROFILE_ROASTER_MAX,
@@ -53,7 +58,8 @@ import {
   curveBarFraction,
   timeTicks,
 } from '../components/charts';
-import { fmt, fToC, roundF } from '../lib/format';
+import { fmt } from '../lib/format';
+import { useTempUnit } from '../hooks/useTempUnit';
 import { SendResult, SendSteps, type SendOutcome } from '../components/SendFlow';
 import ProfileDrift, { type DriftChange } from '../components/ProfileDrift';
 import Tooltip from '../components/Tooltip';
@@ -147,6 +153,18 @@ function fitRampDown(shot: Es1Shot): { shot: Es1Shot; from: number; was: number 
   };
 }
 
+// The machine takes hundredths of a °C; these steps are this editor's choice.
+const TEMP_NOTES: Record<TempUnit, { range: string; step: string }> = {
+  F: {
+    range: ' Temperatures here are in Fahrenheit.',
+    step: 'Temperatures here are set in whole degrees Fahrenheit.',
+  },
+  C: {
+    range: ' Temperatures here are in Celsius.',
+    step: 'Temperatures here are set in half degrees Celsius.',
+  },
+};
+
 function newId(prefix: string) {
   return `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
 }
@@ -162,6 +180,7 @@ export default function ProfileEditor() {
   const record = useApi<BrewProfileRecord>(id ? `/profiles/${id}` : null);
   const fellow = useApi<FellowConnectionStatus>('/fellow/status');
   const { user } = useAuth();
+  const tempUnit = useTempUnit();
 
   const [profile, setProfile] = useState<Es1Profile>(draft?.draft ?? BLANK);
   const [isPublic, setIsPublic] = useState(false);
@@ -758,8 +777,8 @@ export default function ProfileEditor() {
               <div>
                 <dt>Temp</dt>
                 <dd>
-                  {roundF(draft.draft.brewTempC)}
-                  <span className="unit">°F</span>
+                  {shownTemp(draft.draft.brewTempC, tempUnit)}
+                  <span className="unit">°{tempUnit}</span>
                 </dd>
               </div>
               <div>
@@ -838,18 +857,14 @@ export default function ProfileEditor() {
             onAdjust={adjustNote('Ratio', (n) => `1:${n}`)}
           />
         </Field>
-        <Field label="Temp (°F)" hint={RANGE_NOTES.tempC}>
+        <Field label={`Temp (°${tempUnit})`} hint={RANGE_NOTES.temp[tempUnit]}>
           <NumberInput
-            step="1"
-            min={roundF(ES1_LIMITS.tempC.min)}
-            max={roundF(ES1_LIMITS.tempC.max)}
-            value={roundF(profile.brewTempC)}
-            onChange={(n) => patch({ brewTempC: fToC(n) })}
-            onAdjust={adjustNote('Temp', (n) => `${n} °F`, {
-              range: ' Temperatures here are in Fahrenheit.',
-              // The machine takes hundredths of a °C; whole °F is this editor's choice.
-              step: 'Temperatures here are set in whole degrees Fahrenheit.',
-            })}
+            step={TEMP_STEP[tempUnit]}
+            min={shownTemp(ES1_LIMITS.tempC.min, tempUnit)}
+            max={shownTemp(ES1_LIMITS.tempC.max, tempUnit)}
+            value={shownTemp(profile.brewTempC, tempUnit)}
+            onChange={(n) => patch({ brewTempC: storedTemp(n, tempUnit) })}
+            onAdjust={adjustNote('Temp', (n) => `${n} °${tempUnit}`, TEMP_NOTES[tempUnit])}
           />
         </Field>
       </div>
@@ -1167,7 +1182,10 @@ export default function ProfileEditor() {
               <span className="profile-strip-name">{profile.name || 'Untitled'}</span>
               <span className="profile-strip-figures mono">
                 {total} s · {profile.doseG}→{yieldG(profile)} g
-                <span className="profile-strip-temp"> · {roundF(profile.brewTempC)} °F</span>
+                <span className="profile-strip-temp">
+                  {' '}
+                  · {formatTemp(profile.brewTempC, tempUnit)}
+                </span>
               </span>
             </div>
           </div>
@@ -1328,9 +1346,9 @@ export default function ProfileEditor() {
             {/* Fellow doesn't say how fast the water cools, so the curve can't show it. */}
             {profile.decliningTemp ? (
               <p className="profile-foot">
-                Declining temperature is on: the water starts at {roundF(profile.brewTempC)} °F and
-                cools through the shot. Fellow doesn&rsquo;t publish how fast, so the curve
-                doesn&rsquo;t draw it.
+                Declining temperature is on: the water starts at{' '}
+                {formatTemp(profile.brewTempC, tempUnit)} and cools through the shot. Fellow
+                doesn&rsquo;t publish how fast, so the curve doesn&rsquo;t draw it.
               </p>
             ) : null}
             <span className="sr-only" aria-live="polite">

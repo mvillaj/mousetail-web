@@ -1,3 +1,5 @@
+import type { TempUnit } from './temp.ts';
+
 // Ranges come from Fellow's published figures where they exist, else from the stock profiles.
 
 const PRE_INFUSION_MAX_S = 120;
@@ -28,8 +30,11 @@ export const ES1_LIMITS = {
   },
 } as const;
 
-export const RANGE_NOTES: Record<string, string> = {
-  tempC: 'Published by Fellow: 122-201 °F (50-94 °C). Captured profiles top out at 201 °F.',
+export const RANGE_NOTES: { temp: Record<TempUnit, string> } = {
+  temp: {
+    F: 'Published by Fellow: 122-201 °F (50-94 °C). Captured profiles top out at 201 °F.',
+    C: 'Published by Fellow: 50-94 °C.',
+  },
 };
 
 export type StageKind = 'preinfusion' | 'infusion' | 'rampdown';

@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import { ArrowLeft, Milk, Pencil, RotateCcw, Trash2 } from 'lucide-react';
-import { earlierShots, suggestNextShot, type Shot } from '@brewlab/shared';
+import { earlierShots, formatTemp, suggestNextShot, type Shot } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
 import { baristaLine } from '../lib/coach';
-import { fmt, pourCaption, ratio, tempF } from '../lib/format';
+import { fmt, pourCaption, ratio } from '../lib/format';
+import { useTempUnit } from '../hooks/useTempUnit';
 import { Banner, Confidence, Modal, Stars } from '../components/ui';
 import CardMenu from '../components/CardMenu';
 import { useToast } from '../components/Toast';
@@ -103,6 +104,7 @@ function ShotSheet({
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const tempUnit = useTempUnit();
   const advice = earlier ? suggestNextShot(s, earlier) : null;
 
   async function remove() {
@@ -121,7 +123,10 @@ function ShotSheet({
   // Only what was written down; an empty cell says nothing a reader needs.
   const recipe = [
     { label: 'Profile', value: s.profileName },
-    { label: 'Temperature', value: s.brewTempC != null ? tempF(s.brewTempC) : null },
+    {
+      label: 'Temperature',
+      value: s.brewTempC != null ? formatTemp(s.brewTempC, tempUnit) : null,
+    },
     { label: 'Pre-infusion', value: s.preInfusionS != null ? `${fmt(s.preInfusionS)} s` : null },
     { label: 'Grinder', value: s.grinderName },
     { label: 'Machine', value: s.machineName },

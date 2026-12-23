@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useClerk, useUser } from '@clerk/clerk-react';
-import { ANONYMOUS_BREWER, publicName, usernameProblem, type PublicUser } from '@brewlab/shared';
+import {
+  ANONYMOUS_BREWER,
+  publicName,
+  usernameProblem,
+  type PublicUser,
+  type TempUnit,
+} from '@brewlab/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useClerkAppearance } from '../hooks/useClerkAppearance';
-import { Banner, Field, SaveButton } from '../components/ui';
+import { Banner, Field, SaveButton, Segmented } from '../components/ui';
 import Checkbox from '../components/Checkbox';
 import { FinishPicker, ThemeToggle } from '../components/Appearance';
 
@@ -66,8 +72,8 @@ export default function Account() {
       <div className="page-head">
         <h1>My account</h1>
         <p>
-          Your Mousetail profile, sign-in and appearance. This is separate from any Fellow account
-          you connect.
+          Your Mousetail profile, sign-in, units and appearance. This is separate from any Fellow
+          account you connect.
         </p>
       </div>
 
@@ -164,8 +170,58 @@ export default function Account() {
         </div>
       </section>
 
+      {user ? <UnitsCard user={user} onSaved={setUser} /> : null}
+
       <DeleteAccountCard onDeleted={logout} />
     </div>
+  );
+}
+
+const TEMP_UNIT_OPTIONS = [
+  { value: 'F', label: '°F' },
+  { value: 'C', label: '°C' },
+] as const;
+
+function UnitsCard({ user, onSaved }: { user: PublicUser; onSaved: (user: PublicUser) => void }) {
+  // Shown while it saves, so the switch answers the tap at once.
+  const [saving, setSaving] = useState<TempUnit | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function choose(tempUnit: TempUnit) {
+    if (saving || tempUnit === user.tempUnit) return;
+    setSaving(tempUnit);
+    setError(null);
+    try {
+      onSaved(await api<PublicUser>('/auth/me/temp-unit', { method: 'PATCH', body: { tempUnit } }));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>Units</h2>
+      </div>
+      <div className="stack-sm">
+        <h3 className="small dim">Temperature</h3>
+        {/* The wrapper keeps the switch as wide as its options; the stack would stretch it. */}
+        <div>
+          <Segmented
+            label="Temperature unit"
+            options={TEMP_UNIT_OPTIONS}
+            value={saving ?? user.tempUnit}
+            onChange={choose}
+          />
+        </div>
+        <p className="small dim">
+          Used everywhere in Mousetail. The Fellow app keeps its own setting.
+        </p>
+        {error ? <Banner kind="bad">{error}</Banner> : null}
+      </div>
+    </section>
   );
 }
 

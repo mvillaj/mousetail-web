@@ -10,6 +10,7 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import {
   STOCK_PROFILES,
+  formatTemp,
   totalDurationS,
   uniqueProfileName,
   type BrewProfileRecord,
@@ -18,7 +19,7 @@ import {
 import { api, useApi } from '../lib/api';
 import { useAi } from '../lib/ai';
 import { useSuggestProfile } from '../hooks/useSuggestProfile';
-import { tempF } from '../lib/format';
+import { useTempUnit } from '../hooks/useTempUnit';
 import { Banner, BusyButton, Modal } from './ui';
 import { RoundCheck } from './Checkbox';
 import { FellowMark } from './NavIcons';
@@ -50,6 +51,7 @@ export default function NewProfileDialog({
 }) {
   const navigate = useNavigate();
   const ai = useAi();
+  const tempUnit = useTempUnit();
   const [view, setView] = useState<View>('menu');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -203,7 +205,7 @@ export default function NewProfileDialog({
                     <span className="np-title">{s.name}</span>
                     <span className="np-desc">{s.description}</span>
                     <span className="np-figures">
-                      1:{s.ratio} · {totalDurationS(s)}s · {tempF(s.brewTempC)}
+                      1:{s.ratio} · {totalDurationS(s)}s · {formatTemp(s.brewTempC, tempUnit)}
                     </span>
                   </span>
                   <ProfileShape profile={{ ...s, id: 'stock' }} />

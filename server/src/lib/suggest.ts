@@ -17,6 +17,7 @@ import {
   type FlavorGoal,
   type ShotTargets,
   type SuggestedProfile,
+  type TempUnit,
 } from '@brewlab/shared';
 import { AI_EFFORT, AI_FALLBACK, AI_MODEL, aiClient } from './ai.ts';
 import type { ModelUsage } from './ai-budget.ts';
@@ -78,7 +79,8 @@ const SYSTEM =
   'always starts from the same curve. Choose a flavor goal, then make the few edits that ' +
   "bring out this coffee's best, within the limits in the guide. Code clamps every edit " +
   'and rejects an answer far outside them, so stay inside the limits.\n\n' +
-  'Work in Fahrenheit throughout and do not mention Celsius.\n\n' +
+  'Work in Fahrenheit throughout. Do not state a temperature, in any unit, in the description ' +
+  'or rationale: the person may read Celsius, and sees the number beside your words.\n\n' +
   'flavorGoal: the goal you chose, or the one the person asked for.\n' +
   'shot: the baseline JSON you are given, with your edits applied. Every field is the value ' +
   'the shot ends up with, never a change: to lower 201 °F by 2, send 199. Copy every value ' +
@@ -162,6 +164,7 @@ export async function suggestProfile(
   coffee: Coffee,
   goal: FlavorGoal | undefined,
   stageId: (i: number) => string,
+  unit?: TempUnit,
 ): Promise<SuggestOutcome> {
   const base = baselineFor(coffee);
   const goalLine = goal
@@ -187,7 +190,7 @@ export async function suggestProfile(
     output_config: { effort: AI_EFFORT, format: jsonSchemaOutputFormat(PROFILE_SCHEMA) },
   });
   return {
-    ...readAnswer(coffee, goal, response.parsed_output, stageId),
+    ...readAnswer(coffee, goal, response.parsed_output, stageId, unit),
     model: response.model,
     usage: response.usage,
   };
@@ -199,6 +202,7 @@ export function readAnswer(
   goal: FlavorGoal | undefined,
   answer: unknown,
   stageId: (i: number) => string,
+  unit?: TempUnit,
 ): SuggestAnswer {
   const base = baselineFor(coffee);
   const check = profileSuggestionSchema.safeParse(answer);
@@ -240,7 +244,7 @@ export function readAnswer(
       rationale: s.rationale,
       coffeeName: coffee.name,
       flavorGoal: goal ?? s.flavorGoal,
-      changes: describeEdits(base, shot),
+      changes: describeEdits(base, shot, unit),
     },
   };
 }

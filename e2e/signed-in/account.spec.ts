@@ -89,3 +89,36 @@ test('a username set on the account page is kept and previewed as the public nam
     }
   }
 });
+
+// Shared Clerk user: always put °F back, as the other specs read it.
+test('choosing Celsius shows and saves temperatures in half degrees', async ({ page }) => {
+  const choose = async (unit: '°F' | '°C') => {
+    await page.goto('/account');
+    const option = page.getByRole('button', { name: unit, exact: true });
+    await expect(option).toBeVisible();
+    // Already chosen, so a click would send nothing to wait for.
+    if ((await option.getAttribute('aria-pressed')) === 'true') return;
+    const saved = page.waitForResponse((r) => r.url().endsWith('/api/auth/me/temp-unit'));
+    await option.click();
+    expect((await saved).ok()).toBe(true);
+    await expect(option).toHaveAttribute('aria-pressed', 'true');
+  };
+
+  try {
+    await choose('°C');
+    await page.goto('/profiles/new');
+    await page.getByLabel('Name').fill('Celsius e2e');
+    await page.getByLabel('Temp (°C)').fill('92.5');
+    await page.getByRole('button', { name: /^(Save|Saved)$/ }).click();
+    await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+
+    // A fresh load reads both the unit and the temperature back from the server.
+    await page.reload();
+    await expect(page.getByLabel('Temp (°C)')).toHaveValue('92.5');
+  } finally {
+    await choose('°F');
+  }
+  await page.goto('/profiles');
+  await page.getByRole('link', { name: 'Celsius e2e' }).click();
+  await expect(page.getByLabel('Temp (°F)')).toHaveValue('199');
+});
