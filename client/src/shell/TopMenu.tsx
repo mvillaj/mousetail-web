@@ -8,65 +8,54 @@ import {
 } from 'react';
 import { Link, matchPath, useLocation } from 'react-router-dom';
 import { Menu } from '@base-ui/react/menu';
-import { AnimatePresence, type Transition, type Variants } from 'motion/react';
+import { AnimatePresence, useReducedMotion, type Transition } from 'motion/react';
 import * as m from 'motion/react-m';
 import { Check, Palette } from 'lucide-react';
-import { EASE_OUT_QUINT, motionReady } from '../lib/motion';
+import { EASE_OUT, MOTION, motionReady, popoverFade } from '../lib/motion';
 import { FINISHES, useTheme } from '../lib/theme';
+import { useGoing } from '../hooks/useGoing';
+import { useOpenUntilNavigation } from '../hooks/useOpenUntilNavigation';
 import { THEMES } from '../components/Appearance';
 import MenuToggle from '../components/MenuToggle';
 import * as NavIcons from '../components/NavIcons';
-import type { NavLinkDef, navFor } from './navLinks';
+import { opensHere, type NavLinkDef, type navFor } from './navLinks';
 
-// After animate-ui's Base UI menubar: the panel grows from the button, rows arrive in turn, and one highlight glides between them.
-const ROW: Variants = {
-  closed: { opacity: 0, x: 8, filter: 'blur(4px)' },
-  open: {
-    opacity: 1,
-    x: 0,
-    filter: 'blur(0px)',
-    transition: { duration: 0.3, ease: [0.215, 0.61, 0.355, 1] },
-  },
-};
+// After animate-ui's Base UI menubar: one highlight glides between the rows.
 const GLIDE: Transition = { type: 'spring', stiffness: 500, damping: 40 };
-const POP_OUT = { opacity: 0, scale: 0.9, transition: { duration: 0.22, ease: EASE_OUT_QUINT } };
+
+// The main menu drops out of its button, from the origin set on .top-menu.
+const TUCKED = { opacity: 0, scale: 0.97, y: -6 };
+const menuDrop = () =>
+  ({
+    // Without the engine nothing animates in, so it MUST start visible.
+    initial: motionReady() ? TUCKED : false,
+    animate: { opacity: 1, scale: 1, y: 0 },
+    exit: { ...TUCKED, transition: { duration: MOTION.exit, ease: EASE_OUT } },
+    // Plain ease-out: EASE_OUT has the drop over by the second frame.
+    transition: { duration: MOTION.enter, ease: 'easeOut' },
+  }) as const;
 
 // The phone layout the menu lives in. Keep with $mobile-max in styles/app/_breakpoints.scss.
 const PHONE_LAYOUT = '(max-width: 860px)';
 
-// 33ms apart; a long menu closes the gaps so its last row isn't kept waiting.
-function popupVariants(rows: number): Variants {
-  return {
-    closed: { opacity: 0, scale: 0.9 },
-    open: {
-      opacity: 1,
-      scale: 1,
-      transition: {
-        duration: 0.22,
-        ease: EASE_OUT_QUINT,
-        opacity: { duration: 0.1 },
-        staggerChildren: 0.033 * Math.min(1, Math.sqrt(10 / rows)),
-      },
-    },
-  };
-}
-
 function Popup({
   open,
-  rows,
   label,
   sideOffset,
   anchor,
+  drops = false,
   children,
 }: {
   open: boolean;
-  rows: number;
   label: string;
   sideOffset: number;
   // The trigger when left out.
   anchor?: RefObject<HTMLElement | null>;
+  // Submenus only fade: they can open upwards, and the menu they belong to is already there.
+  drops?: boolean;
   children: ReactNode;
 }) {
+  const reduce = useReducedMotion() ?? false;
   return (
     <AnimatePresence>
       {open ? (
@@ -83,15 +72,7 @@ function Popup({
             <Menu.Popup
               aria-label={label}
               render={
-                <m.div
-                  className="top-menu"
-                  variants={popupVariants(rows)}
-                  // Without the engine nothing animates in, so it MUST start visible.
-                  initial={motionReady() ? 'closed' : false}
-                  animate="open"
-                  // An object, not a label, so the rows don't play their entrance backwards.
-                  exit={POP_OUT}
-                />
+                <m.div className="top-menu" {...(drops && !reduce ? menuDrop() : popoverFade())} />
               }
             >
               {/* Scrolls inside the card's padding, so a scrollbar stays clear of its rounded corners. */}
@@ -116,11 +97,7 @@ function Highlight({ layoutId }: { layoutId: string }) {
 }
 
 function GroupLabel({ children }: { children: ReactNode }) {
-  return (
-    <Menu.GroupLabel render={<m.div className="top-menu-group" variants={ROW} />}>
-      {children}
-    </Menu.GroupLabel>
-  );
+  return <Menu.GroupLabel className="top-menu-group">{children}</Menu.GroupLabel>;
 }
 
 function AppearanceMenu({ glide }: { glide: string }) {
@@ -135,20 +112,15 @@ function AppearanceMenu({ glide }: { glide: string }) {
         render={(props, { highlighted }) => (
           <div {...props} className="top-menu-item">
             {highlighted ? <Highlight layoutId={glide} /> : null}
-            <m.span className="top-menu-row" variants={ROW}>
+            <span className="top-menu-row">
               <Palette className="nav-icon" aria-hidden="true" />
               <span className="top-menu-label">Appearance</span>
               <span className="top-menu-swatch" aria-hidden="true" />
-            </m.span>
+            </span>
           </div>
         )}
       />
-      <Popup
-        open={open}
-        rows={THEMES.length + FINISHES.length + 1}
-        label="Appearance"
-        sideOffset={4}
-      >
+      <Popup open={open} label="Appearance" sideOffset={4}>
         <Menu.Group>
           <GroupLabel>Theme</GroupLabel>
           <Menu.RadioGroup
@@ -165,11 +137,11 @@ function AppearanceMenu({ glide }: { glide: string }) {
                 render={(props, { highlighted, checked }) => (
                   <div {...props} className="top-menu-item">
                     {highlighted ? <Highlight layoutId={sub} /> : null}
-                    <m.span className="top-menu-row" variants={ROW}>
+                    <span className="top-menu-row">
                       <t.icon className="nav-icon" aria-hidden="true" />
                       <span className="top-menu-label">{t.title}</span>
                       {checked ? <Check className="top-menu-check" aria-hidden="true" /> : null}
-                    </m.span>
+                    </span>
                   </div>
                 )}
               />
@@ -192,7 +164,7 @@ function AppearanceMenu({ glide }: { glide: string }) {
                 render={(props, { highlighted, checked }) => (
                   <div {...props} className="top-menu-item">
                     {highlighted ? <Highlight layoutId={sub} /> : null}
-                    <m.span className="top-menu-row" variants={ROW}>
+                    <span className="top-menu-row">
                       <span
                         className="top-menu-finish"
                         style={
@@ -202,7 +174,7 @@ function AppearanceMenu({ glide }: { glide: string }) {
                       />
                       <span className="top-menu-label">{f.label}</span>
                       {checked ? <Check className="top-menu-check" aria-hidden="true" /> : null}
-                    </m.span>
+                    </span>
                   </div>
                 )}
               />
@@ -214,27 +186,49 @@ function AppearanceMenu({ glide }: { glide: string }) {
   );
 }
 
+// What the menu knows of where you are: the page it opened on, and the link tapped until its page arrives.
+// Passed down, not read from the router: a closing menu keeps its last props, so no other row lights up as it goes.
+interface Whereabouts {
+  pathname: string;
+  going: string | null;
+  go: (to: string) => void;
+}
+
 // One destination; the current page is tinted and dotted.
-function NavItem({ link, layoutId }: { link: NavLinkDef; layoutId: string }) {
-  const { pathname } = useLocation();
-  const active = matchPath({ path: link.to, end: link.end ?? false }, pathname) != null;
+function NavItem({
+  link,
+  layoutId,
+  where,
+}: {
+  link: NavLinkDef;
+  layoutId: string;
+  where: Whereabouts;
+}) {
+  const active = matchPath({ path: link.to, end: link.end ?? false }, where.pathname) != null;
   return (
     <Menu.LinkItem
-      closeOnClick
       render={(props, { highlighted }) => (
         <Link
           {...props}
           to={link.to}
           className="top-menu-item"
           data-active={active || undefined}
+          data-going={where.going === link.to || undefined}
           aria-current={active ? 'page' : undefined}
+          onClick={(e) => {
+            props.onClick?.(e);
+            if (!opensHere(e)) return;
+            // Already on its way: a second entry would need a second Back.
+            if (where.going === link.to) e.preventDefault();
+            else where.go(link.to);
+          }}
         >
           {highlighted ? <Highlight layoutId={layoutId} /> : null}
-          <m.span className="top-menu-row" variants={ROW}>
+          <span className="top-menu-row">
             <link.icon className="nav-icon" animate={highlighted} />
             <span className="top-menu-label">{link.label}</span>
             {active ? <span className="top-menu-dot" aria-hidden="true" /> : null}
-          </m.span>
+          </span>
         </Link>
       )}
     />
@@ -242,10 +236,17 @@ function NavItem({ link, layoutId }: { link: NavLinkDef; layoutId: string }) {
 }
 
 // The rarely opened About pages, behind one row so the menu fits a phone without scrolling.
-function AboutMenu({ links, glide }: { links: NavLinkDef[]; glide: string }) {
-  const [open, setOpen] = useState(false);
-  const { pathname } = useLocation();
-  const within = links.some((l) => matchPath({ path: l.to, end: l.end ?? false }, pathname));
+function AboutMenu({
+  links,
+  glide,
+  where,
+}: {
+  links: NavLinkDef[];
+  glide: string;
+  where: Whereabouts;
+}) {
+  const [open, setOpen] = useOpenUntilNavigation();
+  const within = links.some((l) => matchPath({ path: l.to, end: l.end ?? false }, where.pathname));
   return (
     <Menu.SubmenuRoot open={open} onOpenChange={setOpen}>
       <Menu.SubmenuTrigger
@@ -253,17 +254,17 @@ function AboutMenu({ links, glide }: { links: NavLinkDef[]; glide: string }) {
         render={(props, { highlighted }) => (
           <div {...props} className="top-menu-item" data-active={within || undefined}>
             {highlighted ? <Highlight layoutId={glide} /> : null}
-            <m.span className="top-menu-row" variants={ROW}>
+            <span className="top-menu-row">
               <NavIcons.MessageCircleCode className="nav-icon" animate={highlighted} />
               <span className="top-menu-label">About</span>
               {within ? <span className="top-menu-dot" aria-hidden="true" /> : null}
-            </m.span>
+            </span>
           </div>
         )}
       />
-      <Popup open={open} rows={links.length} label="About" sideOffset={4}>
+      <Popup open={open} label="About" sideOffset={4}>
         {links.map((l) => (
-          <NavItem key={l.to} link={l} layoutId={`${glide}-about`} />
+          <NavItem key={l.to} link={l} layoutId={`${glide}-about`} where={where} />
         ))}
       </Popup>
     </Menu.SubmenuRoot>
@@ -279,7 +280,10 @@ export default function TopMenu({
   groups: ReturnType<typeof navFor>;
   header: RefObject<HTMLElement | null>;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useOpenUntilNavigation();
+  const { pathname } = useLocation();
+  const [going, setGoing] = useGoing();
+  const where = { pathname, going, go: setGoing };
   const glide = useId();
   // Past the breakpoint the top bar hides, and the menu would float where it was.
   useEffect(() => {
@@ -291,14 +295,17 @@ export default function TopMenu({
     };
     layout.addEventListener('change', onChange);
     return () => layout.removeEventListener('change', onChange);
-  }, [open]);
+  }, [open, setOpen]);
   const sections = groups.filter((g) => g.section !== 'About');
   const about = groups.find((g) => g.section === 'About')?.links ?? [];
-  const links = sections.reduce((n, g) => n + g.links.length, 0);
-  // Every link, each section's heading, Appearance, the line and About.
-  const rows = links + sections.length + 3;
   return (
-    <Menu.Root open={open} onOpenChange={setOpen}>
+    <Menu.Root
+      open={open}
+      onOpenChange={(next) => {
+        setGoing(null);
+        setOpen(next);
+      }}
+    >
       <Menu.Trigger
         className="btn btn-ghost btn-icon top-menu-trigger"
         aria-label="Menu"
@@ -307,20 +314,20 @@ export default function TopMenu({
         <MenuToggle open={open} />
       </Menu.Trigger>
       {/* 12px below the bar, as far as the edge it keeps from the screen's side. */}
-      <Popup open={open} rows={rows} label="Menu" sideOffset={12} anchor={header}>
+      <Popup open={open} label="Menu" sideOffset={12} anchor={header} drops>
         {sections.map((g) => (
           <Menu.Group key={g.section}>
             <GroupLabel>{g.section}</GroupLabel>
             {g.links.map((l) => (
-              <NavItem key={l.to} link={l} layoutId={glide} />
+              <NavItem key={l.to} link={l} layoutId={glide} where={where} />
             ))}
             {g.section === 'Settings' ? <AppearanceMenu glide={glide} /> : null}
           </Menu.Group>
         ))}
         {about.length > 0 ? (
           <>
-            <Menu.Separator render={<m.div className="top-menu-sep" variants={ROW} />} />
-            <AboutMenu links={about} glide={glide} />
+            <Menu.Separator className="top-menu-sep" />
+            <AboutMenu links={about} glide={glide} where={where} />
           </>
         ) : null}
       </Popup>

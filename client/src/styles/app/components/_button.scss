@@ -17,11 +17,11 @@
   gap: 8px;
   white-space: nowrap;
   transition:
-    background 0.15s,
-    border-color 0.15s,
-    color 0.15s,
-    opacity 0.15s,
-    transform 0.22s var(--spring);
+    background var(--motion-press),
+    border-color var(--motion-press),
+    color var(--motion-press),
+    opacity var(--motion-press),
+    transform var(--motion-settle) var(--spring);
 }
 .btn svg {
   width: 17px;
@@ -33,7 +33,7 @@
 }
 .btn:active:not(:disabled) {
   transform: scale(0.95) translateY(1px);
-  transition-duration: 0.08s;
+  transition-duration: var(--motion-press);
 }
 .btn:disabled {
   opacity: 0.45;
@@ -89,12 +89,12 @@
 .clone-btn {
   position: relative;
   transition:
-    width 0.35s cubic-bezier(0.22, 1, 0.36, 1),
-    background 0.15s,
-    border-color 0.15s,
-    color 0.15s,
-    opacity 0.15s,
-    transform 0.22s var(--spring);
+    width 0.35s var(--spring),
+    background var(--motion-press),
+    border-color var(--motion-press),
+    color var(--motion-press),
+    opacity var(--motion-press),
+    transform var(--motion-settle) var(--spring);
 }
 @media (prefers-reduced-motion: reduce) {
   .clone-btn {
@@ -109,7 +109,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: opacity 0.15s;
+  transition: opacity var(--motion-press);
 }
 .clone-label-done,
 .clone-btn[data-done] .clone-label:first-child {

@@ -228,8 +228,7 @@ test("someone else's profile opens read only, with Get profile and Clone", async
   await expect(page).toHaveURL(new RegExp(`/explore/profiles/${theirs.id}$`));
   // Read from Explore, so the menu marks Explore, not your own profiles.
   await expect(page.locator('.sidebar .nav a.active')).toHaveText('Explore');
-  // Explore fades out over the new page for a moment; it is inert while it does.
-  const shown = page.locator('.main > .page:not([inert])');
+  const shown = page.locator('.main > .page');
   await expect(shown.getByRole('heading', { level: 1, name: theirs.name })).toBeVisible();
   await expect(shown.getByRole('button', { name: 'Get profile' })).toBeVisible();
   await expect(shown.getByRole('button', { name: 'Clone to my profiles' })).toBeVisible();

@@ -159,11 +159,11 @@
   border-radius: var(--radius-md);
   cursor: pointer;
   transition:
-    border-color 0.15s,
-    background 0.15s,
-    color 0.15s,
-    opacity 0.15s,
-    transform 0.22s var(--spring);
+    border-color var(--motion-press),
+    background var(--motion-press),
+    color var(--motion-press),
+    opacity var(--motion-press),
+    transform var(--motion-settle) var(--spring);
 }
 .taste-cup:nth-child(n + 4) svg {
   transform: scaleX(-1);
@@ -174,7 +174,7 @@
 }
 .taste-cup:active {
   transform: scale(0.95) translateY(1px);
-  transition-duration: 0.08s;
+  transition-duration: var(--motion-press);
 }
 .taste-cup.on {
   color: var(--text);

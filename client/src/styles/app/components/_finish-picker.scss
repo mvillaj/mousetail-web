@@ -20,8 +20,8 @@
   border: 1px solid var(--border-strong);
   background: linear-gradient(135deg, var(--swatch-body) 52%, var(--swatch-wood) 52%);
   transition:
-    transform 0.22s var(--spring),
-    box-shadow 0.15s;
+    transform var(--motion-settle) var(--spring),
+    box-shadow var(--motion-press);
 }
 .finish-picker button:hover {
   transform: scale(1.08);

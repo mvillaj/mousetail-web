@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react';
 import type { MachineCapabilities } from '@brewlab/shared';
 import * as NavIcons from '../components/NavIcons';
 
@@ -72,3 +73,7 @@ export function navFor(caps: MachineCapabilities) {
     .map((g) => ({ ...g, links: g.links.filter((l) => l.show) }))
     .filter((g) => g.links.length > 0);
 }
+
+// Whether a click on a link changes this page, rather than opening a new tab or window.
+export const opensHere = (e: MouseEvent) =>
+  !e.defaultPrevented && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);

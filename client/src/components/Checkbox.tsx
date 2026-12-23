@@ -1,5 +1,6 @@
 import { Checkbox as Base } from '@base-ui/react/checkbox';
 import * as m from 'motion/react-m';
+import { EASE_OUT, MOTION } from '../lib/motion';
 
 function Tick({ checked }: { checked: boolean }) {
   return (
@@ -12,7 +13,7 @@ function Tick({ checked }: { checked: boolean }) {
         strokeLinejoin="round"
         initial={false}
         animate={{ pathLength: checked ? 1 : 0, opacity: checked ? 1 : 0 }}
-        transition={{ duration: 0.2, delay: checked ? 0.2 : 0 }}
+        transition={{ duration: MOTION.enter, ease: EASE_OUT }}
       />
     </svg>
   );
@@ -29,7 +30,7 @@ export function RoundCheck({ checked }: { checked: boolean }) {
   );
 }
 
-// After animate-ui's Base UI checkbox: the fill grows and fades in, then the tick draws in; the box scales on hover and press.
+// After animate-ui's Base UI checkbox: the fill grows and fades in as the tick draws; the box scales on hover and press.
 export default function Checkbox({
   checked,
   onCheckedChange,

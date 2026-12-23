@@ -47,8 +47,7 @@ export function preloadPageAt(pathname: string) {
 export default function App() {
   const { user, ready, signedIn } = useAuth();
   const { capabilities, ready: benchReady } = useMachines();
-  const location = useLocation();
-  const { pathname } = location;
+  const { pathname } = useLocation();
   usePageTitle(pathname, user != null);
 
   // Readable before sign-in, during first-run onboarding, and while auth is still loading.
@@ -102,8 +101,7 @@ export default function App() {
 
   return (
     <Shell>
-      {/* Its own location, so the page that is fading out keeps drawing itself, not the new route. */}
-      <Routes location={location}>
+      <Routes>
         <Route path="/" element={<Dashboard />} />
         <Route path="/getting-started" element={<GettingStarted />} />
         <Route path="/shots" element={<Shots />} />

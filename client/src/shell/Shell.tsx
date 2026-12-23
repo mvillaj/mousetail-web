@@ -1,6 +1,5 @@
 import { Suspense, useRef, useState, type CSSProperties } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
-import { AnimatePresence, useReducedMotion } from 'motion/react';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useMachines } from '../lib/machines';
 import { slideProgress, useSidebar } from '../hooks/useSidebar';
@@ -16,7 +15,6 @@ import AccountSettings from './AccountSettings';
 import TabBar, { LogShotLink } from './TabBar';
 import TopMenu from './TopMenu';
 import MoreSheet from './MoreSheet';
-import Page from './Page';
 
 export default function Shell({ children }: { children: React.ReactNode }) {
   const { capabilities } = useMachines();
@@ -31,23 +29,15 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const navigationType = useNavigationType();
 
   // A replace keeps the page key, so swapping /profiles/new for /profiles/<id> doesn't remount the editor.
-  // Back and forward (popstate) stay still, as native back does: a new `backs` drops every leaving page at once.
-  // The scroll is read here, before the commit: by the scroll reset below, the leaving page is out of flow and the scroll clamped.
-  const [seen, setSeen] = useState({ pathname, page: 0, backs: 0, leftAt: 0 });
+  // Launch has nothing to fade from, and back and forward (popstate) stay still, as native back does.
+  const [seen, setSeen] = useState({ pathname, page: 0, arriving: false });
   if (seen.pathname !== pathname) {
-    setSeen({
-      pathname,
-      page: navigationType === 'REPLACE' ? seen.page : seen.page + 1,
-      backs: navigationType === 'POP' ? seen.backs + 1 : seen.backs,
-      leftAt: window.scrollY,
-    });
+    setSeen(
+      navigationType === 'REPLACE'
+        ? { ...seen, pathname }
+        : { pathname, page: seen.page + 1, arriving: navigationType === 'PUSH' },
+    );
   }
-  const page = seen.page;
-
-  const still = Boolean(useReducedMotion());
-  const leftScroll: CSSProperties & Record<'--left-scroll', string> = {
-    '--left-scroll': `${-seen.leftAt}px`,
-  };
 
   // The document scrolls on a phone.
   useScrollToTop(pathname);
@@ -88,17 +78,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         {standalone ? null : <TopMenu groups={nav} header={header} />}
       </header>
 
-      {/* The leaving page is lifted by the scroll it had, so it fades where it was on screen while the new page starts at the top. */}
-      <main className="main" style={leftScroll}>
-        {/* The old page is held in place over the new one and fades as it arrives. */}
+      <main className="main">
         <PageErrorBoundary>
           {/* Navigations are transitions, so this holds the current page while the next one's code loads; the fallback is for a page opened directly. */}
           <Suspense fallback={<PageFallback pathname={pathname} />}>
-            <AnimatePresence key={seen.backs} mode="popLayout" initial={false}>
-              <Page key={page} still={still}>
-                {children}
-              </Page>
-            </AnimatePresence>
+            {/* A new key drops the old page at once; only the new one fades. */}
+            <div key={seen.page} className="page" data-arriving={seen.arriving || undefined}>
+              {children}
+            </div>
           </Suspense>
         </PageErrorBoundary>
       </main>

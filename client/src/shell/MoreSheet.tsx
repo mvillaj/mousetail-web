@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { X } from 'lucide-react';
+import { useGoing } from '../hooks/useGoing';
 import { usePageScrollLock } from '../hooks/usePageScrollLock';
+import { MOTION } from '../lib/motion';
 import type { navFor } from './navLinks';
 import Nav from './Nav';
 import AccountSettings from './AccountSettings';
@@ -9,8 +11,7 @@ import AccountSettings from './AccountSettings';
 // Destinations the tab bar already carries, so the sheet doesn't repeat them.
 const IN_TAB_BAR = new Set(['/', '/shots', '/coffees']);
 
-// How long the sheet takes to leave; keep with .sheet-overlay[data-closing].
-const SHEET_OUT_MS = 180;
+const SHEET_OUT_MS = MOTION.exit * 1000;
 
 export default function MoreSheet({
   groups,
@@ -23,12 +24,13 @@ export default function MoreSheet({
   const rest = groups
     .map((g) => ({ ...g, links: g.links.filter((l) => !IN_TAB_BAR.has(l.to)) }))
     .filter((g) => g.links.length > 0);
-  const [opened] = useState(location.key);
-  // Play the sheet out before unmounting, so it slides away rather than vanishing.
+  const [opened] = useState(location);
+  // Play the sheet out before unmounting, so it fades away rather than vanishing.
   const [closeTapped, setCloseTapped] = useState(false);
   const close = () => setCloseTapped(true);
-  // Close on any navigation: at the tap below, and here for any other.
-  const closing = closeTapped || location.key !== opened;
+  const [going, setGoing] = useGoing();
+  // A link closes it in the commit that brings the new page, so it uncovers that page and never the one being left.
+  const closing = closeTapped || location.key !== opened.key;
   useEffect(() => {
     if (!closing) return;
     // Matches the exit in styles/app/shell/_mobile-bars.scss; also covers reduced motion, which has none.
@@ -62,13 +64,9 @@ export default function MoreSheet({
             <X aria-hidden="true" />
           </button>
         </div>
-        <div
-          className="sheet-body"
-          onClickCapture={(e) => {
-            if ((e.target as Element).closest('.nav a')) close();
-          }}
-        >
-          <Nav groups={rest} short />
+        <div className="sheet-body">
+          {/* The page it opened on stays marked, so no other tile lights up as it goes. */}
+          <Nav groups={rest} short from={opened.pathname} going={going} onGo={setGoing} />
           <AccountSettings inline />
         </div>
       </div>

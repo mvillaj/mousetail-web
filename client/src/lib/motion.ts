@@ -18,3 +18,17 @@ export const motionReady = () => document.documentElement.dataset.motion === 're
 
 // The house ease for things arriving: quick, then a long settle.
 export const EASE_OUT_QUINT = [0.22, 1, 0.36, 1] as const;
+
+// The --ease-out and --motion-* tokens in styles/app/_tokens.scss, for Motion, in seconds. They MUST match.
+export const EASE_OUT = [0.16, 1, 0.3, 1] as const;
+export const MOTION = { popover: 0.12, enter: 0.18, exit: 0.12 } as const;
+
+// Spread onto an `m` element inside AnimatePresence.
+export const popoverFade = () =>
+  ({
+    // Without the engine nothing animates in, so it MUST start visible.
+    initial: motionReady() ? { opacity: 0 } : false,
+    animate: { opacity: 1 },
+    exit: { opacity: 0 },
+    transition: { duration: MOTION.popover, ease: EASE_OUT },
+  }) as const;
