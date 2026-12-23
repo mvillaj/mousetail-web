@@ -19,6 +19,8 @@ import { profileNamesOf } from '../lib/profile-names';
 import {
   adoptMachineCopy,
   checkAgainstMachine,
+  copyToReplace,
+  defaultPushDevice,
   machineDrift,
   onMachineById,
 } from '../lib/fellow-drift';
@@ -417,10 +419,9 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
     res.status(404).json({ error: 'Profile not found' });
     return;
   }
-  // No fallback to devices[0]: on a mixed account that is the Aiden.
   const target = req.body?.deviceId
     ? conn.devices.find((d: any) => d.id === req.body.deviceId)
-    : conn.devices.find((d: any) => d.supportsEspressoProfiles);
+    : defaultPushDevice(row, conn.devices);
   if (!target) {
     res.status(400).json({
       error: req.body?.deviceId
@@ -442,9 +443,6 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
   const preserved = preservedFrom(sourceWire);
   const client = getFellowClient();
 
-  // Only our own custom profile updates in place; factory and Drop imports become a new custom profile.
-  const updatable = row.origin === 'custom' && row.fellow_profile_id;
-
   // Fellow would take a second profile by the same name; refuse it here instead.
   let onMachine: unknown[];
   try {
@@ -453,11 +451,8 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
     sendFellowFailure(conn.stored, res, err);
     return;
   }
-  const clash = machineNameClash(
-    record.profile.name,
-    onMachine,
-    updatable ? row.fellow_profile_id : null,
-  );
+  const replacing = copyToReplace(row, onMachine);
+  const clash = machineNameClash(record.profile.name, onMachine, replacing);
   if (clash) {
     const message = `Your ${target.displayName} already has a profile named “${clash.title}” — rename this one first.`;
     res.status(409).json({
@@ -472,8 +467,8 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
 
   // A push replaces the machine's copy, so an edit made in the Fellow app since the last sync is surfaced first.
   const drifted =
-    updatable && req.body?.overwrite !== true
-      ? machineDrift(row.synced_wire, row.fellow_profile_id, onMachine, tempUnitOf(db, req.userId!))
+    replacing && req.body?.overwrite !== true
+      ? machineDrift(row.synced_wire, replacing, onMachine, tempUnitOf(db, req.userId!))
       : null;
   if (drifted) {
     const message =
@@ -494,14 +489,8 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
     result = await renewer.withSession(
       conn.stored,
       (session) =>
-        updatable
-          ? client.updateProfile(
-              session,
-              deviceId,
-              row.fellow_profile_id,
-              record.profile,
-              preserved,
-            )
+        replacing
+          ? client.updateProfile(session, deviceId, replacing, record.profile, preserved)
           : client.pushProfile(session, deviceId, record.profile, preserved),
       (r) => Boolean(r.sessionExpired),
     );
@@ -515,7 +504,7 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
 
   if (result.ok) {
     // A cloned factory profile is ours now and editable from here on.
-    const nextOrigin = updatable ? row.origin : 'custom';
+    const nextOrigin = replacing ? row.origin : 'custom';
     db.prepare(
       `UPDATE brew_profiles
          SET sync_state='pushed', fellow_profile_id=?, last_pushed_at=?, origin=?, source_device_id=?,

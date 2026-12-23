@@ -124,6 +124,11 @@ function remember(path: string, data: unknown, since: number) {
   if (since === generation) answers.set(path, data);
 }
 
+// For a page about to open on what a write just answered. Call it after the write, which forgets every answer.
+export function rememberAnswer(path: string, data: unknown) {
+  answers.set(path, data);
+}
+
 const recalled = (path: string | null) =>
   path && answers.has(path) ? { data: answers.get(path) } : undefined;
 

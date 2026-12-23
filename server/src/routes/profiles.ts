@@ -9,7 +9,7 @@ import { bool, db, id, nowIso } from '../lib/db';
 import { optionalAuth, requireAuth, type AuthedRequest } from '../lib/auth';
 import { matchesSyncedCopy } from '../lib/fellow-drift';
 import { nameTakenError, profileNamesOf } from '../lib/profile-names';
-import { profileFor, publicProfiles } from '../lib/profiles';
+import { profileFor, publicProfiles, publishRefusal } from '../lib/profiles';
 import { OWNER_COLUMNS, required, toProfile } from '../lib/rows';
 
 export const profileRouter: Router = Router();
@@ -97,6 +97,11 @@ profileRouter.patch('/:id', (req: AuthedRequest, res) => {
     return;
   }
   const p = parsed.data;
+  const refusal = p.isPublic ? publishRefusal(current.origin) : null;
+  if (refusal) {
+    res.status(409).json({ error: refusal });
+    return;
+  }
   // Only a new name is checked, so a profile that shared its name before the rule can still be saved.
   const taken = sameProfileName(p.name, current.name)
     ? null

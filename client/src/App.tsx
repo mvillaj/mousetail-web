@@ -21,7 +21,6 @@ const Explore = lazyPage(() => import('./pages/Explore'));
 const Grinders = lazyPage(() => import('./pages/Grinders'));
 const Machines = lazyPage(() => import('./pages/Machines'));
 const Profiles = lazyPage(() => import('./pages/Profiles'));
-const ProfileEditor = lazyPage(() => import('./pages/ProfileEditor'));
 const ProfilePage = lazyPage(() => import('./pages/ProfilePage'));
 const Fellow = lazyPage(() => import('./pages/Fellow'));
 const Changelog = lazyPage(() => import('./pages/Changelog'));
@@ -116,7 +115,8 @@ export default function App() {
         {capabilities.profiling !== 'none' ? (
           <>
             <Route path="/profiles" element={<Profiles />} />
-            <Route path="/profiles/new" element={<ProfileEditor />} />
+            {/* The same page as a saved profile, so the first save keeps the editor on screen. */}
+            <Route path="/profiles/new" element={<ProfilePage at="mine" />} />
             <Route path="/profiles/:id" element={<ProfilePage at="mine" />} />
             <Route path="/explore/profiles/:id" element={<ProfilePage at="explore" />} />
           </>
