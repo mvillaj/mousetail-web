@@ -1171,6 +1171,36 @@ describe('Profile editor after creating a profile', () => {
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
   });
 
+  it('keeps an edit made the moment the saved profile is on screen', async () => {
+    openSuggestion();
+    const name = await screen.findByLabelText<HTMLInputElement>('Name');
+    const save = screen.getByRole('button', { name: 'Save' });
+
+    // act() would run every effect before the edit; in a browser one can land right after the commit.
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+    const typed = new Promise<void>((resolve) => {
+      const observer = new MutationObserver(() => {
+        // Disabled once the page is the saved profile's, with nothing to save.
+        if (!(save as HTMLButtonElement).disabled) return;
+        observer.disconnect();
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+          name,
+          'Lever two',
+        );
+        name.dispatchEvent(new Event('input', { bubbles: true }));
+        resolve();
+      });
+      observer.observe(save, { attributes: true });
+    });
+    save.click();
+    await typed;
+    await new Promise((r) => setTimeout(r, 50));
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+
+    expect(name).toHaveValue('Lever two');
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+  });
+
   it('drops a design still on its way when the suggestion is saved', async () => {
     const confirm = vi.fn(() => true);
     vi.stubGlobal('confirm', confirm);

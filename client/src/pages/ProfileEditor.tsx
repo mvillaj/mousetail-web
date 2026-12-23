@@ -1,4 +1,12 @@
-import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { AnimatePresence } from 'motion/react';
 import * as m from 'motion/react-m';
 import { ArrowDown, ArrowUp, Copy, Plus, QrCode, RefreshCw, Send, Sparkles, X } from 'lucide-react';
@@ -242,7 +250,8 @@ export default function ProfileEditor() {
     setDescription(savedDescription);
     setLoadedId(saved.id);
   });
-  useEffect(() => {
+  // In the same commit, not after it: an edit made in between would be taken for the old form and lost.
+  useLayoutEffect(() => {
     if (record.data) showRecord(record.data);
   }, [record.data]);
 
