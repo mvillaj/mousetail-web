@@ -98,10 +98,38 @@ export function onMachineById(
   return null;
 }
 
+// A copy that can't be read is still there.
+const isListed = (onMachine: unknown[], fellowProfileId: string) =>
+  (onMachine as ({ id?: unknown; deletedAt?: unknown } | null)[]).some(
+    (w) => w && String(w.id) === fellowProfileId && !w.deletedAt,
+  );
+
+// The machine a push goes to unless told otherwise: the one our copy is on, while the account still
+// has it, else the first that takes espresso profiles. Never devices[0]: on a mixed account that is the Aiden.
+export function defaultPushDevice<T extends { id: string; supportsEspressoProfiles: boolean }>(
+  row: { origin: string | null; source_device_id: string | null },
+  devices: T[],
+): T | undefined {
+  const espresso = devices.filter((d) => d.supportsEspressoProfiles);
+  const own = row.origin === 'custom' ? row.source_device_id : null;
+  return espresso.find((d) => d.id === own) ?? espresso[0];
+}
+
+// The machine's copy a push replaces, or null when it makes a new one: for a factory or Drop
+// import, and for a copy deleted in the Fellow app.
+export function copyToReplace(
+  row: { origin: string | null; fellow_profile_id: string | null },
+  onMachine: unknown[],
+): string | null {
+  const id = row.fellow_profile_id;
+  if (row.origin !== 'custom' || !id) return null;
+  return isListed(onMachine, id) ? id : null;
+}
+
 export type MachineCheck =
   // Not on the machine any more, or Fellow marks it deleted.
   | { status: 'gone' }
-  // On the machine, but there is no saved copy from the last sync to compare it with.
+  // On the machine, but it can't be read, or there is no saved copy from the last sync to compare it with.
   | { status: 'unknown' }
   | { status: 'in_sync' }
   | { status: 'changed'; changes: WireChange[] };
@@ -114,7 +142,10 @@ export function checkAgainstMachine(
   unit: TempUnit = DEFAULT_TEMP_UNIT,
 ): MachineCheck {
   const current = onMachineById(onMachine, fellowProfileId);
-  if (!current) return { status: 'gone' };
+  if (!current) {
+    const listed = fellowProfileId !== null && isListed(onMachine, fellowProfileId);
+    return { status: listed ? 'unknown' : 'gone' };
+  }
   const baseline = es1WireProfileReadSchema.safeParse(jsonCol<unknown>(syncedWire, null));
   if (!baseline.success) return { status: 'unknown' };
   const changes = wireChanges(baseline.data, current, unit);

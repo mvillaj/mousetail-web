@@ -4,6 +4,12 @@ import { useLocation, useNavigationType } from 'react-router-dom';
 // Once the user acts, a moved toolbar is theirs.
 const INTERACTIONS = ['touchstart', 'pointerdown', 'wheel', 'keydown'] as const;
 
+// Router state for a REPLACE that only changes the address of the page being read.
+export const KEEP_SCROLL = { keepScroll: true } as const;
+
+const keepsScroll = (state: unknown) =>
+  typeof state === 'object' && state !== null && 'keepScroll' in state;
+
 const toTop = () => window.scrollTo?.({ top: 0, left: 0, behavior: 'instant' });
 
 // A new page starts at the top; back and forward are left to the browser.
@@ -12,14 +18,16 @@ const toTop = () => window.scrollTo?.({ top: 0, left: 0, behavior: 'instant' });
 // Safari may send that scroll before the height changes, so a scroll is judged a frame later.
 export function useScrollToTop(page: unknown) {
   const navigationType = useNavigationType();
-  const { key } = useLocation();
+  const { key, state } = useLocation();
   // Every PUSH is a new page, even to the page already open. A REPLACE that keeps the page, such as
   // clearing location state, is not, and MUST NOT restart the effect: that would end the watch.
   const [pushKey, setPushKey] = useState(key);
   if (navigationType === 'PUSH' && key !== pushKey) setPushKey(key);
-  const isPop = useEffectEvent(() => navigationType === 'POP');
+  const staysPut = useEffectEvent(
+    () => navigationType === 'POP' || (navigationType === 'REPLACE' && keepsScroll(state)),
+  );
   useLayoutEffect(() => {
-    if (isPop()) return;
+    if (staysPut()) return;
     toTop();
     let height = window.innerHeight;
     let frame = 0;

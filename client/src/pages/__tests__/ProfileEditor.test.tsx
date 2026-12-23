@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useEffect } from 'react';
+import { LazyMotion, domMax } from 'motion/react';
+import { Suspense, useEffect } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -17,6 +18,7 @@ import {
   type BrewProfileRecord,
 } from '@brewlab/shared';
 import ProfileEditor from '../ProfileEditor';
+import ProfilePage from '../ProfilePage';
 import type { SuggestionState } from '../../hooks/useSuggestProfile';
 import { ToastProvider } from '../../components/Toast';
 
@@ -999,20 +1001,222 @@ describe('Profile editor unsaved changes', () => {
   });
 });
 
-describe('Profile editor after creating a profile', () => {
-  it('lands on the new profile with the saved check showing in the button', async () => {
+describe('Profile editor refreshing in the background', () => {
+  // Opened once already, so the next visit draws the remembered copy while it asks again.
+  async function revisit() {
+    let answer: (body: BrewProfileRecord) => void = () => {};
+    let held = false;
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/fellow/status') return json(200, { optedIn: false });
+      if (init?.method === 'PATCH') return json(200, {});
+      if (!held) return json(200, record('prf_lever', 'Lever'));
+      return new Promise<Response>((resolve) => {
+        answer = (body) => resolve(json(200, body));
+      });
+    });
+    vi.stubGlobal('fetch', fetch);
+    const first = renderAt('/profiles/prf_lever');
+    await screen.findByRole('heading', { level: 1, name: 'Lever' });
+    first.unmount();
+
+    held = true;
+    fetch.mockClear();
+    renderAt('/profiles/prf_lever');
+    await vi.waitFor(() =>
+      expect(fetch.mock.calls.some(([url]) => url === '/api/profiles/prf_lever')).toBe(true),
+    );
+    return async (body: BrewProfileRecord) => {
+      await act(async () => answer(body));
+    };
+  }
+
+  it('keeps what was typed before the refresh arrives, and still counts it as unsaved', async () => {
+    const refresh = await revisit();
+    await userEvent.type(screen.getByLabelText(/^Name/), ' at home');
+
+    await refresh(record('prf_lever', 'Lever'));
+
+    expect(screen.getByLabelText(/^Name/)).toHaveValue('Lever at home');
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('shows the newer copy when nothing was typed', async () => {
+    const refresh = await revisit();
+
+    await refresh({ ...record('prf_lever', 'Lever'), description: 'Changed on another device' });
+
+    expect(screen.getByLabelText(/^Description/)).toHaveValue('Changed on another device');
+    expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
+  });
+});
+
+describe('Profile editor while saving', () => {
+  it('keeps what was typed after Save was pressed, as a new unsaved change', async () => {
+    let finishSave: () => void = () => {};
+    let saved = record('prf_lever', 'Lever');
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string) =>
-        url === '/api/fellow/status'
-          ? json(200, { optedIn: false })
-          : json(200, record('prf_lever', 'Lever')),
-      ),
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/fellow/status') return json(200, { optedIn: false });
+        if (init?.method === 'PATCH') {
+          const { profile, name } = JSON.parse(String(init.body)) as BrewProfileRecord;
+          saved = { ...saved, name, profile };
+          return new Promise<Response>((resolve) => {
+            finishSave = () => resolve(json(200, {}));
+          });
+        }
+        return json(200, saved);
+      }),
     );
-    renderAt('/profiles/prf_lever', { justSaved: true });
+    renderAt('/profiles/prf_lever');
+    const name = await screen.findByLabelText(/^Name/);
+    await userEvent.type(name, ' at');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.type(name, ' home');
+    await act(async () => finishSave());
+
+    await waitFor(() => expect(screen.getByText('Unsaved changes')).toBeInTheDocument());
+    expect(name).toHaveValue('Lever at home');
+  });
+});
+
+describe('Profile editor after creating a profile', () => {
+  const suggested: SuggestionState = {
+    draft: { ...STOCK_PROFILES.find((p) => p.name === 'Lever')!, id: 'suggested' },
+    rationale: 'Soft and dark, so cooler and shorter.',
+    coffeeName: 'Hi-Fi Espresso',
+    coffeeId: 'cof_1',
+    flavorGoal: 'sweetness',
+    changes: [],
+  };
+
+  // Reading the new profile back, and designing for another goal, wait until the test releases them.
+  function openSuggestion() {
+    const created = { ...record('prf_new', 'Lever'), updatedAt: '2026-12-01T00:00:00.000Z' };
+    let release = () => {};
+    let design = () => {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/fellow/status') return json(200, { optedIn: false });
+        if (url.startsWith('/api/ai/')) {
+          const late = {
+            profile: { ...suggested.draft, name: 'Late design' },
+            rationale: 'Too late.',
+            coffeeName: 'Hi-Fi Espresso',
+            flavorGoal: 'body',
+            changes: [],
+          };
+          return new Promise<Response>((resolve, reject) => {
+            design = () => resolve(json(200, late));
+            // As fetch does: a cancelled request fails at once.
+            init?.signal?.addEventListener('abort', () =>
+              reject(new DOMException('Aborted', 'AbortError')),
+            );
+          });
+        }
+        if (init?.method === 'POST') return json(201, created);
+        return new Promise<Response>((r) => (release = () => r(json(200, created))));
+      }),
+    );
+    render(
+      <ToastProvider>
+        <LazyMotion features={domMax}>
+          <MemoryRouter initialEntries={[{ pathname: '/profiles/new', state: suggested }]}>
+            <Suspense fallback={null}>
+              <Routes>
+                <Route path="/profiles/new" element={<ProfilePage at="mine" />} />
+                <Route path="/profiles/:id" element={<ProfilePage at="mine" />} />
+              </Routes>
+            </Suspense>
+          </MemoryRouter>
+        </LazyMotion>
+      </ToastProvider>,
+    );
+    return {
+      release: () => act(async () => release()),
+      // Waits a turn, so an answer that should be dropped has had its chance to land.
+      design: () =>
+        act(async () => {
+          design();
+          await new Promise((r) => setTimeout(r));
+        }),
+    };
+  }
+
+  it('stays on screen with the saved check in the button, and folds the suggestion away', async () => {
+    openSuggestion();
+    const name = await screen.findByLabelText('Name');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByRole('button', { name: 'Saved' })).toBeInTheDocument();
-    expect(screen.queryByText('Saved.')).not.toBeInTheDocument();
+    // The same field, not a new one: the editor was never taken down.
+    expect(screen.getByLabelText('Name')).toBe(name);
+    await waitFor(() =>
+      expect(screen.queryByText('Suggested starting point')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('keeps what is typed while the new profile is read back', async () => {
+    const { release } = openSuggestion();
+    const name = await screen.findByLabelText('Name');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('button', { name: 'Saved' });
+
+    await userEvent.type(name, ' two');
+    await release();
+
+    expect(name).toHaveValue('Lever two');
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+  });
+
+  it('keeps an edit made the moment the saved profile is on screen', async () => {
+    openSuggestion();
+    const name = await screen.findByLabelText<HTMLInputElement>('Name');
+    const save = screen.getByRole('button', { name: 'Save' });
+
+    // act() would run every effect before the edit; in a browser one can land right after the commit.
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+    const typed = new Promise<void>((resolve) => {
+      const observer = new MutationObserver(() => {
+        // Disabled once the page is the saved profile's, with nothing to save.
+        if (!(save as HTMLButtonElement).disabled) return;
+        observer.disconnect();
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+          name,
+          'Lever two',
+        );
+        name.dispatchEvent(new Event('input', { bubbles: true }));
+        resolve();
+      });
+      observer.observe(save, { attributes: true });
+    });
+    save.click();
+    await typed;
+    await new Promise((r) => setTimeout(r, 50));
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+
+    expect(name).toHaveValue('Lever two');
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+  });
+
+  it('drops a design still on its way when the suggestion is saved', async () => {
+    const confirm = vi.fn(() => true);
+    vi.stubGlobal('confirm', confirm);
+    const { design } = openSuggestion();
+    const name = await screen.findByLabelText('Name');
+    await userEvent.click(screen.getByRole('button', { name: 'Body' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('button', { name: 'Saved' });
+
+    await design();
+
+    expect(confirm).not.toHaveBeenCalled();
+    // The same field still on screen, not a new one with the late design in it.
+    expect(screen.getByLabelText('Name')).toBe(name);
+    expect(name).toHaveValue('Lever');
+    expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
   });
 });
 
@@ -1360,6 +1564,26 @@ describe('syncing with Fellow', () => {
     expect(within(dialog).getByText(/unsaved changes here/)).toBeInTheDocument();
   });
 
+  it('replaces unsaved edits with Fellow’s version once it is chosen', async () => {
+    const calls = serve(sent, () =>
+      json(200, {
+        status: 'changed',
+        changes: [{ label: 'Temperature', was: '199 °F', now: '203 °F' }],
+      }),
+    );
+    renderAt('/profiles/prf_lever');
+    await userEvent.type(await screen.findByLabelText(/^Name/), ' at home');
+    await userEvent.click(screen.getByRole('button', { name: 'Sync with Fellow' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Changed in Fellow' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use Fellow’s version' }));
+
+    // The answer to the pull is enough: nothing here waits on another read.
+    await screen.findByRole('dialog', { name: 'Updated from Fellow' });
+    expect(calls.at(-1)).toBe('POST /api/fellow/pull/prf_lever');
+    expect(screen.getByLabelText(/^Name/)).toHaveValue('Lever');
+    expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
+  });
+
   it('puts focus on the first action when the result arrives', async () => {
     serve(sent, () => json(200, { status: 'in_sync' }));
     await sync();
@@ -1381,13 +1605,16 @@ describe('syncing with Fellow', () => {
     expect(calls).toContain('POST /api/fellow/push/prf_lever');
   });
 
-  it('says so when the profile is gone from the machine, with nothing to send', async () => {
-    serve(sent, () => json(200, { status: 'gone' }));
+  it('offers to send the profile again when it is gone from the machine', async () => {
+    const calls = serve(sent, () => json(200, { status: 'gone' }));
     await sync();
 
     const dialog = await screen.findByRole('dialog', { name: 'Not on your machine' });
     expect(within(dialog).getByText(/no longer on your machine/)).toBeInTheDocument();
-    expect(within(dialog).queryByRole('button', { name: /send/i })).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send to Fellow' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Sent' })).toBeInTheDocument();
+    expect(calls).toContain('POST /api/fellow/push/prf_lever');
   });
 
   it('offers sign-in again when the Fellow session has expired', async () => {
@@ -1401,6 +1628,69 @@ describe('syncing with Fellow', () => {
       'href',
       '/fellow',
     );
+  });
+});
+
+describe('publishing to Explore', () => {
+  function serve(origin: BrewProfileRecord['origin']) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/fellow/status') return json(200, { optedIn: false });
+        if (url === '/api/profiles/prf_lever/clone') return json(201, record('prf_copy', 'Lever'));
+        if (url === '/api/profiles/prf_copy') return json(200, record('prf_copy', 'Lever'));
+        return json(200, { ...record('prf_lever', 'Lever'), origin });
+      }),
+    );
+    renderAt('/profiles/prf_lever');
+  }
+
+  it.each(['factory', 'drop'] as const)(
+    'is not offered for a %s profile, but its copy can be published',
+    async (origin) => {
+      serve(origin);
+      await userEvent.click(await screen.findByRole('button', { name: 'Duplicate' }));
+
+      expect(await screen.findByRole('checkbox', { name: /Publish to Explore/ })).toBeEnabled();
+      expect(screen.queryByText(/only a copy can be published/)).not.toBeInTheDocument();
+    },
+  );
+
+  it('leaves someone where they went when the copy arrives after they left', async () => {
+    let finish: () => void = () => {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/fellow/status') return json(200, { optedIn: false });
+        if (url === '/api/profiles/prf_lever/clone')
+          return new Promise<Response>((r) => {
+            finish = () => r(json(201, record('prf_copy', 'Lever')));
+          });
+        return json(200, { ...record('prf_lever', 'Lever'), origin: 'factory' });
+      }),
+    );
+    render(
+      <ToastProvider>
+        <MemoryRouter initialEntries={['/profiles/prf_lever']}>
+          <Driver />
+          <Routes>
+            <Route path="/profiles/:id" element={<ProfileEditor />} />
+            <Route path="/shots" element={<p>Your shots</p>} />
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Duplicate' }));
+    act(() => go('/shots'));
+    await act(async () => finish());
+
+    expect(screen.getByText('Your shots')).toBeInTheDocument();
+  });
+
+  it('takes the place of the checkbox with why, on a Fellow original', async () => {
+    serve('factory');
+    expect(await screen.findByText(/only a copy can be published/)).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /Publish to Explore/ })).toBeNull();
   });
 });
 

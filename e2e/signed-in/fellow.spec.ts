@@ -249,3 +249,23 @@ test('a profile with no saved copy to compare can be sent from Sync', async ({ p
   await expect(page.getByRole('dialog', { name: 'Sent' })).toBeVisible();
   expect(pushes).toHaveLength(1);
 });
+
+test('a profile deleted in the Fellow app can be sent again from Sync', async ({ page }) => {
+  await page.route('**/api/fellow/check/*', (route) => route.fulfill({ json: { status: 'gone' } }));
+  const pushes: string[] = [];
+  await page.route('**/api/fellow/push/*', async (route) => {
+    pushes.push(route.request().url());
+    await route.fulfill({ json: { ok: true, message: 'Sent to your ES1.', warnings: [] } });
+  });
+
+  await openSentProfile(page, 'Gone e2e');
+
+  await page.getByRole('button', { name: 'Sync with Fellow' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Not on your machine' });
+  await expect(dialog.getByText(/adds it again as a new profile/)).toBeVisible();
+  expect(pushes).toHaveLength(0);
+
+  await dialog.getByRole('button', { name: 'Send to Fellow' }).click();
+  await expect(page.getByRole('dialog', { name: 'Sent' })).toBeVisible();
+  expect(pushes).toHaveLength(1);
+});

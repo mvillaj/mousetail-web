@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { BrewProfileRecord } from '@brewlab/shared';
+import type { BrewProfileRecord, ProfileOrigin } from '@brewlab/shared';
 import { OWNER_COLUMNS, toProfile } from './rows.ts';
 
 // Shared profiles, for anyone. Signed out, they are read only: the brew.link that opens one
@@ -11,6 +11,13 @@ function forViewer(profile: BrewProfileRecord, viewerId: string | undefined): Br
   if (profile.userId === viewerId) return profile;
   const shared = { ...profile, sourceDeviceId: null, fellowProfileId: null, lastPushedAt: null };
   return viewerId ? shared : { ...shared, shareLink: null };
+}
+
+// Why a profile can't go on Explore, or null when it can. A copy of one of Fellow's is 'local'.
+export function publishRefusal(origin: ProfileOrigin): string | null {
+  return origin === 'factory' || origin === 'drop'
+    ? 'This is one of Fellow’s own profiles. Duplicate it, then publish the copy.'
+    : null;
 }
 
 export function publicProfiles(
