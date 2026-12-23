@@ -25,17 +25,15 @@ import { useAuth } from '../lib/auth';
 import { useAi } from '../lib/ai';
 import { useMachines } from '../lib/machines';
 import { useSuggestProfile } from '../hooks/useSuggestProfile';
+import { Banner, Confidence, Empty, Field, Modal, RatingScore, Working } from '../components/ui';
 import {
-  Banner,
-  Confidence,
-  Empty,
-  Field,
-  Modal,
-  Skeleton,
-  RatingScore,
-  Working,
-} from '../components/ui';
-import { Placeholder } from '../components/Skeletons';
+  BagDialInSkeleton,
+  BagShotsSkeleton,
+  BagSummarySkeleton,
+  ConfidenceSkeleton,
+  HeldPlace,
+  Placeholder,
+} from '../components/Skeletons';
 import { CoffeeDetailSkeleton } from './PageSkeleton';
 import { useElapsed } from '../hooks/useElapsed';
 import CardMenu from '../components/CardMenu';
@@ -350,6 +348,7 @@ export default function CoffeeDetail() {
   const frozenOn = frozenSince(c);
   const frozen = frozenOn != null;
   const list = shots.data ?? [];
+  const shotsPending = shots.data == null && !shots.error;
   const bags = bagsOf(c);
   // Bags are the owner's; a visitor's own shots of it are one list.
   const groups = mine ? shotsByBag(bags, list) : [{ bag: null, shots: list }];
@@ -557,10 +556,20 @@ export default function CoffeeDetail() {
           <section className="card bag-dialin" aria-labelledby="bag-dialin-title">
             <div className="card-head">
               <h2 id="bag-dialin-title">{finished ? 'How the last bag went' : 'Dialing in'}</h2>
-              {suggestion ? <Confidence level={suggestion.confidence} /> : null}
+              {suggestion ? (
+                <Confidence level={suggestion.confidence} />
+              ) : shotsPending && !finished && !frozen ? (
+                <HeldPlace>
+                  <ConfidenceSkeleton />
+                </HeldPlace>
+              ) : null}
             </div>
 
-            {suggestion ? (
+            {shotsPending ? (
+              <HeldPlace>
+                <BagDialInSkeleton advice={!finished && !frozen} />
+              </HeldPlace>
+            ) : suggestion ? (
               <>
                 <p className="next-pull">
                   {baristaLine(suggestion, { grindKnown: latest?.grindSetting != null })}
@@ -623,7 +632,11 @@ export default function CoffeeDetail() {
         <section className="card bag-shots-card" aria-labelledby="bag-shots-title">
           <div className="card-head">
             <h2 id="bag-shots-title">{mine ? 'Shots by bag' : 'Your shots of this coffee'}</h2>
-            {list.length ? (
+            {shotsPending ? (
+              <HeldPlace>
+                <BagSummarySkeleton />
+              </HeldPlace>
+            ) : list.length ? (
               <p className="dash-summary bag-summary">
                 <span>
                   <b>{list.length}</b>
@@ -657,7 +670,9 @@ export default function CoffeeDetail() {
             shots.error ? (
               <Banner kind="bad">Couldn't load shots of this coffee: {shots.error}</Banner>
             ) : (
-              <Skeleton label="Loading shots" secondary />
+              <HeldPlace label="Loading shots">
+                <BagShotsSkeleton />
+              </HeldPlace>
             )
           ) : list.length ? (
             groups

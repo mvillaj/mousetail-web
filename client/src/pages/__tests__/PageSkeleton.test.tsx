@@ -52,9 +52,12 @@ describe('PageSkeleton', () => {
     expect(document.querySelector('.shot-page')).toBeTruthy();
   });
 
-  it('draws a coffee in its sheet', () => {
+  it('draws a coffee as its heading, sheet, dial-in and shots', () => {
     drawAt('/coffees/cof_1');
-    expect(document.querySelector('.bag-page')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'My coffees' })).toHaveAttribute('href', '/coffees');
+    expect(document.querySelector('.bag-sheet')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Dialing in' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Shots by bag' })).toBeTruthy();
   });
 
   it('draws one coffee card at least per column, and a log entry per row', () => {

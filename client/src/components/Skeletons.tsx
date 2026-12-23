@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { Coffee, Plus, RotateCcw, Star } from 'lucide-react';
+import { CircleCheck, Coffee, Plus, RotateCcw, Star } from 'lucide-react';
 import { usePlaceholderShown } from '../hooks/useDelayPassed';
-import ShotGlass from './ShotGlass';
+import ShotGlass, { QualityLegend } from './ShotGlass';
 
 // Each stand-in reuses its component's markup with sample text drawn as a bar, so it takes the real
 // one's size at every width and the content lands where the bars were.
@@ -29,6 +29,29 @@ export function Placeholder({
       <div aria-hidden="true" inert>
         {children}
       </div>
+    </div>
+  );
+}
+
+// Placeholders for a part of a drawn page. They take their room from the start, so nothing below
+// moves, but stay invisible through the delay unless the page's own placeholders were on screen.
+// `label` announces the wait; leave it out where another part already does.
+export function HeldPlace({ label, children }: { label?: string; children: ReactNode }) {
+  const shown = usePlaceholderShown();
+  const place = (
+    <div
+      aria-hidden="true"
+      inert
+      style={{ display: 'contents', visibility: shown ? undefined : 'hidden' }}
+    >
+      {children}
+    </div>
+  );
+  if (!label) return place;
+  return (
+    <div role="status">
+      {shown ? <p className="sr-only">{label}</p> : null}
+      {place}
     </div>
   );
 }
@@ -248,5 +271,92 @@ export function CoachSkeleton() {
         </span>
       </div>
     </section>
+  );
+}
+
+// The dial-in card of a coffee's page while its shots load: the next change, then the strip of cups.
+// `advice` false leaves the change out, as a finished or frozen bag has none.
+export function BagDialInSkeleton({ advice = true }: { advice?: boolean }) {
+  return (
+    <>
+      {advice ? (
+        <>
+          <p className="next-pull">
+            <SkeletonText>Grind 2 steps finer</SkeletonText>
+          </p>
+          <p className="dim small bag-reason">
+            <SkeletonText>
+              17s at 1:2 is running fast and it tasted sour. Both point the same way:
+              under-extracted.
+            </SkeletonText>
+          </p>
+        </>
+      ) : null}
+      <div className="bag-strip">
+        <div className="dialin-strip">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="dialin-shot">
+              <ShotGlass yieldG={0} width={44} />
+              <span className="dialin-time">
+                <SkeletonText>28s</SkeletonText>
+              </span>
+              <span className="dialin-delta" />
+            </div>
+          ))}
+        </div>
+        <div className="dialin-legend">
+          <QualityLegend />
+          <SkeletonText>Green time is on target (28 ± 3 s)</SkeletonText>
+        </div>
+      </div>
+    </>
+  );
+}
+
+// Beside the dial-in heading, which it moves a little on a phone.
+export function ConfidenceSkeleton() {
+  return (
+    <span className="confidence skeleton-text">
+      <CircleCheck />
+      Confident
+    </span>
+  );
+}
+
+// The shots listed on a coffee's page.
+export function BagShotsSkeleton() {
+  return (
+    <ol className="bag-shots">
+      {Array.from({ length: 4 }, (_, i) => (
+        <li key={i} className="bag-shot">
+          <ShotGlass yieldG={0} width={34} />
+          <div className="bag-shot-when">
+            <SkeletonText>3 days ago</SkeletonText>
+            <SkeletonText>day 12</SkeletonText>
+          </div>
+          <div className="bag-shot-figures">
+            <SkeletonText>18 → 36 g</SkeletonText>
+            <SkeletonText>1:2</SkeletonText>
+            <SkeletonText>28 s</SkeletonText>
+            <SkeletonText>grind 4.2</SkeletonText>
+          </div>
+          <div className="bag-shot-rating">
+            <span className="rating-score skeleton-text">
+              <Star />4
+            </span>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function BagSummarySkeleton() {
+  return (
+    <p className="dash-summary bag-summary">
+      <SkeletonText>12 shots</SkeletonText>
+      <SkeletonText>4.2 average rating</SkeletonText>
+      <SkeletonText>best at 28s, grind 4.2</SkeletonText>
+    </p>
   );
 }

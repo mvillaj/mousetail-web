@@ -56,6 +56,7 @@ import { DEFAULT_TRANSITION, buildStages, snapRatio, splitStages, type StageKind
 import { roundF } from '../temp.ts';
 import {
   accountUpdateSchema,
+  coffeeInputSchema,
   es1ProfileSchema,
   es1StageSchema,
   fellowOptInSchema,
@@ -1171,6 +1172,21 @@ test('a profile declining temperature is on or off, and may be absent on older p
   assert.equal(at(false).data?.decliningTemp, false);
   assert.equal(at().success, true, 'saved before it was editable');
   assert.equal(at('on').success, false, 'the wire spelling stays on the wire');
+});
+
+test('a coffee refuses a roast date that has not happened yet', () => {
+  const at = (roastDate: string | null) =>
+    coffeeInputSchema.safeParse({ name: 'Guji', roaster: 'Onyx', roastDate });
+  const day = (ahead: number) => new Date(Date.now() + ahead * 86400_000).toISOString();
+  assert.equal(
+    at(day(7).slice(0, 10)).error?.issues[0]?.message,
+    "Roast date can't be in the future",
+  );
+  assert.equal(at(day(7)).success, false, 'a timestamp ahead is ahead too');
+  assert.equal(at(day(0).slice(0, 10)).success, true);
+  assert.equal(at(day(-7).slice(0, 10)).success, true);
+  assert.equal(at(null).success, true);
+  assert.equal(at('last Tuesday').success, true, 'older coffees may hold free text');
 });
 
 test('a new bag takes a roast date as a plain date, or none', () => {

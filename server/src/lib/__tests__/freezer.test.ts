@@ -8,6 +8,7 @@ process.env.BREWLAB_DB = ':memory:';
 const { runMigrations } = await import('../migrate.ts');
 const { changeBag, changeFreezer, coffeeFor, publicCoffees, shelfOf } =
   await import('../coffees.ts');
+const { roastedAfterFreezing } = await import('../freezer.ts');
 
 function bench() {
   const db = new DatabaseSync(':memory:');
@@ -67,6 +68,17 @@ test('a freeze date may come before the bag was opened here, but not before its 
     400,
     "Freeze date can't be before the roast date",
   ]);
+});
+
+test('a roast date may not move past a day the bag was frozen', () => {
+  const db = bench();
+  const after = (roastDate: string | null) => roastedAfterFreezing(db, 'cof_mine', roastDate);
+  assert.equal(after('2026-03-20'), false, 'never frozen');
+  assert.ok(freezer(db, { kind: 'freeze', frozenOn: '2026-03-10' }).ok);
+  assert.equal(after('2026-03-11'), true);
+  assert.equal(after('2026-03-10'), false, 'frozen the day it was roasted');
+  assert.equal(after(null), false);
+  assert.equal(after('last Tuesday'), false, 'free text bounds nothing');
 });
 
 test('the freezer refuses what cannot happen to one bag', () => {

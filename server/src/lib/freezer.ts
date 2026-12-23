@@ -110,6 +110,13 @@ function overlaps(a: Omit<FreezerStint, 'id'>, b: Omit<FreezerStint, 'id'>) {
 const roastDay = (roastDate: string | null) =>
   roastDate && /^\d{4}-\d{2}-\d{2}/.test(roastDate) ? roastDate.slice(0, 10) : null;
 
+// True when moving the open bag's roast date here would put it after a day the bag was frozen,
+// which every freezer write refuses: the bag could then never come out.
+export function roastedAfterFreezing(db: DatabaseSync, coffeeId: string, roastDate: string | null) {
+  const roasted = roastDay(roastDate);
+  return roasted != null && currentFreezer(db, coffeeId).some((s) => s.frozenOn < roasted);
+}
+
 type Target = { roast_date: string | null; finished_at: string | null };
 
 // A spare is sealed, so never finished.

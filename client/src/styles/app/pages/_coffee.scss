@@ -28,13 +28,6 @@
 .bag-head-actions .card-menu .btn:hover {
   background: var(--wash-strong);
 }
-/* Stands in for the name, about where the header puts it. */
-.bag-skeleton-title {
-  width: min(40%, 320px);
-  height: 32px;
-  margin-top: 28px;
-  border-radius: var(--radius-md);
-}
 .bag-page {
   display: flex;
   flex-direction: column;

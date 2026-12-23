@@ -330,6 +330,7 @@ export default function CoffeeForm({
           <input
             type="date"
             value={form.roastDate ? form.roastDate.slice(0, 10) : ''}
+            max={new Date().toLocaleDateString('en-CA')}
             onChange={set('roastDate')}
           />
         </Field>

@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EDIT_LIMITS, baselineFor, targetsOf, type Coffee } from '@brewlab/shared';
+import {
+  EDIT_LIMITS,
+  PROFILE_ROASTER_MAX,
+  baselineFor,
+  targetsOf,
+  type Coffee,
+} from '@brewlab/shared';
 import { describeBaseline, readAnswer } from '../suggest.ts';
 import { ES1_GUIDE } from '../es1Guide.ts';
 
@@ -64,6 +70,16 @@ test('an answer is clamped into a profile, with its changes listed', () => {
   assert.deepEqual(read.suggestion.changes, ['Temperature 201 → 199 °F']);
   assert.equal(read.suggestion.flavorGoal, 'clarity');
   assert.equal(read.shot.brewTempF, 199, 'the raw answer is kept for the eval log');
+});
+
+test("the profile carries the coffee's roaster, cut to what a profile takes", () => {
+  const read = readAnswer(COFFEE, undefined, answer({}), stageId);
+  assert.ok(read.ok);
+  assert.equal(read.suggestion.profile.roasterName, 'Test roaster');
+
+  const long = readAnswer({ ...COFFEE, roaster: 'r'.repeat(120) }, undefined, answer({}), stageId);
+  assert.ok(long.ok, 'a long roaster does not sink the suggestion');
+  assert.equal(long.suggestion.profile.roasterName, 'r'.repeat(PROFILE_ROASTER_MAX));
 });
 
 test('the goal the person asked for wins over the one the model names', () => {
