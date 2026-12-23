@@ -1,4 +1,4 @@
-/* The New brew profile dialog: one filled row for the main path, a quiet row, and a warm panel for the AI start. */
+/* The New brew profile dialog: one tinted row for the main path, a quiet row, and a warm panel for the AI start. */
 .np-title {
   display: block;
   font-weight: 600;
@@ -47,7 +47,6 @@
 .np-row:active {
   transform: scale(0.985);
 }
-.np-scratch svg:not(.np-lead),
 .np-row svg:not(.np-lead) {
   flex: none;
   width: 20px;
@@ -78,15 +77,21 @@
 .np-scratch {
   padding: 18px 20px;
   border: 0;
-  background: var(--action);
-  color: var(--on-action);
+  /* Beige in every finish, so it never matches the AI panel, which takes the finish's colour. */
+  background: #f0e8d9;
+  color: var(--text);
 }
 .np-scratch:hover {
-  background: var(--action-hover);
+  background: #e9dfcc;
+}
+:root[data-theme='dark'] .np-scratch {
+  background: #39332b;
+}
+:root[data-theme='dark'] .np-scratch:hover {
+  background: #443d33;
 }
 .np-scratch .np-desc {
   margin-top: 2px;
-  color: inherit;
 }
 .np-row {
   padding: 14px 20px;
@@ -134,12 +139,15 @@
   border-radius: 10px;
   cursor: pointer;
 }
-.np-link svg {
-  width: 1.1em;
-  height: 1.1em;
+.np-arrow {
+  flex: none;
+  width: 0.9625rem;
+  height: 0.9625rem;
+  color: var(--action-ink);
   transition: transform 0.15s;
 }
-.np-link:hover:not(:disabled) svg {
+.np-scratch:hover .np-arrow,
+.np-link:hover:not(:disabled) .np-arrow {
   transform: translateX(3px);
 }
 .np-link:disabled {
@@ -246,6 +254,9 @@
   overscroll-behavior: contain;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+}
+[inert] > .np-coffees {
+  overflow: hidden;
 }
 .np-coffees button {
   display: flex;

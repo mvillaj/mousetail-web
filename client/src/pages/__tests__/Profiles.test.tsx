@@ -181,6 +181,29 @@ describe('Profiles picker, designing for a coffee', () => {
     expect(screen.getByRole('button', { name: 'Generate profile' })).toBeEnabled();
   });
 
+  it('keeps the search and Generate in place while the coffees load, and applies a search typed early', async () => {
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => (arrive = resolve));
+    stubFetch(async (url) => {
+      if (url === '/api/coffees') await arrived;
+      return library(url);
+    });
+    renderPage();
+    await chooseCoffeeView();
+
+    expect(screen.getByText('Loading your coffees')).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Generate profile' })).toBeDisabled();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search coffees' }), {
+      target: { value: 'wendelboe' },
+    });
+    arrive();
+
+    expect(await screen.findByRole('radio', { name: /Ethiopia Guji/ })).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /Kenya Kiambu/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('Loading your coffees')).not.toBeInTheDocument();
+  });
+
   it('filters the list by what is typed', async () => {
     stubFetch(library);
     renderPage();

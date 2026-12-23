@@ -106,6 +106,26 @@ export function CoffeeRowSkeleton({ index }: { index: number }) {
   );
 }
 
+// A coffee to choose in the new-profile dialog. A button for its styles; Placeholder makes it inert.
+export function CoffeeOptionSkeleton({ index }: { index: number }) {
+  return (
+    <button type="button">
+      <span className="np-thumb skeleton-photo" />
+      <span className="np-coffee-text">
+        <span className="np-title">
+          <SkeletonText>{sample(index).coffee}</SkeletonText>
+        </span>
+        <span className="np-desc">
+          <SkeletonText>Local roaster</SkeletonText>
+        </span>
+        <span className="np-meta">
+          <SkeletonText>light · washed · Ethiopia</SkeletonText>
+        </span>
+      </span>
+    </button>
+  );
+}
+
 // A row of the shot log, as Shots draws it: one table row on a wide screen, an entry on a narrow one.
 export function LogbookRowSkeleton({ index }: { index: number }) {
   return (
