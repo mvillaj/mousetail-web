@@ -1,6 +1,7 @@
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema';
 import {
   FLAVOR_GOALS,
+  PROFILE_ROASTER_MAX,
   TRANSITIONS,
   applyTargets,
   baselineFor,
@@ -216,7 +217,11 @@ export function readAnswer(
   const shot = applyTargets(base, s.shot);
 
   // Already within limits by construction, but held to the same standard as user input.
-  const profile = shotToProfile(shot, s.description, coffee.name, stageId);
+  const profile = {
+    ...shotToProfile(shot, s.description, coffee.name, stageId),
+    // A coffee's roaster may run longer than a profile's.
+    roasterName: coffee.roaster.trim().slice(0, PROFILE_ROASTER_MAX),
+  };
   const valid = es1ProfileSchema.safeParse(profile);
   if (!valid.success) {
     return {

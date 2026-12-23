@@ -9,6 +9,7 @@ import {
 } from '@brewlab/shared';
 import { bool, db, id, nowIso } from '../lib/db';
 import { optionalAuth, requireAuth, type AuthedRequest } from '../lib/auth';
+import { roastedAfterFreezing } from '../lib/freezer';
 import { toCoffee } from '../lib/rows';
 import {
   changeBag,
@@ -117,6 +118,15 @@ coffeeRouter.patch('/:id', (req: AuthedRequest, res) => {
     return;
   }
   const d = parsed.data;
+  // Only a changed date, so a coffee already saved this way can still be edited.
+  if (
+    d.roastDate &&
+    d.roastDate !== existing.roast_date &&
+    roastedAfterFreezing(db, existing.id, d.roastDate)
+  ) {
+    res.status(400).json({ error: "Roast date can't be after the freeze date" });
+    return;
+  }
   db.prepare(
     `UPDATE coffees SET name=?, roaster=?, origin=?, region=?, producer=?, varietal=?, process=?,
        roast_level=?, altitude_masl=?, roast_date=?, tasting_notes=?, url=?, notes=?, is_public=?

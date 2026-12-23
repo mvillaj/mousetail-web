@@ -88,7 +88,7 @@ const shot = (id: string, brewedAt: string, over: Partial<Shot> = {}) =>
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-function serve(start: Coffee, shots: Shot[], next?: Coffee) {
+function serve(start: Coffee, shots: Shot[], next?: Coffee, shotsReady?: Promise<void>) {
   const fetch = vi.fn(async (url: string, _init?: RequestInit) => {
     if (
       url === '/api/coffees/cof_1/bags' ||
@@ -98,7 +98,10 @@ function serve(start: Coffee, shots: Shot[], next?: Coffee) {
     )
       return json(200, next);
     if (url === '/api/coffees/cof_1') return json(200, start);
-    if (url.startsWith('/api/shots')) return json(200, shots);
+    if (url.startsWith('/api/shots')) {
+      await shotsReady;
+      return json(200, shots);
+    }
     return json(200, []);
   });
   vi.stubGlobal('fetch', fetch);
@@ -134,6 +137,50 @@ describe('Coffee page: loading', () => {
     act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
     expect(screen.getByRole('status')).toHaveTextContent('Loading coffee');
     expect(container.querySelector('.bag-photo')).toBeInTheDocument();
+  });
+
+  it("holds the shots' place unseen at first, then shows it while they are still coming", async () => {
+    vi.useFakeTimers();
+    let land = () => {};
+    const landed = new Promise<void>((resolve) => (land = resolve));
+    serve(coffee(), [shot('s_1', daysAgo(2))], undefined, landed);
+    const { container } = renderPage();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByRole('heading', { name: 'Kenya Kiambu' })).toBeInTheDocument();
+    const bar = container.querySelector('.bag-dialin .skeleton-text');
+    expect(bar).toBeInTheDocument();
+    expect(bar).not.toBeVisible();
+    expect(screen.getByRole('status')).not.toHaveTextContent('Loading shots');
+
+    await act(() => vi.advanceTimersByTimeAsync(LOADING_DELAY_MS));
+    expect(bar).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading shots');
+
+    land();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(container.querySelector('.skeleton-text')).toBeNull();
+  });
+
+  it('keeps the placeholders on screen when the coffee takes over from the page', async () => {
+    vi.useFakeTimers();
+    let land = () => {};
+    const landed = new Promise<void>((resolve) => (land = resolve));
+    const never = new Promise<Response>(() => {});
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url !== '/api/coffees/cof_1') return never;
+        await landed;
+        return json(200, coffee());
+      }),
+    );
+    const { container } = renderPage();
+    await act(() => vi.advanceTimersByTimeAsync(LOADING_DELAY_MS));
+    land();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByRole('heading', { name: 'Kenya Kiambu' })).toBeInTheDocument();
+    expect(container.querySelector('.bag-dialin .skeleton-text')).toBeVisible();
   });
 
   it('draws the whole page at once when it was loaded ahead, as a card does', async () => {

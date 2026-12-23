@@ -5,6 +5,7 @@ import {
   Check,
   LayoutGrid,
   List,
+  PackageCheck,
   Plus,
   Search,
   SlidersHorizontal,
@@ -22,9 +23,13 @@ import { Banner, Segmented } from '../components/ui';
 import Checkbox from '../components/Checkbox';
 import { ROAST_LEVELS } from '../lib/format';
 import {
+  BagDialInSkeleton,
+  BagShotsSkeleton,
+  BagSummarySkeleton,
   CoachSkeleton,
   CoffeeCardSkeleton,
   CoffeeRowSkeleton,
+  ConfidenceSkeleton,
   fillScreen,
   LogbookRowSkeleton,
   Placeholder,
@@ -676,22 +681,93 @@ export function LogbookSkeleton() {
   );
 }
 
-// Shaped like the coffee page; the gap above the title stands in for its back link.
+const SAMPLE_SPECS = [
+  { label: 'Origin', value: 'Ethiopia, Guji' },
+  { label: 'Process', value: 'Washed' },
+  { label: 'Varietal', value: 'Heirloom' },
+  { label: 'Altitude', value: '1,900 m' },
+  { label: 'Roast', value: 'Light' },
+];
+
+// Shaped for an open bag of the reader's own, the usual visit. A finished or frozen bag, or someone
+// else's coffee, still changes the dial-in card.
 export function CoffeeDetailSkeleton() {
   return (
-    <div className="bag-page">
-      <span className="skeleton-line bag-skeleton-title" />
-      <section className="card bag-sheet">
-        <div className="bag-photo-stage">
-          <div className="bag-photo" />
+    <>
+      <header className="page-head bag-head">
+        <Link className="back small dim" to="/coffees">
+          <ArrowLeft aria-hidden="true" />
+          My coffees
+        </Link>
+        <div className="bag-head-row">
+          <div>
+            <h1>
+              <SkeletonText>Ethiopia Guji</SkeletonText>
+            </h1>
+            <p className="bag-roaster">
+              <SkeletonText>Local roaster</SkeletonText>
+            </p>
+          </div>
+          <div className="bag-head-actions">
+            <span className="btn btn-primary skeleton-block">
+              <PackageCheck />
+              Finished the bag
+            </span>
+            <span className="card-menu">
+              <span className="btn btn-ghost btn-icon skeleton-block" />
+            </span>
+          </div>
         </div>
-        <div className="skeleton">
-          {Array.from({ length: 5 }, (_, i) => (
-            <span key={i} className="skeleton-line" />
-          ))}
-        </div>
-      </section>
-    </div>
+      </header>
+      <div className="bag-page">
+        <section className="card bag-sheet">
+          <div className="bag-photo-stage">
+            <div className="bag-photo skeleton-photo" />
+            <div className="fresh-dial" />
+          </div>
+          <div className="bag-label">
+            <p className="bag-roasted small">
+              <SkeletonText>Roasted Nov 20 In its window</SkeletonText>
+            </p>
+            <dl className="spec-label">
+              {SAMPLE_SPECS.map(({ label, value }) => (
+                <div key={label}>
+                  <dt>
+                    <SkeletonText>{label}</SkeletonText>
+                  </dt>
+                  <dd>
+                    <SkeletonText>{value}</SkeletonText>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="bag-notes">
+              <SkeletonText>Tastes of peach, jasmine and black tea</SkeletonText>
+            </p>
+          </div>
+        </section>
+        <section className="card bag-dialin">
+          <div className="card-head">
+            <h2>Dialing in</h2>
+            <ConfidenceSkeleton />
+          </div>
+          <BagDialInSkeleton />
+          <div className="bag-dialin-actions">
+            <span className="btn skeleton-block">
+              <Plus />
+              Log a shot
+            </span>
+          </div>
+        </section>
+        <section className="card bag-shots-card">
+          <div className="card-head">
+            <h2>Shots by bag</h2>
+            <BagSummarySkeleton />
+          </div>
+          <BagShotsSkeleton />
+        </section>
+      </div>
+    </>
   );
 }
 

@@ -1,9 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Coffee } from '@brewlab/shared';
 import CoffeeForm from '../CoffeeForm';
 import { AiProvider } from '../../lib/ai';
+import { addDays } from '../../lib/format';
 
 // The canvas work needs a real browser; here a photo comes out as it went in.
 vi.mock('../../lib/photo', () => ({
@@ -209,5 +210,26 @@ describe('CoffeeForm: reading the bag', () => {
     await userEvent.click(button);
     await screen.findByText('Check origin');
     expect(screen.queryByText('The server is down for maintenance')).not.toBeInTheDocument();
+  });
+});
+
+describe('CoffeeForm: the roast date', () => {
+  const today = new Date().toLocaleDateString('en-CA');
+
+  it('refuses a date after today, and saves today', async () => {
+    const { fetch } = serve();
+    const onSaved = vi.fn();
+    render(<CoffeeForm existing={saved()} onSaved={onSaved} />);
+    const date = screen.getByLabelText(/^Roast date/);
+
+    fireEvent.change(date, { target: { value: addDays(today, 1) } });
+    expect(date).toBeInvalid();
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(fetch).not.toHaveBeenCalled();
+
+    fireEvent.change(date, { target: { value: today } });
+    expect(date).toBeValid();
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
   });
 });

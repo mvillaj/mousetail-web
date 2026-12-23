@@ -1210,6 +1210,7 @@ export default function ProfileEditor() {
                     // Kept as '' when cleared, so it still beats the imported original's roaster.
                     patch({ roasterName: e.target.value })
                   }
+                  placeholder="Onyx Coffee Lab"
                   maxLength={PROFILE_ROASTER_MAX}
                 />
               </Field>

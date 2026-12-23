@@ -47,6 +47,9 @@ export const machineInputSchema = z.object({
   notes: z.string().max(2000).nullish(),
 });
 
+// Today somewhere on Earth can be tomorrow in UTC, so allow one day ahead.
+const latestToday = () => new Date(Date.now() + 86400_000).toISOString().slice(0, 10);
+
 export const coffeeInputSchema = z.object({
   name: z.string().min(1).max(120),
   roaster: z.string().min(1).max(120),
@@ -57,7 +60,13 @@ export const coffeeInputSchema = z.object({
   process: z.enum(['washed', 'natural', 'honey', 'anaerobic', 'experimental', 'other']).nullish(),
   roastLevel: z.enum(['light', 'medium-light', 'medium', 'medium-dark', 'dark']).nullish(),
   altitudeMasl: z.number().int().min(0).max(4000).nullish(),
-  roastDate: z.string().nullish(),
+  // Older coffees may hold a timestamp or free text, so only a date that is clearly ahead is refused.
+  roastDate: z
+    .string()
+    .refine((s) => !/^\d{4}-\d{2}-\d{2}/.test(s) || s.slice(0, 10) <= latestToday(), {
+      message: "Roast date can't be in the future",
+    })
+    .nullish(),
   tastingNotes: z.array(z.string().max(40)).max(12).default([]),
   url: z.string().url().max(500).nullish().or(z.literal('')),
   notes: z.string().max(4000).nullish(),
@@ -74,11 +83,7 @@ const dayUpToToday = (noun: string) =>
       const d = new Date(`${s}T00:00:00Z`);
       return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
     }, `${noun} must be a real date`)
-    // Today somewhere on Earth can be tomorrow in UTC, so allow one day ahead.
-    .refine(
-      (s) => s <= new Date(Date.now() + 86400_000).toISOString().slice(0, 10),
-      `${noun} can't be in the future`,
-    );
+    .refine((s) => s <= latestToday(), `${noun} can't be in the future`);
 
 // A spare keeps its own roast date; thawedOn takes a frozen one out.
 export const newBagSchema = z

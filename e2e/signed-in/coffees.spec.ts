@@ -239,3 +239,99 @@ test('keep a spare bag in the freezer, then open it as the next bag', async ({ p
   await expect(page.getByRole('region', { name: 'Spare bags' })).toHaveCount(0);
   await expect(page.getByText('One earlier bag')).toBeVisible();
 });
+
+// Placeholders that hold too little room push the page down as each answer lands.
+for (const { screen, width, height } of [
+  { screen: 'a phone', width: 390, height: 844 },
+  { screen: 'a tablet', width: 820, height: 1180 },
+  { screen: 'a desktop', width: 1440, height: 900 },
+]) {
+  test(`on ${screen}, a coffee lands where its placeholders were`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const daysAgo = (n: number) => new Date(Date.now() - n * 86400_000).toISOString();
+    const coffee = {
+      id: 'cof_1',
+      ownerName: 'E2E Brewer',
+      name: 'Guji Hambela',
+      roaster: 'E2E Roasters',
+      origin: 'Ethiopia',
+      region: 'Guji',
+      producer: null,
+      varietal: 'Heirloom',
+      process: 'washed',
+      roastLevel: 'light',
+      altitudeMasl: 2100,
+      roastDate: new Date(Date.now() - 20 * 86400_000).toLocaleDateString('en-CA'),
+      tastingNotes: ['peach', 'jasmine', 'black tea'],
+      url: null,
+      notes: null,
+      isPublic: false,
+      clonedFromId: null,
+      createdAt: daysAgo(18),
+      pinnedAt: null,
+      finishedAt: null,
+      bagOpenedAt: daysAgo(18),
+      freezer: [],
+      spareBags: [],
+      photoUrl: null,
+      pastBags: [],
+      avgRating: 4,
+    };
+    const shots = Array.from({ length: 6 }, (_, i) => ({
+      id: `shot_${i}`,
+      coffeeId: 'cof_1',
+      brewedAt: daysAgo(i + 1),
+      grindSetting: 4 + (i % 3) * 0.5,
+      grindMicrons: null,
+      doseG: 18,
+      yieldG: 36,
+      shotTimeS: i === 0 ? 17 : 28,
+      rating: 4,
+      tasteBalance: i === 0 ? -1 : 0,
+      flavourNotes: [],
+      notes: null,
+    }));
+    // Each answer waits for its release, so every stage is on screen to measure.
+    let releaseCoffee = (_ownerId: string) => {};
+    const owner = new Promise<string>((resolve) => (releaseCoffee = resolve));
+    let releaseShots = () => {};
+    const shotsReleased = new Promise<void>((resolve) => (releaseShots = resolve));
+    // Without a key the page adds a line saying so.
+    await page.route('**/api/ai/status', (route) => route.fulfill({ json: { enabled: true } }));
+    await page.route('**/api/coffees/cof_1', async (route) =>
+      route.fulfill({ json: { ...coffee, ownerId: await owner } }),
+    );
+    await page.route('**/api/shots?coffeeId=cof_1', async (route) => {
+      await shotsReleased;
+      await route.fulfill({ json: shots });
+    });
+
+    const parts = ['.bag-head h1', '.bag-sheet', '.bag-dialin', '.bag-shots-card'] as const;
+    const tops = () =>
+      Promise.all(
+        parts.map(async (part) => (await page.locator(`main ${part}`).boundingBox())?.y ?? NaN),
+      );
+    const expectHeld = (now: number[], before: number[]) =>
+      parts.forEach((part, i) =>
+        expect.soft(Math.abs(now[i] - before[i]), `${part} moved`).toBeLessThan(2),
+      );
+
+    const me = page.waitForResponse('**/api/auth/me');
+    await page.goto('/coffees/cof_1');
+    const { id: ownerId } = await (await me).json();
+    await expect(
+      page.locator('.shell:not(.shell-loading) .bag-sheet .skeleton-photo'),
+    ).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const placeholders = await tops();
+
+    releaseCoffee(ownerId);
+    await expect(page.getByRole('heading', { level: 1, name: coffee.name })).toBeVisible();
+    const withCoffee = await tops();
+    expectHeld(withCoffee, placeholders);
+
+    releaseShots();
+    await expect(page.locator('.bag-shots .skeleton-text')).toHaveCount(0);
+    expectHeld(await tops(), placeholders);
+  });
+}
