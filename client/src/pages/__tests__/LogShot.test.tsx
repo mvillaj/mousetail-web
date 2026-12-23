@@ -18,6 +18,7 @@ const machine = {
   notes: null,
   createdAt: '2026-10-11T00:00:00Z',
 };
+vi.mock('../../lib/auth', () => ({ useAuth: () => ({ user: { tempUnit: 'F' } }) }));
 vi.mock('../../lib/machines', () => ({
   useMachines: () => ({ machines: [machine], active: machine }),
 }));

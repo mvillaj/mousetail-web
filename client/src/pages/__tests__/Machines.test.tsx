@@ -7,6 +7,9 @@ import Machines from '../Machines';
 
 const reload = vi.fn(async () => {});
 let machines: Machine[] = [];
+
+const viewer = { tempUnit: 'F' };
+vi.mock('../../lib/auth', () => ({ useAuth: () => ({ user: viewer }) }));
 vi.mock('../../lib/machines', () => ({
   useMachines: () => ({ machines, active: activeMachine(machines), reload }),
 }));
@@ -47,6 +50,7 @@ const openMenu = (m: Machine) =>
 
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
+  viewer.tempUnit = 'F';
   machines = [es1, generic];
   reload.mockClear();
   fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
@@ -169,6 +173,27 @@ describe('Add a machine', () => {
     await userEvent.type(min, '230');
     expect(add).toBeDisabled();
     expect(screen.getByText('The min temperature must be below the max.')).toBeInTheDocument();
+  });
+
+  it('takes and shows a range in Celsius for someone who reads it', async () => {
+    viewer.tempUnit = 'C';
+    const add = await openCustom();
+    expect(card(generic).getByText('Temperature range').nextElementSibling).toHaveTextContent(
+      '80–105°C',
+    );
+    const max = screen.getByLabelText('Max temp (°C)');
+    expect(max).toHaveValue(105);
+    await userEvent.clear(max);
+    // Rounds to 80, the minimum.
+    await userEvent.type(max, '80.1');
+    expect(add).toBeDisabled();
+    await userEvent.clear(max);
+    await userEvent.type(max, '95.5');
+    await userEvent.click(add);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).limits.tempC).toEqual({
+      min: 80,
+      max: 95.5,
+    });
   });
 
   it('sends one request however often the button is pressed', async () => {

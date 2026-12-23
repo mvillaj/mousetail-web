@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import { ArrowLeft, Copy, SendHorizontal } from 'lucide-react';
 import {
+  formatTemp,
   totalDurationS,
   yieldG,
   type BrewProfileRecord,
@@ -14,7 +15,8 @@ import { useAuth } from '../lib/auth';
 import { Banner } from '../components/ui';
 import { ProfileCurve, STAGE_NAME } from '../components/charts';
 import GetProfileDialog, { espressoMachine } from '../components/GetProfileDialog';
-import { fmt, tempF } from '../lib/format';
+import { fmt } from '../lib/format';
+import { useTempUnit } from '../hooks/useTempUnit';
 
 function pressure(s: Es1Stage) {
   return s.pressureBar === s.endPressureBar
@@ -27,6 +29,7 @@ export default function ProfileView({ record }: { record: BrewProfileRecord }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const p = record.profile;
+  const tempUnit = useTempUnit();
   const fellow = useApi<FellowConnectionStatus>(user ? '/fellow/status' : null);
   const machine = espressoMachine(fellow.data);
   const [getting, setGetting] = useState(false);
@@ -97,7 +100,7 @@ export default function ProfileView({ record }: { record: BrewProfileRecord }) {
       <section className="card mb-4" aria-label="Pressure curve">
         <ProfileCurve profile={p} />
         <div className="row-wrap small mt-2">
-          <span className="tag mono">{tempF(p.brewTempC)}</span>
+          <span className="tag mono">{formatTemp(p.brewTempC, tempUnit)}</span>
           <span className="tag mono">
             {p.doseG} → {yieldG(p)} g
           </span>

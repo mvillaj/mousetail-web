@@ -681,6 +681,12 @@ test('transitions and declining temperature reach the profile', () => {
   assert.equal(p.decliningTemp, true);
 });
 
+test('a changed temperature is listed in the unit asked for', () => {
+  const base = baselineFor(LIGHT);
+  const shot = edit(base, { brewTempF: 199 });
+  assert.deepEqual(describeEdits(base, shot, 'C'), ['Temperature 94 → 93 °C']);
+});
+
 test('the changes are listed in plain words, and none when nothing moved', () => {
   const base = baselineFor(LIGHT);
   assert.deepEqual(describeEdits(base, applyTargets(base, targetsOf(base))), []);

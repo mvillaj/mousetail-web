@@ -29,6 +29,7 @@ import {
   type ShareableRow,
 } from '../lib/share-links';
 import { toProfile } from '../lib/rows';
+import { tempUnitOf } from '../lib/temp-unit';
 import {
   isSessionExpired,
   profileOrigin,
@@ -442,7 +443,7 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
   // A push replaces the machine's copy, so an edit made in the Fellow app since the last sync is surfaced first.
   const drifted =
     updatable && req.body?.overwrite !== true
-      ? machineDrift(row.synced_wire, row.fellow_profile_id, onMachine)
+      ? machineDrift(row.synced_wire, row.fellow_profile_id, onMachine, tempUnitOf(db, req.userId!))
       : null;
   if (drifted) {
     const message =
@@ -576,7 +577,14 @@ async function loadSentProfile(req: AuthedRequest, res: Response) {
 fellowRouter.get('/check/:profileId', async (req: AuthedRequest, res) => {
   const sent = await loadSentProfile(req, res);
   if (!sent) return;
-  res.json(checkAgainstMachine(sent.row.synced_wire, sent.row.fellow_profile_id, sent.onMachine));
+  res.json(
+    checkAgainstMachine(
+      sent.row.synced_wire,
+      sent.row.fellow_profile_id,
+      sent.onMachine,
+      tempUnitOf(db, req.userId!),
+    ),
+  );
 });
 
 // Fellow's copy replaces the one here: the way out of a drift warning without sending.

@@ -253,3 +253,27 @@ test('a changed dose or stage is not a match', () => {
 test('with no saved copy to compare, an edited profile stays unsent', () => {
   assert.equal(matchesSyncedCopy(fromEs1Wire(wire), wire, null), false);
 });
+
+test('a half degree C is a change, even where both read as the same whole °F', () => {
+  const half = { ...wire, temperature: 92.5 };
+  assert.deepEqual(wireChanges(wire, half, 'C'), [
+    { label: 'Temperature', was: '93 °C', now: '92.5 °C' },
+  ]);
+  assert.deepEqual(wireChanges(wire, half, 'F'), [
+    { label: 'Temperature', was: '199.4 °F', now: '198.5 °F' },
+  ]);
+  const edited = { ...fromEs1Wire(wire), brewTempC: 92.5 };
+  assert.equal(matchesSyncedCopy(edited, wire, JSON.stringify(wire)), false);
+});
+
+test('a temperature rounded on its way back from Fellow is not a change, in either unit', () => {
+  const sent = { ...wire, temperature: 93.88888888888889 };
+  for (const unit of ['F', 'C'] as const) {
+    assert.deepEqual(wireChanges(sent, { ...wire, temperature: 93.88 }, unit), []);
+  }
+});
+
+test('drift is reported in the unit asked for', () => {
+  const drift = machineDrift(JSON.stringify(wire), 'fp_1', [{ ...wire, temperature: 90 }], 'C');
+  assert.deepEqual(drift, [{ label: 'Temperature', was: '93 °C', now: '90 °C' }]);
+});

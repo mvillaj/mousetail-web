@@ -2,6 +2,7 @@ import type { Es1Profile } from './es1.ts';
 import type { GrinderCalibration, GrinderScale } from './grinders.ts';
 import type { MachineCapabilities, MachineLimits } from './machines.ts';
 import type { LatteArtPattern, MilkDrink } from './schemas.ts';
+import type { TempUnit } from './temp.ts';
 
 export interface PublicUser {
   id: string;
@@ -19,6 +20,8 @@ export interface PublicUser {
   isAdmin: boolean;
   // When getting started was finished or skipped. Null sends the user there first.
   onboardedAt: string | null;
+  // How temperatures are shown. Everything is stored and sent in Celsius.
+  tempUnit: TempUnit;
 }
 
 // Profile plus bench in one round trip: the shell needs both to render.

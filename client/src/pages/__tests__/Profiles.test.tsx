@@ -16,6 +16,7 @@ import Profiles from '../Profiles';
 
 let ai: AiStatus;
 vi.mock('../../lib/ai', () => ({ useAi: () => ai }));
+vi.mock('../../lib/auth', () => ({ useAuth: () => ({ user: { tempUnit: 'F' } }) }));
 
 const coffee = (over: Partial<Coffee>): Coffee => ({
   id: 'cof_1',

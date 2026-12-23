@@ -3,18 +3,7 @@ export const fmt = (n: number | null | undefined, digits = 1) =>
 
 export const ratio = (dose: number, out: number) => formatRatio(out / dose);
 
-// Storage stays Celsius; see packages/shared/src/temp.ts. Re-exported so the server can convert too.
-import {
-  formatRatio,
-  roundF,
-  type LatteArtPattern,
-  type MilkDrink,
-  type Shot,
-} from '@brewlab/shared';
-
-export { cToF, fToC, roundF } from '@brewlab/shared';
-
-export const tempF = (c: number | null | undefined) => (c == null ? '—' : `${roundF(c)} °F`);
+import { formatRatio, type LatteArtPattern, type MilkDrink, type Shot } from '@brewlab/shared';
 
 export function relativeDate(iso: string): string {
   const then = new Date(iso);

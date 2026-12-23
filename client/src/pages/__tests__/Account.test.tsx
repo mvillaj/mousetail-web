@@ -17,6 +17,7 @@ const local: PublicUser = {
   createdAt: '2026-01-02T00:00:00.000Z',
   isAdmin: false,
   onboardedAt: '2026-01-02T00:00:00.000Z',
+  tempUnit: 'F',
 };
 
 const setUser = vi.fn();
@@ -92,6 +93,32 @@ describe('Account page', () => {
     expect(screen.getByRole('group', { name: 'Email' })).toHaveTextContent('ada@example.com');
     expect(screen.queryByRole('textbox', { name: 'Email' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  });
+
+  it('saves the temperature unit on the tap and takes the account it returns', async () => {
+    const celsius: PublicUser = { ...local, tempUnit: 'C' };
+    const fetch = stubFetch((url) =>
+      url === '/api/auth/me/temp-unit' ? json(200, celsius) : json(404),
+    );
+    renderPage();
+    expect(screen.getByRole('button', { name: '°F' })).toHaveAttribute('aria-pressed', 'true');
+    // Already chosen, so there is nothing to save.
+    fireEvent.click(screen.getByRole('button', { name: '°F' }));
+    expect(fetch).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '°C' }));
+    expect(screen.getByRole('button', { name: '°C' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(setUser).toHaveBeenCalledWith(celsius));
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({ tempUnit: 'C' });
+  });
+
+  it('goes back to the saved unit and says why when the change fails', async () => {
+    stubFetch(() => json(500, { error: 'The server fell over' }));
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: '°C' }));
+    expect(await screen.findByText('The server fell over')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '°F' })).toHaveAttribute('aria-pressed', 'true');
+    expect(setUser).not.toHaveBeenCalled();
   });
 
   it('can clear both names, as signup leaves them optional', async () => {

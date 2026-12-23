@@ -7,6 +7,7 @@ import { isAdmin, isClerkNotFound, requireAuth, type AuthedRequest } from '../li
 import { clerkErrorMessage, profileFromClerk } from '../lib/clerk-profile';
 import { markOnboarded } from '../lib/onboarding';
 import { savePublicIdentity } from '../lib/public-identity';
+import { saveTempUnit } from '../lib/temp-unit';
 import { machinesFor } from './machines';
 
 export const authRouter: Router = Router();
@@ -21,6 +22,7 @@ const publicUser = (r: any): PublicUser => ({
   createdAt: r.created_at,
   isAdmin: isAdmin(r.id),
   onboardedAt: r.onboarded_at ?? null,
+  tempUnit: r.temp_unit,
 });
 
 const readUser = (userId: string) =>
@@ -69,6 +71,14 @@ authRouter.patch('/me/public-identity', requireAuth, (req: AuthedRequest, res) =
   const result = savePublicIdentity(db, req.userId!, req.body);
   if (!result.ok) {
     res.status(result.status).json({ error: result.error });
+    return;
+  }
+  res.json(readUser(req.userId!));
+});
+
+authRouter.patch('/me/temp-unit', requireAuth, (req: AuthedRequest, res) => {
+  if (!saveTempUnit(db, req.userId!, req.body)) {
+    res.status(400).json({ error: 'Choose °F or °C' });
     return;
   }
   res.json(readUser(req.userId!));

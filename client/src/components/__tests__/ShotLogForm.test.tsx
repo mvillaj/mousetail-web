@@ -16,6 +16,9 @@ import ShotLogForm from '../ShotLogForm';
 const apiMock = vi.fn();
 vi.mock('../../lib/api', () => ({ api: (...args: unknown[]) => apiMock(...args) }));
 
+const viewer = { tempUnit: 'F' };
+vi.mock('../../lib/auth', () => ({ useAuth: () => ({ user: viewer }) }));
+
 const es1Spec = BUILT_IN_MACHINES.find((m) => m.id === 'fellow-es1')!;
 const genericSpec = BUILT_IN_MACHINES.find((m) => m.id === 'generic-espresso')!;
 
@@ -136,6 +139,7 @@ beforeEach(() => {
   apiMock.mockReset();
   apiMock.mockResolvedValue({ shot: { id: 'sht_1' }, suggestion: {} });
   current = machine(es1Spec);
+  viewer.tempUnit = 'F';
 });
 
 describe('ShotLogForm', () => {
@@ -210,6 +214,32 @@ describe('ShotLogForm', () => {
     const recipe = screen.getByText('Recipe').closest('details')!;
     expect(recipe).not.toHaveAttribute('open');
     expect(recipe).toHaveTextContent('Classic · 18 g in · 199 °F');
+  });
+
+  it('takes a half degree in Celsius, within the machine’s own range', async () => {
+    viewer.tempUnit = 'C';
+    renderForm();
+    const temp = screen.getByLabelText('Temperature (°C)');
+    expect(temp).toHaveValue(93);
+    expect(screen.getByText('50–94 °C on this machine')).toBeInTheDocument();
+    await userEvent.clear(temp);
+    await userEvent.type(temp, '92.5');
+    expect(screen.getByText('Recipe').closest('details')).toHaveTextContent('92.5 °C');
+    await userEvent.type(screen.getByLabelText('Time (s)'), '28');
+    await userEvent.click(logButton());
+    await waitFor(() => expect(apiMock).toHaveBeenCalled());
+    expect(body()).toMatchObject({ brewTempC: 92.5 });
+  });
+
+  it('saves a temperature that reads as the limit at the limit itself', async () => {
+    // 92.9 °C reads 199 °F, as the profile's 93 °C does.
+    current = { ...current, limits: { ...current.limits, tempC: { min: 50, max: 92.9 } } };
+    renderForm();
+    expect(screen.getByLabelText('Temperature (°F)')).toHaveValue(199);
+    await userEvent.type(screen.getByLabelText('Time (s)'), '28');
+    await userEvent.click(logButton());
+    await waitFor(() => expect(apiMock).toHaveBeenCalled());
+    expect(body()).toMatchObject({ brewTempC: 92.9 });
   });
 
   it('has no profile or pre-infusion on a machine without profiles', async () => {

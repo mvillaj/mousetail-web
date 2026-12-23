@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ES1_LIMITS, TRANSITIONS } from './es1.ts';
 import { usernameProblem } from './identity.ts';
+import { TEMP_UNITS } from './temp.ts';
 
 const L = ES1_LIMITS;
 
@@ -242,6 +243,8 @@ export const accountUpdateSchema = z.object({
   firstName: z.string().trim().max(256),
   lastName: z.string().trim().max(256),
 });
+
+export const tempUnitSchema = z.object({ tempUnit: z.enum(TEMP_UNITS) });
 
 // Empty clears the username, so the byline falls back to initials.
 export const publicIdentitySchema = z.object({

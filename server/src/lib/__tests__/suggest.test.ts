@@ -68,6 +68,9 @@ test('an answer is clamped into a profile, with its changes listed', () => {
   const read = readAnswer(COFFEE, undefined, answer({ brewTempF: 199 }), stageId);
   assert.ok(read.ok);
   assert.deepEqual(read.suggestion.changes, ['Temperature 201 → 199 °F']);
+  const celsius = readAnswer(COFFEE, undefined, answer({ brewTempF: 199 }), stageId, 'C');
+  assert.ok(celsius.ok);
+  assert.deepEqual(celsius.suggestion.changes, ['Temperature 94 → 93 °C']);
   assert.equal(read.suggestion.flavorGoal, 'clarity');
   assert.equal(read.shot.brewTempF, 199, 'the raw answer is kept for the eval log');
 });

@@ -2,11 +2,16 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import {
+  TEMP_STEP,
+  fitTempToLimits,
   formatRatio,
+  formatTemp,
   grindBucket,
   grindSettingError,
   openCoffees,
   settingToMicrons,
+  shownTemp,
+  storedTemp,
   yieldG,
   type BrewProfileRecord,
   type Coffee,
@@ -17,7 +22,8 @@ import {
 import { api } from '../lib/api';
 import { useMachines } from '../lib/machines';
 import { useLeaveGuard } from '../hooks/useLeaveGuard';
-import { fToC, fmt, roundF } from '../lib/format';
+import { fmt } from '../lib/format';
+import { useTempUnit } from '../hooks/useTempUnit';
 import { Banner, Field, RatingInput } from './ui';
 import GrindDial from './GrindDial';
 import ShotGlass from './ShotGlass';
@@ -58,6 +64,7 @@ const TASTE_CHOICES = [
 export default function ShotLogForm(props: Props) {
   const { coffees: allCoffees, grinders, profiles, defaultCoffeeId, basedOn, editing } = props;
   const { machines, active } = useMachines();
+  const tempUnit = useTempUnit();
   // The recipe and grind come from the shot being corrected, else the one being followed.
   const source = editing ?? basedOn;
   // A finished coffee stays only when the form was opened on it or one of its shots.
@@ -96,7 +103,7 @@ export default function ShotLogForm(props: Props) {
       : basedOn
         ? ''
         : String(initialProfile ? yieldG(initialProfile.profile) : 36),
-    brewTempF: initialC == null ? '' : String(roundF(initialC)),
+    brewTemp: initialC == null ? '' : String(shownTemp(initialC, tempUnit)),
     shotTimeS: editing ? String(editing.shotTimeS) : '',
     taste: editing?.tasteBalance ?? null,
     rating: editing?.rating ?? null,
@@ -112,12 +119,11 @@ export default function ShotLogForm(props: Props) {
   const [yieldGrams, setYieldGrams] = useState(initial.yieldGrams);
   // Measured every time, so never copied: a copied time would feed the coach a number nobody read.
   const [shotTimeS, setShotTimeS] = useState(initial.shotTimeS);
-  // Celsius is what's stored; °F is only how it's shown, so an untouched value saves exactly.
-  const [brewTemp, setBrewTemp] = useState<{ c: number | null; f: string }>({
+  // Celsius is what's stored; the text is only how it's shown, so an untouched value saves exactly.
+  const [brewTemp, setBrewTemp] = useState<{ c: number | null; text: string }>({
     c: initialC,
-    f: initial.brewTempF,
+    text: initial.brewTemp,
   });
-  const brewTempF = brewTemp.f;
   const [taste, setTaste] = useState<number | null>(initial.taste);
   const [rating, setRating] = useState<number | null>(initial.rating);
   const [flavourNotes, setFlavourNotes] = useState(initial.flavourNotes);
@@ -157,7 +163,7 @@ export default function ShotLogForm(props: Props) {
     profileId !== initial.profileId ||
     doseG !== initial.doseG ||
     yieldGrams !== initial.yieldGrams ||
-    brewTempF !== initial.brewTempF;
+    brewTemp.text !== initial.brewTemp;
   useLeaveGuard(
     edited && !busy,
     editing
@@ -171,7 +177,7 @@ export default function ShotLogForm(props: Props) {
     if (!p) return;
     setDoseG(String(p.doseG));
     setYieldGrams(String(yieldG(p)));
-    setBrewTemp({ c: p.brewTempC, f: String(roundF(p.brewTempC)) });
+    setBrewTemp({ c: p.brewTempC, text: String(shownTemp(p.brewTempC, tempUnit)) });
   }
 
   async function submit(e: React.FormEvent) {
@@ -205,7 +211,8 @@ export default function ShotLogForm(props: Props) {
         yieldG: Number(yieldGrams),
         shotTimeS: Number(shotTimeS),
         preInfusionS,
-        brewTempC: brewTemp.c,
+        // Here rather than while typing: the machine or profile may be picked after.
+        brewTempC: brewTemp.c == null ? null : fitTempToLimits(brewTemp.c, tempUnit, tempRange),
         // Not on the form, so a correction carries them through untouched.
         wdt: editing ? editing.wdt : true,
         basket: editing?.basket ?? null,
@@ -255,7 +262,7 @@ export default function ShotLogForm(props: Props) {
   const recipeSummary = [
     record?.name,
     dose > 0 ? `${fmt(dose)} g in` : null,
-    brewTempF !== '' ? `${brewTempF} °F` : null,
+    brewTemp.text !== '' ? `${brewTemp.text} °${tempUnit}` : null,
     machines.length > 1 ? machine?.name : null,
   ]
     .filter(Boolean)
@@ -494,20 +501,20 @@ export default function ShotLogForm(props: Props) {
               />
             </Field>
             <Field
-              label="Temperature (°F)"
-              hint={`${roundF(tempRange.min)}–${roundF(tempRange.max)} °F on this machine`}
+              label={`Temperature (°${tempUnit})`}
+              hint={`${shownTemp(tempRange.min, tempUnit)}–${formatTemp(tempRange.max, tempUnit)} on this machine`}
             >
               <input
                 type="number"
-                inputMode="numeric"
-                step="1"
-                min={roundF(tempRange.min)}
-                max={roundF(tempRange.max)}
-                value={brewTempF}
+                inputMode={tempUnit === 'C' ? 'decimal' : 'numeric'}
+                step={TEMP_STEP[tempUnit]}
+                min={shownTemp(tempRange.min, tempUnit)}
+                max={shownTemp(tempRange.max, tempUnit)}
+                value={brewTemp.text}
                 onChange={(e) =>
                   setBrewTemp({
-                    c: e.target.value === '' ? null : fToC(Number(e.target.value)),
-                    f: e.target.value,
+                    c: e.target.value === '' ? null : storedTemp(Number(e.target.value), tempUnit),
+                    text: e.target.value,
                   })
                 }
               />
