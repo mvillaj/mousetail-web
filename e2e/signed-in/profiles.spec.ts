@@ -110,6 +110,16 @@ test('a suggested profile lists its changes and designs again for another goal',
   await expect(page.getByLabel('Name')).toHaveValue('Suggest e2e - body');
   await expect(note.getByRole('button', { name: 'Body' })).toHaveAttribute('aria-pressed', 'true');
   expect(goalsAsked).toEqual([undefined, 'body']);
+
+  // Saving keeps the page: same field, same place down the page, and only the note goes.
+  const name = await page.getByLabel('Name').elementHandle();
+  await page.getByRole('button', { name: 'Add step' }).scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
+  await expect(note).toHaveCount(0);
+  expect(await name?.evaluate((el) => el.isConnected)).toBe(true);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 });
 
 // The Fellow app runs 1:1 to 1:5 in half steps, so 1:5 must save.

@@ -1,5 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
+import * as m from 'motion/react-m';
 import { ArrowDown, ArrowUp, Copy, Plus, QrCode, RefreshCw, Send, Sparkles, X } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -32,10 +33,11 @@ import {
   PROFILE_DESCRIPTION_MAX,
   PROFILE_ROASTER_MAX,
 } from '@brewlab/shared';
-import { api, ApiError, useApi } from '../lib/api';
+import { api, ApiError, rememberAnswer, useApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useDelayPassed } from '../hooks/useDelayPassed';
 import { useLeaveGuard } from '../hooks/useLeaveGuard';
+import { KEEP_SCROLL } from '../hooks/useScrollToTop';
 import { useElapsed } from '../hooks/useElapsed';
 import { isSuggestionState, requestSuggestion } from '../hooks/useSuggestProfile';
 import {
@@ -59,6 +61,7 @@ import {
   timeTicks,
 } from '../components/charts';
 import { fmt } from '../lib/format';
+import { EASE_OUT } from '../lib/motion';
 import { useTempUnit } from '../hooks/useTempUnit';
 import { SendResult, SendSteps, type SendOutcome } from '../components/SendFlow';
 import ProfileDrift, { type DriftChange } from '../components/ProfileDrift';
@@ -185,9 +188,6 @@ export default function ProfileEditor() {
   const [profile, setProfile] = useState<Es1Profile>(draft?.draft ?? BLANK);
   const [isPublic, setIsPublic] = useState(false);
   const [description, setDescription] = useState(draft?.draft.description ?? '');
-  // The shell remounts per address, so a newly created profile's page is told it was saved.
-  const justSaved =
-    typeof routeState === 'object' && routeState !== null && 'justSaved' in routeState;
   const [status, setStatus] = useState<{ kind: 'bad' | 'info'; text: string } | null>(null);
   const [sendFlow, setSendFlow] = useState<SendFlow | null>(null);
   const [shareFlow, setShareFlow] = useState<ShareFlow | null>(null);
@@ -232,16 +232,18 @@ export default function ProfileEditor() {
   // Sending is opt-in per user. Until then the editor says nothing about Fellow.
   const fellowOn = fellow.data?.optedIn === true;
 
+  // The form is editable while a fresh copy loads, so a late answer MUST NOT replace newer edits.
+  const showRecord = useEffectEvent((saved: BrewProfileRecord) => {
+    const savedDescription = saved.description ?? '';
+    setSavedSnapshot(snapshotOf(saved.profile, savedDescription, saved.isPublic));
+    if (edited && loadedId === saved.id) return;
+    setProfile(saved.profile);
+    setIsPublic(saved.isPublic);
+    setDescription(savedDescription);
+    setLoadedId(saved.id);
+  });
   useEffect(() => {
-    if (record.data) {
-      setProfile(record.data.profile);
-      setIsPublic(record.data.isPublic);
-      setDescription(record.data.description ?? '');
-      setSavedSnapshot(
-        snapshotOf(record.data.profile, record.data.description ?? '', record.data.isPublic),
-      );
-      setLoadedId(record.data.id);
-    }
+    if (record.data) showRecord(record.data);
   }, [record.data]);
 
   const total = totalDurationS(profile);
@@ -454,6 +456,8 @@ export default function ProfileEditor() {
   async function save(): Promise<{ saved: true } | { saved: false; error: string }> {
     setSaving(true);
     setStatus(null);
+    // What is on screen is what gets saved, so a design still on its way MUST NOT replace it.
+    redesignRequest.current?.abort();
     // iOS keeps focus in the field on Save, so the blur-time fit may not have run.
     const fit = fitRampDown(shot);
     const toSave = fit ? { ...profile, stages: buildStages(fit.shot) } : profile;
@@ -473,12 +477,15 @@ export default function ProfileEditor() {
         const created = await api<BrewProfileRecord>('/profiles', { method: 'POST', body });
         // The form already holds what was saved, so there is nothing to wait for.
         setLoadedId(created.id);
-        navigate(`/profiles/${created.id}`, { replace: true, state: { justSaved: true } });
+        rememberAnswer(`/profiles/${created.id}`, created);
+        navigate(`/profiles/${created.id}`, { replace: true, state: KEEP_SCROLL });
+        setSavedSnapshot(sent);
       } else {
         await api(`/profiles/${id}`, { method: 'PATCH', body });
+        // Before the reload, so only what was typed since the save counts as an edit.
+        setSavedSnapshot(sent);
         await record.reload();
       }
-      setSavedSnapshot(sent);
       return { saved: true };
     } catch (err) {
       return { saved: false, error: (err as Error).message };
@@ -618,8 +625,9 @@ export default function ProfileEditor() {
         setSendFlow({
           step: 'checked',
           title: 'Not on your machine',
-          message: 'This profile is no longer on your machine.',
-          canSend: false,
+          message:
+            'This profile is no longer on your machine. Sending adds it again as a new profile.',
+          canSend: true,
         });
       }
     } catch (err) {
@@ -632,12 +640,42 @@ export default function ProfileEditor() {
     }
   }
 
+  // A copy that arrives after the person left MUST NOT pull them away.
+  const open = useRef(false);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+
+  // Fellow's own profiles can't be published, but a copy can.
+  async function duplicate() {
+    if (edited && !window.confirm('Duplicate without your unsaved changes? They will be lost.'))
+      return;
+    setBusy(true);
+    try {
+      const copy = await api<BrewProfileRecord>(`/profiles/${id}/clone`, { method: 'POST' });
+      if (open.current) navigate(`/profiles/${copy.id}`);
+    } catch (err) {
+      setBusy(false);
+      toast({
+        kind: 'error',
+        title: `Couldn’t duplicate “${profile.name}”`,
+        description: (err as Error).message,
+      });
+    }
+  }
+
   // Fellow's copy replaces this one; the form follows once the record reloads.
   async function useFellowVersion() {
     setBusy(true);
     try {
-      await api(`/fellow/pull/${id}`, { method: 'POST' });
-      await record.reload();
+      const pulled = await api<BrewProfileRecord>(`/fellow/pull/${id}`, { method: 'POST' });
+      // Unsaved edits are given up here, so Fellow's version replaces them. Shown from the answer:
+      // a reload that failed would leave the old values looking saved.
+      setSavedSnapshot(latestSnapshot.current);
+      record.setData(pulled);
       setSendFlow({
         step: 'done',
         title: 'Updated from Fellow',
@@ -725,9 +763,8 @@ export default function ProfileEditor() {
       <SaveButton
         label="Save"
         onSave={saveFromButton}
-        disabled={busy || overLimit || (!isNew && !edited)}
+        disabled={busy || overLimit || (!isNew && !edited && !saving)}
         edited={edited}
-        initiallySaved={justSaved}
       />
     </div>
   );
@@ -740,78 +777,88 @@ export default function ProfileEditor() {
         </div>
       ) : null}
 
-      {draft ? (
-        <section className="suggestion-note mb-4" aria-labelledby="suggestion-title">
-          <div className="suggestion-body">
-            <div className="note-head">
-              <span className="note-mark" aria-hidden="true">
-                <Sparkles size={16} strokeWidth={2.25} />
-              </span>
-              <div>
-                <p className="note-eyebrow">Suggested starting point</p>
-                <h2 id="suggestion-title">For {draft.coffeeName}</h2>
+      <AnimatePresence initial={false}>
+        {draft ? (
+          // Folds away once saved, so the form slides up instead of jumping.
+          <m.div
+            key="suggestion"
+            className="suggestion-fold"
+            exit={{ height: 0, opacity: 0, pointerEvents: 'none' }}
+            transition={{ duration: 0.28, ease: EASE_OUT }}
+          >
+            <section className="suggestion-note mb-4" aria-labelledby="suggestion-title">
+              <div className="suggestion-body">
+                <div className="note-head">
+                  <span className="note-mark" aria-hidden="true">
+                    <Sparkles size={16} strokeWidth={2.25} />
+                  </span>
+                  <div>
+                    <p className="note-eyebrow">Suggested starting point</p>
+                    <h2 id="suggestion-title">For {draft.coffeeName}</h2>
+                  </div>
+                </div>
+                <p className="note-reason">{draft.rationale}</p>
+                <div className="suggestion-changes">
+                  <p className="note-eyebrow" id="suggestion-changes">
+                    Changed from the starting rules
+                  </p>
+                  {draft.changes.length ? (
+                    <ul aria-labelledby="suggestion-changes">
+                      {draft.changes.map((change) => (
+                        <li key={change}>{change}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>Nothing. The rules' curve already suits this coffee.</p>
+                  )}
+                </div>
               </div>
-            </div>
-            <p className="note-reason">{draft.rationale}</p>
-            <div className="suggestion-changes">
-              <p className="note-eyebrow" id="suggestion-changes">
-                Changed from the starting rules
+              {/* What was suggested, which stays put while the form below changes. */}
+              <div className="suggestion-numbers">
+                <p className="note-eyebrow" id="suggestion-numbers">
+                  As suggested
+                </p>
+                <dl aria-labelledby="suggestion-numbers">
+                  <div>
+                    <dt>Temp</dt>
+                    <dd>
+                      {shownTemp(draft.draft.brewTempC, tempUnit)}
+                      <span className="unit">°{tempUnit}</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Ratio</dt>
+                    <dd>
+                      {formatRatio(draft.draft.ratio)}
+                      <span className="unit">{yieldG(draft.draft)} g out</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Shot</dt>
+                    <dd>
+                      {totalDurationS(draft.draft)}
+                      <span className="unit">s</span>
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+              <fieldset className="suggestion-goal" disabled={redesigning != null}>
+                <legend className="note-eyebrow">Aiming for</legend>
+                <Segmented
+                  options={GOAL_OPTIONS}
+                  value={redesigning ?? draft.flavorGoal}
+                  onChange={(goal) => void redesign(goal)}
+                />
+                {redesigning ? <Working label="Designing" seconds={redesigningFor} /> : null}
+              </fieldset>
+              <p className="suggestion-foot">
+                Nothing is saved yet. Change anything you disagree with, then Save. Pick another
+                goal to design it again.
               </p>
-              {draft.changes.length ? (
-                <ul aria-labelledby="suggestion-changes">
-                  {draft.changes.map((change) => (
-                    <li key={change}>{change}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p>Nothing. The rules' curve already suits this coffee.</p>
-              )}
-            </div>
-          </div>
-          {/* What was suggested, which stays put while the form below changes. */}
-          <div className="suggestion-numbers">
-            <p className="note-eyebrow" id="suggestion-numbers">
-              As suggested
-            </p>
-            <dl aria-labelledby="suggestion-numbers">
-              <div>
-                <dt>Temp</dt>
-                <dd>
-                  {shownTemp(draft.draft.brewTempC, tempUnit)}
-                  <span className="unit">°{tempUnit}</span>
-                </dd>
-              </div>
-              <div>
-                <dt>Ratio</dt>
-                <dd>
-                  {formatRatio(draft.draft.ratio)}
-                  <span className="unit">{yieldG(draft.draft)} g out</span>
-                </dd>
-              </div>
-              <div>
-                <dt>Shot</dt>
-                <dd>
-                  {totalDurationS(draft.draft)}
-                  <span className="unit">s</span>
-                </dd>
-              </div>
-            </dl>
-          </div>
-          <fieldset className="suggestion-goal" disabled={redesigning != null}>
-            <legend className="note-eyebrow">Aiming for</legend>
-            <Segmented
-              options={GOAL_OPTIONS}
-              value={redesigning ?? draft.flavorGoal}
-              onChange={(goal) => void redesign(goal)}
-            />
-            {redesigning ? <Working label="Designing" seconds={redesigningFor} /> : null}
-          </fieldset>
-          <p className="suggestion-foot">
-            Nothing is saved yet. Change anything you disagree with, then Save. Pick another goal to
-            design it again.
-          </p>
-        </section>
-      ) : null}
+            </section>
+          </m.div>
+        ) : null}
+      </AnimatePresence>
 
       {fellowOn && clonesOnPush ? (
         <div className="mb-4">
@@ -1256,10 +1303,27 @@ export default function ProfileEditor() {
                 />
               </Field>
             </div>
-            <label className="checkbox profile-publish">
-              <Checkbox checked={isPublic} onCheckedChange={setIsPublic} />
-              Publish to Explore so other people can clone it
-            </label>
+            {clonesOnPush ? (
+              <div className="row-wrap profile-publish">
+                <span className="dim">
+                  This is one of Fellow’s own profiles, so only a copy can be published to Explore.
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => void duplicate()}
+                  disabled={working}
+                >
+                  <Copy aria-hidden="true" />
+                  Duplicate
+                </button>
+              </div>
+            ) : (
+              <label className="checkbox profile-publish">
+                <Checkbox checked={isPublic} onCheckedChange={setIsPublic} />
+                Publish to Explore so other people can clone it
+              </label>
+            )}
           </section>
 
           <section className="profile-section" aria-labelledby="profile-brew">

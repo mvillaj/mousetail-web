@@ -20,6 +20,10 @@
     border-left: 1px solid var(--action-line);
   }
 }
+/* Holds the note's margin too, so all of it folds away. */
+.suggestion-fold {
+  overflow: hidden;
+}
 .note-head {
   display: flex;
   align-items: center;

@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 
 // rows.ts opens the app's database on import; keep that one in memory too.
 process.env.BREWLAB_DB = ':memory:';
 const { runMigrations } = await import('../migrate.ts');
-const { profileFor, publicProfiles } = await import('../profiles.ts');
+const { profileFor, publicProfiles, publishRefusal } = await import('../profiles.ts');
+
+const MIGRATION = readFileSync(
+  new URL('../../../migrations/022_unpublish_fellow_originals.sql', import.meta.url),
+  'utf8',
+);
 
 const LINK = 'https://brew.link/p/abc';
 
@@ -74,4 +80,29 @@ test('an unpublished profile is only for its owner', () => {
   assert.equal(profileFor(db, 'prf_private', 'usr_me'), null);
   assert.equal(profileFor(db, 'prf_private', undefined), null);
   assert.equal(profileFor(db, 'prf_missing', 'usr_them'), null);
+});
+
+test("Fellow's own profiles can't be published, and anything made here can", () => {
+  assert.match(publishRefusal('factory') ?? '', /Duplicate it/);
+  assert.match(publishRefusal('drop') ?? '', /Duplicate it/);
+  assert.equal(publishRefusal('local'), null);
+  assert.equal(publishRefusal('custom'), null);
+});
+
+test('migration 022 takes published Fellow originals off Explore and leaves the rest', () => {
+  const db = bench();
+  const add = db.prepare(
+    `INSERT INTO brew_profiles (id, user_id, name, is_public, profile, sync_state, origin, created_at, updated_at)
+     VALUES (?, 'usr_them', ?, 1, '{}', 'pushed', ?, '2026-01-01', '2026-01-01')`,
+  );
+  for (const origin of ['factory', 'drop', 'custom', 'local']) add.run(origin, origin, origin);
+
+  db.exec(MIGRATION);
+
+  assert.deepEqual(
+    publicProfiles(db, undefined)
+      .map((p) => p.id)
+      .sort(),
+    ['custom', 'local', 'prf_shared'],
+  );
 });

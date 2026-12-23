@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useScrollToTop } from '../useScrollToTop';
+import { KEEP_SCROLL, useScrollToTop } from '../useScrollToTop';
 
 const TOP = { top: 0, left: 0, behavior: 'instant' };
 const scrollTo = vi.fn();
@@ -126,6 +126,12 @@ describe('useScrollToTop', () => {
     const { result } = renderAt('/a');
     act(() => result.current('/b', { replace: true }));
     expect(scrollTo).toHaveBeenCalledExactlyOnceWith(TOP);
+  });
+
+  it('leaves the scroll alone when a replace only changes the page’s address', () => {
+    const { result } = renderAt('/a');
+    act(() => result.current('/b', { replace: true, state: KEEP_SCROLL }));
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 
   it.each(['touchstart', 'pointerdown', 'wheel', 'keydown'])(

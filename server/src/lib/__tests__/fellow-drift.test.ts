@@ -7,6 +7,8 @@ const { runMigrations } = await import('../migrate.ts');
 const {
   adoptMachineCopy,
   checkAgainstMachine,
+  copyToReplace,
+  defaultPushDevice,
   machineDrift,
   matchesSyncedCopy,
   onMachineById,
@@ -276,4 +278,40 @@ test('a temperature rounded on its way back from Fellow is not a change, in eith
 test('drift is reported in the unit asked for', () => {
   const drift = machineDrift(JSON.stringify(wire), 'fp_1', [{ ...wire, temperature: 90 }], 'C');
   assert.deepEqual(drift, [{ label: 'Temperature', was: '93 °C', now: '90 °C' }]);
+});
+
+test('a copy that is listed but unreadable is unknown, not gone', () => {
+  assert.deepEqual(checkAgainstMachine(JSON.stringify(wire), 'fp_1', [{ id: 'fp_1' }]), {
+    status: 'unknown',
+  });
+});
+
+test('a push goes back to the machine that has our copy, else the first espresso machine', () => {
+  const aiden = { id: 'aiden', supportsEspressoProfiles: false };
+  const first = { id: 'es1_a', supportsEspressoProfiles: true };
+  const second = { id: 'es1_b', supportsEspressoProfiles: true };
+  const devices = [aiden, first, second];
+  const on = (source_device_id: string | null, origin = 'custom') => ({ origin, source_device_id });
+  assert.equal(defaultPushDevice(on('es1_b'), devices), second);
+  assert.equal(defaultPushDevice(on('es1_gone'), devices), first);
+  assert.equal(defaultPushDevice(on(null, 'local'), devices), first);
+  assert.equal(defaultPushDevice(on('es1_a'), [aiden]), undefined);
+});
+
+test('a push replaces our own copy while it is on the machine', () => {
+  const row = { origin: 'custom', fellow_profile_id: 'fp_1' };
+  assert.equal(copyToReplace(row, [wire]), 'fp_1');
+  // Unreadable is not gone: a second copy would be worse.
+  assert.equal(copyToReplace(row, [{ id: 'fp_1' }]), 'fp_1');
+});
+
+test('a push makes a new profile once our copy was deleted in the Fellow app', () => {
+  const row = { origin: 'custom', fellow_profile_id: 'fp_1' };
+  assert.equal(copyToReplace(row, []), null);
+  assert.equal(copyToReplace(row, [{ ...wire, deletedAt: '2026-02-01' }]), null);
+});
+
+test("a push never replaces one of Fellow's own profiles", () => {
+  assert.equal(copyToReplace({ origin: 'factory', fellow_profile_id: 'fp_1' }, [wire]), null);
+  assert.equal(copyToReplace({ origin: 'drop', fellow_profile_id: 'fp_1' }, [wire]), null);
 });
