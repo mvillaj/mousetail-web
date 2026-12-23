@@ -89,6 +89,35 @@ describe('Fellow page', () => {
     expect(screen.queryByLabelText(/fellow email/i)).not.toBeInTheDocument();
   });
 
+  it('shows it is disconnecting, and blocks both ways out, until Fellow has answered', async () => {
+    let status: FellowConnectionStatus = {
+      optedIn: true,
+      connected: true,
+      email: 'me@example.com',
+      devices: [],
+    };
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url !== '/api/fellow/disconnect') return json(200, status);
+        await answered;
+        status = { optedIn: true, connected: false, devices: [] };
+        return json(204);
+      }),
+    );
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+    expect(screen.getByRole('button', { name: 'Disconnecting…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Turn off' })).toBeDisabled();
+
+    answer();
+    expect(await screen.findByLabelText(/fellow email/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Turn off' })).toBeEnabled();
+  });
+
   it("points to Fellow's pairing steps before the account is connected", async () => {
     fakeServer({ optedIn: true, connected: false, devices: [] });
     renderPage();

@@ -264,7 +264,6 @@ function explainFailure(err: unknown, deviceId: string): string {
 function failedPush(err: unknown, deviceId: string): PushResult {
   return {
     ok: false,
-    raw: (err instanceof FellowApiError ? err.body : undefined) ?? String(err),
     message: explainFailure(err, deviceId),
     sessionExpired: isSessionExpired(err),
   };
@@ -288,6 +287,7 @@ export function explainLoginFailure(err: unknown): string {
 export const liveFellowClient: FellowClient = {
   login: (email, password) => fellow.login(email, password),
   refresh: (session) => fellow.refresh(session),
+  signOut: (session) => fellow.signOut(session),
 
   async listDevices(session): Promise<FellowDevice[]> {
     const devices = await fellow.listDevices(session);

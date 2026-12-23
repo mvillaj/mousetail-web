@@ -69,8 +69,9 @@ a warning — experimental, unofficial, private API, writes reach the real machi
 no warranty, at your own risk — and the integration only turns on once they tick
 the box and confirm. The server enforces this: every `/api/fellow/*` route except
 `status`, `opt-in`, `opt-out` and `disconnect` returns 403 until
-`users.fellow_opt_in_at` is set. Turning it off clears that and deletes the
-stored token. The token is encrypted at rest with `BREWLAB_ENCRYPTION_KEY`, and
+`users.fellow_opt_in_at` is set. Turning it off clears that, deletes the
+stored tokens and signs the session out at Fellow, as do disconnecting and
+deleting the account. The token is encrypted at rest with `BREWLAB_ENCRYPTION_KEY`, and
 when Fellow expires the session the app asks for the password again.
 
 **How the API was found.** It isn't documented. The device endpoints, base URL and

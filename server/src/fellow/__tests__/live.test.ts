@@ -272,7 +272,7 @@ function fellowAnswers(status: number, body: unknown) {
   );
 }
 
-test("a rejected push carries Fellow's own reasons and its raw answer", async (t) => {
+test("a rejected push carries Fellow's own reasons, never its raw answer", async (t) => {
   const fetch = fellowAnswers(400, REJECTED);
   t.after(() => fetch.mock.restore());
 
@@ -282,7 +282,7 @@ test("a rejected push carries Fellow's own reasons and its raw answer", async (t
     result.message,
     'Fellow rejected the profile (400): temperature must not be greater than 94; title must be shorter than 30 characters',
   );
-  assert.deepEqual(result.raw, REJECTED);
+  assert.equal(result.raw, undefined);
 });
 
 test('a rejected update is explained the same way as a rejected push', async (t) => {
@@ -297,7 +297,7 @@ test('a rejected update is explained the same way as a rejected push', async (t)
   );
   assert.equal(result.ok, false);
   assert.match(result.message, /^Fellow rejected the profile \(400\): temperature must not/);
-  assert.deepEqual(result.raw, REJECTED);
+  assert.equal(result.raw, undefined);
 });
 
 test('a Fellow that cannot be reached is not reported as a rejection', async (t) => {

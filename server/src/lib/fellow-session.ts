@@ -102,7 +102,7 @@ export function createSessionRenewer(deps: SessionRenewerDeps) {
 }
 
 // Fellow's status or the error type, never the message: it can carry the sign-in response body.
-function failureKind(err: unknown): string {
+export function failureKind(err: unknown): string {
   const status = (err as { status?: unknown } | null)?.status;
   if (typeof status === 'number') return String(status);
   return err instanceof Error ? err.name : typeof err;

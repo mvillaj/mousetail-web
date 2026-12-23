@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `signOut(session)` revokes a session's refresh token. Other sign-ins to the account carry on.
+- `FellowApiError` no longer puts Fellow's whole answer in `message`, only its `reason`, and `body` is left out when the error is logged or serialized. Fellow's refusals can carry a refresh token.
+
 ## 0.1.1
 
 Updated the README a bit.

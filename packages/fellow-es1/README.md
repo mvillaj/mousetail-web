@@ -56,12 +56,21 @@ session = await fellow.refresh(session);
 
 Token refresh is not automatic. Your application is responsible for managing sessions and storing tokens securely. The client does not retain the account password.
 
+Sign out when you no longer need a session, so its refresh token stops working:
+
+```ts
+await fellow.signOut(session);
+```
+
+This needs a live access token, so refresh the session first if it has expired. Only this session ends: other sign-ins to the account, such as the Fellow app, carry on. The access token itself keeps working until it expires.
+
 ## API reference
 
 | Method | Description |
 | --- | --- |
 | `login(email, password)` | Authenticate with a Fellow account. |
 | `refresh(session)` | Renew an existing session. |
+| `signOut(session)` | Revoke a session's refresh token. |
 | `listDevices(session)` | List devices associated with the account. |
 | `listProfiles(session, deviceId)` | Retrieve extraction profiles for a device. |
 | `createProfile(session, deviceId, payload)` | Create a custom extraction profile. |
@@ -150,6 +159,8 @@ Validate outgoing profiles with `es1WireProfileSchema` before sending them to th
 ## Error handling
 
 Non-successful HTTP responses throw a `FellowApiError` containing the response status, body, request path, and any validation message returned by Fellow.
+
+Do not log or display `error.body`: Fellow's responses can include a refresh token. It is left out of `error.message` and of the error when logged.
 
 ```ts
 import { FellowApiError } from 'fellow-es1';

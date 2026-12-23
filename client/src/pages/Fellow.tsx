@@ -285,6 +285,8 @@ export default function Fellow() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Both wait for Fellow to end the session, which can take a few seconds.
+  const [leaving, setLeaving] = useState<'disconnect' | 'off' | null>(null);
   const [remote, setRemote] = useState<{ device: FellowDevice; list: RemoteProfile[] } | null>(
     null,
   );
@@ -326,14 +328,24 @@ export default function Fellow() {
   }
 
   async function disconnect() {
-    await api('/fellow/disconnect', { method: 'POST' });
-    void status.reload();
+    setLeaving('disconnect');
+    try {
+      await api('/fellow/disconnect', { method: 'POST' });
+      void status.reload();
+    } finally {
+      setLeaving(null);
+    }
   }
 
   async function turnOff() {
-    await api('/fellow/opt-out', { method: 'POST' });
-    setRemote(null);
-    void status.reload();
+    setLeaving('off');
+    try {
+      await api('/fellow/opt-out', { method: 'POST' });
+      setRemote(null);
+      void status.reload();
+    } finally {
+      setLeaving(null);
+    }
   }
 
   async function loadProfiles(device: FellowDevice) {
@@ -386,7 +398,7 @@ export default function Fellow() {
           push profiles to it from the editor. Your password is passed through to Fellow but is{' '}
           <em>never</em> stored — only the sign-in tokens Fellow returns are, encrypted. Mousetail
           renews them as needed, so it can act on your Fellow account until you disconnect, which
-          deletes them.
+          revokes and deletes them.
         </p>
         {s && !note ? (
           <p className="small faint">
@@ -445,8 +457,12 @@ export default function Fellow() {
                   Connected as <span className="mono">{s.email}</span>
                 </div>
               </div>
-              <button className="btn btn-danger btn-sm" onClick={disconnect}>
-                Disconnect
+              <button
+                className="btn btn-danger btn-sm"
+                onClick={disconnect}
+                disabled={leaving !== null}
+              >
+                {leaving === 'disconnect' ? 'Disconnecting…' : 'Disconnect'}
               </button>
             </div>
             {s.devices.length ? (
@@ -565,12 +581,13 @@ export default function Fellow() {
           <div>
             <h3>Turn off the Fellow integration</h3>
             <p className="small dim">
-              Disconnects your Fellow account and deletes the stored access token. Profiles already
-              on your machine stay there, and you can turn this back on at any time.
+              Signs Mousetail out of your Fellow account and deletes the stored sign-in tokens. You
+              stay signed in to the Fellow app, profiles already on your machine stay there, and you
+              can turn this back on at any time.
             </p>
           </div>
-          <button className="btn btn-danger btn-sm" onClick={turnOff}>
-            Turn off
+          <button className="btn btn-danger btn-sm" onClick={turnOff} disabled={leaving !== null}>
+            {leaving === 'off' ? 'Turning off…' : 'Turn off'}
           </button>
         </section>
       ) : null}
