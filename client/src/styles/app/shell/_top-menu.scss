@@ -45,7 +45,7 @@
   border: 1px solid var(--border);
   border-radius: 20px;
   box-shadow: var(--shadow-pop);
-  transform-origin: var(--transform-origin);
+  transform-origin: top right;
   outline: none;
 }
 .top-menu-scroll {
@@ -74,6 +74,20 @@
   border-radius: inherit;
   background: var(--wash);
 }
+/* A tap washes the row only while the finger is down, and fades as it lifts. The focus it leaves
+   behind MUST NOT hold the wash there; a keyboard still needs to see it. */
+@media (hover: none) {
+  .top-menu-item:not([data-active]) {
+    transition: background var(--motion-settle) ease-out;
+  }
+  .top-menu-item:active:not([data-active]) {
+    background: var(--wash);
+    transition-duration: 0s;
+  }
+  .top-menu-item:not(:focus-visible) > .top-menu-highlight {
+    display: none;
+  }
+}
 .top-menu-row {
   position: relative;
   display: flex;
@@ -83,10 +97,12 @@
   padding: 0 12px;
   font-weight: 500;
 }
-.top-menu-item[data-active] .nav-icon {
+.top-menu-item:is([data-active], [data-going]) .nav-icon {
   color: var(--action);
 }
-:root[data-theme='dark'][data-finish='black'] .top-menu-item[data-active] .nav-icon {
+:root[data-theme='dark'][data-finish='black']
+  .top-menu-item:is([data-active], [data-going])
+  .nav-icon {
   color: var(--text);
 }
 .top-menu-label {
@@ -145,8 +161,8 @@
   transition:
     height var(--tabbar-fold),
     width var(--tabbar-fold),
-    opacity 0.2s var(--ease-out),
-    scale 0.2s var(--ease-out);
+    opacity var(--motion-popover) var(--ease-out),
+    scale var(--motion-popover) var(--ease-out);
 }
 /* Log shot can't be reached past the open menu, and the menu's foot would overlap it. */
 .shell:has(.top-menu-trigger[data-popup-open]) .tab-log {

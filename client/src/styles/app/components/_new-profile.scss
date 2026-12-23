@@ -40,8 +40,8 @@
   cursor: pointer;
   border-radius: 10px;
   transition:
-    background 0.15s,
-    transform 0.22s var(--spring);
+    background var(--motion-press),
+    transform var(--motion-settle) var(--spring);
 }
 .np-scratch:active,
 .np-row:active {
@@ -137,7 +137,7 @@
 .np-link svg {
   width: 1.1em;
   height: 1.1em;
-  transition: transform 0.15s;
+  transition: transform var(--motion-press);
 }
 .np-link:hover:not(:disabled) svg {
   transform: translateX(3px);

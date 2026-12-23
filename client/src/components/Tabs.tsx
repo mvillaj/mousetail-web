@@ -1,14 +1,8 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import {
-  AnimatePresence,
-  useInstantLayoutTransition,
-  useIsPresent,
-  useReducedMotion,
-  type Transition,
-  type Variants,
-} from 'motion/react';
+import type { Transition } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useHeight } from '../hooks/useHeight';
+import { EASE_OUT, MOTION } from '../lib/motion';
 
 export interface Tab<T extends string> {
   value: T;
@@ -18,26 +12,9 @@ export interface Tab<T extends string> {
   content: ReactNode;
 }
 
-// After animate-ui's tabs. With reduced motion, pill and height jump and panels only fade.
-const PILL: Transition = { type: 'spring', stiffness: 300, damping: 30 };
-const HEIGHT: Transition = { duration: 0.45, ease: [0.4, 0, 0.1, 1] };
-
-const panel = (reduce: boolean): Variants => ({
-  enter: (dir: number) => ({ opacity: 0, filter: 'blur(5px)', x: reduce ? 0 : dir * 12 }),
-  shown: {
-    opacity: 1,
-    filter: 'blur(0px)',
-    x: 0,
-    transition: { duration: reduce ? 0.2 : 0.3, ease: [0.25, 0.1, 0.35, 1] },
-    transitionEnd: { filter: 'none' },
-  },
-  leave: (dir: number) => ({
-    opacity: 0,
-    filter: 'blur(5px)',
-    x: reduce ? 0 : dir * -12,
-    transition: { duration: 0.15, ease: [0, 0, 0.58, 1] },
-  }),
-});
+// After animate-ui's tabs. A panel swaps at once and fades in as a page does; with reduced motion, pill and height jump.
+const PILL: Transition = { type: 'spring', stiffness: 500, damping: 40 };
+const HEIGHT: Transition = { duration: MOTION.enter, ease: EASE_OUT };
 
 export function Tabs<T extends string>({
   label,
@@ -50,14 +27,9 @@ export function Tabs<T extends string>({
   defaultValue?: T;
 }) {
   const id = useId();
-  const reduce = useReducedMotion() ?? false;
-  // A leaving page is lifted while the window scrolls to the top, which reads to Motion as the pill moving by the scroll.
-  // Even an instant layout transition paints one frame at the old scroll, so the leaving render MUST skip layout animation.
-  const instantLayout = useInstantLayoutTransition();
-  if (!useIsPresent()) instantLayout();
   const [value, setValue] = useState<T>(defaultValue ?? tabs[0].value);
-  // Which way the panels slide: toward the side the new tab is on.
-  const [dir, setDir] = useState(1);
+  // The panel the tabs open on is just there; only one that replaces another fades in.
+  const [switched, setSwitched] = useState(false);
   const buttons = useRef(new Map<T, HTMLButtonElement>());
   const [inner, height] = useHeight();
 
@@ -68,9 +40,8 @@ export function Tabs<T extends string>({
   const active = tabs[index];
 
   function choose(next: T) {
-    const to = tabs.findIndex((t) => t.value === next);
-    if (to === index) return;
-    setDir(to > index ? 1 : -1);
+    if (next === active.value) return;
+    setSwitched(true);
     setValue(next);
   }
 
@@ -141,23 +112,17 @@ export function Tabs<T extends string>({
         transition={HEIGHT}
       >
         <div ref={inner}>
-          <AnimatePresence mode="wait" initial={false} custom={dir}>
-            <m.div
-              key={active.value}
-              role="tabpanel"
-              id={panelId(active.value)}
-              aria-labelledby={tabId(active.value)}
-              tabIndex={0}
-              className="tabs-panel"
-              custom={dir}
-              variants={panel(reduce)}
-              initial="enter"
-              animate="shown"
-              exit="leave"
-            >
-              {active.content}
-            </m.div>
-          </AnimatePresence>
+          <div
+            key={active.value}
+            role="tabpanel"
+            id={panelId(active.value)}
+            aria-labelledby={tabId(active.value)}
+            tabIndex={0}
+            className="tabs-panel"
+            data-arriving={switched || undefined}
+          >
+            {active.content}
+          </div>
         </div>
       </m.div>
     </div>

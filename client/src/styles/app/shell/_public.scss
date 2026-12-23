@@ -39,7 +39,7 @@ html:has(.public-wrap) {
   min-height: 44px;
   padding: 0 14px;
   white-space: nowrap;
-  transition: opacity 0.15s;
+  transition: opacity var(--motion-press);
 }
 .site-bar-links a:last-child {
   padding-right: 0;

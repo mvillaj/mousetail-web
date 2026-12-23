@@ -39,8 +39,8 @@ textarea {
   width: 100%;
   min-height: var(--control-h);
   transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
+    border-color var(--motion-press),
+    box-shadow var(--motion-press);
 }
 /* iOS Safari gives native date inputs an intrinsic min width that overflows width: 100%. */
 input[type='date'] {
@@ -120,7 +120,7 @@ input[type='range'] {
   border: 1px solid var(--border-strong);
   border-radius: 4px;
   cursor: pointer;
-  transition: box-shadow 0.15s;
+  transition: box-shadow var(--motion-press);
 }
 /* These finishes have a light accent in dark, where the cream tick would vanish. */
 :root[data-theme='dark'][data-finish='sesame-walnut'] .check,
@@ -137,8 +137,8 @@ input[type='range'] {
   opacity: 0;
   scale: 0.7;
   transition:
-    scale 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-    opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    scale var(--motion-press) var(--ease-out),
+    opacity var(--motion-press) var(--ease-out);
 }
 .check[data-checked]::before {
   opacity: 1;
@@ -195,9 +195,9 @@ input[type='range'] {
   justify-content: center;
   gap: 6px;
   transition:
-    background 0.15s,
-    color 0.15s,
-    box-shadow 0.15s;
+    background var(--motion-press),
+    color var(--motion-press),
+    box-shadow var(--motion-press);
 }
 .segmented button.segmented-icon {
   padding: 0 10px;
@@ -223,9 +223,9 @@ input[type='range'] {
   gap: 8px;
   white-space: nowrap;
   transition:
-    background 0.15s,
-    border-color 0.15s,
-    color 0.15s;
+    background var(--motion-press),
+    border-color var(--motion-press),
+    color var(--motion-press);
 }
 .toggle svg {
   width: 16px;

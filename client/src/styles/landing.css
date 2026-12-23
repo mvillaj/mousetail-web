@@ -313,7 +313,7 @@
   font-size: 0.86rem;
   font-weight: 600;
   line-height: 1.3;
-  transition: background 0.15s;
+  transition: background var(--motion-press);
 }
 .landing .pull-stages a:hover {
   background: var(--surface);

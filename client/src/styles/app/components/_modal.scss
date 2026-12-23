@@ -8,6 +8,8 @@
   position: absolute;
   inset: 0;
   background: var(--scrim);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
 }
 .overlay-scroll {
   position: absolute;
@@ -35,14 +37,4 @@
 }
 .modal.narrow {
   max-width: 460px;
-}
-@keyframes modal-in {
-  from {
-    transform: translateY(10px) scale(0.985);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
 }

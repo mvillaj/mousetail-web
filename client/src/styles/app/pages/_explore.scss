@@ -51,8 +51,8 @@
   border-radius: 10px;
   cursor: pointer;
   transition:
-    color 0.15s,
-    border-color 0.15s;
+    color var(--motion-press),
+    border-color var(--motion-press);
 }
 /* A warm tint while filters are on. */
 .explore-filters[data-active] {
@@ -82,6 +82,12 @@
   border: 1px solid var(--border-strong);
   border-radius: 12px;
   box-shadow: var(--shadow-pop);
+  transition: opacity var(--motion-popover) var(--ease-out);
+}
+/* Set by Base UI as it opens and closes. */
+.explore-popup[data-starting-style],
+.explore-popup[data-ending-style] {
+  opacity: 0;
 }
 .explore-popup:focus-visible {
   outline: none;

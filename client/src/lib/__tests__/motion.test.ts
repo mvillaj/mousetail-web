@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 afterEach(() => {
@@ -29,5 +31,17 @@ describe('loadMotionFeatures', () => {
     expect(motionReady()).toBe(false);
     // LazyMotion keeps waiting rather than getting an error.
     expect(settled).not.toHaveBeenCalled();
+  });
+});
+
+describe('motion tokens', () => {
+  it('match the stylesheet’s', async () => {
+    const { EASE_OUT, MOTION } = await import('../motion');
+    const css = readFileSync(join(import.meta.dirname, '../../styles/app/_tokens.scss'), 'utf8');
+    const token = (name: string) => new RegExp(`--${name}: (.+);`).exec(css)?.[1];
+    expect(token('ease-out')).toBe(`cubic-bezier(${EASE_OUT.join(', ')})`);
+    for (const [name, seconds] of Object.entries(MOTION)) {
+      expect(token(`motion-${name}`), name).toBe(`${Math.round(seconds * 1000)}ms`);
+    }
   });
 });

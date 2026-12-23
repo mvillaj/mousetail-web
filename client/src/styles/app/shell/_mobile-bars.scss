@@ -100,7 +100,7 @@
     background: none;
     border: none;
     cursor: pointer;
-    transition: color 0.2s var(--ease-out);
+    transition: color var(--motion-press);
   }
   /* Reach over the pill's padding, so a folded tab still takes a 44px-tall tap. */
   .tab::after {
@@ -118,7 +118,7 @@
     width: 22px;
     height: 22px;
     transition:
-      color 0.2s var(--ease-out),
+      color var(--motion-press),
       scale 0.2s var(--spring);
   }
   .tab:active svg {
@@ -196,8 +196,8 @@
       inset 0 1px 0 rgb(255 255 255 / 0.22),
       0 1px 3px rgb(40 20 8 / 0.25);
     transition:
-      background-color 0.2s var(--ease-out),
-      color 0.2s var(--ease-out),
+      background-color var(--motion-press),
+      color var(--motion-press),
       scale 0.2s var(--spring);
   }
   .tab-log:active .tab-log-disc {
@@ -243,7 +243,7 @@
   display: flex;
   align-items: flex-end;
   padding-top: calc(env(safe-area-inset-top) + 56px);
-  animation: fade-in 0.2s var(--ease-out);
+  animation: fade-in var(--motion-enter) var(--ease-out);
 }
 .sheet {
   width: 100%;
@@ -253,7 +253,7 @@
   background: var(--surface);
   border-radius: 24px 24px 0 0;
   box-shadow: var(--shadow-pop);
-  animation: sheet-up 0.32s var(--ease-out);
+  animation: sheet-up var(--motion-enter) var(--ease-out);
 }
 .sheet-head {
   display: flex;
@@ -296,20 +296,34 @@
 .sheet .nav a.active {
   background: color-mix(in oklab, var(--action) 18%, var(--surface));
 }
+/* As in the phone menu, a tap washes the tile only while the finger is down. A touch also leaves its
+   hover behind, which would keep the label dark. */
+@media (hover: none) {
+  .sheet .nav a:not(.active) {
+    transition: background var(--motion-settle) ease-out;
+  }
+  .sheet .nav a:active:not(.active) {
+    background: color-mix(in oklab, var(--text) 8%, var(--surface-2));
+    transition-duration: 0s;
+  }
+  .sheet .nav a:hover:not(.active) {
+    color: var(--text-dim);
+  }
+}
 .sheet .sidebar-foot {
   padding: 14px 4px 0;
   margin-top: 16px;
 }
 .sheet-overlay[data-closing] {
-  animation: fade-out 0.18s ease-in both;
+  animation: fade-out var(--motion-exit) var(--ease-out) both;
   pointer-events: none;
 }
 .sheet-overlay[data-closing] .sheet {
-  animation: sheet-down 0.18s ease-in both;
+  animation: sheet-down var(--motion-exit) var(--ease-out) both;
 }
 @keyframes sheet-down {
   to {
-    transform: translateY(40%);
+    transform: translateY(12px);
     opacity: 0;
   }
 }
@@ -320,8 +334,8 @@
 }
 @keyframes sheet-up {
   from {
-    transform: translateY(40%);
-    opacity: 0.4;
+    transform: translateY(12px);
+    opacity: 0;
   }
   to {
     transform: none;

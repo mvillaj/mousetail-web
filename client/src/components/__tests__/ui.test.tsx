@@ -233,6 +233,17 @@ describe('Modal', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('is readable even when the motion engine never arrives', () => {
+    render(
+      <LazyMotion features={() => new Promise<never>(() => {})} strict>
+        <Modal title="Edit shot" onClose={() => {}}>
+          body
+        </Modal>
+      </LazyMotion>,
+    );
+    expect(screen.getByRole('dialog', { name: 'Edit shot' })).not.toHaveStyle({ opacity: '0' });
+  });
+
   it('leaves the page once closed inside AnimatePresence', async () => {
     MotionGlobalConfig.skipAnimations = true;
     function Host() {
