@@ -24,6 +24,7 @@ import { RoundCheck } from './Checkbox';
 import { FellowMark } from './NavIcons';
 import { ProfileShape } from './charts';
 import CoffeePhoto from './CoffeePhoto';
+import { CoffeeOptionSkeleton, Placeholder } from './Skeletons';
 
 type View = 'menu' | 'fellow' | 'coffee';
 
@@ -142,7 +143,7 @@ export default function NewProfileDialog({
               <span className="np-title">Start from scratch</span>
               <span className="np-desc">Build your own extraction profile.</span>
             </span>
-            <ArrowRight aria-hidden="true" />
+            <ArrowRight className="np-arrow" aria-hidden="true" />
           </button>
 
           <button
@@ -177,7 +178,7 @@ export default function NewProfileDialog({
               disabled={!ai.enabled}
             >
               Choose a coffee
-              <ArrowRight aria-hidden="true" />
+              <ArrowRight className="np-arrow" aria-hidden="true" />
             </button>
           </section>
         </div>
@@ -224,15 +225,11 @@ export default function NewProfileDialog({
             and timing that you can refine before saving.
           </p>
 
-          {coffees.data == null ? (
-            coffees.error ? (
-              <div className="mt-3">
-                <Banner kind="bad">Couldn&apos;t load your coffees: {coffees.error}</Banner>
-              </div>
-            ) : (
-              <p className="small faint mt-3">Loading your coffees…</p>
-            )
-          ) : !all.length ? (
+          {coffees.data == null && coffees.error ? (
+            <div className="mt-3">
+              <Banner kind="bad">Couldn&apos;t load your coffees: {coffees.error}</Banner>
+            </div>
+          ) : coffees.data?.length === 0 ? (
             <p className="small dim mt-3">
               <Link className="link" to="/coffees">
                 Add a coffee
@@ -249,10 +246,20 @@ export default function NewProfileDialog({
                   aria-label="Search coffees"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  disabled={suggesting != null}
+                  // An empty or failed load removes it, which would drop its focus out of the dialog.
+                  disabled={coffees.data == null || suggesting != null}
                 />
               </div>
-              {visible.length ? (
+              {coffees.data == null ? (
+                // At once, not after the usual delay: the dialog would grow when the rows appeared.
+                <Placeholder label="Loading your coffees" immediate wholePage={false}>
+                  <div className="np-coffees">
+                    {Array.from({ length: 4 }, (_, i) => (
+                      <CoffeeOptionSkeleton key={i} index={i} />
+                    ))}
+                  </div>
+                </Placeholder>
+              ) : visible.length ? (
                 <div
                   className="np-coffees"
                   role="radiogroup"
