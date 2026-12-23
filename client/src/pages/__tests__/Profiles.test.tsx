@@ -495,46 +495,49 @@ describe('Profiles list', () => {
     expect(lastTicks).toEqual(['50s', '50s']);
   });
 
-  it('duplicates a profile once from its menu, then opens the copy', async () => {
+  const choose = async (item: string) => {
+    fireEvent.click(await screen.findByRole('button', { name: 'More for Lever' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: item }));
+  };
+
+  // Chooses Duplicate and leaves the request open; `finish` answers it and puts the copy on the list.
+  async function startDuplicate() {
+    const copy = record({ id: 'prf_copy', name: 'Lever copy' });
+    const list = [record({})];
     let answer: (r: Response) => void = () => {};
     const fetch = stubFetch((url) => {
       if (url === '/api/profiles/prf_lever/clone') return new Promise((r) => (answer = r));
-      return url === '/api/profiles' ? json(200, [record({})]) : json(404);
+      return url === '/api/profiles' ? json(200, list) : json(404);
     });
+    const requests = () => fetch.mock.calls.filter(([url]) => url.endsWith('/clone'));
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'More for Lever' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }));
+    await choose('Duplicate');
+    await waitFor(() => expect(requests()).toHaveLength(1));
+    const finish = () => {
+      list.push(copy);
+      answer(json(201, copy));
+    };
+    return { requests, finish };
+  }
+
+  it('duplicates a profile once from its menu, then opens the copy', async () => {
+    const { requests, finish } = await startDuplicate();
     // Asking again while the first is on its way makes no second copy.
-    fireEvent.click(screen.getByRole('button', { name: 'More for Lever' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicating…' }));
-    await waitFor(() =>
-      expect(fetch.mock.calls.filter(([url]) => url.endsWith('/clone'))).toHaveLength(1),
-    );
-    answer(json(201, record({ id: 'prf_copy', name: 'Lever copy' })));
+    await choose('Duplicating…');
+    finish();
 
     expect(await screen.findByText('prf_copy')).toBeInTheDocument();
-    const calls = fetch.mock.calls.filter(([url]) => url.endsWith('/clone'));
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.[1]?.method).toBe('POST');
+    expect(requests()).toHaveLength(1);
+    expect(requests()[0]?.[1]?.method).toBe('POST');
   });
 
   it('stays where the person went when the copy arrives after they left', async () => {
-    let answer: (r: Response) => void = () => {};
-    const fetch = stubFetch((url) => {
-      if (url === '/api/profiles/prf_lever/clone') return new Promise((r) => (answer = r));
-      return url === '/api/profiles' ? json(200, [record({})]) : json(404);
-    });
-    renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'More for Lever' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }));
-    await waitFor(() =>
-      expect(fetch.mock.calls.some(([url]) => url.endsWith('/clone'))).toBe(true),
-    );
+    const { finish } = await startDuplicate();
     fireEvent.click(screen.getByRole('link', { name: 'Lever' }));
     expect(screen.getByText('prf_lever')).toBeInTheDocument();
 
     await act(async () => {
-      answer(json(201, record({ id: 'prf_copy' })));
+      finish();
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(screen.getByText('prf_lever')).toBeInTheDocument();
@@ -542,24 +545,9 @@ describe('Profiles list', () => {
   });
 
   it('keeps an open New profile dialog when the copy arrives, and lists the copy', async () => {
-    let answer: (r: Response) => void = () => {};
-    let copied = false;
-    const copy = record({ id: 'prf_copy', name: 'Lever copy' });
-    const fetch = stubFetch((url) => {
-      if (url === '/api/profiles/prf_lever/clone') return new Promise((r) => (answer = r));
-      return url === '/api/profiles'
-        ? json(200, copied ? [record({}), copy] : [record({})])
-        : json(404);
-    });
-    renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'More for Lever' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }));
-    await waitFor(() =>
-      expect(fetch.mock.calls.some(([url]) => url.endsWith('/clone'))).toBe(true),
-    );
+    const { finish } = await startDuplicate();
     openPicker();
-    copied = true;
-    answer(json(201, copy));
+    finish();
 
     expect(await screen.findByText('Lever copy')).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'New brew profile' })).toBeInTheDocument();
@@ -575,8 +563,7 @@ describe('Profiles list', () => {
       return url === '/api/profiles' ? json(200, gone ? [] : [record({})]) : json(404);
     });
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'More for Lever' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }));
+    await choose('Duplicate');
 
     expect(await screen.findByText('No profiles yet')).toBeInTheDocument();
   });
@@ -591,15 +578,13 @@ describe('Profiles list', () => {
       return url === '/api/profiles' ? json(200, [record({})]) : json(404);
     });
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'More for Lever' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }));
+    await choose('Duplicate');
 
     const toasts = screen.getByRole('region', { name: 'Notifications' });
     expect(await within(toasts).findByText('Couldn’t duplicate “Lever”')).toBeInTheDocument();
     expect(within(toasts).getByText('The server fell over')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'More for Lever' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }));
+    await choose('Duplicate');
     expect(await screen.findByText('prf_copy')).toBeInTheDocument();
   });
 
@@ -639,8 +624,7 @@ describe('Profiles list', () => {
       return url === '/api/profiles' ? json(200, [record({})]) : json(404);
     });
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'More for Lever' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    await choose('Delete');
 
     const toasts = screen.getByRole('region', { name: 'Notifications' });
     expect(await within(toasts).findByText('Couldn’t delete “Lever”')).toBeInTheDocument();
