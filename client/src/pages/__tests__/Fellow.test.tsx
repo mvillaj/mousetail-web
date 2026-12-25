@@ -344,6 +344,82 @@ describe('Fellow page', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  describe('making a profile active', () => {
+    const machine: FellowConnectionStatus = {
+      optedIn: true,
+      connected: true,
+      email: 'me@example.com',
+      devices: [
+        {
+          id: 'FS_1',
+          displayName: 'Kitchen ES1',
+          model: 'Espresso Series 1',
+          family: 'espresso',
+          supportsEspressoProfiles: true,
+        },
+      ],
+    };
+    const profile = (remoteId: string, name: string, active: boolean) => ({
+      remoteId,
+      name,
+      origin: 'custom',
+      editable: true,
+      active,
+      profile: {
+        id: remoteId,
+        name,
+        doseG: 18,
+        ratio: 2,
+        brewTempC: 93,
+        stages: [makeStage('infusion', { pressureBar: 9, endPressureBar: 9 })],
+      },
+    });
+
+    async function openList(answer: () => Response) {
+      const serve = fakeServer(machine, [
+        profile('r1', 'Morning lever', true),
+        profile('r2', 'Turbo', false),
+      ]);
+      const fetch = vi.fn(async (url: string, init?: RequestInit) =>
+        url === '/api/fellow/devices/FS_1/active-profile' ? answer() : serve(url, init),
+      );
+      vi.stubGlobal('fetch', fetch);
+      renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: /profiles on this machine/i }));
+      await screen.findByText('Turbo');
+      return fetch;
+    }
+    const row = (name: string) =>
+      within(screen.getByText(name, { selector: 'strong' }).closest('.fellow-row') as HTMLElement);
+
+    it('moves the active tag to the chosen profile, and focus to what is left in its row', async () => {
+      const fetch = await openList(() => json(200, { activeProfileId: 'r2' }));
+      expect(row('Morning lever').getByText('active')).toBeInTheDocument();
+      expect(row('Morning lever').queryByRole('button', { name: 'Make active' })).toBeNull();
+
+      fireEvent.click(row('Turbo').getByRole('button', { name: 'Make active' }));
+
+      expect(await row('Turbo').findByText('active')).toBeInTheDocument();
+      expect(row('Morning lever').queryByText('active')).toBeNull();
+      await waitFor(() =>
+        expect(row('Turbo').getByRole('button', { name: 'Import' })).toHaveFocus(),
+      );
+      expect(screen.getByText('Turbo is active')).toHaveAttribute('role', 'status');
+      const call = fetch.mock.calls.find(([url]) => url.endsWith('/active-profile'));
+      expect(call?.[1]?.method).toBe('PUT');
+      expect(JSON.parse(String(call?.[1]?.body))).toEqual({ profileId: 'r2' });
+    });
+
+    it('keeps the tag where it was and says why when Fellow refuses', async () => {
+      await openList(() => json(424, { error: 'Fellow is down.' }));
+      fireEvent.click(row('Turbo').getByRole('button', { name: 'Make active' }));
+
+      expect(await screen.findByText('Fellow is down.')).toBeInTheDocument();
+      expect(row('Morning lever').getByText('active')).toBeInTheDocument();
+      expect(row('Turbo').getByRole('button', { name: 'Make active' })).toBeInTheDocument();
+    });
+  });
+
   describe('when Fellow ends the session', () => {
     const ES1 = {
       id: 'FS_97b70d6f',

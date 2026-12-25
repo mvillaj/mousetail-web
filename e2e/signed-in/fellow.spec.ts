@@ -59,6 +59,7 @@ test("a machine's profiles open in a dialog, a tab per folder", async ({ page })
     remoteId,
     name,
     origin,
+    active: remoteId === 'r1',
     editable: origin !== 'factory',
     profile: {
       id: remoteId,
@@ -84,6 +85,12 @@ test("a machine's profiles open in a dialog, a tab per folder", async ({ page })
     }),
   );
 
+  const activated: unknown[] = [];
+  await page.route('**/api/fellow/devices/FS_e2e/active-profile', async (route) => {
+    activated.push(route.request().postDataJSON());
+    await route.fulfill({ json: { activeProfileId: 'r2' } });
+  });
+
   await page.goto('/fellow');
   await page.getByRole('button', { name: 'Profiles on this machine' }).click();
 
@@ -98,6 +105,13 @@ test("a machine's profiles open in a dialog, a tab per folder", async ({ page })
   await dialog.getByRole('tab', { name: "Fellow's own (1)" }).click();
   await expect(dialog.getByRole('tabpanel')).toContainText('Classic');
   await expect(dialog.getByRole('tabpanel')).not.toContainText('Morning lever');
+
+  // One of Fellow's own can be selected too, and the last active one gives up its tag.
+  await dialog.getByRole('button', { name: 'Make active' }).click();
+  await expect(dialog.getByRole('tabpanel').getByText('active', { exact: true })).toBeVisible();
+  expect(activated).toEqual([{ profileId: 'r2' }]);
+  await dialog.getByRole('tab', { name: 'Yours (1)' }).click();
+  await expect(dialog.getByRole('button', { name: 'Make active' })).toBeVisible();
 
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);

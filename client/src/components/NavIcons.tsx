@@ -282,6 +282,25 @@ export const ArrowRight: NavIcon = (p) => (
   </Svg>
 );
 
+// Trash: the lid lifts off the can while hovered, and shuts on leave (after animate-ui's Trash2).
+const lift: Transition = { duration: 0.3, ease: 'easeInOut' };
+const lid: Variants = { rest: { y: 0, transition: lift }, hover: { y: -1, transition: lift } };
+const slats: Variants = { rest: { y: 0, transition: lift }, hover: { y: 1, transition: lift } };
+const can: Variants = {
+  rest: { y: 0, d: 'M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6', transition: lift },
+  hover: { y: 1, d: 'M19 8v12c0 1-1 2-2 2H7c-1 0-2-1-2-2V8', transition: lift },
+};
+export const Trash2: NavIcon = (p) => (
+  <Svg {...p}>
+    <m.g variants={lid}>
+      <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+      <path d="M3 6h18" />
+    </m.g>
+    <m.path variants={can} d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+    <m.path variants={slats} d="M10 11v6M14 11v6" />
+  </Svg>
+);
+
 // Send: the plane ducks, shoots off the right and glides back in from the left (after animate-ui's SendHorizontal).
 // Clipped to the icon's box, so it leaves the button rather than flying over its neighbours.
 const flight: Transition = { duration: 1.2, ease: 'easeInOut', times: [0, 0.25, 0.5, 0.5, 1] };

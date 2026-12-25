@@ -26,6 +26,43 @@
 .send-actions .btn[aria-busy='true'] {
   cursor: progress;
 }
+/* One row under the result: what it is, and the action at the end. */
+.make-active {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.make-active-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--text-dim);
+}
+.make-active-copy {
+  flex: 1;
+  min-width: 0;
+}
+.make-active-copy p {
+  margin: 0;
+}
+/* Text alone, so it ends level with the result above; the arrow answers the hover. */
+.make-active-btn {
+  flex: none;
+  padding-inline: 0;
+}
+.make-active-btn,
+.make-active-btn:hover {
+  color: var(--action-ink);
+  background: transparent;
+}
+.make-active-btn[aria-busy='true'] {
+  cursor: progress;
+}
+.make-active-btn[data-done],
+.make-active-btn[data-done]:hover {
+  color: var(--good);
+  cursor: default;
+}
 .send-steps {
   list-style: none;
   margin: 2px 0 0;

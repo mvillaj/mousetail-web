@@ -39,4 +39,10 @@ export interface FellowClient {
   // A new brew.link for the machine's copy on every call.
   shareProfile(session: FellowSession, deviceId: string, fellowProfileId: string): Promise<string>;
   deleteProfile(session: FellowSession, deviceId: string, fellowProfileId: string): Promise<void>;
+  // Selects a profile on the machine. Any origin: nothing about the profile is written.
+  setActiveProfile(
+    session: FellowSession,
+    deviceId: string,
+    fellowProfileId: string,
+  ): Promise<void>;
 }

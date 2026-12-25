@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  FELLOW_SESSION_EXPIRED,
   STOCK_PROFILES,
   formatRatio,
   roundF,
@@ -10,6 +11,7 @@ import {
   type AiStatus,
   type BrewProfileRecord,
   type Coffee,
+  type FellowConnectionStatus,
 } from '@brewlab/shared';
 import { ToastProvider } from '../../components/Toast';
 import Profiles from '../Profiles';
@@ -589,66 +591,199 @@ describe('Profiles list', () => {
     expect(await screen.findByText('prf_copy')).toBeInTheDocument();
   });
 
-  it('deletes a profile from its menu once confirmed', async () => {
-    const confirm = vi.fn(() => true);
-    vi.stubGlobal('confirm', confirm);
-    let deleted = false;
-    const fetch = stubFetch((url, init) => {
-      if (url === '/api/profiles/prf_lever' && init?.method === 'DELETE') {
-        deleted = true;
-        return json(204);
-      }
-      if (url === '/api/profiles') return json(200, deleted ? [] : [record({})]);
-      return json(404);
-    });
-    renderPage();
+  const connected: FellowConnectionStatus = {
+    optedIn: true,
+    connected: true,
+    email: 'me@example.com',
+    devices: [
+      {
+        id: 'FS_1',
+        displayName: 'Kitchen ES1',
+        model: 'Espresso Series 1',
+        family: 'espresso',
+        supportsEspressoProfiles: true,
+      },
+    ],
+  };
+  const sent: Partial<BrewProfileRecord> = {
+    origin: 'custom',
+    syncState: 'pushed',
+    fellowProfileId: 'fp_1',
+    sourceDeviceId: 'FS_1',
+  };
 
-    fireEvent.click(await screen.findByRole('button', { name: 'More for Lever' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+  // Lists one profile until a DELETE succeeds, and opens its delete dialog.
+  async function openDelete(
+    over: Partial<BrewProfileRecord>,
+    status: FellowConnectionStatus = connected,
+    answer: () => Response | Promise<Response> = () => json(204),
+  ) {
+    let deleted = false;
+    const fetch = stubFetch(async (url, init) => {
+      if (init?.method === 'DELETE') {
+        const res = await answer();
+        deleted = res.ok;
+        return res;
+      }
+      if (url === '/api/fellow/status') return json(200, status);
+      return url === '/api/profiles' ? json(200, deleted ? [] : [record(over)]) : json(404);
+    });
+    const deletes = () =>
+      fetch.mock.calls.filter(([, init]) => init?.method === 'DELETE').map(([url]) => url);
+    renderPage();
+    await waitFor(() =>
+      expect(fetch.mock.calls.some(([url]) => url === '/api/fellow/status')).toBe(true),
+    );
+    await choose('Delete');
+    const dialog = within(await screen.findByRole('dialog', { name: 'Delete profile?' }));
+    expect(dialog.getByText('Lever')).toBeInTheDocument();
+    return { dialog, deletes };
+  }
+  const toasts = () => within(screen.getByRole('region', { name: 'Notifications' }));
+  const onFellow = { name: /Also delete from Fellow/ };
+
+  it('deletes a profile from its menu once confirmed, opening on Cancel', async () => {
+    const { dialog, deletes } = await openDelete({});
+    expect(dialog.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    expect(dialog.queryByRole('checkbox')).toBeNull();
+    expect(deletes()).toEqual([]);
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete profile' }));
+    expect(await screen.findByText('No profiles yet')).toBeInTheDocument();
+    expect(deletes()).toEqual(['/api/profiles/prf_lever']);
+
+    expect(toasts().getByRole('status')).toHaveTextContent(/^Deleted “Lever”$/);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('cannot be closed or sent twice while it is deleting', async () => {
+    let answer: (r: Response) => void = () => {};
+    const { dialog, deletes } = await openDelete(
+      {},
+      connected,
+      () => new Promise((r) => (answer = r)),
+    );
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete profile' }));
+
+    const deleting = await dialog.findByRole('button', { name: 'Deleting' });
+    expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    fireEvent.click(deleting);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(deleting).toBeInTheDocument();
+    answer(json(204));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(deletes()).toHaveLength(1);
+  });
+
+  it('leaves the machine’s copy alone unless asked', async () => {
+    const { dialog, deletes } = await openDelete(sent);
+    expect(await dialog.findByRole('checkbox', onFellow)).not.toBeChecked();
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete profile' }));
+    expect(await screen.findByText('No profiles yet')).toBeInTheDocument();
+    expect(deletes()).toEqual(['/api/profiles/prf_lever']);
+    expect(toasts().getByRole('status')).toHaveTextContent(/The copy on your machine stays/);
+  });
+
+  it('deletes it from Fellow too when the box is ticked', async () => {
+    const { dialog, deletes } = await openDelete(sent);
+    fireEvent.click(await dialog.findByRole('checkbox', onFellow));
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete profile' }));
 
     expect(await screen.findByText('No profiles yet')).toBeInTheDocument();
-    expect(
-      fetch.mock.calls.some(
-        ([url, init]) => url === '/api/profiles/prf_lever' && init?.method === 'DELETE',
+    expect(deletes()).toEqual(['/api/fellow/profiles/prf_lever']);
+    expect(toasts().getByRole('status')).toHaveTextContent(/from Mousetail and Fellow/);
+  });
+
+  it.each(['factory', 'drop'] as const)(
+    'never offers to delete a %s profile from Fellow',
+    async (origin) => {
+      const { dialog } = await openDelete({ ...sent, origin });
+      expect(dialog.getByText(/Fellow’s original stays on your machine/)).toBeInTheDocument();
+      expect(dialog.queryByRole('checkbox')).toBeNull();
+    },
+  );
+
+  it.each<[string, FellowConnectionStatus]>([
+    ['the sign-in has expired', { ...connected, expired: true }],
+    ['the account no longer has that machine', { ...connected, devices: [] }],
+  ])('says the machine’s copy stays when %s', async (_why, status) => {
+    const { dialog } = await openDelete(sent, status);
+    expect(await dialog.findByText(/The copy on your machine stays/)).toBeInTheDocument();
+    expect(dialog.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('keeps the profile and says why when Fellow refuses, so it can be deleted here alone', async () => {
+    const answers = [json(424, { error: 'Fellow is down.' }), json(204)];
+    const { dialog, deletes } = await openDelete(sent, connected, () => answers.shift()!);
+    fireEvent.click(await dialog.findByRole('checkbox', onFellow));
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete profile' }));
+
+    await waitFor(() =>
+      expect(dialog.getByRole('alert')).toHaveTextContent(
+        /still in Mousetail\. Fellow is down\. Try again, or clear the checkbox/,
       ),
-    ).toBe(true);
-    expect(confirm).toHaveBeenCalledWith('Delete “Lever”? This cannot be undone.');
-  });
-
-  it('says why a profile could not be deleted, and keeps it on the list', async () => {
-    vi.stubGlobal(
-      'confirm',
-      vi.fn(() => true),
-    );
-    stubFetch((url, init) => {
-      if (init?.method === 'DELETE') return json(500, { error: 'The server fell over' });
-      return url === '/api/profiles' ? json(200, [record({})]) : json(404);
-    });
-    renderPage();
-    await choose('Delete');
-
-    const toasts = screen.getByRole('region', { name: 'Notifications' });
-    expect(await within(toasts).findByText('Couldn’t delete “Lever”')).toBeInTheDocument();
-    expect(within(toasts).getByText('The server fell over')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Lever' })).toBeInTheDocument();
-  });
-
-  it('keeps the profile when the delete is cancelled, and says a sent one stays on the machine', async () => {
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal('confirm', confirm);
-    const fetch = stubFetch((url) =>
-      url === '/api/profiles' ? json(200, [record({ syncState: 'pushed' })]) : json(404),
-    );
-    renderPage();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'More for Lever' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
-
-    expect(confirm).toHaveBeenCalledWith(
-      'Delete “Lever”? This cannot be undone. The copy on your machine stays.',
     );
     expect(screen.getByRole('heading', { name: 'Lever' })).toBeInTheDocument();
-    expect(fetch.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
+
+    fireEvent.click(dialog.getByRole('checkbox', onFellow));
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete profile' }));
+    expect(await screen.findByText('No profiles yet')).toBeInTheDocument();
+    expect(deletes()).toEqual(['/api/fellow/profiles/prf_lever', '/api/profiles/prf_lever']);
+  });
+
+  it('offers to sign in again when the Fellow session has ended', async () => {
+    const { dialog } = await openDelete(sent, connected, () =>
+      json(424, { error: 'Sign in to Fellow again.', code: FELLOW_SESSION_EXPIRED }),
+    );
+    fireEvent.click(await dialog.findByRole('checkbox', onFellow));
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete profile' }));
+
+    expect(await dialog.findByRole('link', { name: 'Sign in to Fellow again' })).toHaveAttribute(
+      'href',
+      '/fellow',
+    );
+  });
+
+  it('says when Fellow deleted it but Mousetail did not, and a second try finishes it', async () => {
+    const answers = [
+      json(500, { error: 'Deleted from Fellow, but not from Mousetail.' }),
+      json(204),
+    ];
+    const { dialog } = await openDelete(sent, connected, () => answers.shift()!);
+    fireEvent.click(await dialog.findByRole('checkbox', onFellow));
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete profile' }));
+
+    await waitFor(() =>
+      expect(dialog.getByRole('alert')).toHaveTextContent(
+        /^Deleted from Fellow, but not from Mousetail\.$/,
+      ),
+    );
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete profile' }));
+    expect(await screen.findByText('No profiles yet')).toBeInTheDocument();
+  });
+
+  it('does not claim either way when no answer came back', async () => {
+    const { dialog } = await openDelete({}, connected, () =>
+      Promise.reject(new TypeError('Failed to fetch')),
+    );
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete profile' }));
+
+    await waitFor(() =>
+      expect(dialog.getByRole('alert')).toHaveTextContent(/this may not have finished/),
+    );
+    expect(toasts().queryByText('Deleted “Lever”')).toBeNull();
+  });
+
+  it('keeps the profile when the delete is cancelled, and returns to its menu', async () => {
+    const { dialog, deletes } = await openDelete({});
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'More for Lever' })).toHaveFocus();
+    expect(screen.getByRole('heading', { name: 'Lever' })).toBeInTheDocument();
+    expect(deletes()).toEqual([]);
   });
 });
 

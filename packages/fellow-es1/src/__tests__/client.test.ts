@@ -256,6 +256,35 @@ test('deleting sends DELETE to the profile', async () => {
   assert.equal(call()[1].method, 'DELETE');
 });
 
+test('an ES1 delete carries a settingsVersion in Unix seconds, a brewer delete no body', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_790_000_000_999 });
+  const { client, call } = answering(204, undefined);
+  await client.deleteProfile(SESSION, 'FS_1', 'fp_1');
+  assert.deepEqual(JSON.parse(String(call(0)[1].body)), { settingsVersion: 1_790_000_000 });
+
+  await client.deleteProfile(SESSION, 'FB_1', 'p1');
+  assert.equal(call(1)[1].body, undefined);
+});
+
+test('making a profile active patches the machine, not the profile', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_790_000_000_999 });
+  const { client, call } = answering(204, undefined);
+  await client.setActiveProfile(SESSION, 'FS_1', '1_lightroast');
+  const [url, init] = call();
+  assert.equal(url, 'https://fellow.test/v2/solo/devices/FS_1/active-profile');
+  assert.equal(init.method, 'PATCH');
+  assert.deepEqual(JSON.parse(String(init.body)), {
+    profileId: '1_lightroast',
+    settingsVersion: 1_790_000_000,
+  });
+});
+
+test('a brewer is refused before anything is sent', async () => {
+  const { client, fetch } = answering(204, undefined);
+  await assert.rejects(client.setActiveProfile(SESSION, 'FB_1', 'p1'), /Only an ES1/);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
 test('sharing posts to the profile and returns the brew.link Fellow made', async () => {
   const { client, call } = answering(201, { link: 'https://brew.link/p/tOgFKQHSPZ/espresso' });
   const link = await client.shareProfile(SESSION, 'FS_1', 'fp_1');

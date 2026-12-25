@@ -9,9 +9,11 @@ const {
   checkAgainstMachine,
   copyToReplace,
   defaultPushDevice,
+  isListed,
   machineDrift,
   matchesSyncedCopy,
   onMachineById,
+  ownerOnMachine,
   wireChanges,
 } = await import('../fellow-drift.ts');
 const { fromEs1Wire } = await import('../../fellow/live.ts');
@@ -69,6 +71,29 @@ test('the machine copy is found by id and a deleted one is not', () => {
   assert.equal(onMachineById([{ ...wire, deletedAt: '2026-02-01' }], 'fp_1'), null);
   assert.equal(onMachineById([wire], 'fp_missing'), null);
   assert.equal(onMachineById([wire], null), null);
+});
+
+test('a profile that cannot be read in full is still listed, by id', () => {
+  // Fellow is reported to send null pre-infusion fields on some profiles.
+  const listing = [null, { id: '1_lightroast', preInfusionDuration: null }];
+  assert.equal(isListed(listing, '1_lightroast'), true);
+  assert.equal(isListed(listing, 'fp_1'), false);
+});
+
+test("only the user's own profiles on the machine are theirs to delete", () => {
+  const owner = (over: Record<string, unknown>) => ownerOnMachine([{ ...wire, ...over }], 'fp_1');
+  assert.equal(owner({}), 'user');
+  assert.equal(owner({ folder: 'Fellow' }), 'fellow');
+  assert.equal(owner({ folder: 'Drops' }), 'fellow');
+  assert.equal(owner({ isDefaultProfile: true }), 'fellow');
+  // An unknown or missing folder is never assumed to be the user's.
+  assert.equal(owner({ folder: 'somethingNew' }), 'fellow');
+  assert.equal(owner({ folder: undefined }), 'fellow');
+});
+
+test('a copy already deleted in the Fellow app has nothing left to delete', () => {
+  assert.equal(ownerOnMachine([], 'fp_1'), 'gone');
+  assert.equal(ownerOnMachine([{ ...wire, deletedAt: '2026-01-01' }], 'fp_1'), 'gone');
 });
 
 test('an edit made on the machine since the last sync is reported', () => {
