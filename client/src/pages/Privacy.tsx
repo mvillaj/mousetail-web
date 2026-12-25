@@ -33,20 +33,27 @@ export default function Privacy() {
           <strong>Network data.</strong> Your IP address reaches our hosting providers with every
           request. We use it in memory to limit request rates and do not store it in our database.
         </li>
+        <li>
+          <strong>Page visits.</strong> Cloudflare adds a small script to our pages that measures
+          visits: the address of the page, the site that sent you, how fast the page loaded, and
+          your country, browser, operating system and device type. We do not link this to your
+          account.
+        </li>
       </ul>
 
       <h2>Cookies and browser storage</h2>
       <p>
         Clerk sets the cookies that keep you signed in. Mousetail stores your theme, colour,
         sidebar, dismissed notes and whether you have finished Getting started in your browser.
-        There are no analytics, advertising or tracking cookies.
+        There are no analytics, advertising or tracking cookies. Cloudflare says its page
+        measurement stores nothing in your browser.
       </p>
 
       <h2>How we use it</h2>
       <p>
         Only to run Mousetail: to show your log, coach your next shot, run the features you ask for,
-        keep the service secure, and answer you when you write. We do not sell your data, show ads,
-        or use it for anything else.
+        keep the service secure, see which pages are used and how fast they load, and answer you
+        when you write. We do not sell your data, show ads, or use it for anything else.
       </p>
 
       <h2>What other people see</h2>
@@ -69,7 +76,7 @@ export default function Privacy() {
         </li>
         <li>
           <strong>Cloudflare</strong> sits in front of mousetail.app and passes every request on,
-          and forwards mail sent to <ContactLink />.
+          measures page visits, and forwards mail sent to <ContactLink />.
         </li>
         <li>
           <strong>Anthropic</strong> receives text only when you use a model feature: the bag text
