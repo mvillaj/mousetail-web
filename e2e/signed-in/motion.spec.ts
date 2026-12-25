@@ -16,6 +16,8 @@ const PROFILE = {
   fellowProfileId: null,
   shareLink: null,
   lastPushedAt: null,
+  machineState: null,
+  machineCheckedAt: null,
   origin: 'local',
   sourceDeviceId: null,
   createdAt: '2026-10-11T00:00:00Z',

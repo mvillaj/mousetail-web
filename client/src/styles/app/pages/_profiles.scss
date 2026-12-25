@@ -220,7 +220,7 @@
 .profile-recipe-sync[data-state='pushed'] svg {
   color: var(--good);
 }
-.profile-recipe-sync[data-state='stale'] svg {
+.profile-recipe-sync:is([data-state='stale'], [data-state='changed'], [data-state='both']) svg {
   color: var(--warn-text);
 }
 .profile-recipe-shared {

@@ -41,6 +41,8 @@ const record = (id: string, stock: string): BrewProfileRecord => {
     fellowProfileId: null,
     shareLink: null,
     lastPushedAt: null,
+    machineState: null,
+    machineCheckedAt: null,
     origin: 'local',
     sourceDeviceId: null,
     createdAt: '2026-10-01T00:00:00.000Z',

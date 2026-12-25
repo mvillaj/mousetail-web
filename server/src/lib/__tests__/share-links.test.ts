@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 process.env.BREWLAB_DB = ':memory:';
 const { runMigrations } = await import('../migrate.ts');
-const { forgetLinksGoneFrom, saveShareLink, shareTarget } = await import('../share-links.ts');
+const { saveShareLink, shareTarget } = await import('../share-links.ts');
 
 const sent = {
   origin: 'custom',
@@ -65,26 +65,6 @@ function bench() {
     ).share_link;
   return { db, add, link };
 }
-
-test('a profile deleted in the Fellow app loses its link when the machine is next read', () => {
-  const { db, add, link } = bench();
-  add('prf_kept', 'fp_kept', 'FS_1');
-  add('prf_gone', 'fp_gone', 'FS_1');
-
-  forgetLinksGoneFrom(db, 'usr_me', 'FS_1', [{ id: 'fp_kept' }, { id: 'fp_other' }]);
-
-  assert.equal(link('prf_kept'), 'https://brew.link/p/prf_kept/espresso');
-  assert.equal(link('prf_gone'), null);
-});
-
-test("another machine's listing leaves this machine's links alone", () => {
-  const { db, add, link } = bench();
-  add('prf_one', 'fp_one', 'FS_1');
-
-  forgetLinksGoneFrom(db, 'usr_me', 'FS_2', []);
-
-  assert.equal(link('prf_one'), 'https://brew.link/p/prf_one/espresso');
-});
 
 test('a new link is saved for the copy it was made from', () => {
   const { db, add, link } = bench();

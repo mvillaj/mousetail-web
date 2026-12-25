@@ -210,10 +210,11 @@ export function adoptMachineCopy(
   const profile = { ...fromMachine, name, id: row.id };
   // A renamed copy no longer matches the machine, so it is not 'pushed'.
   const syncState = name === fromMachine.name ? 'pushed' : 'stale';
+  const now = nowIso();
   db.prepare(
     `UPDATE brew_profiles
        SET name = ?, description = ?, profile = ?, sync_state = ?, source_wire = ?, synced_wire = ?,
-           updated_at = ?
+           machine_state = 'in_sync', machine_checked_at = ?, updated_at = ?
      WHERE id = ?`,
   ).run(
     name,
@@ -222,7 +223,8 @@ export function adoptMachineCopy(
     syncState,
     JSON.stringify(wire),
     JSON.stringify(wire),
-    nowIso(),
+    now,
+    now,
     row.id,
   );
 }

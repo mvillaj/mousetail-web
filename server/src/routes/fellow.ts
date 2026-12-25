@@ -28,12 +28,8 @@ import {
   onMachineById,
   ownerOnMachine,
 } from '../lib/fellow-drift';
-import {
-  forgetLinksGoneFrom,
-  saveShareLink,
-  shareTarget,
-  type ShareableRow,
-} from '../lib/share-links';
+import { recordDeletedCopy, recordMachineListing } from '../lib/machine-state';
+import { saveShareLink, shareTarget, type ShareableRow } from '../lib/share-links';
 import { toProfile } from '../lib/rows';
 import { tempUnitOf } from '../lib/temp-unit';
 import {
@@ -162,12 +158,13 @@ function sendFellowFailure(stored: StoredSession, res: Response, err: unknown) {
   res.status(UPSTREAM_FAILED).json({ error: (err as Error).message });
 }
 
-// Every read of a machine's profiles also drops the links of profiles no longer on it.
+// Every read of a machine's profiles also refreshes what is known about our copies on it.
 async function listMachine(stored: StoredSession, deviceId: string): Promise<unknown[]> {
+  const startedAt = nowIso();
   const raw = await renewer.withSession(stored, (session) =>
     getFellowClient().listProfiles(session, deviceId),
   );
-  if (Array.isArray(raw)) forgetLinksGoneFrom(db, stored.userId, deviceId, raw);
+  recordMachineListing(db, stored.userId, deviceId, raw, startedAt);
   return raw;
 }
 
@@ -356,13 +353,14 @@ fellowRouter.get('/devices/:deviceId/profiles/parsed', async (req: AuthedRequest
   if (!conn) return;
   try {
     const { deviceId } = req.params;
+    const startedAt = nowIso();
     const [profiles, activeProfileId] = await renewer.withSession(conn.stored, (session) =>
       Promise.all([
         getFellowClient().listProfiles(session, deviceId),
         readActiveProfileId(session, deviceId),
       ]),
     );
-    forgetLinksGoneFrom(db, conn.stored.userId, deviceId, profiles);
+    recordMachineListing(db, conn.stored.userId, deviceId, profiles, startedAt);
     res.json(
       (profiles as Es1WireProfileRead[])
         .filter((w) => w && typeof w === 'object' && 'id' in w)
@@ -443,8 +441,9 @@ fellowRouter.post('/import/:deviceId/:remoteId', async (req: AuthedRequest, res)
   db.prepare(
     `INSERT INTO brew_profiles
        (id, user_id, name, description, is_public, profile, sync_state, fellow_profile_id,
-        last_pushed_at, origin, source_device_id, source_wire, synced_wire, created_at, updated_at)
-     VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        last_pushed_at, origin, source_device_id, source_wire, synced_wire, machine_state,
+        machine_checked_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, 'in_sync', ?, ?, ?)`,
   ).run(
     pid,
     req.userId!,
@@ -458,6 +457,7 @@ fellowRouter.post('/import/:deviceId/:remoteId', async (req: AuthedRequest, res)
     req.params.deviceId,
     JSON.stringify(wire),
     JSON.stringify(wire),
+    now,
     now,
     now,
   );
@@ -618,10 +618,9 @@ async function recordSyncedWire(
       logger.warn({ err, profileId }, 'Could not read the machine copy back after a push');
     }
   }
-  db.prepare('UPDATE brew_profiles SET synced_wire = ? WHERE id = ?').run(
-    wire ? JSON.stringify(wire) : null,
-    profileId,
-  );
+  db.prepare(
+    'UPDATE brew_profiles SET synced_wire = ?, machine_state = ?, machine_checked_at = ? WHERE id = ?',
+  ).run(wire ? JSON.stringify(wire) : null, wire ? 'in_sync' : null, nowIso(), profileId);
 }
 
 interface SentRow {
@@ -721,6 +720,7 @@ fellowRouter.delete('/profiles/:profileId', async (req: AuthedRequest, res) => {
     }
   }
   try {
+    recordDeletedCopy(db, row.user_id, row.source_device_id, row.fellow_profile_id, nowIso());
     db.prepare('DELETE FROM brew_profiles WHERE id = ? AND user_id = ?').run(row.id, req.userId!);
   } catch (err) {
     // Trying again finds the machine's copy gone and finishes the job here.

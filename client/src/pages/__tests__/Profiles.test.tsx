@@ -351,6 +351,8 @@ describe('Profiles picker, starting from a factory profile', () => {
     fellowProfileId: null,
     shareLink: null,
     lastPushedAt: null,
+    machineState: null,
+    machineCheckedAt: null,
     origin: 'local',
     sourceDeviceId: null,
     createdAt: '2026-10-01T00:00:00.000Z',
@@ -433,6 +435,8 @@ describe('Profiles list', () => {
     sourceDeviceId: null,
     createdAt: '2026-10-01T00:00:00.000Z',
     updatedAt: '2026-10-01T00:00:00.000Z',
+    machineState: null,
+    machineCheckedAt: null,
     ...over,
   });
 
@@ -495,6 +499,37 @@ describe('Profiles list', () => {
     const short = {
       ...classic,
       id: 'prf_short',
+  it.each([
+    ['No longer on machine', { syncState: 'pushed', machineState: 'gone' }],
+    ['No longer on machine', { syncState: 'stale', machineState: 'gone' }],
+    ['Changed in Fellow', { syncState: 'pushed', machineState: 'changed' }],
+    ['Changed in both places', { syncState: 'stale', machineState: 'changed' }],
+    ['Edited since sending', { syncState: 'stale', machineState: 'in_sync' }],
+  ] satisfies [string, Partial<BrewProfileRecord>][])('says "%s" for %o', async (label, over) => {
+    const machineCheckedAt = new Date().toISOString();
+    stubFetch((url) =>
+      url === '/api/profiles' ? json(200, [record({ ...over, machineCheckedAt })]) : json(404),
+    );
+    renderPage();
+    expect(await screen.findByText(label)).toBeInTheDocument();
+    expect(screen.queryByText(/last checked/)).toBeNull();
+  });
+
+  it('says when a profile was last seen on the machine', async () => {
+    const yesterday = new Date(Date.now() - 30 * 3600_000).toISOString();
+    stubFetch((url) =>
+      url === '/api/profiles'
+        ? json(200, [
+            record({ syncState: 'pushed', machineState: 'in_sync', machineCheckedAt: yesterday }),
+          ])
+        : json(404),
+    );
+    renderPage();
+    expect(await screen.findByText('On machine')).toHaveTextContent(
+      'On machine · last checked Yesterday',
+    );
+  });
+
       stages: [{ ...classic.stages[0]!, durationS: 20 }],
     };
     const long = { ...classic, id: 'prf_long', stages: [{ ...classic.stages[0]!, durationS: 47 }] };
@@ -805,6 +840,12 @@ describe('Profiles list', () => {
     const { dialog } = await openDelete({}, connected, () =>
       Promise.reject(new TypeError('Failed to fetch')),
     );
+  it('does not offer to delete, or claim to leave, a copy no longer on the machine', async () => {
+    const { dialog } = await openDelete({ ...sent, machineState: 'gone' });
+    expect(dialog.queryByRole('checkbox')).toBeNull();
+    expect(dialog.queryByText(/on your machine stays/)).toBeNull();
+  });
+
     fireEvent.click(dialog.getByRole('button', { name: 'Delete profile' }));
 
     await waitFor(() =>

@@ -63,6 +63,8 @@ const profile = (id: string, name: string, userId: string, ownerName: string) =>
     fellowProfileId: null,
     shareLink: null,
     lastPushedAt: null,
+    machineState: null,
+    machineCheckedAt: null,
     origin: 'local',
     sourceDeviceId: null,
     createdAt: '2026-11-01T10:00:00.000Z',

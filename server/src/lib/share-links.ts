@@ -39,27 +39,3 @@ export function saveShareLink(
     .run(link, profileId, target.fellowProfileId, target.deviceId);
   return saved.changes > 0;
 }
-
-// A machine listing is the only sign a profile was deleted in the Fellow app. Its link goes with it.
-export function forgetLinksGoneFrom(
-  db: DatabaseSync,
-  userId: string,
-  deviceId: string,
-  onMachine: unknown[],
-): void {
-  const ids = new Set(
-    onMachine.flatMap((w) =>
-      w && typeof w === 'object' && 'id' in w ? [String((w as { id: unknown }).id)] : [],
-    ),
-  );
-  const linked = db
-    .prepare(
-      `SELECT id, fellow_profile_id FROM brew_profiles
-       WHERE user_id = ? AND source_device_id = ? AND share_link IS NOT NULL`,
-    )
-    .all(userId, deviceId) as { id: string; fellow_profile_id: string | null }[];
-  const clear = db.prepare('UPDATE brew_profiles SET share_link = NULL WHERE id = ?');
-  for (const row of linked) {
-    if (!row.fellow_profile_id || !ids.has(row.fellow_profile_id)) clear.run(row.id);
-  }
-}

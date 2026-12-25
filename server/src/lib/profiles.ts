@@ -9,7 +9,14 @@ const SELECT = `SELECT p.*, ${OWNER_COLUMNS} FROM brew_profiles p JOIN users u O
 // Where the owner's machine keeps it is theirs alone; only their editor reads it.
 function forViewer(profile: BrewProfileRecord, viewerId: string | undefined): BrewProfileRecord {
   if (profile.userId === viewerId) return profile;
-  const shared = { ...profile, sourceDeviceId: null, fellowProfileId: null, lastPushedAt: null };
+  const shared = {
+    ...profile,
+    sourceDeviceId: null,
+    fellowProfileId: null,
+    lastPushedAt: null,
+    machineState: null,
+    machineCheckedAt: null,
+  };
   return viewerId ? shared : { ...shared, shareLink: null };
 }
 

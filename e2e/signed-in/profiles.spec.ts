@@ -494,39 +494,69 @@ test('a profile is deleted from its menu on the profiles list, once confirmed', 
 });
 
 // Fellow's side is stubbed, so nothing reaches the real API.
-test('a sent profile can be deleted from Fellow in the same step', async ({ page }) => {
-  const sent = (id: string, name: string, origin: string) => ({
+// A profile sent to the machine.
+const sent = (id: string, name: string, origin: string) => ({
+  id,
+  userId: 'usr_e2e',
+  name,
+  description: null,
+  isPublic: false,
+  profile: {
     id,
-    userId: 'usr_e2e',
     name,
-    description: null,
-    isPublic: false,
-    profile: {
-      id,
-      name,
-      doseG: 18,
-      ratio: 2,
-      brewTempC: 93,
-      stages: [
-        {
-          id: 's1',
-          kind: 'infusion',
-          durationS: 22,
-          pressureBar: 9,
-          endPressureBar: 9,
-          flowLimitMlS: 4.5,
-        },
-      ],
-    },
-    syncState: 'pushed',
-    fellowProfileId: `fp_${id}`,
-    shareLink: null,
-    lastPushedAt: null,
-    origin,
-    sourceDeviceId: 'FS_e2e',
-    createdAt: '2026-10-01T00:00:00.000Z',
-    updatedAt: '2026-10-01T00:00:00.000Z',
+    doseG: 18,
+    ratio: 2,
+    brewTempC: 93,
+    stages: [
+      {
+        id: 's1',
+        kind: 'infusion',
+        durationS: 22,
+        pressureBar: 9,
+        endPressureBar: 9,
+        flowLimitMlS: 4.5,
+      },
+    ],
+  },
+  syncState: 'pushed',
+  fellowProfileId: `fp_${id}`,
+  shareLink: null,
+  lastPushedAt: null,
+  machineState: null,
+  machineCheckedAt: null,
+  origin,
+  sourceDeviceId: 'FS_e2e',
+  createdAt: '2026-10-01T00:00:00.000Z',
+  updatedAt: '2026-10-01T00:00:00.000Z',
+});
+
+test('a card says when its copy was changed in Fellow or is no longer on the machine', async ({
+  page,
+}) => {
+  const seen = (id: string, name: string, machineState: string, syncState = 'pushed') => ({
+    ...sent(id, name, 'custom'),
+    syncState,
+    machineState,
+    machineCheckedAt: new Date(Date.now() - 30 * 3600_000).toISOString(),
   });
+  const list = [
+    seen('here', 'Here e2e', 'in_sync'),
+    seen('gone', 'Gone e2e', 'gone'),
+    seen('changed', 'Changed e2e', 'changed'),
+    seen('both', 'Both e2e', 'changed', 'stale'),
+  ];
+  await page.route('**/api/profiles', (route) => route.fulfill({ json: list }));
+  await page.goto('/profiles');
+
+  const card = (name: string) =>
+    page.getByRole('article').filter({ has: page.getByRole('heading', { name }) });
+  await expect(card('Here e2e')).toContainText(/On machine.*last checked Yesterday/);
+  await expect(card('Gone e2e')).toContainText('No longer on machine');
+  await expect(card('Changed e2e')).toContainText('Changed in Fellow');
+  await expect(card('Both e2e')).toContainText('Changed in both places');
+});
+
+test('a sent profile can be deleted from Fellow in the same step', async ({ page }) => {
   let list = [sent('mine', 'Mine e2e', 'custom'), sent('theirs', 'Classic e2e', 'factory')];
   await page.route('**/api/profiles', (route) => route.fulfill({ json: list }));
   await page.route('**/api/fellow/status', (route) =>

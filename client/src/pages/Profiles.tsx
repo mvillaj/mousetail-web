@@ -4,6 +4,7 @@ import { AnimatePresence } from 'motion/react';
 import { Check, CloudOff, Copy, Globe, RefreshCw, Trash2, type LucideIcon } from 'lucide-react';
 import type { BrewProfileRecord, FellowConnectionStatus } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
+import { relativeDate } from '../lib/format';
 import { Banner, Empty } from '../components/ui';
 import { Placeholder } from '../components/Skeletons';
 import { ProfilesHead, ProfilesSkeleton } from './PageSkeleton';
@@ -22,11 +23,24 @@ const SOURCE: Record<BrewProfileRecord['origin'], string> = {
   drop: 'Fellow Drop',
 };
 
-const SYNC: Record<BrewProfileRecord['syncState'], { label: string; icon: LucideIcon }> = {
+type Sync = BrewProfileRecord['syncState'] | 'gone' | 'changed' | 'both';
+
+const SYNC: Record<Sync, { label: string; icon: LucideIcon }> = {
   local: { label: 'Not sent to Fellow', icon: CloudOff },
-  pushed: { label: 'On machine', icon: Check },
+  gone: { label: 'No longer on machine', icon: CloudOff },
+  both: { label: 'Changed in both places', icon: RefreshCw },
+  changed: { label: 'Changed in Fellow', icon: RefreshCw },
   stale: { label: 'Edited since sending', icon: RefreshCw },
+  pushed: { label: 'On machine', icon: Check },
 };
+
+// What was edited here, together with what Fellow last said about the machine's copy.
+function syncOf({ syncState, machineState }: BrewProfileRecord): Sync {
+  if (syncState === 'local') return 'local';
+  if (machineState === 'gone') return 'gone';
+  if (machineState === 'changed') return syncState === 'stale' ? 'both' : 'changed';
+  return syncState;
+}
 
 export default function Profiles() {
   const profiles = useApi<BrewProfileRecord[]>('/profiles');
@@ -85,7 +99,8 @@ export default function Profiles() {
       ) : profiles.data.length ? (
         <div className="grid profile-recipes">
           {profiles.data.map((p, i) => {
-            const { label: syncLabel, icon: SyncMark } = SYNC[p.syncState];
+            const sync = syncOf(p);
+            const { label: syncLabel, icon: SyncMark } = SYNC[sync];
             return (
               <ProfileRecipeCard
                 key={p.id}
@@ -115,9 +130,19 @@ export default function Profiles() {
                 }
                 foot={
                   <>
-                    <span className="profile-recipe-sync" data-state={p.syncState}>
+                    <span className="profile-recipe-sync" data-state={sync}>
                       <SyncMark aria-hidden="true" />
-                      {syncLabel}
+                      <span>
+                        {syncLabel}
+                        {/* Only as true as the last look, so it says when that was. */}
+                        {sync === 'pushed' && p.machineState && p.machineCheckedAt ? (
+                          <span title="Last checked with Fellow">
+                            <span aria-hidden="true"> · </span>
+                            <span className="sr-only"> last checked </span>
+                            {relativeDate(p.machineCheckedAt)}
+                          </span>
+                        ) : null}
+                      </span>
                     </span>
                     {p.isPublic ? (
                       <span className="profile-recipe-shared">

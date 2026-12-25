@@ -147,10 +147,12 @@ function bench() {
 test("using Fellow's copy replaces the profile and keeps its id", () => {
   const { db, add, read } = bench();
   add('prf_a', 'Old name');
+  db.exec("UPDATE brew_profiles SET machine_state = 'changed'");
 
   adoptMachineCopy(db, { id: 'prf_a', user_id: 'usr_me' }, { ...wire, temperature: 95 });
 
   const row = read('prf_a');
+  assert.equal(row.machine_state, 'in_sync');
   assert.equal(row.name, 'House shot');
   assert.equal(row.sync_state, 'pushed');
   const profile = JSON.parse(row.profile);
