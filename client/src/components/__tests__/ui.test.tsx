@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { StrictMode, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, LazyMotion, MotionGlobalConfig, domMax } from 'motion/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -277,6 +277,154 @@ describe('Modal', () => {
     } finally {
       MotionGlobalConfig.skipAnimations = false;
     }
+  });
+});
+
+describe('Modal focus', () => {
+  beforeEach(() => {
+    MotionGlobalConfig.skipAnimations = true;
+  });
+  afterEach(() => {
+    MotionGlobalConfig.skipAnimations = false;
+  });
+
+  function Page({ children }: { children?: ReactNode }) {
+    const [open, setOpen] = useState(false);
+    return (
+      <LazyMotion features={domMax}>
+        <button onClick={() => setOpen(true)}>Open</button>
+        <button>Behind</button>
+        <AnimatePresence>
+          {open ? (
+            <Modal key="m" title="Edit shot" onClose={() => setOpen(false)}>
+              {children}
+            </Modal>
+          ) : null}
+        </AnimatePresence>
+      </LazyMotion>
+    );
+  }
+  const openModal = () => userEvent.click(screen.getByRole('button', { name: 'Open' }));
+  const button = (name: string) => screen.getByRole('button', { name });
+
+  it('moves into the dialog when it opens', async () => {
+    render(<Page />);
+    await openModal();
+    expect(screen.getByRole('dialog')).toHaveFocus();
+  });
+
+  it('leaves focus on a field that asked for it, and still gives it back to the opener', async () => {
+    render(
+      <Page>
+        <input aria-label="Title" autoFocus />
+      </Page>,
+      { wrapper: StrictMode },
+    );
+    await openModal();
+    expect(screen.getByLabelText('Title')).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(button('Open')).toHaveFocus();
+  });
+
+  it('wraps Tab at both ends, past controls that cannot take focus', async () => {
+    render(
+      <Page>
+        <button>Save</button>
+        <button disabled>Not yet</button>
+        <button tabIndex={-1}>Skipped</button>
+      </Page>,
+    );
+    await openModal();
+    await userEvent.tab({ shift: true });
+    expect(button('Save')).toHaveFocus();
+    await userEvent.tab();
+    expect(button('Close')).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(button('Save')).toHaveFocus();
+  });
+
+  it('brings Tab back in after the focused control is removed', async () => {
+    function Step() {
+      const [sent, setSent] = useState(false);
+      return sent ? <p>Sent</p> : <button onClick={() => setSent(true)}>Send</button>;
+    }
+    render(
+      <Page>
+        <Step />
+      </Page>,
+    );
+    await openModal();
+    await userEvent.click(button('Send'));
+    expect(document.body).toHaveFocus();
+    await userEvent.tab();
+    expect(button('Close')).toHaveFocus();
+  });
+
+  it('holds Tab when nothing inside can take focus', async () => {
+    render(
+      <>
+        <button>Behind</button>
+        <Modal title="Sending" dismissible={false} onClose={() => {}}>
+          Sending
+        </Modal>
+      </>,
+    );
+    await userEvent.tab();
+    expect(screen.getByRole('dialog')).toHaveFocus();
+  });
+
+  it('returns to the opener on close, and Tab is free again', async () => {
+    render(<Page />);
+    await openModal();
+    await userEvent.click(button('Close'));
+    expect(button('Open')).toHaveFocus();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.tab();
+    expect(button('Behind')).toHaveFocus();
+  });
+
+  it('returns to the opener when it unmounts without an exit', async () => {
+    function Bare() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Open</button>
+          {open ? <Modal title="Edit shot" onClose={() => setOpen(false)} children="body" /> : null}
+        </>
+      );
+    }
+    render(<Bare />);
+    await openModal();
+    await userEvent.keyboard('{Escape}');
+    expect(button('Open')).toHaveFocus();
+  });
+
+  it('leaves focus where closing it sent it', async () => {
+    function Moves() {
+      const [open, setOpen] = useState(true);
+      return (
+        <LazyMotion features={domMax}>
+          <input aria-label="Next" />
+          <AnimatePresence>
+            {open ? (
+              <Modal
+                key="m"
+                title="Edit shot"
+                onClose={() => {
+                  setOpen(false);
+                  screen.getByLabelText('Next').focus();
+                }}
+              >
+                body
+              </Modal>
+            ) : null}
+          </AnimatePresence>
+        </LazyMotion>
+      );
+    }
+    render(<Moves />);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByLabelText('Next')).toHaveFocus();
   });
 });
 

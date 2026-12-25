@@ -24,6 +24,32 @@ test('the new-profile dialog leads with scratch and offers factory and coffee st
   await expect(dialog.getByRole('button', { name: /Start from scratch/ })).toBeVisible();
 });
 
+test('the new-profile dialog keeps keyboard focus until it closes', async ({ page }) => {
+  await page.goto('/profiles');
+  const opener = page.getByRole('button', { name: 'New profile' });
+  await opener.focus();
+  await page.keyboard.press('Enter');
+
+  const dialog = page.getByRole('dialog', { name: 'New brew profile' });
+  await expect(dialog).toBeFocused();
+  // Without a model key the coffee start is disabled, so the Fellow start is the last stop.
+  const stops = [
+    dialog.getByRole('button', { name: 'Close' }),
+    dialog.getByRole('button', { name: /Start from scratch/ }),
+    dialog.getByRole('button', { name: /Use a Fellow profile/ }),
+  ];
+  for (const stop of [...stops, stops[0]]) {
+    await page.keyboard.press('Tab');
+    await expect(stop).toBeFocused();
+  }
+  await page.keyboard.press('Shift+Tab');
+  await expect(stops[2]).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(opener).toBeFocused();
+  await expect(dialog).toBeHidden();
+});
+
 // The model is stubbed, so the flow runs without a key and spends nothing.
 test('a suggested profile lists its changes and designs again for another goal', async ({
   page,

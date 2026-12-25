@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -118,6 +119,22 @@ describe('Profiles picker menu', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /Start from scratch/ }));
 
     expect(await screen.findByText(/editor for/)).toBeInTheDocument();
+  });
+
+  it('opens with focus on the dialog, not on one of its starts', () => {
+    stubFetch(() => json(200, []));
+    // StrictMode runs effects twice, which once sent focus to the coffee start.
+    render(
+      <StrictMode>
+        <MemoryRouter>
+          <ToastProvider>
+            <Profiles />
+          </ToastProvider>
+        </MemoryRouter>
+      </StrictMode>,
+    );
+    openPicker();
+    expect(screen.getByRole('dialog', { name: 'New brew profile' })).toHaveFocus();
   });
 
   it('explains instead of offering coffees when AI is off', () => {
