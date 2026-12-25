@@ -277,5 +277,13 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    coverage: {
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['**/__tests__/**', 'src/test/**'],
+      // A folder of its own: Vitest empties it before each run.
+      reportsDirectory: '../coverage/client',
+      // SonarQube matches paths from the repo root, not from client/.
+      reporter: [['lcovonly', { projectRoot: '..' }]],
+    },
   },
 });

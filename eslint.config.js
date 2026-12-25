@@ -10,6 +10,7 @@ export default tseslint.config(
     ignores: [
       '**/node_modules/',
       '**/dist/',
+      'coverage/',
       'playwright-report/',
       'test-results/',
       '.claude/',

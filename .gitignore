@@ -44,6 +44,9 @@ e2e/.no-anthropic/
 test-results/
 playwright-report/
 
+# Coverage reports from `pnpm test:coverage`.
+/coverage/
+
 # TypeScript incremental build state.
 *.tsbuildinfo
 

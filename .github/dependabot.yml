@@ -11,7 +11,7 @@ updates:
       react:
         patterns: ['react', 'react-dom', '@types/react', '@types/react-dom']
       vite:
-        patterns: ['vite', '@vitejs/*', 'vitest']
+        patterns: ['vite', '@vitejs/*', 'vitest', '@vitest/*']
       eslint:
         patterns: ['eslint', '@eslint/*', 'typescript-eslint', 'eslint-*']
       minor-and-patch:
