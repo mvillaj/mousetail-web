@@ -63,6 +63,8 @@ const profile = {
   fellowProfileId: 'fp_e2e',
   shareLink: null,
   lastPushedAt: '2026-12-01T00:00:00.000Z',
+  machineState: null,
+  machineCheckedAt: null,
   origin: 'custom',
   sourceDeviceId: null,
   createdAt: '2026-12-01T00:00:00.000Z',

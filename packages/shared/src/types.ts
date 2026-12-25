@@ -176,6 +176,9 @@ export interface BrewProfileRecord {
   // A brew.link that opens the machine's copy in the Fellow app. Null while that copy is out of date.
   shareLink: string | null;
   lastPushedAt: string | null;
+  // The machine's copy as last listed by Fellow, whatever was edited here. Null when not known.
+  machineState: 'in_sync' | 'changed' | 'gone' | null;
+  machineCheckedAt: string | null;
   // 'local' is authored here. Of machine origins only 'custom' is writable; the editor clones the rest.
   origin: ProfileOrigin;
   sourceDeviceId: string | null;

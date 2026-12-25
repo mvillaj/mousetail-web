@@ -537,9 +537,9 @@ test('lighter roasts run hotter, longer and at no shorter a ratio than darker on
   assert.deepEqual(unknown, medium, 'an unknown roast starts from medium');
 });
 
-test("a medium roast starts from Fellow's own Medium Roast split", () => {
-  const fellow = STOCK_PROFILES.find((p) => p.name === 'Medium Roast');
-  assert.ok(fellow, "Fellow's Medium Roast is among the stock profiles");
+test("a medium roast starts from Fellow's own Medium roast split", () => {
+  const fellow = STOCK_PROFILES.find((p) => p.name === 'Medium roast');
+  assert.ok(fellow, "Fellow's Medium roast is among the stock profiles");
   const base = baselineFor({ roastLevel: 'medium', process: null, altitudeMasl: null });
   assert.deepEqual(
     base.stages.map((st) => [st.kind, st.durationS, st.pressureBar]),
@@ -778,16 +778,18 @@ test('a copy keeps its suffix and still fits the profile limit', () => {
   assert.equal(fitProfileName('Lever', ' (copy)'), 'Lever (copy)');
 });
 
-test('profile names clash only when they match exactly once trimmed, as on Fellow', () => {
+test('profile names clash whatever their case or outer spaces', () => {
   assert.equal(sameProfileName('Medium roast', ' Medium roast '), true);
-  assert.equal(sameProfileName('Medium Roast', 'Medium roast'), false);
+  assert.equal(sameProfileName('Medium Roast', 'Medium roast'), true);
+  assert.equal(sameProfileName('Medium Roast', 'Medium roast copy'), false);
 });
 
 test('a clashing profile name gets Fellow-style copy suffixes, and still fits', () => {
   assert.equal(uniqueProfileName('Lever', ['Classic']), 'Lever');
   assert.equal(uniqueProfileName('Lever', ['Lever']), 'Lever copy');
   assert.equal(uniqueProfileName('Lever', ['Lever', 'Lever copy']), 'Lever copy 2');
-  assert.equal(uniqueProfileName('Lever', ['lever']), 'Lever');
+  assert.equal(uniqueProfileName('Lever', ['lever']), 'Lever copy');
+  assert.equal(uniqueProfileName('Lever', ['lever', 'LEVER COPY']), 'Lever copy 2');
   // A free name is kept as given, so an import still matches the machine.
   assert.equal(uniqueProfileName(' Big  Lever ', []), 'Big  Lever');
   const long = 'Finca El Paraiso Lychee Thermal Shock Double Anaer';

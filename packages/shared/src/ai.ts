@@ -116,18 +116,20 @@ export function fitProfileName(base: string, suffix: string): string {
   return fitted + suffix;
 }
 
-// Names clash only when they match exactly once trimmed: Fellow keeps "Medium Roast" and "Medium roast" apart.
-export const sameProfileName = (a: string, b: string) => a.trim() === b.trim();
+const nameKey = (name: string) => name.trim().toLowerCase();
+
+// Case doesn't count: Fellow's API takes "Medium Roast" beside its own "Medium roast", and nobody can tell them apart.
+export const sameProfileName = (a: string, b: string) => nameKey(a) === nameKey(b);
 
 // The base name, or Fellow's way out of a clash: "X copy", then "X copy 2", "X copy 3"…
 export function uniqueProfileName(base: string, taken: Iterable<string>): string {
-  const names = new Set([...taken].map((n) => n.trim()));
+  const names = new Set([...taken].map(nameKey));
   // A free name is kept as given, so an import matches what the machine shows.
   const plain = base.trim();
-  if (!names.has(plain)) return plain;
+  if (!names.has(nameKey(plain))) return plain;
   for (let n = 1; ; n++) {
     const candidate = fitProfileName(base, n === 1 ? ' copy' : ` copy ${n}`);
-    if (!names.has(candidate)) return candidate;
+    if (!names.has(nameKey(candidate))) return candidate;
   }
 }
 

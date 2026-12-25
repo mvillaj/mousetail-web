@@ -195,6 +195,8 @@ export const toProfile = (r: Row): BrewProfileRecord => ({
   // An edit since the last push means the link loads an older profile than the one shown.
   shareLink: r.sync_state === 'pushed' ? (r.share_link ?? null) : null,
   lastPushedAt: r.last_pushed_at ?? null,
+  machineState: r.machine_state ?? null,
+  machineCheckedAt: r.machine_checked_at ?? null,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
   ownerName: ownerPublicName(r),

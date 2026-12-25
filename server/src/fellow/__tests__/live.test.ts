@@ -373,8 +373,9 @@ test('a name already on the machine clashes, except the profile being replaced',
   ];
   assert.equal(machineNameClash('Medium roast', onMachine)?.id, 'f1');
   assert.equal(machineNameClash('Medium roast', onMachine, 'f1'), null);
-  // Fellow keeps names apart by case, and a deleted profile frees its name.
-  assert.equal(machineNameClash('Medium Roast', onMachine), null);
+  // Fellow would take a second one that differs only by case.
+  assert.equal(machineNameClash('Medium Roast', onMachine)?.id, 'f1');
+  // A deleted profile frees its name.
   assert.equal(machineNameClash('Gone', onMachine), null);
 });
 

@@ -34,6 +34,7 @@ function bench() {
       .run(id, id, isPublic, LINK);
   add('prf_shared', 1);
   add('prf_private', 0);
+  db.exec("UPDATE brew_profiles SET machine_state = 'changed', machine_checked_at = '2026-01-03'");
   return db;
 }
 
@@ -67,11 +68,15 @@ test("where the owner's machine keeps it is for the owner alone", () => {
       assert.equal(p?.sourceDeviceId, null);
       assert.equal(p?.fellowProfileId, null);
       assert.equal(p?.lastPushedAt, null);
+      assert.equal(p?.machineState, null);
+      assert.equal(p?.machineCheckedAt, null);
     }
   }
   const own = profileFor(db, 'prf_shared', 'usr_them');
   assert.equal(own?.sourceDeviceId, 'dev_theirs');
   assert.equal(own?.fellowProfileId, 'fp_1');
+  assert.equal(own?.machineState, 'changed');
+  assert.equal(own?.machineCheckedAt, '2026-01-03');
 });
 
 test('an unpublished profile is only for its owner', () => {

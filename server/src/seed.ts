@@ -253,17 +253,17 @@ addCoffee(michael, {
 });
 
 const stockByName = Object.fromEntries(STOCK_PROFILES.map((p) => [p.name, p]));
-const lightRoast = addProfile(michael, stockByName['Light Roast'], true);
+const lightRoast = addProfile(michael, stockByName['Light roast'], true);
 addProfile(michael, stockByName['Lever'], true);
-addProfile(michael, stockByName['Turbo Shot'], false);
-addProfile(dana, stockByName['Modern Arc'], true);
-addProfile(sam, stockByName['Classic 9 Bar'], true);
+addProfile(michael, stockByName['Turbo shot'], false);
+addProfile(dana, stockByName['Modern arc'], true);
+addProfile(sam, stockByName['Classic 9 bar'], true);
 addProfile(
   michael,
   {
-    ...stockByName['Light Roast'],
+    ...stockByName['Light roast'],
     name: 'Guji Long Bloom',
-    description: 'Light Roast with a 12 s pre-infusion — what finally made the Guji sweet.',
+    description: 'Light roast with a 12 s pre-infusion — what finally made the Guji sweet.',
     ratio: 2.7,
     brewTempC: 94,
     stages: [

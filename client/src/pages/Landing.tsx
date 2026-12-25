@@ -32,7 +32,7 @@ import '../styles/landing.css';
 
 // Every demo runs the app's shared code on sample inputs, so it matches what the app tells users.
 
-const HERO = STOCK_PROFILES.find((p) => p.name === 'Modern Arc') ?? STOCK_PROFILES[0];
+const HERO = STOCK_PROFILES.find((p) => p.name === 'Modern arc') ?? STOCK_PROFILES[0];
 const HERO_TOTAL = totalDurationS(HERO);
 const HERO_YIELD = HERO.doseG * HERO.ratio;
 const HERO_BAR = pressureAt(HERO);
@@ -716,7 +716,7 @@ export default function Landing() {
           <div className="intro-copy">
             <h2>From first drip to last drop.</h2>
             <p className="lead">
-              This is Modern Arc, one of Fellow’s factory extraction profiles. Follow the shot from
+              This is Modern arc, one of Fellow’s factory extraction profiles. Follow the shot from
               pre-infusion to ramp down, and see the kind of profiles you can build in Mousetail.
             </p>
             <p className="lead">

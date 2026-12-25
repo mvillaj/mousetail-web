@@ -33,7 +33,7 @@ test("a name the user already has is refused, another user's is not", () => {
   const db = bench();
   assert.match(nameTakenError(db, 'usr_me', ' Medium roast ') ?? '', /already have .*Medium roast/);
   assert.equal(nameTakenError(db, 'usr_me', 'Lever'), null);
-  assert.equal(nameTakenError(db, 'usr_me', 'Medium Roast'), null);
+  assert.match(nameTakenError(db, 'usr_me', 'Medium Roast') ?? '', /already have/);
 });
 
 test('a profile keeps its own name when saved again', () => {

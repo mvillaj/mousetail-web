@@ -137,10 +137,10 @@ export function makeStage(kind: StageKind, overrides: Partial<Es1Stage> = {}): E
   };
 }
 
-// Fellow's factory profiles; also seed data and profile-editor regression fixtures.
+// Fellow's factory profiles, named as on the machine; also seed data and profile-editor regression fixtures.
 export const STOCK_PROFILES: Omit<Es1Profile, 'id'>[] = [
   {
-    name: 'Light Roast',
+    name: 'Light roast',
     description: 'Hot and long. Fellow’s default for light, dense, high-acidity coffees.',
     doseG: 18,
     ratio: 2.5,
@@ -176,7 +176,7 @@ export const STOCK_PROFILES: Omit<Es1Profile, 'id'>[] = [
     ],
   },
   {
-    name: 'Medium Roast',
+    name: 'Medium roast',
     description: 'The middle of the road. A safe first pull on an unfamiliar bag.',
     doseG: 18,
     ratio: 2,
@@ -203,7 +203,7 @@ export const STOCK_PROFILES: Omit<Es1Profile, 'id'>[] = [
     ],
   },
   {
-    name: 'Dark Roast',
+    name: 'Dark roast',
     description:
       'Cooler and shorter, with no pre-infusion, to keep dark roasts out of ashtray territory.',
     doseG: 18,
@@ -222,44 +222,7 @@ export const STOCK_PROFILES: Omit<Es1Profile, 'id'>[] = [
     ],
   },
   {
-    name: 'Modern Arc',
-    description: 'Long, gentle pre-infusion into a full-pressure body, then a soft landing.',
-    doseG: 18,
-    ratio: 2,
-    brewTempC: 92.5,
-    stages: [
-      {
-        id: 's1',
-        kind: 'preinfusion',
-        label: 'Pre-infusion',
-        durationS: 10,
-        pressureBar: 3,
-        endPressureBar: 3,
-        flowLimitMlS: 4.5,
-      },
-      {
-        id: 's2',
-        kind: 'infusion',
-        label: 'Infusion',
-        durationS: 20,
-        pressureBar: 9,
-        endPressureBar: 9,
-        flowLimitMlS: 4.5,
-      },
-      // Lands at 6 bar, per the captured factory profile; Light Roast is the one that descends to 3.
-      {
-        id: 's3',
-        kind: 'rampdown',
-        label: 'Ramp down',
-        durationS: 5,
-        pressureBar: 9,
-        endPressureBar: 6,
-        flowLimitMlS: 4.5,
-      },
-    ],
-  },
-  {
-    name: 'Classic 9 Bar',
+    name: 'Classic 9 bar',
     description: 'One flat stage at nine bar. The Italian benchmark.',
     doseG: 18,
     ratio: 2,
@@ -349,7 +312,44 @@ export const STOCK_PROFILES: Omit<Es1Profile, 'id'>[] = [
     ],
   },
   {
-    name: 'Turbo Shot',
+    name: 'Modern arc',
+    description: 'Long, gentle pre-infusion into a full-pressure body, then a soft landing.',
+    doseG: 18,
+    ratio: 2,
+    brewTempC: 92.5,
+    stages: [
+      {
+        id: 's1',
+        kind: 'preinfusion',
+        label: 'Pre-infusion',
+        durationS: 10,
+        pressureBar: 3,
+        endPressureBar: 3,
+        flowLimitMlS: 4.5,
+      },
+      {
+        id: 's2',
+        kind: 'infusion',
+        label: 'Infusion',
+        durationS: 20,
+        pressureBar: 9,
+        endPressureBar: 9,
+        flowLimitMlS: 4.5,
+      },
+      // Lands at 6 bar, per the captured factory profile; Light roast is the one that descends to 3.
+      {
+        id: 's3',
+        kind: 'rampdown',
+        label: 'Ramp down',
+        durationS: 5,
+        pressureBar: 9,
+        endPressureBar: 6,
+        flowLimitMlS: 4.5,
+      },
+    ],
+  },
+  {
+    name: 'Turbo shot',
     description: 'Coarse grind, low pressure, short time. Grind coarser than you think.',
     doseG: 18,
     ratio: 3,

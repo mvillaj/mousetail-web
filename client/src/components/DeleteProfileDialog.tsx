@@ -20,6 +20,7 @@ function canDeleteOnFellow(p: BrewProfileRecord, fellow: FellowConnectionStatus 
   return (
     p.origin === 'custom' &&
     Boolean(p.fellowProfileId) &&
+    p.machineState !== 'gone' &&
     Boolean(fellow?.optedIn && fellow.connected && !fellow.expired) &&
     Boolean(fellow?.devices.some((d) => d.id === p.sourceDeviceId))
   );
@@ -27,7 +28,7 @@ function canDeleteOnFellow(p: BrewProfileRecord, fellow: FellowConnectionStatus 
 
 // What a delete that leaves Fellow alone leaves on the machine.
 function whatStays(p: BrewProfileRecord): string | undefined {
-  if (p.syncState === 'local') return undefined;
+  if (p.syncState === 'local' || p.machineState === 'gone') return undefined;
   return p.origin === 'factory' || p.origin === 'drop'
     ? 'Fellow’s original stays on your machine.'
     : 'The copy on your machine stays.';

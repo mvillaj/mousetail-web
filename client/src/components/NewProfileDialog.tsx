@@ -77,8 +77,8 @@ export default function NewProfileDialog({
 
   async function createFromStock(name: string) {
     const stock = STOCK_PROFILES.find((p) => p.name === name)!;
-    // A second start from the same stock profile takes the next free name, as a copy would.
-    const free = uniqueProfileName(stock.name, existingNames);
+    // Never the default's own name: the machine already has a profile called that.
+    const free = uniqueProfileName(`Custom ${stock.name.toLowerCase()}`, existingNames);
     setStockError(null);
     try {
       const created = await api<BrewProfileRecord>('/profiles', {

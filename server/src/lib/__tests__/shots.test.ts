@@ -197,11 +197,11 @@ test("a shot can't point at someone else's coffee, profile, grinder or machine",
 
 test("a shot carries its profile's ratio and run time, and its coffee's roast", () => {
   const db = bench();
-  const darkRoast = STOCK_PROFILES.find((p) => p.name === 'Dark Roast');
+  const darkRoast = STOCK_PROFILES.find((p) => p.name === 'Dark roast');
   assert.ok(darkRoast);
   db.prepare(
     'INSERT INTO brew_profiles (id, user_id, name, profile, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-  ).run('prf_dark', 'usr_me', 'Dark Roast', JSON.stringify(darkRoast), '2026-01-01', '2026-01-01');
+  ).run('prf_dark', 'usr_me', 'Dark roast', JSON.stringify(darkRoast), '2026-01-01', '2026-01-01');
   db.prepare(
     'INSERT INTO coffees (id, owner_id, name, roaster, roast_level, is_public, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
   ).run('cof_dark', 'usr_me', 'Dark', 'R', 'dark', 0, '2026-01-01');
