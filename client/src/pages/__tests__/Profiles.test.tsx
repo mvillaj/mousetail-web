@@ -359,24 +359,28 @@ describe('Profiles picker, starting from a factory profile', () => {
     updatedAt: '2026-10-01T00:00:00.000Z',
   } satisfies BrewProfileRecord;
 
-  it('takes the next free name when that stock profile is already on the shelf', async () => {
+  it.each([
+    ['a new shelf', [], 'Custom lever'],
+    ['a shelf with the default itself', [lever], 'Custom lever'],
+    ['a shelf that has one', [{ ...lever, name: 'Custom Lever' }], 'Custom lever copy'],
+  ])('is saved under its own name, never the default’s, on %s', async (_, shelf, name) => {
     const posted: { name: string; profile: { name: string } }[] = [];
     stubFetch((url, init) => {
       if (url === '/api/profiles' && init?.method === 'POST') {
         posted.push(JSON.parse(String(init.body)));
         return json(201, { id: 'prf_new' });
       }
-      if (url === '/api/profiles') return json(200, [lever]);
+      if (url === '/api/profiles') return json(200, shelf);
       return json(200, []);
     });
     renderPage();
-    await screen.findByText('Lever');
+    await screen.findByText(shelf[0]?.name ?? 'No profiles yet');
     openPicker();
     fireEvent.click(screen.getByRole('button', { name: /Use a Fellow profile/ }));
     fireEvent.click(await screen.findByRole('button', { name: /^Lever/ }));
 
     expect(await screen.findByText('opened profile')).toBeInTheDocument();
-    expect(posted[0]).toMatchObject({ name: 'Lever copy', profile: { name: 'Lever copy' } });
+    expect(posted[0]).toMatchObject({ name, profile: { name } });
   });
 
   it('says why when the profile could not be created', async () => {
@@ -419,7 +423,7 @@ describe('Profiles loading', () => {
 
 describe('Profiles list', () => {
   const lever = STOCK_PROFILES.find((p) => p.name === 'Lever')!;
-  const classic = STOCK_PROFILES.find((p) => p.name === 'Classic 9 Bar')!;
+  const classic = STOCK_PROFILES.find((p) => p.name === 'Classic 9 bar')!;
   const record = (over: Partial<BrewProfileRecord>): BrewProfileRecord => ({
     id: 'prf_lever',
     userId: 'usr_1',
@@ -431,12 +435,12 @@ describe('Profiles list', () => {
     fellowProfileId: null,
     shareLink: null,
     lastPushedAt: null,
+    machineState: null,
+    machineCheckedAt: null,
     origin: 'local',
     sourceDeviceId: null,
     createdAt: '2026-10-01T00:00:00.000Z',
     updatedAt: '2026-10-01T00:00:00.000Z',
-    machineState: null,
-    machineCheckedAt: null,
     ...over,
   });
 
@@ -460,7 +464,7 @@ describe('Profiles list', () => {
             record({ origin: 'factory', syncState: 'pushed', isPublic: true }),
             record({
               id: 'prf_classic',
-              name: 'Classic 9 Bar',
+              name: 'Classic 9 bar',
               origin: 'drop',
               syncState: 'stale',
               description: 'One flat stage at nine bar.',
@@ -472,7 +476,7 @@ describe('Profiles list', () => {
     renderPage();
 
     const leverSheet = (await screen.findByRole('heading', { name: 'Lever' })).closest('article')!;
-    const classicSheet = screen.getByRole('heading', { name: 'Classic 9 Bar' }).closest('article')!;
+    const classicSheet = screen.getByRole('heading', { name: 'Classic 9 bar' }).closest('article')!;
 
     expect(within(leverSheet).getByText('Fellow original')).toBeInTheDocument();
     expect(within(leverSheet).getByText('On machine')).toBeInTheDocument();
@@ -495,10 +499,6 @@ describe('Profiles list', () => {
     expect(reading('Ratio')).toBe(formatRatio(classic.ratio));
   });
 
-  it('draws every curve on one time axis, as long as the longest profile', async () => {
-    const short = {
-      ...classic,
-      id: 'prf_short',
   it.each([
     ['No longer on machine', { syncState: 'pushed', machineState: 'gone' }],
     ['No longer on machine', { syncState: 'stale', machineState: 'gone' }],
@@ -530,6 +530,10 @@ describe('Profiles list', () => {
     );
   });
 
+  it('draws every curve on one time axis, as long as the longest profile', async () => {
+    const short = {
+      ...classic,
+      id: 'prf_short',
       stages: [{ ...classic.stages[0]!, durationS: 20 }],
     };
     const long = { ...classic, id: 'prf_long', stages: [{ ...classic.stages[0]!, durationS: 47 }] };
@@ -836,16 +840,16 @@ describe('Profiles list', () => {
     expect(await screen.findByText('No profiles yet')).toBeInTheDocument();
   });
 
-  it('does not claim either way when no answer came back', async () => {
-    const { dialog } = await openDelete({}, connected, () =>
-      Promise.reject(new TypeError('Failed to fetch')),
-    );
   it('does not offer to delete, or claim to leave, a copy no longer on the machine', async () => {
     const { dialog } = await openDelete({ ...sent, machineState: 'gone' });
     expect(dialog.queryByRole('checkbox')).toBeNull();
     expect(dialog.queryByText(/on your machine stays/)).toBeNull();
   });
 
+  it('does not claim either way when no answer came back', async () => {
+    const { dialog } = await openDelete({}, connected, () =>
+      Promise.reject(new TypeError('Failed to fetch')),
+    );
     fireEvent.click(dialog.getByRole('button', { name: 'Delete profile' }));
 
     await waitFor(() =>

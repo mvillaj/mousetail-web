@@ -9,7 +9,7 @@ import {
   type CurveProfile,
 } from '../curve';
 
-const arc = STOCK_PROFILES.find((p) => p.name === 'Modern Arc')!;
+const arc = STOCK_PROFILES.find((p) => p.name === 'Modern arc')!;
 
 // Every number pair in an SVG path, as points.
 function pathPoints(d: string) {
@@ -28,7 +28,7 @@ describe('pressureCorners', () => {
   });
 
   it('crosses each stage edge by a straight line either side of it', () => {
-    // Modern Arc's pre-infusion ends at 10 s.
+    // Modern arc's pre-infusion ends at 10 s.
     expect(barAt(10 - 1.2)).toBe(3);
     expect(barAt(10 + 1.2)).toBe(9);
   });

@@ -113,14 +113,14 @@ describe('Profile editor loading', () => {
     act(() => go('/profiles/prf_classic'));
     expect(screen.queryByRole('heading', { level: 1, name: 'Lever' })).not.toBeInTheDocument();
 
-    await answer('prf_classic', record('prf_classic', 'Classic 9 Bar'));
-    expect(screen.getByRole('heading', { level: 1, name: 'Classic 9 Bar' })).toBeInTheDocument();
+    await answer('prf_classic', record('prf_classic', 'Classic 9 bar'));
+    expect(screen.getByRole('heading', { level: 1, name: 'Classic 9 bar' })).toBeInTheDocument();
   });
 });
 
 describe('Profile editor with a suggested draft', () => {
   const lever = STOCK_PROFILES.find((p) => p.name === 'Lever')!;
-  const classic = STOCK_PROFILES.find((p) => p.name === 'Classic 9 Bar')!;
+  const classic = STOCK_PROFILES.find((p) => p.name === 'Classic 9 bar')!;
   const suggested: SuggestionState = {
     draft: { ...lever, id: 'suggested', name: 'Hi-Fi Espresso - Stepped down' },
     rationale: 'Soft and dark, so cooler and shorter.',
@@ -707,7 +707,7 @@ describe('Profile editor names', () => {
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
         if (init?.method === 'PATCH')
-          return json(409, { error: 'You already have a profile named “Classic 9 Bar”.' });
+          return json(409, { error: 'You already have a profile named “Classic 9 bar”.' });
         if (url === '/api/fellow/status') return json(200, { optedIn: false });
         return json(200, record('prf_lever', 'Lever'));
       }),
@@ -716,12 +716,12 @@ describe('Profile editor names', () => {
 
     const name = await screen.findByLabelText('Name');
     await userEvent.clear(name);
-    await userEvent.type(name, 'Classic 9 Bar');
+    await userEvent.type(name, 'Classic 9 bar');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     // The toast title and its live-region copy both carry the message.
     expect(
-      (await screen.findAllByText('You already have a profile named “Classic 9 Bar”.')).length,
+      (await screen.findAllByText('You already have a profile named “Classic 9 bar”.')).length,
     ).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
@@ -896,7 +896,7 @@ describe('Profile editor step times', () => {
   it('lets infusion and ramp-down steps run to 120 s, as the Fellow app does', async () => {
     const answer = stubProfiles();
     renderAt('/profiles/prf_light');
-    await answer('prf_light', record('prf_light', 'Light Roast'));
+    await answer('prf_light', record('prf_light', 'Light roast'));
     const seconds = await Promise.all(
       ['Pre-infusion seconds', 'Infusion seconds', 'Ramp-down seconds'].map((name) =>
         screen.findByLabelText(name),
@@ -1009,7 +1009,7 @@ describe('Profile editor stage chips', () => {
   it('names an unlabelled stage the way the editor does, not by its identifier', async () => {
     const answer = stubProfiles();
     renderAt('/profiles/prf_light');
-    const light = record('prf_light', 'Light Roast');
+    const light = record('prf_light', 'Light roast');
     light.profile = {
       ...light.profile,
       stages: light.profile.stages.map(({ label: _label, ...s }) => s),
