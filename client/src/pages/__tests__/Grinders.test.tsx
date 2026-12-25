@@ -116,7 +116,7 @@ describe('Grinder cards', () => {
     const espresso = opus.getByText('Espresso range').nextElementSibling;
     expect(espresso).toHaveTextContent('0–2dial');
     expect(espresso?.nextElementSibling).toHaveTextContent('200–400 µm');
-    expect((await card(k6)).getByText('Measured')).toBeInTheDocument();
+    expect((await card(k6)).getByText('Community')).toBeInTheDocument();
   });
 
   it("shortens the catalogue's note but keeps the owner's own", async () => {
@@ -230,6 +230,15 @@ describe('Grinder cards', () => {
     );
   });
 
+  it('opens on reference points that are on the dial, however large its step', async () => {
+    const scale = { kind: 'stepless', min: 0, max: 40, step: 5, unitLabel: 'marks' } as const;
+    grinders = [{ ...k6, builtInId: null, scale }];
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: `Calibrate ${k6.name}` }));
+    expect(screen.getByLabelText('Reference point A — setting')).toHaveValue(10);
+    expect(screen.getByLabelText('Reference point B — setting')).toHaveValue(40);
+  });
+
   it('shows the old value rounded, and saves only two filled, different points', async () => {
     grinders = [
       { ...k6, calibration: { umPerUnit: 100 / 3, interceptUm: 550 / 3, source: 'measured' } },
@@ -324,6 +333,33 @@ describe('Grinder cards', () => {
       await userEvent.type(max, '0');
       expect(add).toBeDisabled();
       expect(screen.getByText('The min must be below the max.')).toBeInTheDocument();
+    });
+
+    const saved = () => {
+      const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
+      return JSON.parse(String(post?.[1]?.body));
+    };
+
+    it('saves a custom grinder as stepped with unknown burrs unless told otherwise', async () => {
+      const add = await openAdd();
+      await userEvent.click(screen.getByRole('button', { name: 'Custom grinder' }));
+      await userEvent.type(screen.getByLabelText('Name'), 'Shop grinder');
+      await userEvent.click(add);
+      expect(saved()).toMatchObject({ burrType: 'unknown', scale: { kind: 'stepped', step: 1 } });
+    });
+
+    it('saves a stepless conical grinder, warning that burr travel is not grind size', async () => {
+      const add = await openAdd();
+      await userEvent.click(screen.getByRole('button', { name: 'Custom grinder' }));
+      await userEvent.type(screen.getByLabelText('Name'), 'Shop grinder');
+      expect(screen.getByLabelText('µm per dial unit')).not.toHaveAccessibleDescription(
+        /burr travel/,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Stepless' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Conical' }));
+      expect(screen.getByLabelText('µm per dial unit')).toHaveAccessibleDescription(/burr travel/);
+      await userEvent.click(add);
+      expect(saved()).toMatchObject({ burrType: 'conical', scale: { kind: 'stepless' } });
     });
   });
 });

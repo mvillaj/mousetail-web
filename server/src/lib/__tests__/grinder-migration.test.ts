@@ -7,12 +7,11 @@ import { fileURLToPath } from 'node:url';
 import { GRINDERS_BY_ID } from '@brewlab/shared';
 import { runMigrations } from '../migrate.ts';
 
-// 006 hand-copies specs into SQL; catch drift from what a newly added grinder gets.
+// These hand-copy specs into SQL; catch drift from what a newly added grinder gets.
 const here = dirname(fileURLToPath(import.meta.url));
-const MIGRATION = readFileSync(
-  resolve(here, '../../../migrations/006_grinder_recalibration.sql'),
-  'utf8',
-);
+const MIGRATION = ['006_grinder_recalibration.sql', '023_k6_recalibration.sql']
+  .map((file) => readFileSync(resolve(here, '../../../migrations', file), 'utf8'))
+  .join('\n');
 
 const OLD: Record<string, { scale: object; calibration: object; notes: string | null }> = {
   'fellow-opus-2': {
@@ -40,6 +39,11 @@ const OLD: Record<string, { scale: object; calibration: object; notes: string | 
     scale: { kind: 'clicks', min: 0, max: 100, step: 1, unitLabel: 'clicks' },
     calibration: { umPerUnit: 12.5, interceptUm: 0, source: 'measured' },
     notes: null,
+  },
+  'kingrinder-k6': {
+    scale: { kind: 'clicks', min: 0, max: 240, step: 1, unitLabel: 'clicks' },
+    calibration: { umPerUnit: 16, interceptUm: 0, source: 'measured' },
+    notes: '16 µm per click, external adjustment.',
   },
 };
 
@@ -105,6 +109,19 @@ test("a recalibrated grinder and its owner's notes are left alone", () => {
   assert.deepEqual(read(db, 'grd_mine'), mine);
   assert.equal(read(db, 'grd_noted').notes, 'Travel grinder.');
   assert.equal(read(db, 'grd_noted').scale.max, 500);
+});
+
+test('a recalibrated K6 keeps its calibration but not our old 16 µm note', () => {
+  const db = bench();
+  const calibration = { umPerUnit: 9.2, interceptUm: 4, source: 'measured' };
+  const k6 = { ...OLD['kingrinder-k6'], calibration };
+  addGrinder(db, 'grd_k6', 'kingrinder-k6', k6);
+  addGrinder(db, 'grd_noted', 'kingrinder-k6', { ...k6, notes: 'Travel grinder.' });
+  db.exec(MIGRATION);
+
+  assert.deepEqual(read(db, 'grd_k6').calibration, calibration);
+  assert.equal(read(db, 'grd_k6').notes, GRINDERS_BY_ID['kingrinder-k6'].notes);
+  assert.equal(read(db, 'grd_noted').notes, 'Travel grinder.');
 });
 
 test('shots keep the setting and microns they were logged with', () => {

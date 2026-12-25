@@ -8,6 +8,7 @@ import {
   grindSettingError,
   convertSetting,
   grindBucket,
+  micronsToSetting,
   settingToMicrons,
   snapToScale,
   specToUserGrinder,
@@ -143,6 +144,11 @@ test('the Opus 2 is a stepless 0-10 dial, not the original 41 clicks', () => {
   assert.equal(opus2.burrSizeMm, 48);
 });
 
+test('the K6 counts particle size per click, not the 16 µm of burr travel', () => {
+  const setting = micronsToSetting(g('kingrinder-k6'), 300);
+  assert.ok(setting > 30 && setting < 37, `300 µm landed on click ${setting}`);
+});
+
 test('grind settings must be on the dial and, for stepped dials, on a step', () => {
   const opus = g('fellow-opus'); // clicks 1-41
   assert.equal(grindSettingError(opus, 12), null);
@@ -166,6 +172,18 @@ test('snapping respects step size without floating-point dust', () => {
   assert.equal(snapToScale(df64, 1.26), 1.3);
   assert.equal(snapToScale(df64, -5), 0);
   assert.equal(snapToScale(df64, 99), 10);
+});
+
+test('snapping always lands on a setting the dial has', () => {
+  const dial = (min: number, max: number, step: number) => ({
+    ...g('fellow-opus'),
+    scale: { kind: 'stepped' as const, min, max, step, unitLabel: 'marks' },
+  });
+  const offset = dial(0.5, 40.5, 1); // the minimum has a decimal the step does not
+  assert.equal(snapToScale(offset, 2.5), 2.5);
+  assert.equal(snapToScale(offset, 99), 40.5);
+  assert.equal(snapToScale(dial(0, 41, 3), 41), 39); // the last whole step is short of the end
+  assert.equal(snapToScale(dial(0, 0.3, 0.1), 0.3), 0.3); // 0.3 / 0.1 is 2.999…
 });
 
 test('two-point calibration reproduces its own reference points', () => {

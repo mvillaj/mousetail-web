@@ -9,7 +9,9 @@ import {
   grindBucket,
   grindSettingError,
   settingToMicrons,
+  snapToScale,
   specToUserGrinder,
+  type BurrType,
   type CalibrationSource,
   type Grinder,
   type GrinderSpec,
@@ -17,7 +19,7 @@ import {
 import { api, useApi } from '../lib/api';
 import EquipmentCardHead from '../components/EquipmentCardHead';
 import { useToast } from '../components/Toast';
-import { Banner, Empty, Field, Modal, Skeleton } from '../components/ui';
+import { Banner, Empty, Field, Modal, Segmented, Skeleton } from '../components/ui';
 import { Meter } from '../components/charts';
 
 const CALIBRATION_STATUS: Record<CalibrationSource, string> = {
@@ -337,10 +339,24 @@ function Converter({ grinders }: { grinders: Grinder[] }) {
   );
 }
 
+const ADJUSTMENTS = [
+  { value: 'stepped', label: 'Stepped' },
+  { value: 'stepless', label: 'Stepless' },
+] as const;
+type Adjustment = (typeof ADJUSTMENTS)[number]['value'];
+
+const BURR_TYPES: { value: BurrType; label: string }[] = [
+  { value: 'unknown', label: 'Not sure' },
+  { value: 'conical', label: 'Conical' },
+  { value: 'flat', label: 'Flat' },
+];
+
 function AddGrinder({ onSaved }: { onSaved: () => void }) {
   const [mode, setMode] = useState<'catalog' | 'custom'>('catalog');
   const [specId, setSpecId] = useState(BUILT_IN_GRINDERS[0].id);
   const [error, setError] = useState<string | null>(null);
+  const [adjustment, setAdjustment] = useState<Adjustment>('stepped');
+  const [burrType, setBurrType] = useState<BurrType>('unknown');
   const [custom, setCustom] = useState({
     name: '',
     unitLabel: 'clicks',
@@ -380,9 +396,9 @@ function AddGrinder({ onSaved }: { onSaved: () => void }) {
           body: {
             builtInId: null,
             name: custom.name,
-            burrType: 'unknown',
+            burrType,
             scale: {
-              kind: 'clicks',
+              kind: adjustment,
               min: Number(custom.min),
               max: Number(custom.max),
               step: Number(custom.step),
@@ -434,7 +450,7 @@ function AddGrinder({ onSaved }: { onSaved: () => void }) {
               <span className="tag mono">
                 {spec.scale.min}–{spec.scale.max} {spec.scale.unitLabel}
               </span>
-              <span className="tag mono">{spec.calibration.umPerUnit} µm / step</span>
+              <span className="tag mono">{spec.calibration.umPerUnit} µm / dial unit</span>
               <span className={`tag ${spec.calibration.source === 'measured' ? 'good' : ''}`}>
                 {spec.calibration.source}
               </span>
@@ -451,6 +467,21 @@ function AddGrinder({ onSaved }: { onSaved: () => void }) {
               placeholder="Shop grinder"
             />
           </Field>
+          <div className="grid grid-2">
+            <Field
+              label="Adjustment"
+              hint={
+                adjustment === 'stepless'
+                  ? 'Log any number from min to max.'
+                  : 'Log only settings that land on a step.'
+              }
+            >
+              <Segmented options={ADJUSTMENTS} value={adjustment} onChange={setAdjustment} />
+            </Field>
+            <Field label="Burrs">
+              <Segmented options={BURR_TYPES} value={burrType} onChange={setBurrType} />
+            </Field>
+          </div>
           <div className="grid grid-4">
             <Field label="Unit label">
               <input
@@ -472,7 +503,7 @@ function AddGrinder({ onSaved }: { onSaved: () => void }) {
                 onChange={(e) => setCustom({ ...custom, max: e.target.value })}
               />
             </Field>
-            <Field label="Step">
+            <Field label={adjustment === 'stepless' ? '− / + moves by' : 'Step'}>
               <input
                 type="number"
                 step="0.1"
@@ -483,7 +514,14 @@ function AddGrinder({ onSaved }: { onSaved: () => void }) {
           </div>
           {limitsReversed ? <Banner kind="bad">The min must be below the max.</Banner> : null}
           <div className="grid grid-2">
-            <Field label="µm per step" hint="Rough is fine — calibrate later.">
+            <Field
+              label="µm per dial unit"
+              hint={
+                burrType === 'conical'
+                  ? "The maker's figure is usually burr travel. On conical burrs the grind changes by about half that, or less."
+                  : 'Rough is fine — calibrate later.'
+              }
+            >
               <input
                 type="number"
                 step="0.1"
@@ -520,11 +558,11 @@ function AddGrinder({ onSaved }: { onSaved: () => void }) {
 // A line through two well-known settings beats our estimate.
 function Calibrate({ grinder, onSaved }: { grinder: Grinder; onSaved: () => void }) {
   const [a, setA] = useState({
-    setting: String(grinder.scale.min + grinder.scale.step * 2),
+    setting: String(snapToScale(grinder, grinder.scale.min + grinder.scale.step * 2)),
     microns: '250',
   });
   const [b, setB] = useState({
-    setting: String(grinder.scale.min + grinder.scale.step * 10),
+    setting: String(snapToScale(grinder, grinder.scale.min + grinder.scale.step * 10)),
     microns: '450',
   });
   const [error, setError] = useState<string | null>(null);

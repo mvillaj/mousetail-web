@@ -271,6 +271,26 @@ describe('Shot log: the logbook', () => {
     ]);
   });
 
+  it('shows a grind setting with every decimal it was logged with', async () => {
+    serve(
+      json(200, [
+        { ...shot, grindSetting: 1.25 },
+        { ...shot, id: 'shot_2', grindSetting: 1.3 },
+        { ...shot, id: 'shot_3', grindSetting: 2 },
+      ]),
+    );
+    renderPage();
+    await screen.findByText('3 shots');
+    // The trailing zeros are invisible, holding the decimal points in line.
+    const cells = [...document.querySelectorAll('td[data-label="Grind"]')];
+    expect(cells.map((td) => td.textContent)).toEqual(['1.25', '1.30', '2.00']);
+    expect(cells.map((td) => td.querySelector('[aria-hidden="true"]')?.textContent ?? '')).toEqual([
+      '',
+      '0',
+      '.00',
+    ]);
+  });
+
   it('counts one shot as one shot', async () => {
     serve(json(200, [shot]));
     renderPage();
