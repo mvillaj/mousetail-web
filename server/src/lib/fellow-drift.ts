@@ -1,5 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { es1WireProfileReadSchema, type Es1WireProfile, type Es1WireProfileRead } from 'fellow-es1';
+import {
+  es1WireProfileReadSchema,
+  profileOrigin,
+  type Es1WireProfile,
+  type Es1WireProfileRead,
+} from 'fellow-es1';
 import {
   DEFAULT_TEMP_UNIT,
   cToF,
@@ -98,11 +103,28 @@ export function onMachineById(
   return null;
 }
 
-// A copy that can't be read is still there.
-const isListed = (onMachine: unknown[], fellowProfileId: string) =>
-  (onMachine as ({ id?: unknown; deletedAt?: unknown } | null)[]).some(
+// By id alone: a copy that can't be read is still there.
+const listedCopy = (onMachine: unknown[], fellowProfileId: string) =>
+  (onMachine as (Es1WireProfileRead | null)[]).find(
     (w) => w && String(w.id) === fellowProfileId && !w.deletedAt,
   );
+
+export const isListed = (onMachine: unknown[], fellowProfileId: string) =>
+  Boolean(listedCopy(onMachine, fellowProfileId));
+
+// Whose the machine's copy is, by the machine's own listing: only the user's own MAY be deleted.
+export function ownerOnMachine(
+  onMachine: unknown[],
+  fellowProfileId: string,
+): 'user' | 'fellow' | 'gone' | 'unknown' {
+  const copy = listedCopy(onMachine, fellowProfileId);
+  if (!copy) {
+    // Missing from a listing that can't be read is no sign that it was deleted.
+    const readable = (onMachine as ({ id?: unknown } | null)[]).every((w) => w?.id != null);
+    return readable ? 'gone' : 'unknown';
+  }
+  return profileOrigin(copy) === 'custom' ? 'user' : 'fellow';
+}
 
 // The machine a push goes to unless told otherwise: the one our copy is on, while the account still
 // has it, else the first that takes espresso profiles. Never devices[0]: on a mixed account that is the Aiden.

@@ -77,6 +77,7 @@ This needs a live access token, so refresh the session first if it has expired. 
 | `updateProfile(session, deviceId, profileId, payload)` | Update an existing profile. |
 | `deleteProfile(session, deviceId, profileId)` | Delete a profile. |
 | `shareProfile(session, deviceId, profileId)` | Generate a `brew.link` sharing URL. |
+| `setActiveProfile(session, deviceId, profileId)` | Select a profile on an ES1. |
 
 Only custom profiles should be modified or deleted. Your application is responsible for checking whether a profile is editable before making changes.
 

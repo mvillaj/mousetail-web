@@ -480,13 +480,98 @@ test('a profile is deleted from its menu on the profiles list, once confirmed', 
   await expect(sheet.getByText('Custom profile')).toBeVisible();
   await expect(sheet.getByText('Not sent to Fellow')).toBeVisible();
 
-  page.once('dialog', (dialog) => {
-    expect(dialog.message()).toBe('Delete “Delete me e2e”? This cannot be undone.');
-    void dialog.accept();
-  });
   await sheet.getByRole('button', { name: 'More for Delete me e2e' }).click();
   await page.getByRole('menuitem', { name: 'Delete' }).click();
-  await expect(page.getByRole('heading', { name: 'Delete me e2e' })).toHaveCount(0);
+  const dialog = page.getByRole('dialog', { name: 'Delete profile?' });
+  await expect(dialog.getByText('Delete me e2e', { exact: true })).toBeVisible();
+  // Never sent, so there is nothing on Fellow to offer.
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Delete profile' }).click();
+  const notifications = page.getByRole('region', { name: 'Notifications' });
+  await expect(notifications.getByRole('status')).toContainText('Deleted “Delete me e2e”');
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+// Fellow's side is stubbed, so nothing reaches the real API.
+test('a sent profile can be deleted from Fellow in the same step', async ({ page }) => {
+  const sent = (id: string, name: string, origin: string) => ({
+    id,
+    userId: 'usr_e2e',
+    name,
+    description: null,
+    isPublic: false,
+    profile: {
+      id,
+      name,
+      doseG: 18,
+      ratio: 2,
+      brewTempC: 93,
+      stages: [
+        {
+          id: 's1',
+          kind: 'infusion',
+          durationS: 22,
+          pressureBar: 9,
+          endPressureBar: 9,
+          flowLimitMlS: 4.5,
+        },
+      ],
+    },
+    syncState: 'pushed',
+    fellowProfileId: `fp_${id}`,
+    shareLink: null,
+    lastPushedAt: null,
+    origin,
+    sourceDeviceId: 'FS_e2e',
+    createdAt: '2026-10-01T00:00:00.000Z',
+    updatedAt: '2026-10-01T00:00:00.000Z',
+  });
+  let list = [sent('mine', 'Mine e2e', 'custom'), sent('theirs', 'Classic e2e', 'factory')];
+  await page.route('**/api/profiles', (route) => route.fulfill({ json: list }));
+  await page.route('**/api/fellow/status', (route) =>
+    route.fulfill({
+      json: {
+        optedIn: true,
+        connected: true,
+        devices: [
+          {
+            id: 'FS_e2e',
+            displayName: 'Kitchen ES1',
+            model: 'Espresso Series 1',
+            supportsEspressoProfiles: true,
+          },
+        ],
+      },
+    }),
+  );
+  const deleted: string[] = [];
+  await page.route('**/api/fellow/profiles/*', async (route) => {
+    deleted.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
+    list = list.filter((p) => p.id !== 'mine');
+    await route.fulfill({ status: 204 });
+  });
+
+  await page.goto('/profiles');
+  await page.getByRole('button', { name: 'More for Classic e2e' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  const theirs = page.getByRole('dialog', { name: 'Delete profile?' });
+  await expect(theirs.getByText(/Fellow’s original stays on your machine/)).toBeVisible();
+  await expect(theirs.getByRole('checkbox')).toHaveCount(0);
+  await theirs.getByRole('button', { name: 'Cancel' }).click();
+
+  await page.getByRole('button', { name: 'More for Mine e2e' }).click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  const mine = page.getByRole('dialog', { name: 'Delete profile?' });
+  await mine.getByRole('checkbox', { name: /Also delete from Fellow/ }).check();
+  await mine.getByRole('button', { name: 'Delete profile' }).click();
+  await expect(
+    page.getByRole('region', { name: 'Notifications' }).getByRole('status'),
+  ).toContainText('Removed from Mousetail and Fellow');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'More for Mine e2e' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'More for Classic e2e' })).toBeVisible();
+  expect(deleted).toEqual(['DELETE /api/fellow/profiles/mine']);
 });
 
 test('a profile is duplicated from its menu, and the copy opens in the editor', async ({

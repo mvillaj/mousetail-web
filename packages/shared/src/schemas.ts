@@ -237,6 +237,11 @@ export const fellowOptInSchema = z.object({
   accept: z.literal(true),
 });
 
+// Fellow's id for a profile on the machine, not ours.
+export const fellowActiveProfileSchema = z.object({
+  profileId: z.string().min(1),
+});
+
 // Clerk owns these fields; the limits match Clerk's so a valid value is not rejected there.
 // Both MAY be empty: signup does not ask for a name either.
 export const accountUpdateSchema = z.object({

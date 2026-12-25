@@ -417,6 +417,35 @@ describe('Sending to Fellow', () => {
     expect(calls).toEqual(['save', 'push']);
   });
 
+  it('offers to make a sent profile active, leaving focus on Done', async () => {
+    const fetch = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (url === '/api/fellow/status') return json(200, { optedIn: true, connected: true });
+      if (url === '/api/fellow/push/prf_lever')
+        return json(200, {
+          ok: true,
+          message: 'Sent to your ES1.',
+          warnings: [],
+          deviceId: 'FS_1',
+          fellowProfileId: 'fp_1',
+          active: false,
+        });
+      if (url === '/api/fellow/devices/FS_1/active-profile')
+        return json(200, { activeProfileId: 'fp_1' });
+      return json(200, record('prf_lever', 'Lever'));
+    });
+    vi.stubGlobal('fetch', fetch);
+    renderAt('/profiles/prf_lever');
+    await userEvent.click(await screen.findByRole('button', { name: 'Send to Fellow' }));
+    await confirmSend();
+
+    const done = await screen.findByRole('dialog', { name: 'Sent' });
+    await waitFor(() => expect(within(done).getByRole('button', { name: 'Done' })).toHaveFocus());
+    await userEvent.click(within(done).getByRole('button', { name: 'Activate' }));
+    expect(await within(done).findByRole('button', { name: 'Active' })).toBeInTheDocument();
+    const call = fetch.mock.calls.find(([url]) => url.endsWith('/active-profile'));
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ profileId: 'fp_1' });
+  });
+
   it('walks one dialog from confirm to sending to done, and cannot be closed mid-send', async () => {
     let answer: (r: Response) => void = () => {};
     vi.stubGlobal(

@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import { Check, CloudOff, Copy, Globe, RefreshCw, Trash2, type LucideIcon } from 'lucide-react';
-import type { BrewProfileRecord } from '@brewlab/shared';
+import type { BrewProfileRecord, FellowConnectionStatus } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
 import { Banner, Empty } from '../components/ui';
 import { Placeholder } from '../components/Skeletons';
 import { ProfilesHead, ProfilesSkeleton } from './PageSkeleton';
 import { useProfileCurves } from '../hooks/useProfileCurves';
 import CardMenu from '../components/CardMenu';
+import DeleteProfileDialog from '../components/DeleteProfileDialog';
 import NewProfileDialog from '../components/NewProfileDialog';
 import ProfileRecipeCard from '../components/ProfileRecipeCard';
 import { useToast } from '../components/Toast';
@@ -29,20 +30,22 @@ const SYNC: Record<BrewProfileRecord['syncState'], { label: string; icon: Lucide
 
 export default function Profiles() {
   const profiles = useApi<BrewProfileRecord[]>('/profiles');
+  const fellow = useApi<FellowConnectionStatus>('/fellow/status');
   const [picking, setPicking] = useState(false);
+  const [deleting, setDeleting] = useState<BrewProfileRecord | null>(null);
   const [duplicating, setDuplicating] = useState(false);
   const navigate = useNavigate();
   const toast = useToast();
   const { plotRef, curveH, span } = useProfileCurves(profiles.data);
 
-  // A copy that arrives after the person left, or opened the dialog, MUST NOT pull them away.
+  // A copy that arrives after the person left, or opened a dialog, MUST NOT pull them away.
   const canOpenCopy = useRef(false);
   useEffect(() => {
-    canOpenCopy.current = !picking;
+    canOpenCopy.current = !picking && !deleting;
     return () => {
       canOpenCopy.current = false;
     };
-  }, [picking]);
+  }, [picking, deleting]);
 
   async function duplicate(p: BrewProfileRecord) {
     if (duplicating) return;
@@ -65,22 +68,6 @@ export default function Profiles() {
       // A refusal can mean this list is stale, such as a profile deleted in another tab.
       void profiles.reload();
     }
-  }
-
-  async function remove(p: BrewProfileRecord) {
-    // Deleting here never touches the Fellow account, so a sent profile stays on the machine.
-    const machine = p.syncState === 'local' ? '' : ' The copy on your machine stays.';
-    if (!window.confirm(`Delete “${p.name}”? This cannot be undone.${machine}`)) return;
-    try {
-      await api(`/profiles/${p.id}`, { method: 'DELETE' });
-    } catch (err) {
-      toast({
-        kind: 'error',
-        title: `Couldn’t delete “${p.name}”`,
-        description: err instanceof Error ? err.message : String(err),
-      });
-    }
-    void profiles.reload();
   }
 
   return (
@@ -120,7 +107,7 @@ export default function Profiles() {
                       {
                         label: 'Delete',
                         icon: Trash2,
-                        onSelect: () => void remove(p),
+                        onSelect: () => setDeleting(p),
                         danger: true,
                       },
                     ]}
@@ -157,6 +144,19 @@ export default function Profiles() {
             key="picking"
             existingNames={(profiles.data ?? []).map((p) => p.name)}
             onClose={() => setPicking(false)}
+          />
+        ) : null}
+        {deleting ? (
+          <DeleteProfileDialog
+            key="deleting"
+            profile={deleting}
+            fellow={fellow.data}
+            onDeleted={() => {
+              setDeleting(null);
+              void profiles.reload();
+            }}
+            onFailed={() => void profiles.reload()}
+            onClose={() => setDeleting(null)}
           />
         ) : null}
       </AnimatePresence>

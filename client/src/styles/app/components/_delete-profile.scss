@@ -1,0 +1,55 @@
+/* The delete confirmation: the profile, one optional choice, then the actions at the right. */
+.delete-profile {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.delete-profile p {
+  margin: 0;
+}
+.delete-profile-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.delete-profile-name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+/* The hint sits under its label, so the box lines up with the first line. */
+.delete-profile-fellow {
+  align-items: flex-start;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.delete-profile-fellow .check {
+  margin-top: 3px;
+}
+.delete-profile-fellow .small {
+  display: block;
+  margin-top: 2px;
+}
+.delete-profile-error {
+  font-size: 0.92rem;
+  color: var(--bad);
+}
+/* Empty, it takes no gap; hiding it would keep screen readers from hearing it fill. */
+.delete-profile-error:empty {
+  margin-top: -18px;
+}
+.delete-profile-error a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.delete-profile-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+/* Wide enough for either label, so Cancel holds still while it works. */
+.delete-profile-actions .btn-danger {
+  min-width: 10.5rem;
+}
+.delete-profile-actions .btn[aria-busy='true'] {
+  cursor: progress;
+}

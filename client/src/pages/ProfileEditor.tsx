@@ -66,6 +66,7 @@ import { fmt } from '../lib/format';
 import { EASE_OUT } from '../lib/motion';
 import { useTempUnit } from '../hooks/useTempUnit';
 import { SendResult, SendSteps, type SendOutcome } from '../components/SendFlow';
+import MakeActive, { type SentTo } from '../components/MakeActive';
 import ProfileDrift, { type DriftChange } from '../components/ProfileDrift';
 import Tooltip from '../components/Tooltip';
 import BrewLink from '../components/BrewLink';
@@ -100,7 +101,7 @@ const TRANSITION_OPTIONS: readonly { value: Transition; label: string }[] = [
 ];
 
 // What /fellow/push answers, whether Fellow took the profile or not.
-interface PushResult extends SendOutcome {
+interface PushResult extends SendOutcome, SentTo {
   warnings?: string[];
   // FELLOW_SESSION_EXPIRED when Fellow refused the stored token; FELLOW_NAME_TAKEN when the machine has the name.
   code?: string;
@@ -1524,6 +1525,7 @@ export default function ProfileEditor() {
                       </ul>
                     </Banner>
                   ) : null}
+                  {sendFlow.result.ok ? <MakeActive sent={sendFlow.result} /> : null}
                   <div className="send-actions fill" ref={doneActions}>
                     {sendFlow.result.code === FELLOW_SESSION_EXPIRED ? (
                       <>

@@ -16,6 +16,7 @@ import { useAuth } from '../lib/auth';
 import { Banner, Empty, Field, Modal } from '../components/ui';
 import Checkbox from '../components/Checkbox';
 import { Tabs, type Tab } from '../components/Tabs';
+import { setActiveProfile } from '../components/MakeActive';
 import { EspressoMachineIcon } from '../components/EspressoMachineIcon';
 import { fmt } from '../lib/format';
 import { useTempUnit } from '../hooks/useTempUnit';
@@ -25,6 +26,8 @@ interface RemoteProfile {
   name: string;
   origin: ProfileOrigin;
   editable: boolean;
+  // Selected on the machine now.
+  active?: boolean;
   profile: Es1Profile;
 }
 
@@ -193,16 +196,26 @@ function DeviceMeta({ device }: { device: FellowDevice }) {
   return <div className="small dim mt-1">{parts.join(' · ')}</div>;
 }
 
-// One profile on the machine: what it is at a glance, and a way onto the shelf.
+// One profile on the machine: what it is at a glance, and ways to select it there or copy it here.
 function RemoteProfileRow({
   profile: p,
   importing,
   onImport,
+  activating,
+  onMakeActive,
 }: {
   profile: RemoteProfile;
   importing: boolean;
   onImport: () => void;
+  activating: boolean;
+  // True once the machine has it.
+  onMakeActive: () => Promise<boolean>;
 }) {
+  const importButton = useRef<HTMLButtonElement>(null);
+  // The button goes once its profile is active, so focus moves to the one left in the row.
+  async function makeActive() {
+    if (await onMakeActive()) importButton.current?.focus();
+  }
   const peak = peakPressureBar(p.profile);
   const tempUnit = useTempUnit();
   return (
@@ -210,6 +223,7 @@ function RemoteProfileRow({
       <div className="min-w-0">
         <div className="row-wrap tight">
           <strong>{p.name}</strong>
+          {p.active ? <span className="tag good">active</span> : null}
           {!p.editable ? <span className="tag">read-only</span> : null}
         </div>
         <div className="small dim mt-1">
@@ -225,7 +239,17 @@ function RemoteProfileRow({
         </div>
       </div>
       <div className="fellow-row-actions">
-        <button className="btn btn-sm" disabled={importing} onClick={onImport}>
+        {p.active ? null : (
+          <button
+            className="btn btn-sm"
+            aria-disabled={activating}
+            aria-busy={activating}
+            onClick={makeActive}
+          >
+            {activating ? 'Making active…' : 'Make active'}
+          </button>
+        )}
+        <button ref={importButton} className="btn btn-sm" disabled={importing} onClick={onImport}>
           {importing ? 'Importing…' : 'Import'}
         </button>
       </div>
@@ -238,10 +262,14 @@ function RemoteProfiles({
   list,
   importing,
   onImport,
+  activating,
+  onMakeActive,
 }: {
   list: RemoteProfile[];
   importing: string | null;
   onImport: (p: RemoteProfile) => void;
+  activating: string | null;
+  onMakeActive: (p: RemoteProfile) => Promise<boolean>;
 }) {
   const tabs: Tab<Folder>[] = FOLDERS.map((f) => {
     const inFolder = list.filter((p) => f.origins.includes(p.origin));
@@ -257,6 +285,8 @@ function RemoteProfiles({
               profile={p}
               importing={importing === p.remoteId}
               onImport={() => onImport(p)}
+              activating={activating === p.remoteId}
+              onMakeActive={() => onMakeActive(p)}
             />
           ))}
         </div>
@@ -266,13 +296,17 @@ function RemoteProfiles({
     };
   });
   const first = tabs.find((t) => t.count)?.value;
+  const activeName = list.find((p) => p.active)?.name;
 
   return (
     <div className="stack">
       <p className="small dim fellow-note">
         Importing copies a profile onto your shelf. Fellow's own profiles are read-only — editing
         one and sending it back saves a new profile in your custom folder rather than overwriting
-        the original.
+        the original. Making a profile active selects it on the machine.
+      </p>
+      <p className="sr-only" role="status">
+        {activeName ? `${activeName} is active` : ''}
       </p>
       <Tabs label="Profile folders" tabs={tabs} defaultValue={first} />
     </div>
@@ -292,6 +326,7 @@ export default function Fellow() {
   );
   const [loading, setLoading] = useState<string | null>(null);
   const [importing, setImporting] = useState<string | null>(null);
+  const [activating, setActivating] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const { user } = useAuth();
   const [noteHidden, setNoteHidden] = useState(() => noteDismissedBy(user?.id));
@@ -382,6 +417,35 @@ export default function Fellow() {
       setFlash((err as Error).message);
     } finally {
       setImporting(null);
+    }
+  }
+
+  async function makeActive(deviceId: string, p: RemoteProfile): Promise<boolean> {
+    if (activating) return false;
+    setFlash(null);
+    setActivating(p.remoteId);
+    try {
+      await setActiveProfile(deviceId, p.remoteId);
+      // Fellow's own profiles share ids across machines, so another machine's list MUST NOT change.
+      setRemote((shown) =>
+        shown?.device.id === deviceId
+          ? {
+              ...shown,
+              list: shown.list.map((q) => ({ ...q, active: q.remoteId === p.remoteId })),
+            }
+          : shown,
+      );
+      return true;
+    } catch (err) {
+      if (isExpiredError(err)) {
+        setRemote(null);
+        void status.reload();
+        return false;
+      }
+      setFlash((err as Error).message);
+      return false;
+    } finally {
+      setActivating(null);
     }
   }
 
@@ -529,6 +593,8 @@ export default function Fellow() {
                   list={remote.list}
                   importing={importing}
                   onImport={(p) => importProfile(remote.device.id, p)}
+                  activating={activating}
+                  onMakeActive={(p) => makeActive(remote.device.id, p)}
                 />
               </Modal>
             ) : null}

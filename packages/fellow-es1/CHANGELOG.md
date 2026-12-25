@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- `setActiveProfile(session, deviceId, profileId)` selects a profile on an ES1, factory profiles and Drops included.
+- `deleteProfile` sends a `settingsVersion` for an ES1 profile. Fellow is reported to refuse the delete without one.
+
 ## 0.2.0
 
 - `signOut(session)` revokes a session's refresh token. Other sign-ins to the account carry on.

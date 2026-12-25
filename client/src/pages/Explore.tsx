@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, useReducedMotion, type Variants } from 'motion/react';
 import * as m from 'motion/react-m';
@@ -16,6 +16,7 @@ import {
   ExploreSignInBanner,
 } from './PageSkeleton';
 import { Check } from 'lucide-react';
+import { useActive } from '../hooks/useActive';
 import { ArrowRight, Copy as CopyIcon } from '../components/NavIcons';
 import GetProfileDialog, { espressoMachine } from '../components/GetProfileDialog';
 import CoffeeCard, { EAGER_CARDS } from '../components/CoffeeCard';
@@ -67,22 +68,6 @@ function HideEye({ hidden }: { hidden: boolean }) {
       <m.path d="m2 2 20 20" variants={reduce ? slashSnap : slash} />
     </m.svg>
   );
-}
-
-// Hovered or keyboard-focused, for an icon that plays then. Keyboard focus only, so a click doesn't hold it.
-function useActive() {
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
-  return [
-    hovered || focused,
-    {
-      onPointerEnter: () => setHovered(true),
-      onPointerLeave: () => setHovered(false),
-      onFocus: (e: FocusEvent<HTMLElement>) =>
-        setFocused(e.currentTarget.matches(':focus-visible')),
-      onBlur: () => setFocused(false),
-    },
-  ] as const;
 }
 
 // The card's main action, on a lighter wash: its arrow slides ahead while hovered, as Sign in's does.

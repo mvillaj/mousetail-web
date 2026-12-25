@@ -10,6 +10,7 @@ import {
 import { api, ApiError } from '../lib/api';
 import { Banner, Modal, Working } from './ui';
 import BrewLink from './BrewLink';
+import MakeActive, { type SentTo } from './MakeActive';
 import { SendResult, SendSteps, type SendOutcome } from './SendFlow';
 
 // The server's default target: the first machine that takes espresso profiles. Null without a working connection.
@@ -24,7 +25,7 @@ export function espressoMachine(status: FellowConnectionStatus | null): FellowDe
 type GetStep =
   | { step: 'confirm' }
   | { step: 'sending' }
-  | { step: 'done'; result: SendOutcome; copyId: string | null; expired: boolean }
+  | { step: 'done'; result: SendOutcome & SentTo; copyId: string | null; expired: boolean }
   | { step: 'link' };
 
 export default function GetProfileDialog({
@@ -68,13 +69,13 @@ export default function GetProfileDialog({
         copyId = clone.id;
         onCopied(clone.id);
       }
-      const res = await api<{ message: string }>(`/fellow/push/${copyId}`, {
+      const res = await api<{ message: string } & SentTo>(`/fellow/push/${copyId}`, {
         method: 'POST',
         body: { deviceId: machine?.id },
       });
       setFlow({
         step: 'done',
-        result: { ok: true, message: `${res.message} A copy is in your profiles.` },
+        result: { ...res, ok: true, message: `${res.message} A copy is in your profiles.` },
         copyId,
         expired: false,
       });
@@ -167,6 +168,7 @@ export default function GetProfileDialog({
             {flow.step === 'done' ? (
               <>
                 <SendResult result={flow.result} />
+                {flow.result.ok ? <MakeActive sent={flow.result} /> : null}
                 <div className="send-actions fill" ref={doneActions}>
                   {flow.expired ? (
                     <Link className="btn btn-primary" to="/fellow">

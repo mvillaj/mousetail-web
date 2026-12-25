@@ -337,4 +337,6 @@ export const liveFellowClient: FellowClient = {
     fellow.shareProfile(session, deviceId, fellowProfileId),
   deleteProfile: (session, deviceId, fellowProfileId) =>
     fellow.deleteProfile(session, deviceId, fellowProfileId),
+  setActiveProfile: (session, deviceId, fellowProfileId) =>
+    fellow.setActiveProfile(session, deviceId, fellowProfileId),
 };

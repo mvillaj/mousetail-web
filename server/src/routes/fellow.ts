@@ -3,10 +3,12 @@ import {
   FELLOW_DRIFTED,
   FELLOW_NAME_TAKEN,
   FELLOW_SESSION_EXPIRED,
+  fellowActiveProfileSchema,
   fellowConnectSchema,
   fellowOptInSchema,
   uniqueProfileName,
   type FellowConnectionStatus,
+  type FellowDevice,
 } from '@brewlab/shared';
 import { db, jsonCol, nowIso } from '../lib/db';
 import { requireAuth, type AuthedRequest } from '../lib/auth';
@@ -21,8 +23,10 @@ import {
   checkAgainstMachine,
   copyToReplace,
   defaultPushDevice,
+  isListed,
   machineDrift,
   onMachineById,
+  ownerOnMachine,
 } from '../lib/fellow-drift';
 import {
   forgetLinksGoneFrom,
@@ -165,6 +169,19 @@ async function listMachine(stored: StoredSession, deviceId: string): Promise<unk
   );
   if (Array.isArray(raw)) forgetLinksGoneFrom(db, stored.userId, deviceId, raw);
   return raw;
+}
+
+// Asked for each time and never stored: it can be changed on the machine itself at any moment.
+// Null when Fellow doesn't say, as nothing that shows it depends on it.
+async function readActiveProfileId(session: FellowSession, deviceId: string) {
+  try {
+    const devices = await getFellowClient().listDevices(session);
+    return devices.find((d) => d.id === deviceId)?.activeProfileId ?? null;
+  } catch (err) {
+    if (isSessionExpired(err)) throw err;
+    logger.warn({ err }, 'Could not read the active profile');
+    return null;
+  }
 }
 
 function optedIn(userId: string): boolean {
@@ -338,9 +355,16 @@ fellowRouter.get('/devices/:deviceId/profiles/parsed', async (req: AuthedRequest
   const conn = requireConnection(req.userId!, res);
   if (!conn) return;
   try {
-    const raw = (await listMachine(conn.stored, req.params.deviceId)) as Es1WireProfileRead[];
+    const { deviceId } = req.params;
+    const [profiles, activeProfileId] = await renewer.withSession(conn.stored, (session) =>
+      Promise.all([
+        getFellowClient().listProfiles(session, deviceId),
+        readActiveProfileId(session, deviceId),
+      ]),
+    );
+    forgetLinksGoneFrom(db, conn.stored.userId, deviceId, profiles);
     res.json(
-      raw
+      (profiles as Es1WireProfileRead[])
         .filter((w) => w && typeof w === 'object' && 'id' in w)
         .map((w) => {
           const origin = profileOrigin(w);
@@ -349,6 +373,7 @@ fellowRouter.get('/devices/:deviceId/profiles/parsed', async (req: AuthedRequest
             name: w.title,
             origin,
             editable: origin === 'custom',
+            active: w.id === activeProfileId,
             profile: fromEs1Wire(w),
           };
         }),
@@ -356,6 +381,37 @@ fellowRouter.get('/devices/:deviceId/profiles/parsed', async (req: AuthedRequest
   } catch (err) {
     sendFellowFailure(conn.stored, res, err);
   }
+});
+
+// Selects a profile on the machine. Any folder: the profile itself isn't written.
+fellowRouter.put('/devices/:deviceId/active-profile', async (req: AuthedRequest, res) => {
+  const parsed = fellowActiveProfileSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Choose a profile to make active' });
+    return;
+  }
+  const conn = requireConnection(req.userId!, res);
+  if (!conn) return;
+  const { deviceId } = req.params;
+  const { profileId } = parsed.data;
+  const devices = conn.devices as FellowDevice[];
+  if (!devices.some((d) => d.id === deviceId && d.supportsEspressoProfiles)) {
+    res.status(404).json({ error: 'No such espresso machine on that Fellow account' });
+    return;
+  }
+  try {
+    if (!isListed(await listMachine(conn.stored, deviceId), profileId)) {
+      res.status(404).json({ error: 'That profile is no longer on the machine.' });
+      return;
+    }
+    await renewer.withSession(conn.stored, (session) =>
+      getFellowClient().setActiveProfile(session, deviceId, profileId),
+    );
+  } catch (err) {
+    sendFellowFailure(conn.stored, res, err);
+    return;
+  }
+  res.json({ activeProfileId: profileId });
 });
 
 // Copy a profile off the machine onto the local shelf, origin intact.
@@ -502,6 +558,7 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
     return;
   }
 
+  let active = false;
   if (result.ok) {
     // A cloned factory profile is ours now and editable from here on.
     const nextOrigin = replacing ? row.origin : 'custom';
@@ -512,6 +569,8 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
        WHERE id=?`,
     ).run(result.fellowProfileId ?? null, nowIso(), nextOrigin, deviceId, record.id);
     await recordSyncedWire(conn.stored, record.id, deviceId, result.fellowProfileId, result.raw);
+    // A new profile can't be active yet, so only a replaced one is worth asking about.
+    if (replacing) active = await isActive(conn.stored, deviceId, replacing);
   } else if (result.sessionExpired) {
     markExpired(conn.stored);
   } else {
@@ -521,11 +580,25 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
   // `error` is what api() surfaces; the rest rides on ApiError for the modal.
   res.status(result.ok ? 200 : UPSTREAM_FAILED).json({
     ...result,
-    ...(result.ok ? {} : { error: result.message }),
+    // What the client needs to offer making it active, unless it already is.
+    ...(result.ok ? { deviceId, active } : { error: result.message }),
     ...(result.sessionExpired ? { code: FELLOW_SESSION_EXPIRED } : {}),
     warnings: describePayloadLoss(record.profile),
   });
 });
+
+// The profile is already sent, so a failure here only means it is offered as not active.
+async function isActive(stored: StoredSession, deviceId: string, fellowProfileId: string) {
+  try {
+    const active = await renewer.withSession(stored, (session) =>
+      readActiveProfileId(session, deviceId),
+    );
+    return active === fellowProfileId;
+  } catch (err) {
+    logger.warn({ err, userId: stored.userId }, 'Could not read the active profile after a push');
+    return false;
+  }
+}
 
 // A create or update answers with the whole profile, so that is the baseline for spotting later
 // edits in the Fellow app. Should Fellow change its answers, one that doesn't read as the profile
@@ -582,7 +655,7 @@ async function loadSentProfile(req: AuthedRequest, res: Response) {
   }
   try {
     const onMachine = await listMachine(conn.stored, row.source_device_id);
-    return { row: row as SentRow, onMachine };
+    return { row: row as SentRow, onMachine, stored: conn.stored };
   } catch (err) {
     sendFellowFailure(conn.stored, res, err);
     return null;
@@ -620,6 +693,44 @@ fellowRouter.post('/pull/:profileId', async (req: AuthedRequest, res) => {
       >[0],
     ),
   );
+});
+
+// Deletes a profile here and on the machine. The machine's copy goes first, so when Fellow refuses,
+// nothing is lost here and it can be tried again.
+fellowRouter.delete('/profiles/:profileId', async (req: AuthedRequest, res) => {
+  const sent = await loadSentProfile(req, res);
+  if (!sent) return;
+  const { row, onMachine, stored } = sent;
+  const owner = ownerOnMachine(onMachine, row.fellow_profile_id);
+  if (owner === 'fellow') {
+    res.status(409).json({ error: 'Fellow’s own profiles and Drops can’t be deleted from here.' });
+    return;
+  }
+  if (owner === 'unknown') {
+    res.status(UPSTREAM_FAILED).json({ error: 'Its list of profiles couldn’t be read.' });
+    return;
+  }
+  if (owner === 'user') {
+    try {
+      await renewer.withSession(stored, (session) =>
+        getFellowClient().deleteProfile(session, row.source_device_id, row.fellow_profile_id),
+      );
+    } catch (err) {
+      sendFellowFailure(stored, res, err);
+      return;
+    }
+  }
+  try {
+    db.prepare('DELETE FROM brew_profiles WHERE id = ? AND user_id = ?').run(row.id, req.userId!);
+  } catch (err) {
+    // Trying again finds the machine's copy gone and finishes the job here.
+    res.log.error({ err }, 'Deleted a profile from Fellow but not from Mousetail');
+    res.status(500).json({
+      error: 'Deleted from Fellow, but not from Mousetail. Try again to finish deleting it here.',
+    });
+    return;
+  }
+  res.status(204).end();
 });
 
 // A link that loads the profile in anyone's Fellow app. Kept until the next push, as each call makes a new one.

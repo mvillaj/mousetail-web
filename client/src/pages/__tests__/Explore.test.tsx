@@ -433,6 +433,33 @@ it('with the integration, Send to Fellow copies the profile and sends the copy t
   });
 });
 
+it('offers to make the sent copy active on the machine it went to', async () => {
+  const calls = serve({
+    'GET /api/coffees/public': [],
+    'GET /api/profiles/public': [shared],
+    'GET /api/fellow/status': { optedIn: true, connected: true, devices: [ES1] },
+    'POST /api/profiles/prf_theirs/clone': copy,
+    'POST /api/fellow/push/prf_copy': {
+      ok: true,
+      message: 'Pushed "Their Bloom" to Fellow.',
+      deviceId: 'FS_1',
+      fellowProfileId: 'fp_9',
+      active: false,
+    },
+    'PUT /api/fellow/devices/FS_1/active-profile': { activeProfileId: 'fp_9' },
+  });
+  await openProfiles();
+  await userEvent.click(
+    within(card('Their Bloom')).getByRole('button', { name: 'Send to Fellow' }),
+  );
+  const dialog = await screen.findByRole('dialog', { name: 'Send to Fellow?' });
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }));
+
+  await userEvent.click(await within(dialog).findByRole('button', { name: 'Activate' }));
+  expect(await within(dialog).findByRole('button', { name: 'Active' })).toBeTruthy();
+  expect(calls.find((c) => c.key.startsWith('PUT'))?.body).toEqual({ profileId: 'fp_9' });
+});
+
 it('keeps the copy and says so when Fellow refuses it', async () => {
   serve(
     {

@@ -22,6 +22,8 @@ const API = {
     `${API.profiles(deviceId)}/${encodeURIComponent(profileId)}`,
   profileShare: (deviceId: string, profileId: string) =>
     `${API.profile(deviceId, profileId)}/share`,
+  activeProfile: (deviceId: string) =>
+    `/v2/solo/devices/${encodeURIComponent(deviceId)}/active-profile`,
 } as const;
 const BREW_LINK_ORIGIN = 'https://brew.link/';
 const RETRY_STATUS = new Set([408, 500, 501, 502, 503, 504]);
@@ -103,6 +105,11 @@ export function tokenLifetime(token: string | undefined): {
   }
 }
 
+// Fellow orders writes by this: Unix seconds, on the caller's clock.
+function settingsVersionNow(): number {
+  return Math.floor(Date.now() / 1000);
+}
+
 function safeJson(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -138,6 +145,8 @@ export interface FellowClient {
   // A new brew.link for the machine's copy on every call.
   shareProfile(session: FellowSession, deviceId: string, profileId: string): Promise<string>;
   deleteProfile(session: FellowSession, deviceId: string, profileId: string): Promise<void>;
+  // Selects a profile on the machine, factory and Drops included. ES1 only.
+  setActiveProfile(session: FellowSession, deviceId: string, profileId: string): Promise<void>;
 }
 
 export function createFellowClient(options: FellowClientOptions): FellowClient {
@@ -257,6 +266,21 @@ export function createFellowClient(options: FellowClientOptions): FellowClient {
       await request(API.profile(deviceId, profileId), {
         method: 'DELETE',
         token: session.accessToken,
+        // The ES1 route is reported to answer 400 without it; the brewer's is only known to take no body.
+        ...(isEspressoDeviceId(deviceId)
+          ? { body: JSON.stringify({ settingsVersion: settingsVersionNow() }) }
+          : {}),
+      });
+    },
+
+    async setActiveProfile(session, deviceId, profileId) {
+      if (!isEspressoDeviceId(deviceId)) {
+        throw new Error('Only an ES1 can have its active profile set');
+      }
+      await request(API.activeProfile(deviceId), {
+        method: 'PATCH',
+        token: session.accessToken,
+        body: JSON.stringify({ profileId, settingsVersion: settingsVersionNow() }),
       });
     },
   };
