@@ -22,8 +22,8 @@ export default function Privacy() {
         </li>
         <li>
           <strong>Your Fellow connection, if you make one.</strong> Your Fellow email and the
-          devices on that account. Your Fellow password goes straight to Fellow to sign in and is
-          not stored. We keep the sign-in tokens Fellow returns, encrypted.
+          devices on that account. Your Fellow password passes through our server to Fellow to sign
+          you in. We don't store or log it. We keep the sign-in tokens Fellow returns, encrypted.
         </li>
         <li>
           <strong>Model feature usage.</strong> Which feature you used, when, and how much it cost,
