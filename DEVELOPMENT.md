@@ -103,15 +103,24 @@ kept in the root `package.json` (the workspace packages stay at `0.1.0`).
    fixes only.
 2. Once it is merged, publish the release, which also creates the tag:
    `gh release create v0.6.0 --target main --generate-notes`.
-   CI tests that commit again, then deploys it. The deploy fails if the tag and
+   CI tests that commit again, then waits for approval of the `production`
+   environment on the run's page before it deploys. The deploy fails if the tag and
    the root `version` differ. Drafts don't deploy until published.
    Pre-releases never deploy, even if later marked as full releases.
 3. When it is live, write the changelog entry. A new entry's version is filled
    in from the running app.
 
-To ship a fix without the rest of `main`, branch from the last release's tag, fix
-it and bump the patch version, push the branch, and publish the release with
+Releases deploy in the order they were published. One waiting for approval holds
+up the next, so approve or reject it first.
+
+To ship a fix without the rest of `main`, branch from the tag of the version that
+is live, which the Changelog page shows. If that version has no tag, release from
+`main` instead: an older tag would put old code on the newer database. Fix it and
+bump the patch version, push the branch, and publish the release with
 `--target <branch>`. Then bring the fix back to `main` in a PR.
+
+The approvers are the required reviewers of the `production` environment, under
+Settings -> Environments on GitHub. Without any, a release deploys unapproved.
 
 The build bakes in the version and the short commit; the Changelog page shows
 both at the bottom. Fly builds without `.git`, so CI passes the commit as the
