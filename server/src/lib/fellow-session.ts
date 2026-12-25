@@ -78,6 +78,13 @@ export function createSessionRenewer(deps: SessionRenewerDeps) {
     return attempt;
   }
 
+  // Later calls in the same request MUST NOT start from the replaced tokens, whoever's renewal it was.
+  async function renewStored(stored: StoredSession): Promise<FellowSession | null> {
+    const next = await renew(stored);
+    if (next) stored.session = next;
+    return next;
+  }
+
   // `refused` is for calls that report a 401 in their result rather than throwing, as a push does.
   async function withSession<T>(
     stored: StoredSession,
@@ -89,12 +96,12 @@ export function createSessionRenewer(deps: SessionRenewerDeps) {
       result = await call(stored.session);
     } catch (err) {
       if (!isSessionExpired(err)) throw err;
-      const next = await renew(stored);
+      const next = await renewStored(stored);
       if (!next) throw err;
       return call(next);
     }
     if (!refused(result)) return result;
-    const next = await renew(stored);
+    const next = await renewStored(stored);
     return next ? call(next) : result;
   }
 

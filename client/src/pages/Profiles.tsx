@@ -155,6 +155,7 @@ export default function Profiles() {
               setDeleting(null);
               void profiles.reload();
             }}
+            onFailed={() => void profiles.reload()}
             onClose={() => setDeleting(null)}
           />
         ) : null}

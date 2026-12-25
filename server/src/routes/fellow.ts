@@ -706,6 +706,10 @@ fellowRouter.delete('/profiles/:profileId', async (req: AuthedRequest, res) => {
     res.status(409).json({ error: 'Fellow’s own profiles and Drops can’t be deleted from here.' });
     return;
   }
+  if (owner === 'unknown') {
+    res.status(UPSTREAM_FAILED).json({ error: 'Its list of profiles couldn’t be read.' });
+    return;
+  }
   if (owner === 'user') {
     try {
       await renewer.withSession(stored, (session) =>

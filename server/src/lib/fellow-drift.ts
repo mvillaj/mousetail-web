@@ -116,9 +116,13 @@ export const isListed = (onMachine: unknown[], fellowProfileId: string) =>
 export function ownerOnMachine(
   onMachine: unknown[],
   fellowProfileId: string,
-): 'user' | 'fellow' | 'gone' {
+): 'user' | 'fellow' | 'gone' | 'unknown' {
   const copy = listedCopy(onMachine, fellowProfileId);
-  if (!copy) return 'gone';
+  if (!copy) {
+    // Missing from a listing that can't be read is no sign that it was deleted.
+    const readable = (onMachine as ({ id?: unknown } | null)[]).every((w) => w?.id != null);
+    return readable ? 'gone' : 'unknown';
+  }
   return profileOrigin(copy) === 'custom' ? 'user' : 'fellow';
 }
 

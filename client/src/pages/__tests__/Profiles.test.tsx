@@ -781,6 +781,26 @@ describe('Profiles list', () => {
     expect(await screen.findByText('No profiles yet')).toBeInTheDocument();
   });
 
+  it('drops a profile already deleted elsewhere from the list when the delete is refused', async () => {
+    let gone = false;
+    stubFetch((url, init) => {
+      if (init?.method === 'DELETE') {
+        gone = true;
+        return json(404, { error: 'Profile not found' });
+      }
+      if (url === '/api/fellow/status') return json(200, connected);
+      return url === '/api/profiles' ? json(200, gone ? [] : [record(sent)]) : json(404);
+    });
+    renderPage();
+    await choose('Delete');
+    const dialog = within(await screen.findByRole('dialog', { name: 'Delete profile?' }));
+    fireEvent.click(await dialog.findByRole('checkbox', onFellow));
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete profile' }));
+
+    expect(await dialog.findByText('Profile not found')).toBeInTheDocument();
+    expect(await screen.findByText('No profiles yet')).toBeInTheDocument();
+  });
+
   it('does not claim either way when no answer came back', async () => {
     const { dialog } = await openDelete({}, connected, () =>
       Promise.reject(new TypeError('Failed to fetch')),

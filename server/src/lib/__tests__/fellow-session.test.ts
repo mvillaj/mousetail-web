@@ -188,6 +188,37 @@ test('two calls that expire together share one refresh', async () => {
   assert.equal(refreshes, 1);
 });
 
+test('a later call in the same request starts from the renewed session', async () => {
+  const refreshedFrom: (string | undefined)[] = [];
+  const { renewer, stored } = setup(async (s) => {
+    refreshedFrom.push(s.refreshToken);
+    return { ...s, accessToken: 'new', refreshToken: 'r2' };
+  });
+  const seen: string[] = [];
+  const call = async (s: FellowSession) => {
+    seen.push(s.accessToken);
+    if (s.accessToken === 'old') throw expired();
+  };
+  await renewer.withSession(stored, call);
+  await renewer.withSession(stored, call);
+  assert.deepEqual(seen, ['old', 'new', 'new']);
+  assert.deepEqual(refreshedFrom, ['r1']);
+});
+
+test('a request that shared another request’s refresh keeps the renewed session too', async () => {
+  const { renewer, stored } = setup(async (s) => {
+    await new Promise((r) => setTimeout(r, 5));
+    return { ...s, accessToken: 'new', refreshToken: 'r2' };
+  });
+  const other = { ...stored };
+  const call = async (s: FellowSession) => {
+    if (s.accessToken === 'old') throw expired();
+  };
+  await Promise.all([renewer.withSession(stored, call), renewer.withSession(other, call)]);
+  assert.equal(stored.session.refreshToken, 'r2');
+  assert.equal(other.session.refreshToken, 'r2');
+});
+
 test('a renewal logs both lifetimes and whether the refresh token rotated, never a token', async () => {
   const access = jwt({ iat: 0, exp: 900 });
   const refresh = jwt({ iat: 0, exp: 30 * 86_400 });

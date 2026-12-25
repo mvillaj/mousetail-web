@@ -61,12 +61,15 @@ export default function DeleteProfileDialog({
   profile: p,
   fellow,
   onDeleted,
+  onFailed,
   onClose,
 }: {
   profile: BrewProfileRecord;
   // Null without an answer about the Fellow connection.
   fellow: FellowConnectionStatus | null;
   onDeleted: () => void;
+  // The list may be out of date: it can be gone already, or the answer was lost on the way.
+  onFailed: () => void;
   onClose: () => void;
 }) {
   const [alsoOnFellow, setAlsoOnFellow] = useState(false);
@@ -99,6 +102,7 @@ export default function DeleteProfileDialog({
     } catch (err) {
       setFailure(failureOf(err));
       setBusy(false);
+      onFailed();
       return;
     }
     toast({

@@ -96,6 +96,13 @@ test('a copy already deleted in the Fellow app has nothing left to delete', () =
   assert.equal(ownerOnMachine([{ ...wire, deletedAt: '2026-01-01' }], 'fp_1'), 'gone');
 });
 
+test('a listing that cannot be read never counts as already deleted', () => {
+  // The client hands on an answer that isn't a list as its only entry.
+  assert.equal(ownerOnMachine([null], 'fp_1'), 'unknown');
+  assert.equal(ownerOnMachine([{ profiles: [wire] }], 'fp_1'), 'unknown');
+  assert.equal(ownerOnMachine([null, wire], 'fp_1'), 'user');
+});
+
 test('an edit made on the machine since the last sync is reported', () => {
   const drift = machineDrift(JSON.stringify(wire), 'fp_1', [{ ...wire, temperature: 95 }]);
   assert.deepEqual(drift, [{ label: 'Temperature', was: '199 °F', now: '203 °F' }]);
