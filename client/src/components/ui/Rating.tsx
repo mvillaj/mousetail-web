@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useReducedMotion } from 'motion/react';
+import { AnimatePresence, useReducedMotion } from 'motion/react';
 import * as m from 'motion/react-m';
 import { CircleCheck, CircleDot, CircleHelp, Star, type LucideIcon } from 'lucide-react';
 import type { Suggestion } from '@brewlab/shared';
@@ -98,21 +98,24 @@ export function RatingInput({
             </m.span>
             {raise?.star === n && raise.sparks ? (
               <span key={raise.id} className="rating-sparks" aria-hidden="true">
-                {SPARKS.map((deg) => {
-                  const [dx, dy] = [
-                    Math.cos((deg * Math.PI) / 180),
-                    Math.sin((deg * Math.PI) / 180),
-                  ];
-                  return (
-                    <m.span
-                      key={deg}
-                      className="rating-spark"
-                      initial={{ opacity: 1, x: dx * SPARK_FROM, y: dy * SPARK_FROM, scale: 1 }}
-                      animate={{ opacity: 0, x: dx * SPARK_TO, y: dy * SPARK_TO, scale: 0.5 }}
-                      transition={{ duration: 0.45, ease: 'easeOut' }}
-                    />
-                  );
-                })}
+                {/* Its own presence: a page's `initial={false}` would start the sparks at their faded end. */}
+                <AnimatePresence>
+                  {SPARKS.map((deg) => {
+                    const [dx, dy] = [
+                      Math.cos((deg * Math.PI) / 180),
+                      Math.sin((deg * Math.PI) / 180),
+                    ];
+                    return (
+                      <m.span
+                        key={deg}
+                        className="rating-spark"
+                        initial={{ opacity: 1, x: dx * SPARK_FROM, y: dy * SPARK_FROM, scale: 1 }}
+                        animate={{ opacity: 0, x: dx * SPARK_TO, y: dy * SPARK_TO, scale: 0.5 }}
+                        transition={{ duration: 0.45, ease: 'easeOut' }}
+                      />
+                    );
+                  })}
+                </AnimatePresence>
               </span>
             ) : null}
           </button>
