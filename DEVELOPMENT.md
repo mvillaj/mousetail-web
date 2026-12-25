@@ -95,16 +95,23 @@ keys off the filename and will not re-apply it.
 
 ## Releasing
 
-Every push to `main` deploys, so a deploy is not a release. A release is
-something worth a changelog entry, and it gets a version: `0.MINOR.PATCH`,
+Merging to `main` does not deploy. Publishing a GitHub release does, so changes
+collect on `main` and ship together. A release gets a version, `0.MINOR.PATCH`,
 kept in the root `package.json` (the workspace packages stay at `0.1.0`).
 
-1. In the PR that ships it, bump the root `version`: the minor for anything new,
-   the patch for fixes only.
-2. Once it is merged, tag that commit and push the tag:
-   `git tag v0.2.0 <sha> && git push origin v0.2.0`.
+1. In a PR, bump the root `version`: the minor for anything new, the patch for
+   fixes only.
+2. Once it is merged, publish the release, which also creates the tag:
+   `gh release create v0.6.0 --target main --generate-notes`.
+   CI tests that commit again, then deploys it. The deploy fails if the tag and
+   the root `version` differ. Drafts don't deploy until published.
+   Pre-releases never deploy, even if later marked as full releases.
 3. When it is live, write the changelog entry. A new entry's version is filled
    in from the running app.
+
+To ship a fix without the rest of `main`, branch from the last release's tag, fix
+it and bump the patch version, push the branch, and publish the release with
+`--target <branch>`. Then bring the fix back to `main` in a PR.
 
 The build bakes in the version and the short commit; the Changelog page shows
 both at the bottom. Fly builds without `.git`, so CI passes the commit as the
