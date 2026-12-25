@@ -148,11 +148,20 @@ export default function ShotLogForm(props: Props) {
   const grinder = grinders.find((g) => g.id === grinderId) ?? null;
   const tempRange = (machine ?? active)?.limits.tempC ?? { min: 0, max: 130 };
   const setting = Number(grindSetting);
-  const microns =
-    grinder && grindSetting !== '' && Number.isFinite(setting)
+  // A grind left as logged keeps its microns and isn't checked, like on the server: the grinder
+  // may have been edited or recalibrated since.
+  const grindKept =
+    editing != null &&
+    editing.grindSetting != null &&
+    grindSetting === initial.grindSetting &&
+    grinderId === initial.grinderId;
+  const microns = grindKept
+    ? editing.grindMicrons
+    : grinder && grindSetting !== '' && Number.isFinite(setting)
       ? Math.round(settingToMicrons(grinder, setting))
       : null;
-  const grindProblem = grinder && grindSetting !== '' ? grindSettingError(grinder, setting) : null;
+  const grindProblem =
+    grinder && grindSetting !== '' && !grindKept ? grindSettingError(grinder, setting) : null;
 
   const dose = Number(doseG) || 0;
   const out = Number(yieldGrams) || 0;
@@ -321,6 +330,7 @@ export default function ShotLogForm(props: Props) {
           onChange={setGrindSetting}
           microns={microns}
           problem={grindProblem}
+          unchecked={grindKept}
           labelledBy="log-grind"
           describedBy="log-grind-hint"
           last={basedOn?.grindSetting}

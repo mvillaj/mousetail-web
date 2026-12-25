@@ -284,6 +284,62 @@ describe('ShotLogForm', () => {
     expect(screen.getByText('Fellow Opus moves in steps of 1')).toBeInTheDocument();
   });
 
+  it('saves a correction whose untouched grind is no longer on the dial, but checks a new one', async () => {
+    const editing: Shot = {
+      id: 'sht_1',
+      userId: 'usr_1',
+      grinderId: opus2.id,
+      machineId: current.id,
+      coffeeId: null,
+      profileId: null,
+      brewedAt: '2026-12-01T08:00:00.000Z',
+      grindSetting: 40.5,
+      grindMicrons: 440,
+      doseG: 18,
+      yieldG: 36,
+      shotTimeS: 30,
+      preInfusionS: null,
+      brewTempC: 93,
+      peakPressureBar: null,
+      basket: null,
+      wdt: true,
+      rating: null,
+      tasteBalance: null,
+      flavourNotes: [],
+      notes: null,
+      milkDrink: null,
+      latteArt: null,
+      photoUrl: null,
+      createdAt: '2026-12-01T08:00:00.000Z',
+    };
+    render(
+      <MemoryRouter>
+        <ShotLogForm
+          coffees={[]}
+          grinders={[opus2]}
+          profiles={[]}
+          editing={editing}
+          onSaved={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    expect(screen.getByText(/About 440 µm/)).toBeInTheDocument();
+    expect(grindInput()).toBeValid();
+    expect(save).toBeEnabled();
+
+    await userEvent.clear(grindInput());
+    await userEvent.type(grindInput(), '41');
+    expect(screen.getByText('Fellow Opus 2 goes from 0 to 10')).toBeInTheDocument();
+    expect(save).toBeDisabled();
+
+    await userEvent.clear(grindInput());
+    await userEvent.type(grindInput(), '40.5');
+    await userEvent.click(save);
+    await waitFor(() => expect(apiMock).toHaveBeenCalled());
+    expect(body()).toMatchObject({ grindSetting: 40.5 });
+  });
+
   it('nudges and slides the grind setting', async () => {
     renderForm();
     await userEvent.click(screen.getByRole('button', { name: 'Raise the setting' }));

@@ -110,6 +110,21 @@ test('a grind left alone keeps its frozen microns; a changed grind uses the cali
   assert.equal(regrind.shot.grindMicrons, 390);
 });
 
+test('a shot logged before its dial was changed can still be edited, but not reground off it', () => {
+  const db = bench();
+  logged(db);
+  const shorter = { kind: 'stepped', min: 0, max: 8, step: 1, unitLabel: 'marks' };
+  db.prepare('UPDATE grinders SET scale = ? WHERE id = ?').run(JSON.stringify(shorter), 'grd_me');
+
+  const notesOnly = updateShot(db, 'usr_me', 'sht_1', input({ notes: 'typo fixed' }));
+  assert.ok(notesOnly && 'shot' in notesOnly);
+  assert.equal(notesOnly.shot.grindSetting, 10);
+  assert.equal(notesOnly.shot.grindMicrons, 400);
+
+  const regrind = updateShot(db, 'usr_me', 'sht_1', input({ grindSetting: 9 }));
+  assert.ok(regrind && 'error' in regrind);
+});
+
 test('a changed grind or temperature is checked; one left alone is not', () => {
   const db = bench();
   logged(db);
