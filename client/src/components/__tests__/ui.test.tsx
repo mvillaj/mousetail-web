@@ -129,6 +129,16 @@ describe('RatingInput', () => {
       expect(container.querySelectorAll('.rating-spark')).toHaveLength(sparksOn(4).length);
     });
 
+    it('starts the sparks visible on a page that skips its own entrance', async () => {
+      render(
+        <AnimatePresence initial={false}>
+          <Rating key="form" />
+        </AnimatePresence>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: '4 stars' }));
+      expect(sparksOn(4)[0]).toHaveStyle({ opacity: '1' });
+    });
+
     it('stays quiet when the rating goes down or is cleared', async () => {
       const { container } = render(<Rating start={4} />);
       await userEvent.click(screen.getByRole('button', { name: '2 stars' }));

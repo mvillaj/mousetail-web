@@ -81,9 +81,20 @@ test('the grind dial rolls its digits, and is a plain input to type into', async
 test('raising the rating throws sparks from the star you clicked', async ({ page }) => {
   await openShotForm(page);
   const four = page.getByRole('button', { name: '4 stars' });
-  await four.click();
+  // Sampled in the page: the sparks fade too fast to catch from here.
+  const brightest = await four.evaluate(async (button: HTMLButtonElement) => {
+    button.click();
+    let opacity = 0;
+    const end = performance.now() + 400;
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame);
+      const spark = button.querySelector('.rating-spark');
+      if (spark) opacity = Math.max(opacity, Number(getComputedStyle(spark).opacity));
+    }
+    return opacity;
+  });
   await expect(four).toHaveAttribute('aria-pressed', 'true');
-  expect(await four.locator('.rating-spark').count()).toBeGreaterThan(0);
+  expect(brightest).toBeGreaterThan(0.5);
 });
 
 test('under reduced motion, rating throws no sparks', async ({ page }) => {
