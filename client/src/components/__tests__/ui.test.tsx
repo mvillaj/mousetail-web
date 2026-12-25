@@ -360,6 +360,90 @@ describe('Modal focus', () => {
     expect(button('Close')).toHaveFocus();
   });
 
+  it('brings focus back when the browser tabs past the stops that are left', async () => {
+    render(
+      <Page>
+        <input aria-label="Name" />
+        <button>Save</button>
+      </Page>,
+    );
+    await openModal();
+    // Safari's Tab skips buttons by default, so from the last field it lands behind the dialog.
+    const name = screen.getByLabelText('Name');
+    act(() => name.focus());
+    fireEvent.keyDown(name, { key: 'Tab' });
+    act(() => button('Behind').focus());
+    expect(button('Close')).toHaveFocus();
+  });
+
+  it('wraps from a control that was disabled while it had focus', async () => {
+    function Save() {
+      const [busy, setBusy] = useState(false);
+      return (
+        <button disabled={busy} onClick={() => setBusy(true)}>
+          Save
+        </button>
+      );
+    }
+    render(
+      <Page>
+        <Save />
+      </Page>,
+    );
+    await openModal();
+    await userEvent.click(button('Save'));
+    expect(button('Save')).toBeDisabled();
+    // Prevented, so the browser never moves focus itself.
+    expect(fireEvent.keyDown(document.body, { key: 'Tab' })).toBe(false);
+    expect(button('Close')).toHaveFocus();
+  });
+
+  it('counts a radio group as one stop, at its checked radio', async () => {
+    render(
+      <Page>
+        <input type="radio" name="bag" aria-label="This bag" defaultChecked />
+        <input type="radio" name="bag" aria-label="A new bag" />
+      </Page>,
+    );
+    await openModal();
+    act(() => screen.getByLabelText('This bag').focus());
+    await userEvent.tab();
+    expect(button('Close')).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(screen.getByLabelText('This bag')).toHaveFocus();
+  });
+
+  it('returns to the latest opener when reopened before its exit ends', async () => {
+    MotionGlobalConfig.skipAnimations = false;
+    function TwoOpeners() {
+      const [open, setOpen] = useState(false);
+      return (
+        <LazyMotion features={domMax}>
+          <button onClick={() => setOpen(true)}>First</button>
+          <button onClick={() => setOpen(true)}>Second</button>
+          <AnimatePresence>
+            {open ? (
+              <Modal key="m" title="The pour" onClose={() => setOpen(false)}>
+                body
+              </Modal>
+            ) : null}
+          </AnimatePresence>
+        </LazyMotion>
+      );
+    }
+    render(<TwoOpeners />);
+    await userEvent.click(button('First'));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.keyboard('{Escape}');
+    expect(button('First')).toHaveFocus();
+    await userEvent.click(button('Second'));
+    // The same dialog, caught on its way out.
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    expect(dialog).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(button('Second')).toHaveFocus();
+  });
+
   it('holds Tab when nothing inside can take focus', async () => {
     render(
       <>

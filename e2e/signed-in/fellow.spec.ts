@@ -85,7 +85,8 @@ test("a machine's profiles open in a dialog, a tab per folder", async ({ page })
   );
 
   await page.goto('/fellow');
-  await page.getByRole('button', { name: 'Profiles on this machine' }).click();
+  const opener = page.getByRole('button', { name: 'Profiles on this machine' });
+  await opener.click();
 
   const dialog = page.getByRole('dialog', { name: 'Profiles on Kitchen ES1' });
   await expect(dialog).toBeVisible();
@@ -101,6 +102,7 @@ test("a machine's profiles open in a dialog, a tab per folder", async ({ page })
 
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
 });
 
 // Fellow's side is stubbed, and held until the test lets it answer, so the sending step can be seen.
