@@ -291,7 +291,7 @@ const USAGE_FIELD =
   /^total|Count$|Rem$|[dD]escale|[bB]ackflush|[sS]hower|[rR]inse|[cC]lean|[wW]ater|[sS]hot|[bB]rew|[uU]sage/;
 const isUsage = (key) =>
   USAGE_FIELD.test(key) && (record[key] === null || typeof record[key] !== 'object');
-const keys = Object.keys(record).sort();
+const keys = Object.keys(record).sort((a, b) => a.localeCompare(b));
 for (const key of keys.filter(isUsage)) {
   console.log(`  ${key.padEnd(28)} ${JSON.stringify(record[key])}`);
 }
