@@ -4,6 +4,7 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILT_IN_MACHINES, suggestNextShot, type Coffee, type Shot } from '@brewlab/shared';
 import { clearCache } from '../../lib/api';
+import { hasUnsavedWork } from '../../lib/unsaved';
 import LogShot from '../LogShot';
 
 const spec = BUILT_IN_MACHINES.find((m) => m.id === 'generic-espresso')!;
@@ -212,6 +213,17 @@ describe('Log a shot page', () => {
     vi.mocked(window.scrollTo).mockClear();
     await userEvent.click(screen.getByRole('button', { name: 'Log the next shot' }));
     await waitFor(() => expect(window.scrollTo).toHaveBeenCalledWith({ top: 0 }));
+  });
+
+  it('holds back an update while the coach is showing', async () => {
+    serve({ list: [shot('sht_open')] });
+    const { unmount } = renderAt('/log');
+    await lastShot();
+    await logIt();
+    await waitFor(() => expect(screen.queryByLabelText('Time (s)')).not.toBeInTheDocument());
+    expect(hasUnsavedWork()).toBe(true);
+    unmount();
+    expect(hasUnsavedWork()).toBe(false);
   });
 
   it('adds the pour right after logging, beside the coach', async () => {

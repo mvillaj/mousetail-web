@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { holdUnsaved } from './unsaved';
 
 // Clerk's `getToken()` is async, so AuthProvider registers a getter once Clerk loads.
 type TokenGetter = () => Promise<string | null>;
@@ -40,7 +41,11 @@ export async function api<T = unknown>(
   // A Blob (a photo) goes up as itself, typed by its own type; anything else as JSON.
   const blob = init.body instanceof Blob ? init.body : null;
   const method = (init.method ?? 'GET').toUpperCase();
+  const isRead = method === 'GET' || method === 'HEAD';
+  // A reload would drop the answer to a save, or to a profile design that takes a while.
+  const releaseUnsaved = isRead ? null : holdUnsaved();
   let res: Response;
+  let text: string;
   try {
     res = await fetch(`/api${path}`, {
       ...init,
@@ -53,12 +58,14 @@ export async function api<T = unknown>(
       },
       body: blob ?? (hasBody ? JSON.stringify(init.body) : undefined),
     });
+    text = await res.text();
   } finally {
     // Any non-read voids every remembered answer so no page draws stale data.
-    if (method !== 'GET' && method !== 'HEAD') forgetAnswers();
+    if (!isRead) forgetAnswers();
+    releaseUnsaved?.();
   }
   if (res.status === 204) return undefined as T;
-  const data = parseBody(await res.text());
+  const data = parseBody(text);
   if (typeof data === 'string') {
     throw new ApiError(
       res.status,

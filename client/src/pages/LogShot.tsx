@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
 import * as m from 'motion/react-m';
@@ -16,6 +16,7 @@ import { useApi } from '../lib/api';
 import { baristaLine } from '../lib/coach';
 import { fmt, pourCaption } from '../lib/format';
 import { EASE_OUT_QUINT, motionReady } from '../lib/motion';
+import { holdUnsaved } from '../lib/unsaved';
 import CheckMark from '../components/CheckMark';
 import { Banner, Confidence, Modal } from '../components/ui';
 import PourSheet from '../components/PourSheet';
@@ -169,6 +170,9 @@ export default function LogShot() {
   // After a save: the coach's answer, then the next shot follows the saved one.
   const [saved, setSaved] = useState<{ shot: Shot; suggestion: Suggestion } | null>(null);
   const [following, setFollowing] = useState<Shot | null>(null);
+  // The coach's answer lives only here: an update that reloaded to a blank form would make the shot look unlogged.
+  const showingCoach = saved !== null;
+  useEffect(() => (showingCoach ? holdUnsaved() : undefined), [showingCoach]);
   const reduce = useReducedMotion() ?? false;
   // Still, or with no engine yet, everything simply appears.
   const move = motionReady() && !reduce;

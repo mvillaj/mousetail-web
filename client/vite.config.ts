@@ -208,7 +208,7 @@ export default defineConfig({
     precompressAssets(),
     launchScreen(),
     VitePWA({
-      // Prompt, not auto: a reload mid-form throws the shot away.
+      // Prompt, not auto: a reload mid-form throws the shot away. useBackgroundUpdate picks a safe moment.
       registerType: 'prompt',
       // No worker in dev or Playwright, so a cached shell never masks a change.
       devOptions: { enabled: false },
