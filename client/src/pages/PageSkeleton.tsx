@@ -5,10 +5,13 @@ import {
   Check,
   LayoutGrid,
   List,
+  Milk,
   PackageCheck,
   Plus,
+  RotateCcw,
   Search,
   SlidersHorizontal,
+  Star,
 } from 'lucide-react';
 import { Popover } from '@base-ui/react/popover';
 import type { ReactNode, Ref } from 'react';
@@ -36,6 +39,7 @@ import {
   LogbookRowSkeleton,
   Placeholder,
   RecentShotRowSkeleton,
+  ShotCoachSkeleton,
   SkeletonText,
 } from '../components/Skeletons';
 
@@ -774,20 +778,95 @@ export function CoffeeDetailSkeleton() {
   );
 }
 
-// Shaped like the shot page, under the back link the page draws while it loads.
+// The shot page's title and actions, under the back link the page draws while it loads.
+export function ShotHeadSkeleton() {
+  return (
+    <div className="bag-head-row">
+      <div>
+        <h1>
+          <SkeletonText>Ethiopia Guji</SkeletonText>
+        </h1>
+        <p>
+          <SkeletonText>Pulled Wednesday, December 16 at 7:42 AM</SkeletonText>
+        </p>
+      </div>
+      <div className="bag-head-actions shot-head-actions">
+        <span className="btn btn-primary shot-log-another skeleton-block">
+          <RotateCcw />
+          Log another like this
+        </span>
+        <span className="card-menu">
+          <span className="btn btn-ghost btn-icon skeleton-block" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+const SAMPLE_READOUT = [
+  { label: 'Time', value: '28s' },
+  { label: 'In → out', value: '18 → 36g' },
+  { label: 'Ratio', value: '1:2' },
+  { label: 'Grind', value: '4.2' },
+];
+
+const SAMPLE_RECIPE = [
+  { label: 'Profile', value: 'Classic' },
+  { label: 'Temperature', value: '93°C' },
+  { label: 'Grinder', value: 'Ode Gen 2' },
+  { label: 'Machine', value: 'Fellow Espresso Series 1' },
+];
+
+// The shot's sheet and the coach's line. Shaped for what nearly every shot has: tasting notes and
+// extra recipe rows still add to it.
 export function ShotDetailSkeleton() {
   return (
     <div className="shot-page">
-      <span className="skeleton-line shot-skeleton-title" />
       <section className="card shot-sheet">
         <div className="shot-cupstand">
           <span className="shot-skeleton-cup" />
+          <div className="shot-cupstand-verdict">
+            <p className="shot-taste">
+              <SkeletonText>Balanced</SkeletonText>
+            </p>
+            <span className="stars skeleton-text">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Star key={n} />
+              ))}
+            </span>
+            <span className="btn btn-ghost btn-sm shot-pour-add skeleton-block">
+              <Milk />
+              Add your pour
+            </span>
+          </div>
         </div>
-        <div className="skeleton">
-          {Array.from({ length: 5 }, (_, i) => (
-            <span key={i} className="skeleton-line" />
-          ))}
+        <div className="shot-body">
+          <dl className="shot-readout">
+            {SAMPLE_READOUT.map(({ label, value }) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>
+                  <SkeletonText>{value}</SkeletonText>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <dl className="spec-label shot-recipe">
+            {SAMPLE_RECIPE.map(({ label, value }) => (
+              <div key={label}>
+                <dt>
+                  <SkeletonText>{label}</SkeletonText>
+                </dt>
+                <dd>
+                  <SkeletonText>{value}</SkeletonText>
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
+      </section>
+      <section className="shot-coach">
+        <ShotCoachSkeleton />
       </section>
     </div>
   );
@@ -887,11 +966,12 @@ export function PageSkeleton({ pathname }: { pathname: string }) {
   if (at('/shots/:id')) {
     return (
       <>
-        <header className="page-head">
+        <header className="page-head bag-head shot-head">
           <Link className="back small dim" to="/shots">
             <ArrowLeft aria-hidden="true" />
             Shot log
           </Link>
+          <ShotHeadSkeleton />
         </header>
         <ShotDetailSkeleton />
       </>

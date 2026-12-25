@@ -49,6 +49,34 @@ describe('DialInStrip', () => {
     expect(deltas).toEqual(['', '', '−1 step', '', '+2 g']);
   });
 
+  it('keeps the decimals of a small grind change, without float dust', () => {
+    const { container } = render(
+      <DialInStrip
+        shots={[
+          shot('a', { grindSetting: 1.25 }),
+          shot('b', { grindSetting: 1.35 }),
+          shot('c', { grindSetting: 1.31 }),
+        ]}
+      />,
+    );
+    const deltas = [...container.querySelectorAll('.dialin-delta')].map((d) => d.textContent);
+    expect(deltas).toEqual(['', '+0.1 steps', '−0.04 steps']);
+  });
+
+  it('does not compare settings from two different grinders', () => {
+    const { container } = render(
+      <DialInStrip
+        shots={[
+          shot('a', { grinderId: 'grd_1', grindSetting: 114 }),
+          shot('b', { grinderId: 'grd_2', grindSetting: 1 }),
+          shot('c', { grinderId: 'grd_2', grindSetting: 2 }),
+        ]}
+      />,
+    );
+    const deltas = [...container.querySelectorAll('.dialin-delta')].map((d) => d.textContent);
+    expect(deltas).toEqual(['', '', '+1 step']);
+  });
+
   it('leaves out the change row when every shot repeats the recipe', () => {
     const { container } = render(<DialInStrip shots={[shot('a'), shot('b'), shot('c')]} />);
     expect(container.querySelector('.dialin-delta')).toBeNull();

@@ -384,6 +384,7 @@ export default function Fellow() {
   }
 
   async function loadProfiles(device: FellowDevice) {
+    if (loading === device.id) return;
     setFlash(null);
     setLoading(device.id);
     try {
@@ -557,7 +558,9 @@ export default function Fellow() {
                       {d.supportsEspressoProfiles && !s.expired ? (
                         <button
                           className="btn btn-sm"
-                          disabled={loading === d.id}
+                          // Not disabled: that drops focus, and the dialog gives it back here on close.
+                          aria-disabled={loading === d.id || undefined}
+                          aria-busy={loading === d.id}
                           onClick={() => loadProfiles(d)}
                         >
                           {loading === d.id ? 'Loading…' : 'Profiles on this machine'}

@@ -328,6 +328,32 @@ describe('Sending to Fellow', () => {
     );
   });
 
+  it('asks for a Fellow account when none is connected, saving and sending nothing', async () => {
+    const fetch = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (url === '/api/fellow/status')
+        return json(200, { optedIn: true, connected: false, devices: [] });
+      return json(200, record('prf_lever', 'Lever'));
+    });
+    vi.stubGlobal('fetch', fetch);
+    renderAt('/profiles/prf_lever');
+
+    const send = await screen.findByRole('button', { name: 'Send to Fellow' });
+    // Said when it is needed: on the page it would push the form down as it arrived.
+    expect(screen.queryByRole('link', { name: /connect/i })).not.toBeInTheDocument();
+    const group = screen.getByRole('group', { name: 'Transitions' });
+    await userEvent.click(within(group).getByRole('button', { name: 'Fast' }));
+    await userEvent.click(send);
+
+    const dialog = screen.getByRole('dialog', { name: 'Connect your Fellow account' });
+    expect(within(dialog).getByRole('link', { name: 'Connect Fellow' })).toHaveAttribute(
+      'href',
+      '/fellow',
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(fetch.mock.calls.every(([, init]) => (init?.method ?? 'GET') === 'GET')).toBe(true);
+  });
+
   const serveRecord = (over: Partial<BrewProfileRecord>) =>
     vi.stubGlobal(
       'fetch',
@@ -498,7 +524,7 @@ describe('Sending to Fellow', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
-        if (url === '/api/fellow/status') return json(200, { optedIn: true });
+        if (url === '/api/fellow/status') return json(200, { optedIn: true, connected: true });
         if (url === '/api/fellow/push/prf_lever') return json(424, rejected);
         return json(200, record('prf_lever', 'Lever'));
       }),
@@ -521,7 +547,7 @@ describe('Sending to Fellow', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
-        if (url === '/api/fellow/status') return json(200, { optedIn: true });
+        if (url === '/api/fellow/status') return json(200, { optedIn: true, connected: true });
         if (url === '/api/fellow/push/prf_lever')
           return json(409, {
             ok: false,
@@ -555,7 +581,7 @@ describe('Sending to Fellow', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
-        if (url === '/api/fellow/status') return json(200, { optedIn: true });
+        if (url === '/api/fellow/status') return json(200, { optedIn: true, connected: true });
         if (url === '/api/fellow/push/prf_lever') return json(424, expired);
         return json(200, record('prf_lever', 'Lever'));
       }),

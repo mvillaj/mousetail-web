@@ -260,9 +260,14 @@
   height: 8px;
   min-width: 8px;
   border-radius: 4px;
-  transition:
-    left 0.28s var(--ease-out),
-    width 0.28s var(--ease-out);
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* In step with the curve above: hooks/useEasedCurve.ts MUST match. */
+  .phase-span {
+    transition:
+      left 360ms cubic-bezier(0.33, 1, 0.68, 1),
+      width 360ms cubic-bezier(0.33, 1, 0.68, 1);
+  }
 }
 .phase-line {
   display: grid;

@@ -284,6 +284,62 @@ describe('ShotLogForm', () => {
     expect(screen.getByText('Fellow Opus moves in steps of 1')).toBeInTheDocument();
   });
 
+  it('saves a correction whose untouched grind is no longer on the dial, but checks a new one', async () => {
+    const editing: Shot = {
+      id: 'sht_1',
+      userId: 'usr_1',
+      grinderId: opus2.id,
+      machineId: current.id,
+      coffeeId: null,
+      profileId: null,
+      brewedAt: '2026-12-01T08:00:00.000Z',
+      grindSetting: 40.5,
+      grindMicrons: 440,
+      doseG: 18,
+      yieldG: 36,
+      shotTimeS: 30,
+      preInfusionS: null,
+      brewTempC: 93,
+      peakPressureBar: null,
+      basket: null,
+      wdt: true,
+      rating: null,
+      tasteBalance: null,
+      flavourNotes: [],
+      notes: null,
+      milkDrink: null,
+      latteArt: null,
+      photoUrl: null,
+      createdAt: '2026-12-01T08:00:00.000Z',
+    };
+    render(
+      <MemoryRouter>
+        <ShotLogForm
+          coffees={[]}
+          grinders={[opus2]}
+          profiles={[]}
+          editing={editing}
+          onSaved={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    expect(screen.getByText(/About 440 µm/)).toBeInTheDocument();
+    expect(grindInput()).toBeValid();
+    expect(save).toBeEnabled();
+
+    await userEvent.clear(grindInput());
+    await userEvent.type(grindInput(), '41');
+    expect(screen.getByText('Fellow Opus 2 goes from 0 to 10')).toBeInTheDocument();
+    expect(save).toBeDisabled();
+
+    await userEvent.clear(grindInput());
+    await userEvent.type(grindInput(), '40.5');
+    await userEvent.click(save);
+    await waitFor(() => expect(apiMock).toHaveBeenCalled());
+    expect(body()).toMatchObject({ grindSetting: 40.5 });
+  });
+
   it('nudges and slides the grind setting', async () => {
     renderForm();
     await userEvent.click(screen.getByRole('button', { name: 'Raise the setting' }));
@@ -297,6 +353,33 @@ describe('ShotLogForm', () => {
       target: { value: '2' },
     });
     expect(grindInput()).toHaveValue(2);
+  });
+
+  it('keeps typed decimals when a stepless setting is nudged, and stops at the end of the dial', async () => {
+    renderForm();
+    const raise = screen.getByRole('button', { name: 'Raise the setting' });
+    await userEvent.type(grindInput(), '1.25');
+    await userEvent.click(raise);
+    expect(grindInput()).toHaveValue(1.35);
+    await userEvent.click(screen.getByRole('button', { name: 'Lower the setting' }));
+    expect(grindInput()).toHaveValue(1.25);
+
+    await userEvent.clear(grindInput());
+    await userEvent.type(grindInput(), '9.95');
+    await userEvent.click(raise);
+    expect(grindInput()).toHaveValue(10);
+  });
+
+  it('says a stepless grinder takes any number', () => {
+    renderForm();
+    expect(screen.getByText('Fellow Opus 2 · stepless')).toBeInTheDocument();
+    expect(grindInput()).toHaveAccessibleDescription(/any number from 0 to 10/);
+  });
+
+  it('does not call a clicked grinder stepless', () => {
+    renderForm({ grinders: [grinder('fellow-opus')] });
+    expect(screen.getByText('Fellow Opus')).toBeInTheDocument();
+    expect(grindInput()).toHaveAccessibleDescription("Skip this if you don't know.");
   });
 
   it('picks the lowest setting from an empty dial', async () => {

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { STOCK_PROFILES } from '@brewlab/shared';
-import { pressureAt, pressureCorners, roundedPath, smoothPressurePaths } from '../curve';
+import { STOCK_PROFILES, totalDurationS, type Es1Stage } from '@brewlab/shared';
+import {
+  curveBetween,
+  pressureAt,
+  pressureCorners,
+  roundedPath,
+  smoothPressurePaths,
+  type CurveProfile,
+} from '../curve';
 
 const arc = STOCK_PROFILES.find((p) => p.name === 'Modern Arc')!;
 
@@ -110,5 +117,79 @@ describe('smoothPressurePaths', () => {
         expect(p.y).toBeLessThanOrEqual(max + 1e-9);
       }
     }
+  });
+});
+
+describe('curveBetween', () => {
+  const stage = (id: string, durationS: number, bar: number, over: Partial<Es1Stage> = {}) => ({
+    id,
+    kind: 'infusion' as const,
+    durationS,
+    pressureBar: bar,
+    endPressureBar: bar,
+    flowLimitMlS: 4,
+    ...over,
+  });
+  const pre = stage('pre', 8, 3, { kind: 'preinfusion' });
+  const one = stage('one', 20, 9);
+  const two = stage('two', 10, 6);
+  const base: CurveProfile = { stages: [pre, one, two] };
+  const line = (p: CurveProfile) =>
+    smoothPressurePaths(
+      p,
+      (t) => t * 10,
+      (bar) => bar * 10,
+    ).line;
+  const peak = (p: CurveProfile) => Math.max(...pressureCorners(p).map((c) => c.bar));
+
+  const edits: [string, CurveProfile][] = [
+    ['a pressure', { stages: [pre, { ...one, pressureBar: 7, endPressureBar: 7 }, two] }],
+    ['a duration', { stages: [pre, { ...one, durationS: 40 }, two] }],
+    ['the transition', { ...base, transition: 'fast' }],
+    ['a step added', { stages: [pre, one, two, stage('three', 5, 4)] }],
+    ['a step added between others', { stages: [pre, one, stage('mid', 5, 2), two] }],
+    ['a step removed', { stages: [pre, two] }],
+    ['pre-infusion removed', { stages: [one, two] }],
+    ['steps swapped', { stages: [pre, two, one] }],
+    ['every stage replaced', { stages: [stage('new', 30, 5)] }],
+  ];
+
+  // Both ways, so adding is also checked as removing.
+  it.each(edits)('starts on the old curve and ends on the new one: %s', (_, edited) => {
+    for (const [from, to] of [
+      [base, edited],
+      [edited, base],
+    ]) {
+      expect(line(curveBetween(from, to, 0))).toBe(line(from));
+      expect(line(curveBetween(from, to, 1))).toBe(line(to));
+      const half = totalDurationS(curveBetween(from, to, 0.5));
+      expect(half).toBeCloseTo((totalDurationS(from) + totalDurationS(to)) / 2);
+    }
+  });
+
+  it('takes ids that repeat, from a saved profile or a move made part-way through a removal', () => {
+    const repeated: CurveProfile = { stages: [pre, one, { ...two, id: 'one' }] };
+    const removed: CurveProfile = { stages: [pre, one] };
+    expect(line(curveBetween(repeated, removed, 0))).toBe(line(repeated));
+    expect(line(curveBetween(repeated, removed, 1))).toBe(line(removed));
+
+    const three = stage('three', 12, 5);
+    const removing = curveBetween(
+      { stages: [pre, one, two, three] },
+      { stages: [pre, one, three] },
+      0.5,
+    );
+    const moved: CurveProfile = { stages: [pre, three, one] };
+    const moving = curveBetween(removing, moved, 0.5);
+    const ids = moving.stages.map((s) => s.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(line(curveBetween(moving, moved, 0))).toBe(line(moving));
+  });
+
+  it('opens a new step out of the curve rather than as a spike at its full pressure', () => {
+    const low: CurveProfile = { stages: [stage('one', 20, 3)] };
+    const added: CurveProfile = { stages: [stage('one', 20, 3), stage('high', 10, 9)] };
+    expect(peak(curveBetween(low, added, 0.05))).toBeLessThan(3.5);
+    expect(peak(curveBetween(added, low, 0.95))).toBeLessThan(3.5);
   });
 });

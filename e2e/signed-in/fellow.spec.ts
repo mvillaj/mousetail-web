@@ -92,7 +92,8 @@ test("a machine's profiles open in a dialog, a tab per folder", async ({ page })
   });
 
   await page.goto('/fellow');
-  await page.getByRole('button', { name: 'Profiles on this machine' }).click();
+  const opener = page.getByRole('button', { name: 'Profiles on this machine' });
+  await opener.click();
 
   const dialog = page.getByRole('dialog', { name: 'Profiles on Kitchen ES1' });
   await expect(dialog).toBeVisible();
@@ -115,6 +116,7 @@ test("a machine's profiles open in a dialog, a tab per folder", async ({ page })
 
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
 });
 
 // Fellow's side is stubbed, and held until the test lets it answer, so the sending step can be seen.
@@ -151,6 +153,37 @@ test('sending a profile walks one dialog from confirm to sent', async ({ page })
   await expect(sent.getByText('Sent to your ES1.', { exact: true })).toBeVisible();
   await expect(sent.getByRole('button', { name: 'Done' })).toBeFocused();
   await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('with no Fellow account connected, the profile page stays put and Send leads to connecting one', async ({
+  page,
+}) => {
+  let answer = () => {};
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/api/fellow/status', async (route) => {
+    await answered;
+    await route.fulfill({ json: { optedIn: true, connected: false, devices: [] } });
+  });
+
+  await page.goto('/profiles/new');
+  const name = page.getByLabel('Name');
+  await name.fill('Connect e2e');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
+
+  // The status lands after the form is on screen, and MUST NOT push it down.
+  const before = await name.boundingBox();
+  const send = page.getByRole('button', { name: 'Send to Fellow' });
+  await expect(send).toHaveCount(0);
+  answer();
+  await expect(send).toBeEnabled();
+  expect(await name.boundingBox()).toEqual(before);
+
+  await send.click();
+  const dialog = page.getByRole('dialog', { name: 'Connect your Fellow account' });
+  await dialog.getByRole('link', { name: 'Connect Fellow' }).click();
+  await expect(page).toHaveURL(/\/fellow$/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 

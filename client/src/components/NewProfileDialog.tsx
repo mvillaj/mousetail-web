@@ -1,12 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  ChevronRight,
-  Search,
-  Sparkles,
-  StickyNotePlus,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, Search, Sparkles, StickyNotePlus } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   STOCK_PROFILES,
@@ -64,14 +57,12 @@ export default function NewProfileDialog({
   const fellowTrigger = useRef<HTMLButtonElement>(null);
   const coffeeTrigger = useRef<HTMLButtonElement>(null);
   const origin = useRef<View>('menu');
-  const mounted = useRef(false);
+  const shownView = useRef(view);
 
   // Focus follows the view: its heading on the way in, the row that opened it on the way back.
   useEffect(() => {
-    if (!mounted.current) {
-      mounted.current = true;
-      return;
-    }
+    if (shownView.current === view) return;
+    shownView.current = view;
     if (view === 'menu') {
       (origin.current === 'fellow' ? fellowTrigger : coffeeTrigger).current?.focus();
     } else {
@@ -139,28 +130,28 @@ export default function NewProfileDialog({
     <Modal title="New brew profile" onClose={onClose} dismissible={suggesting == null}>
       {view === 'menu' ? (
         <div className="np-menu">
-          <button type="button" className="np-scratch" onClick={() => navigate('/profiles/new')}>
-            <StickyNotePlus className="np-lead" aria-hidden="true" />
-            <span className="np-text">
-              <span className="np-title">Start from scratch</span>
-              <span className="np-desc">Build your own extraction profile.</span>
-            </span>
-            <ArrowRight className="np-arrow" aria-hidden="true" />
-          </button>
+          <div className="np-starts">
+            <button type="button" className="np-start" onClick={() => navigate('/profiles/new')}>
+              <StickyNotePlus className="np-lead" aria-hidden="true" />
+              <span className="np-text">
+                <span className="np-title">Start from scratch</span>
+                <span className="np-desc">Build your own brew profile.</span>
+              </span>
+            </button>
 
-          <button
-            type="button"
-            ref={fellowTrigger}
-            className="np-row"
-            onClick={() => open('fellow')}
-          >
-            <FellowMark animate={false} className="np-lead" />
-            <span className="np-text">
-              <span className="np-title">Use a Fellow profile</span>
-              <span className="np-desc">Customize an existing factory profile.</span>
-            </span>
-            <ChevronRight aria-hidden="true" />
-          </button>
+            <button
+              type="button"
+              ref={fellowTrigger}
+              className="np-start"
+              onClick={() => open('fellow')}
+            >
+              <FellowMark animate={false} className="np-lead np-lead-fellow" />
+              <span className="np-text">
+                <span className="np-title">Use a Fellow profile</span>
+                <span className="np-desc">Customize a factory profile.</span>
+              </span>
+            </button>
+          </div>
 
           <section className="np-ai" aria-labelledby="np-ai-title">
             <p className="note-eyebrow np-eyebrow">

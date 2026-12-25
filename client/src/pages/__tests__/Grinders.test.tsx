@@ -1,5 +1,6 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { LazyMotion, domAnimation } from 'motion/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GRINDERS_BY_ID, specToUserGrinder, type Grinder } from '@brewlab/shared';
@@ -116,7 +117,7 @@ describe('Grinder cards', () => {
     const espresso = opus.getByText('Espresso range').nextElementSibling;
     expect(espresso).toHaveTextContent('0–2dial');
     expect(espresso?.nextElementSibling).toHaveTextContent('200–400 µm');
-    expect((await card(k6)).getByText('Measured')).toBeInTheDocument();
+    expect((await card(k6)).getByText('Community')).toBeInTheDocument();
   });
 
   it("shortens the catalogue's note but keeps the owner's own", async () => {
@@ -230,6 +231,15 @@ describe('Grinder cards', () => {
     );
   });
 
+  it('opens on reference points that are on the dial, however large its step', async () => {
+    const scale = { kind: 'stepless', min: 0, max: 40, step: 5, unitLabel: 'marks' } as const;
+    grinders = [{ ...k6, builtInId: null, scale }];
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: `Calibrate ${k6.name}` }));
+    expect(screen.getByLabelText('Reference point A — setting')).toHaveValue(10);
+    expect(screen.getByLabelText('Reference point B — setting')).toHaveValue(40);
+  });
+
   it('shows the old value rounded, and saves only two filled, different points', async () => {
     grinders = [
       { ...k6, calibration: { umPerUnit: 100 / 3, interceptUm: 550 / 3, source: 'measured' } },
@@ -312,6 +322,26 @@ describe('Grinder cards', () => {
       expect(add).toBeEnabled();
     });
 
+    it('a late save leaves an Add dialog opened since then open', async () => {
+      const add = await openAdd();
+      let finish = () => {};
+      fetchMock.mockImplementation((url, init) =>
+        init?.method === 'POST'
+          ? new Promise((resolve) => {
+              finish = () => resolve(new Response('{}', { status: 201 }));
+            })
+          : answer(url, init),
+      );
+      await userEvent.click(add);
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await userEvent.click(screen.getByRole('button', { name: 'Add grinder' }));
+      finish();
+      // Long enough for a wrongly closed dialog to be gone.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(screen.getByRole('dialog', { name: 'Add a grinder' })).toBeInTheDocument();
+    });
+
     it('needs a name and a dial that runs from low to high', async () => {
       const add = await openAdd();
       await userEvent.click(screen.getByRole('button', { name: 'Custom grinder' }));
@@ -324,6 +354,182 @@ describe('Grinder cards', () => {
       await userEvent.type(max, '0');
       expect(add).toBeDisabled();
       expect(screen.getByText('The min must be below the max.')).toBeInTheDocument();
+    });
+
+    const saved = () => {
+      const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
+      return JSON.parse(String(post?.[1]?.body));
+    };
+
+    it('saves a custom grinder as stepped with unknown burrs unless told otherwise', async () => {
+      const add = await openAdd();
+      await userEvent.click(screen.getByRole('button', { name: 'Custom grinder' }));
+      await userEvent.type(screen.getByLabelText('Name'), 'Shop grinder');
+      await userEvent.click(add);
+      expect(saved()).toMatchObject({ burrType: 'unknown', scale: { kind: 'stepped', step: 1 } });
+    });
+
+    it('saves a stepless conical grinder, warning that burr travel is not grind size', async () => {
+      const add = await openAdd();
+      await userEvent.click(screen.getByRole('button', { name: 'Custom grinder' }));
+      await userEvent.type(screen.getByLabelText('Name'), 'Shop grinder');
+      expect(screen.getByLabelText('µm per dial unit')).not.toHaveAccessibleDescription(
+        /burr travel/,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Stepless' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Conical' }));
+      expect(screen.getByLabelText('µm per dial unit')).toHaveAccessibleDescription(/burr travel/);
+      await userEvent.click(add);
+      expect(saved()).toMatchObject({ burrType: 'conical', scale: { kind: 'stepless' } });
+    });
+  });
+
+  describe('editing one', () => {
+    const scale = { kind: 'clicks', min: 0, max: 85, step: 1, unitLabel: 'marks' } as const;
+    const shop: Grinder = {
+      ...k6,
+      id: 'grd_shop',
+      builtInId: null,
+      name: 'Shop grinder',
+      burrType: null,
+      scale,
+      calibration: { umPerUnit: 100 / 3, interceptUm: 550 / 3, source: 'measured' },
+      notes: null,
+    };
+
+    const openEdit = async (calibration = shop.calibration) => {
+      grinders = [opus2, { ...shop, calibration }];
+      renderPage();
+      await choose(shop, 'Edit');
+      return within(screen.getByRole('dialog', { name: 'Edit Shop grinder' }));
+    };
+    const retype = async (field: HTMLElement, text: string) => {
+      await userEvent.clear(field);
+      await userEvent.type(field, text);
+    };
+    const saved = () => {
+      const [url, init] = writes()[0];
+      return { url, body: JSON.parse(String(init?.body)) };
+    };
+
+    it('opens with what was saved, and changes the dial without touching the calibration', async () => {
+      const dialog = await openEdit();
+      expect(dialog.getByLabelText('Name')).toHaveValue('Shop grinder');
+      expect(dialog.getByLabelText('Unit label')).toHaveValue('marks');
+      expect(dialog.getByLabelText('Max')).toHaveValue(85);
+      expect(dialog.getByLabelText('µm per dial unit')).toHaveValue(33.33);
+      expect(dialog.getByRole('button', { name: 'Stepped' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await userEvent.click(dialog.getByRole('button', { name: 'Stepless' }));
+      await userEvent.click(dialog.getByRole('button', { name: 'Conical' }));
+      await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+      expect(saved()).toEqual({
+        url: '/api/grinders/grd_shop',
+        body: {
+          name: 'Shop grinder',
+          burrType: 'conical',
+          scale: { ...scale, kind: 'stepless' },
+        },
+      });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('warns that new micron figures replace a calibration, and saves them as an estimate', async () => {
+      const dialog = await openEdit();
+      expect(dialog.queryByText(/replaces your calibration/)).toBeNull();
+      await retype(dialog.getByLabelText('µm per dial unit'), '10');
+      await retype(dialog.getByLabelText('µm at setting zero'), '35');
+      expect(dialog.getByText(/replaces your calibration/)).toBeInTheDocument();
+      await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+      expect(saved().body.calibration).toEqual({
+        umPerUnit: 10,
+        interceptUm: 35,
+        source: 'estimated',
+      });
+    });
+
+    it('keeps the small figures of a finely marked dial when only the other one changes', async () => {
+      const dialog = await openEdit({ umPerUnit: 0.1234, interceptUm: 40, source: 'measured' });
+      await retype(dialog.getByLabelText('µm at setting zero'), '35');
+      await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+      expect(saved().body.calibration).toMatchObject({ umPerUnit: 0.1234, interceptUm: 35 });
+    });
+
+    it('stays open with what was typed when the save fails', async () => {
+      failWrites = true;
+      const dialog = await openEdit();
+      await retype(dialog.getByLabelText('Name'), 'Gu63');
+      await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
+      expect(await dialog.findByText('The server fell over')).toBeInTheDocument();
+      expect(dialog.getByLabelText('Name')).toHaveValue('Gu63');
+      expect(dialog.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+    });
+
+    const home = { ...shop, id: 'grd_home', name: 'Home grinder' };
+
+    it('opens on its own values while the last dialog is still fading out', async () => {
+      grinders = [shop, home];
+      render(
+        <LazyMotion features={domAnimation}>
+          <MemoryRouter>
+            <ToastProvider>
+              <Grinders />
+            </ToastProvider>
+          </MemoryRouter>
+        </LazyMotion>,
+      );
+      await choose(shop, 'Edit');
+      const menu = screen.getByRole('button', { name: 'More for Home grinder', hidden: true });
+      // Fired back to back, so the exit can't finish in between.
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.getByRole('dialog', { name: 'Edit Shop grinder' })).toBeInTheDocument();
+      fireEvent.click(menu);
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+      const dialog = within(screen.getByRole('dialog', { name: 'Edit Home grinder' }));
+      expect(dialog.getByLabelText('Name')).toHaveValue('Home grinder');
+    });
+
+    it.each([
+      ['Edit', 'Save changes'],
+      ['Calibrate', 'Save calibration'],
+    ])('a late %s save leaves another grinder’s dialog open', async (action, saveLabel) => {
+      grinders = [shop, home];
+      let finish = () => {};
+      fetchMock.mockImplementation((url, init) =>
+        init?.method === 'PATCH'
+          ? new Promise((resolve) => {
+              finish = () => resolve(new Response(null, { status: 204 }));
+            })
+          : answer(url, init),
+      );
+      const open = async (g: Grinder) => {
+        if (action === 'Edit') await choose(g, 'Edit');
+        else
+          await userEvent.click(await screen.findByRole('button', { name: `Calibrate ${g.name}` }));
+      };
+      renderPage();
+      await open(shop);
+      await userEvent.click(screen.getByRole('button', { name: saveLabel }));
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await open(home);
+      const reads = () =>
+        fetchMock.mock.calls.filter(([, init]) => init?.method !== 'PATCH').length;
+      const before = reads();
+      finish();
+      await waitFor(() => expect(reads()).toBeGreaterThan(before));
+      // Long enough for a wrongly closed dialog to be gone.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+      expect(screen.getByRole('dialog', { name: `${action} Home grinder` })).toBeInTheDocument();
+    });
+
+    it('is not offered for a grinder from the catalogue', async () => {
+      renderPage();
+      await userEvent.click(await screen.findByRole('button', { name: `More for ${k6.name}` }));
+      expect(screen.getByRole('menuitem', { name: 'Remove' })).toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull();
     });
   });
 });

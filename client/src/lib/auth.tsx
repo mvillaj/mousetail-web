@@ -76,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // A new session, maybe another account: nothing read for the last one carries over.
     clearCache();
     if (clerkUserId && window.location.pathname === '/' && wasOnboarded(clerkUserId)) {
-      prefetch(DASHBOARD_REQUESTS);
+      void prefetch(DASHBOARD_REQUESTS);
     }
     api<Me>('/auth/me')
       .then(({ machines, ...u }) => {

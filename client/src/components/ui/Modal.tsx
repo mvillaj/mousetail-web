@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import { useIsPresent, useReducedMotion, type Transition, type Variants } from 'motion/react';
 import * as m from 'motion/react-m';
 import { X } from 'lucide-react';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { usePageScrollLock } from '../../hooks/usePageScrollLock';
 import { EASE_OUT, MOTION, motionReady } from '../../lib/motion';
 
@@ -29,10 +30,10 @@ const SCRIM: Variants = {
   open: { opacity: 1, transition: ENTER },
 };
 // At scale 1 Motion leaves no transform, which would trap fixed descendants like menus.
-// With reduced motion there MUST be no scale: MotionConfig alone would snap to it on the way out.
+// With reduced motion there MUST be no movement: MotionConfig alone would snap to it on the way out.
 const popup = (reduce: boolean): Variants => ({
-  closed: { opacity: 0, ...(reduce ? {} : { scale: 0.98 }), transition: EXIT },
-  open: { opacity: 1, ...(reduce ? {} : { scale: 1 }), transition: ENTER },
+  closed: { opacity: 0, ...(reduce ? {} : { scale: 0.95, y: 12 }), transition: EXIT },
+  open: { opacity: 1, ...(reduce ? {} : { scale: 1, y: 0 }), transition: ENTER },
 });
 
 function onScrollbar(e: ReactMouseEvent<HTMLElement>) {
@@ -64,6 +65,7 @@ export function Modal({
   // While exiting it is still drawn but no longer interactive.
   const present = useIsPresent();
   usePageScrollLock();
+  const dialog = useDialogFocus<HTMLDivElement>(present);
   // Without the engine nothing animates in, so it MUST start visible.
   const initial = motionReady() ? 'closed' : false;
   useEffect(() => {
@@ -92,6 +94,8 @@ export function Modal({
         }
       >
         <m.div
+          ref={dialog}
+          tabIndex={-1}
           className={`modal${wide ? ' wide' : ''}${narrow ? ' narrow' : ''}`}
           role="dialog"
           aria-modal="true"

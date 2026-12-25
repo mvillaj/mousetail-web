@@ -202,6 +202,36 @@ describe('Fellow page', () => {
     expect(await screen.findByRole('region', NOTE)).toBeInTheDocument();
   });
 
+  it('loads a machine once however often its button is pressed, and keeps focus on it', async () => {
+    const fetch = fakeServer({
+      optedIn: true,
+      connected: true,
+      devices: [
+        {
+          id: 'FS_1',
+          displayName: 'Kitchen ES1',
+          model: 'ES1',
+          family: 'espresso',
+          supportsEspressoProfiles: true,
+        },
+      ],
+    });
+    renderPage();
+
+    const open = await screen.findByRole('button', { name: 'Profiles on this machine' });
+    open.focus();
+    fireEvent.click(open);
+    expect(open).toHaveTextContent('Loading…');
+    // A disabled button would drop focus, leaving the dialog nothing to return to.
+    expect(open).toBeEnabled();
+    fireEvent.click(open);
+
+    expect(await screen.findByRole('dialog')).toHaveFocus();
+    expect(fetch.mock.calls.filter(([url]) => url.endsWith('/profiles/parsed'))).toHaveLength(1);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(open).toHaveFocus();
+  });
+
   it('describes devices by model and firmware, keeping their ids out of the row', async () => {
     fakeServer({
       optedIn: true,

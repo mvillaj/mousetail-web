@@ -9,15 +9,18 @@ import {
   grindBucket,
   grindSettingError,
   settingToMicrons,
+  snapToScale,
   specToUserGrinder,
+  type BurrType,
   type CalibrationSource,
   type Grinder,
+  type GrinderCalibration,
   type GrinderSpec,
 } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
 import EquipmentCardHead from '../components/EquipmentCardHead';
 import { useToast } from '../components/Toast';
-import { Banner, Empty, Field, Modal, Skeleton } from '../components/ui';
+import { Banner, Empty, Field, Modal, Segmented, Skeleton } from '../components/ui';
 import { Meter } from '../components/charts';
 
 const CALIBRATION_STATUS: Record<CalibrationSource, string> = {
@@ -40,12 +43,14 @@ function GrinderCard({
   isDefault,
   onMakeDefault,
   onRemove,
+  onEdit,
   onCalibrate,
 }: {
   grinder: Grinder;
   isDefault: boolean;
   onMakeDefault: () => void;
   onRemove: () => void;
+  onEdit?: () => void;
   onCalibrate: () => void;
 }) {
   const spec = g.builtInId ? GRINDERS_BY_ID[g.builtInId] : undefined;
@@ -68,6 +73,7 @@ function GrinderCard({
         meta={meta}
         isDefault={isDefault}
         onMakeDefault={onMakeDefault}
+        onEdit={onEdit}
         onRemove={onRemove}
       />
 
@@ -125,7 +131,9 @@ function GrinderCard({
 export default function Grinders() {
   const grinders = useApi<Grinder[]>('/grinders');
   const toast = useToast();
-  const [adding, setAdding] = useState(false);
+  // When Add was opened, so a late save closes only the dialog it came from.
+  const [adding, setAdding] = useState<number | null>(null);
+  const [editing, setEditing] = useState<Grinder | null>(null);
   const [calibrating, setCalibrating] = useState<Grinder | null>(null);
 
   const list = grinders.data ?? [];
@@ -166,7 +174,7 @@ export default function Grinders() {
           <h1>Grinders</h1>
           <p>Manage your grinders and calibrate their grind settings.</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setAdding(true)}>
+        <button className="btn btn-primary" onClick={() => setAdding(Date.now())}>
           Add grinder
         </button>
       </div>
@@ -196,6 +204,8 @@ export default function Grinders() {
               isDefault={g.id === defaultId}
               onMakeDefault={() => void makeDefault(g)}
               onRemove={() => void remove(g)}
+              // A catalogue grinder's dial is known, and our corrections to it rely on that.
+              onEdit={g.builtInId ? undefined : () => setEditing(g)}
               onCalibrate={() => setCalibrating(g)}
             />
           ))}
@@ -205,11 +215,31 @@ export default function Grinders() {
       )}
 
       <AnimatePresence>
-        {adding ? (
-          <Modal key="adding" title="Add a grinder" onClose={() => setAdding(false)} wide>
+        {adding != null ? (
+          <Modal key={adding} title="Add a grinder" onClose={() => setAdding(null)} wide>
             <AddGrinder
               onSaved={() => {
-                setAdding(false);
+                setAdding((open) => (open === adding ? null : open));
+                void grinders.reload();
+              }}
+            />
+          </Modal>
+        ) : null}
+      </AnimatePresence>
+
+      {/* Keyed by grinder, since a dialog reopened during its exit keeps its state. */}
+      <AnimatePresence>
+        {editing ? (
+          <Modal
+            key={editing.id}
+            title={`Edit ${editing.name}`}
+            onClose={() => setEditing(null)}
+            wide
+          >
+            <EditGrinder
+              grinder={editing}
+              onSaved={() => {
+                setEditing((open) => (open?.id === editing.id ? null : open));
                 void grinders.reload();
               }}
             />
@@ -220,14 +250,14 @@ export default function Grinders() {
       <AnimatePresence>
         {calibrating ? (
           <Modal
-            key="calibrating"
+            key={calibrating.id}
             title={`Calibrate ${calibrating.name}`}
             onClose={() => setCalibrating(null)}
           >
             <Calibrate
               grinder={calibrating}
               onSaved={() => {
-                setCalibrating(null);
+                setCalibrating((open) => (open?.id === calibrating.id ? null : open));
                 void grinders.reload();
               }}
             />
@@ -337,31 +367,182 @@ function Converter({ grinders }: { grinders: Grinder[] }) {
   );
 }
 
+const ADJUSTMENTS = [
+  { value: 'stepped', label: 'Stepped' },
+  { value: 'stepless', label: 'Stepless' },
+] as const;
+type Adjustment = (typeof ADJUSTMENTS)[number]['value'];
+
+const BURR_TYPES: { value: BurrType; label: string }[] = [
+  { value: 'unknown', label: 'Not sure' },
+  { value: 'conical', label: 'Conical' },
+  { value: 'flat', label: 'Flat' },
+];
+
+// The custom form's fields as typed, so a half-written number isn't lost.
+interface CustomDraft {
+  name: string;
+  adjustment: Adjustment;
+  burrType: BurrType;
+  unitLabel: string;
+  min: string;
+  max: string;
+  step: string;
+  umPerUnit: string;
+  interceptUm: string;
+}
+
+const NEW_CUSTOM: CustomDraft = {
+  name: '',
+  adjustment: 'stepped',
+  burrType: 'unknown',
+  unitLabel: 'clicks',
+  min: '0',
+  max: '40',
+  step: '1',
+  umPerUnit: '25',
+  interceptUm: '150',
+};
+
+// Significant digits rather than decimals, so a finely marked dial's small figures survive.
+const shownMicrons = (n: number) => String(Number(n.toPrecision(4)));
+
+const draftOf = (g: Grinder): CustomDraft => ({
+  name: g.name,
+  adjustment: g.scale.kind === 'stepless' ? 'stepless' : 'stepped',
+  burrType: BURR_TYPES.find((b) => b.value === g.burrType)?.value ?? 'unknown',
+  unitLabel: g.scale.unitLabel,
+  min: String(g.scale.min),
+  max: String(g.scale.max),
+  step: String(g.scale.step),
+  umPerUnit: shownMicrons(g.calibration.umPerUnit),
+  interceptUm: shownMicrons(g.calibration.interceptUm),
+});
+
+const limitsFilled = (d: CustomDraft) => d.min !== '' && d.max !== '';
+const limitsReversed = (d: CustomDraft) => limitsFilled(d) && Number(d.min) >= Number(d.max);
+const draftReady = (d: CustomDraft) =>
+  d.name.trim() !== '' &&
+  d.unitLabel.trim() !== '' &&
+  limitsFilled(d) &&
+  !limitsReversed(d) &&
+  Number(d.step) > 0 &&
+  Number(d.umPerUnit) !== 0 &&
+  d.interceptUm !== '';
+
+const draftDial = (d: CustomDraft) => ({
+  name: d.name,
+  burrType: d.burrType,
+  scale: {
+    kind: d.adjustment,
+    min: Number(d.min),
+    max: Number(d.max),
+    step: Number(d.step),
+    unitLabel: d.unitLabel,
+  },
+});
+
+const draftCalibration = (d: CustomDraft): GrinderCalibration => ({
+  umPerUnit: Number(d.umPerUnit),
+  interceptUm: Number(d.interceptUm),
+  source: 'estimated',
+});
+
+function CustomGrinderFields({
+  draft,
+  onChange,
+}: {
+  draft: CustomDraft;
+  onChange: (next: CustomDraft) => void;
+}) {
+  const set = (change: Partial<CustomDraft>) => onChange({ ...draft, ...change });
+
+  return (
+    <>
+      <Field label="Name">
+        <input
+          value={draft.name}
+          onChange={(e) => set({ name: e.target.value })}
+          placeholder="Shop grinder"
+        />
+      </Field>
+      <div className="grid grid-2">
+        <Field
+          label="Adjustment"
+          hint={
+            draft.adjustment === 'stepless'
+              ? 'Log any number from min to max.'
+              : 'Log only settings that land on a step.'
+          }
+        >
+          <Segmented
+            options={ADJUSTMENTS}
+            value={draft.adjustment}
+            onChange={(adjustment) => set({ adjustment })}
+          />
+        </Field>
+        <Field label="Burrs">
+          <Segmented
+            options={BURR_TYPES}
+            value={draft.burrType}
+            onChange={(burrType) => set({ burrType })}
+          />
+        </Field>
+      </div>
+      <div className="grid grid-4">
+        <Field label="Unit label">
+          <input value={draft.unitLabel} onChange={(e) => set({ unitLabel: e.target.value })} />
+        </Field>
+        <Field label="Min">
+          <input type="number" value={draft.min} onChange={(e) => set({ min: e.target.value })} />
+        </Field>
+        <Field label="Max">
+          <input type="number" value={draft.max} onChange={(e) => set({ max: e.target.value })} />
+        </Field>
+        <Field label={draft.adjustment === 'stepless' ? '− / + moves by' : 'Step'}>
+          <input
+            type="number"
+            step="0.1"
+            value={draft.step}
+            onChange={(e) => set({ step: e.target.value })}
+          />
+        </Field>
+      </div>
+      {limitsReversed(draft) ? <Banner kind="bad">The min must be below the max.</Banner> : null}
+      <div className="grid grid-2">
+        <Field
+          label="µm per dial unit"
+          hint={
+            draft.burrType === 'conical'
+              ? "The maker's figure is usually burr travel. On conical burrs the grind changes by about half that, or less."
+              : 'Rough is fine — calibrate later.'
+          }
+        >
+          <input
+            type="number"
+            step="0.1"
+            value={draft.umPerUnit}
+            onChange={(e) => set({ umPerUnit: e.target.value })}
+          />
+        </Field>
+        <Field label="µm at setting zero">
+          <input
+            type="number"
+            value={draft.interceptUm}
+            onChange={(e) => set({ interceptUm: e.target.value })}
+          />
+        </Field>
+      </div>
+    </>
+  );
+}
+
 function AddGrinder({ onSaved }: { onSaved: () => void }) {
   const [mode, setMode] = useState<'catalog' | 'custom'>('catalog');
   const [specId, setSpecId] = useState(BUILT_IN_GRINDERS[0].id);
   const [error, setError] = useState<string | null>(null);
-  const [custom, setCustom] = useState({
-    name: '',
-    unitLabel: 'clicks',
-    min: '0',
-    max: '40',
-    step: '1',
-    umPerUnit: '25',
-    interceptUm: '150',
-  });
+  const [custom, setCustom] = useState(NEW_CUSTOM);
   const [saving, setSaving] = useState(false);
-
-  const limitsFilled = custom.min !== '' && custom.max !== '';
-  const limitsReversed = limitsFilled && Number(custom.min) >= Number(custom.max);
-  const customReady =
-    custom.name.trim() !== '' &&
-    custom.unitLabel.trim() !== '' &&
-    limitsFilled &&
-    !limitsReversed &&
-    Number(custom.step) > 0 &&
-    Number(custom.umPerUnit) !== 0 &&
-    custom.interceptUm !== '';
 
   async function save() {
     setError(null);
@@ -377,23 +558,7 @@ function AddGrinder({ onSaved }: { onSaved: () => void }) {
       } else {
         await api('/grinders', {
           method: 'POST',
-          body: {
-            builtInId: null,
-            name: custom.name,
-            burrType: 'unknown',
-            scale: {
-              kind: 'clicks',
-              min: Number(custom.min),
-              max: Number(custom.max),
-              step: Number(custom.step),
-              unitLabel: custom.unitLabel,
-            },
-            calibration: {
-              umPerUnit: Number(custom.umPerUnit),
-              interceptUm: Number(custom.interceptUm),
-              source: 'estimated',
-            },
-          },
+          body: { builtInId: null, ...draftDial(custom), calibration: draftCalibration(custom) },
         });
       }
       onSaved();
@@ -434,7 +599,7 @@ function AddGrinder({ onSaved }: { onSaved: () => void }) {
               <span className="tag mono">
                 {spec.scale.min}–{spec.scale.max} {spec.scale.unitLabel}
               </span>
-              <span className="tag mono">{spec.calibration.umPerUnit} µm / step</span>
+              <span className="tag mono">{spec.calibration.umPerUnit} µm / dial unit</span>
               <span className={`tag ${spec.calibration.source === 'measured' ? 'good' : ''}`}>
                 {spec.calibration.source}
               </span>
@@ -443,63 +608,7 @@ function AddGrinder({ onSaved }: { onSaved: () => void }) {
           </div>
         </>
       ) : (
-        <>
-          <Field label="Name">
-            <input
-              value={custom.name}
-              onChange={(e) => setCustom({ ...custom, name: e.target.value })}
-              placeholder="Shop grinder"
-            />
-          </Field>
-          <div className="grid grid-4">
-            <Field label="Unit label">
-              <input
-                value={custom.unitLabel}
-                onChange={(e) => setCustom({ ...custom, unitLabel: e.target.value })}
-              />
-            </Field>
-            <Field label="Min">
-              <input
-                type="number"
-                value={custom.min}
-                onChange={(e) => setCustom({ ...custom, min: e.target.value })}
-              />
-            </Field>
-            <Field label="Max">
-              <input
-                type="number"
-                value={custom.max}
-                onChange={(e) => setCustom({ ...custom, max: e.target.value })}
-              />
-            </Field>
-            <Field label="Step">
-              <input
-                type="number"
-                step="0.1"
-                value={custom.step}
-                onChange={(e) => setCustom({ ...custom, step: e.target.value })}
-              />
-            </Field>
-          </div>
-          {limitsReversed ? <Banner kind="bad">The min must be below the max.</Banner> : null}
-          <div className="grid grid-2">
-            <Field label="µm per step" hint="Rough is fine — calibrate later.">
-              <input
-                type="number"
-                step="0.1"
-                value={custom.umPerUnit}
-                onChange={(e) => setCustom({ ...custom, umPerUnit: e.target.value })}
-              />
-            </Field>
-            <Field label="µm at setting zero">
-              <input
-                type="number"
-                value={custom.interceptUm}
-                onChange={(e) => setCustom({ ...custom, interceptUm: e.target.value })}
-              />
-            </Field>
-          </div>
-        </>
+        <CustomGrinderFields draft={custom} onChange={setCustom} />
       )}
 
       {error ? <Banner kind="bad">{error}</Banner> : null}
@@ -508,9 +617,61 @@ function AddGrinder({ onSaved }: { onSaved: () => void }) {
         <button
           className="btn btn-primary"
           onClick={save}
-          disabled={saving || (mode === 'custom' && !customReady)}
+          disabled={saving || (mode === 'custom' && !draftReady(custom))}
         >
           Add to my shelf
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function EditGrinder({ grinder, onSaved }: { grinder: Grinder; onSaved: () => void }) {
+  const [initial] = useState(() => draftOf(grinder));
+  const [draft, setDraft] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  // The fields show rounded numbers, so an untouched calibration is left out rather than resaved.
+  const recalibrated =
+    draft.umPerUnit !== initial.umPerUnit || draft.interceptUm !== initial.interceptUm;
+
+  async function save() {
+    setError(null);
+    setSaving(true);
+    try {
+      await api(`/grinders/${grinder.id}`, {
+        method: 'PATCH',
+        body: {
+          ...draftDial(draft),
+          ...(recalibrated ? { calibration: draftCalibration(draft) } : {}),
+        },
+      });
+      onSaved();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="stack">
+      <p className="small dim m-0">
+        Shots you've logged keep their settings and µm. If the numbers on the dial now mean
+        something else, add a new grinder instead.
+      </p>
+
+      <CustomGrinderFields draft={draft} onChange={setDraft} />
+
+      {recalibrated && grinder.calibration.source === 'measured' ? (
+        <Banner>Saving replaces your calibration with these µm figures.</Banner>
+      ) : null}
+      {error ? <Banner kind="bad">{error}</Banner> : null}
+
+      <div>
+        <button className="btn btn-primary" onClick={save} disabled={saving || !draftReady(draft)}>
+          Save changes
         </button>
       </div>
     </div>
@@ -520,11 +681,11 @@ function AddGrinder({ onSaved }: { onSaved: () => void }) {
 // A line through two well-known settings beats our estimate.
 function Calibrate({ grinder, onSaved }: { grinder: Grinder; onSaved: () => void }) {
   const [a, setA] = useState({
-    setting: String(grinder.scale.min + grinder.scale.step * 2),
+    setting: String(snapToScale(grinder, grinder.scale.min + grinder.scale.step * 2)),
     microns: '250',
   });
   const [b, setB] = useState({
-    setting: String(grinder.scale.min + grinder.scale.step * 10),
+    setting: String(snapToScale(grinder, grinder.scale.min + grinder.scale.step * 10)),
     microns: '450',
   });
   const [error, setError] = useState<string | null>(null);

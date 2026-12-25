@@ -9,7 +9,7 @@ import type { Coffee, Shot } from '@brewlab/shared';
 import { useApi } from '../lib/api';
 import { usePrefetchOnIntent } from '../hooks/usePrefetchOnIntent';
 import { DASHBOARD, SHOT_LIST_LIMIT } from './dashboardRequests';
-import { prefetchShot } from './shotRequests';
+import { prefetchShot, shotListRequest } from './shotRequests';
 import { Banner, Empty, Modal, RatingScore } from '../components/ui';
 import { Placeholder } from '../components/Skeletons';
 import { usePlaceholderDelay } from '../hooks/useDelayPassed';
@@ -31,16 +31,18 @@ function PendingCount() {
 
 const coffeeOf = (s: Shot) => s.coffeeName ?? 'Unnamed coffee';
 
-// A whole number keeps an invisible ".0", so decimal points line up down a right-aligned column.
+const decimals = (text: string) => (text.split('.')[1] ?? '').length;
+
+// Missing decimals are held by invisible zeros, so points line up down a right-aligned column.
 // Not before an arrow or a unit, where the gap would read as a missing digit.
-function aligned(n: number) {
-  const text = fmt(n);
-  if (text.includes('.')) return text;
+function aligned(text: string, places = 1) {
+  const missing = places - decimals(text);
+  if (missing <= 0) return text;
   return (
     <>
       {text}
       <span className="logbook-pad" aria-hidden="true">
-        .0
+        {(text.includes('.') ? '' : '.') + '0'.repeat(missing)}
       </span>
     </>
   );
@@ -57,17 +59,16 @@ export default function Shots() {
   // A link to a coffee that is gone, or not this brewer's, shows the whole log rather than nothing.
   const filtered = coffees.data?.find((c) => c.id === requested);
   const coffeeFilter = coffees.data && !filtered ? '' : requested;
-  // Unfiltered, it asks for exactly what the dashboard does, so a visit from there draws at once.
-  const shots = useApi<Shot[]>(
-    coffeeFilter
-      ? `/shots?coffeeId=${encodeURIComponent(coffeeFilter)}&limit=${SHOT_LIST_LIMIT}`
-      : DASHBOARD.shots,
-  );
+  const shots = useApi<Shot[]>(shotListRequest(coffeeFilter));
   const navigate = useNavigate();
   const prefetchOnIntent = usePrefetchOnIntent();
   const [viewing, setViewing] = useState<Shot | null>(null);
   const anyPhoto = shots.data?.some((s) => s.photoUrl) ?? false;
   const anyMicrons = shots.data?.some((s) => s.grindMicrons) ?? false;
+  const grindPlaces = Math.max(
+    1,
+    ...(shots.data ?? []).map((s) => decimals(String(s.grindSetting ?? ''))),
+  );
   const back = { back: `/shots${location.search}` };
 
   const setCoffeeFilter = (id: string) =>
@@ -181,7 +182,9 @@ export default function Shots() {
                         {s.grinderName ?? '—'}
                       </td>
                       <td data-label="Grind" className="num">
-                        {s.grindSetting == null ? '—' : aligned(s.grindSetting)}
+                        {s.grindSetting == null
+                          ? '—'
+                          : aligned(String(s.grindSetting), grindPlaces)}
                         {/* Drawn empty while any shot has microns, so settings line up above and
                             below; with none, the setting keeps the header's right edge. */}
                         {anyMicrons ? (
@@ -193,7 +196,7 @@ export default function Shots() {
                       <td data-label="Dose → Yield" className="num">
                         {fmt(s.doseG)}
                         <span className="logbook-arrow"> → </span>
-                        {aligned(s.yieldG)}
+                        {aligned(fmt(s.yieldG))}
                       </td>
                       <td data-label="Ratio" className="num">
                         {ratio(s.doseG, s.yieldG)}

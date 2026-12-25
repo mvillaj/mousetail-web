@@ -219,10 +219,11 @@ export const BUILT_IN_GRINDERS: GrinderSpec[] = [
     burrSizeMm: 48,
     handPowered: true,
     scale: { kind: 'clicks', min: 0, max: 240, step: 1, unitLabel: 'clicks' },
-    calibration: { umPerUnit: 16, interceptUm: 0, source: 'measured' },
-    espressoRange: [12, 25],
-    notes: '16 µm per click, external adjustment.',
-    shortNotes: 'External adjustment.',
+    // Fitted so the community espresso window (22-45 clicks) maps to 200-400 µm.
+    calibration: { umPerUnit: 8.7, interceptUm: 9, source: 'community' },
+    espressoRange: [22, 45],
+    notes:
+      '60 clicks per rotation, external adjustment. Kingrinder publishes 16 µm of burr travel per click. Espresso range from the Honest Coffee Guide chart.',
   },
   {
     id: 'timemore-c3-esp',
@@ -271,9 +272,11 @@ export function micronsToSetting(g: UserGrinderLike, microns: number): number {
 export function snapToScale(g: UserGrinderLike, setting: number): number {
   const { min, max, step } = g.scale;
   const clamped = Math.min(max, Math.max(min, setting));
-  const snapped = Math.round((clamped - min) / step) * step + min;
+  // The last whole step can fall short of the maximum. The nudge keeps 0.3 / 0.1 at 3.
+  const lastStep = Math.floor((max - min) / step + 1e-6);
+  const snapped = Math.min(lastStep, Math.round((clamped - min) / step)) * step + min;
   // Kill floating-point dust from 0.1-size steps.
-  const decimals = (String(step).split('.')[1] ?? '').length;
+  const decimals = Math.max(...[step, min].map((n) => (String(n).split('.')[1] ?? '').length));
   return Number(snapped.toFixed(decimals));
 }
 
