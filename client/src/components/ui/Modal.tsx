@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import { useIsPresent, useReducedMotion, type Transition, type Variants } from 'motion/react';
 import * as m from 'motion/react-m';
 import { X } from 'lucide-react';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { usePageScrollLock } from '../../hooks/usePageScrollLock';
 import { EASE_OUT, MOTION, motionReady } from '../../lib/motion';
 
@@ -64,6 +65,7 @@ export function Modal({
   // While exiting it is still drawn but no longer interactive.
   const present = useIsPresent();
   usePageScrollLock();
+  const dialog = useDialogFocus<HTMLDivElement>(present);
   // Without the engine nothing animates in, so it MUST start visible.
   const initial = motionReady() ? 'closed' : false;
   useEffect(() => {
@@ -92,6 +94,8 @@ export function Modal({
         }
       >
         <m.div
+          ref={dialog}
+          tabIndex={-1}
           className={`modal${wide ? ' wide' : ''}${narrow ? ' narrow' : ''}`}
           role="dialog"
           aria-modal="true"

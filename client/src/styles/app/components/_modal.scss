@@ -22,6 +22,8 @@
 }
 .modal {
   position: relative;
+  /* Focused only so its name is read out; its controls show their own rings. */
+  outline: none;
   background: var(--surface);
   border-radius: 24px;
   box-shadow: var(--shadow-pop);
