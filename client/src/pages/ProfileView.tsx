@@ -98,7 +98,7 @@ export default function ProfileView({ record }: { record: BrewProfileRecord }) {
       ) : null}
 
       <section className="card mb-4" aria-label="Pressure curve">
-        <ProfileCurve profile={p} />
+        <ProfileCurve profile={p} drawWhenSeen />
         <div className="row-wrap small mt-2">
           <span className="tag mono">{formatTemp(p.brewTempC, tempUnit)}</span>
           <span className="tag mono">

@@ -9,7 +9,7 @@ import type { Coffee, Shot } from '@brewlab/shared';
 import { useApi } from '../lib/api';
 import { usePrefetchOnIntent } from '../hooks/usePrefetchOnIntent';
 import { DASHBOARD, SHOT_LIST_LIMIT } from './dashboardRequests';
-import { prefetchShot } from './shotRequests';
+import { prefetchShot, shotListRequest } from './shotRequests';
 import { Banner, Empty, Modal, RatingScore } from '../components/ui';
 import { Placeholder } from '../components/Skeletons';
 import { usePlaceholderDelay } from '../hooks/useDelayPassed';
@@ -59,12 +59,7 @@ export default function Shots() {
   // A link to a coffee that is gone, or not this brewer's, shows the whole log rather than nothing.
   const filtered = coffees.data?.find((c) => c.id === requested);
   const coffeeFilter = coffees.data && !filtered ? '' : requested;
-  // Unfiltered, it asks for exactly what the dashboard does, so a visit from there draws at once.
-  const shots = useApi<Shot[]>(
-    coffeeFilter
-      ? `/shots?coffeeId=${encodeURIComponent(coffeeFilter)}&limit=${SHOT_LIST_LIMIT}`
-      : DASHBOARD.shots,
-  );
+  const shots = useApi<Shot[]>(shotListRequest(coffeeFilter));
   const navigate = useNavigate();
   const prefetchOnIntent = usePrefetchOnIntent();
   const [viewing, setViewing] = useState<Shot | null>(null);

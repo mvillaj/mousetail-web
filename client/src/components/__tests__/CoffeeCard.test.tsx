@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Coffee } from '@brewlab/shared';
-import { clearPrefetched } from '../../lib/api';
+import { clearCache } from '../../lib/api';
 import { shortDate } from '../../lib/format';
 import CoffeeCard, { CoffeeRow } from '../CoffeeCard';
 
@@ -52,7 +52,7 @@ function photoIn(container: HTMLElement): HTMLImageElement {
 describe('CoffeeCard', () => {
   describe('before it is opened', () => {
     afterEach(() => {
-      clearPrefetched();
+      clearCache();
       vi.unstubAllGlobals();
     });
 

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LOADING_DELAY_MS } from '../../hooks/useDelayPassed';
-import { clearPrefetched, useApi } from '../../lib/api';
+import { clearCache, useApi } from '../../lib/api';
 import { DASHBOARD } from '../dashboardRequests';
 import Shots from '../Shots';
 
@@ -173,7 +173,7 @@ describe('Shot log: poured shots', () => {
 });
 
 describe('Shot log: before a shot is opened', () => {
-  afterEach(() => clearPrefetched());
+  afterEach(() => clearCache());
 
   it("starts loading the shot's page and its cup photo when the row is pressed", async () => {
     const fetch = serve(json(200, [{ ...shot, photoUrl: '/api/photos/p1' }]));
@@ -200,7 +200,7 @@ describe('Shot log: before a shot is opened', () => {
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: /^See the pour/ }));
     // Pressing See the pour pressed its row too: start from nothing loaded, so only the link counts.
-    clearPrefetched();
+    clearCache();
     fetch.mockClear();
     fireEvent.focus(screen.getByRole('link', { name: 'Open the shot' }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/shots/shot_1', expect.anything()));

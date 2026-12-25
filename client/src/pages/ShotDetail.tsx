@@ -13,10 +13,13 @@ import { useToast } from '../components/Toast';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
 import PourSheet from '../components/PourSheet';
 import FadeInPhoto from '../components/FadeInPhoto';
-import { Placeholder, SkeletonText } from '../components/Skeletons';
-import { shotLogFrom, shotRequest } from './shotRequests';
+import { HeldPlace, Placeholder, ShotCoachSkeleton } from '../components/Skeletons';
+import { prefetchShotLog, shotLogFrom, shotRequest } from './shotRequests';
 import { coffeeRequests } from './coffeeRequests';
-import { ShotDetailSkeleton } from './PageSkeleton';
+import { ShotDetailSkeleton, ShotHeadSkeleton } from './PageSkeleton';
+
+// How long a deleted shot's page waits for the log it opens next.
+const LOG_WAIT_MS = 1000;
 
 const tastedOf = new Intl.ListFormat('en', { type: 'conjunction' });
 
@@ -63,8 +66,11 @@ export default function ShotDetail() {
   if (!shot.data) {
     return (
       <>
-        <header className="page-head">
+        <header className="page-head bag-head shot-head">
           <BackLink />
+          <HeldPlace>
+            <ShotHeadSkeleton />
+          </HeldPlace>
         </header>
         <Placeholder label="Loading shot">
           <ShotDetailSkeleton />
@@ -112,6 +118,12 @@ function ShotSheet({
     setDeleteError(null);
     try {
       await api(`/shots/${encodeURIComponent(s.id)}`, { method: 'DELETE' });
+      // Behind Deleting…, so the log opens with its rows. The shot is gone by now, so a slow log MUST NOT
+      // hold the dialog open.
+      await Promise.race([
+        prefetchShotLog(shotLog),
+        new Promise((resolve) => setTimeout(resolve, LOG_WAIT_MS)),
+      ]);
       toast({ kind: 'success', title: 'Shot deleted' });
       navigate(shotLog, { replace: true });
     } catch (err) {
@@ -162,7 +174,7 @@ function ShotSheet({
                   label: 'Edit shot',
                   icon: Pencil,
                   to: `/shots/${s.id}/edit`,
-                  state: { fromShot: true },
+                  state: { fromShot: true, back: shotLog },
                 },
                 {
                   label: poured ? 'Edit the pour' : 'Add your pour',
@@ -296,12 +308,7 @@ function ShotSheet({
             </>
           ) : (
             <Placeholder label="Loading what the coach said" immediate wholePage={false}>
-              <p>
-                <SkeletonText>After this shot the coach said keep this grind.</SkeletonText>
-              </p>
-              <p className="shot-coach-reason">
-                <SkeletonText>28s at 1:2 is inside the window. Pull it again.</SkeletonText>
-              </p>
+              <ShotCoachSkeleton />
             </Placeholder>
           )}
         </section>
@@ -318,7 +325,11 @@ function ShotSheet({
             <PourSheet
               shot={s}
               onSaved={onChange}
-              onSavingChange={setPourSaving}
+              onSavingChange={(saving) => {
+                setPourSaving(saving);
+                // Not in onDone: a save that failed part-way has forgotten the log's answers too.
+                if (!saving) void prefetchShotLog(shotLog);
+              }}
               onDone={() => setPourTitle(null)}
             />
           </Modal>

@@ -180,6 +180,30 @@ describe('Shot page', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Shot log' })).toBeInTheDocument();
   });
 
+  it('draws the saved shot and has the log ready, filter and all, after an edit', async () => {
+    serve();
+    renderAt({ pathname: '/shots/sht_1', state: { back: '/shots?coffee=cof_a' } });
+    await userEvent.click(await screen.findByRole('button', { name: 'More for this shot' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Edit shot' }));
+    const time = await screen.findByLabelText('Time (s)');
+    await userEvent.clear(time);
+    await userEvent.type(time, '27');
+    vi.mocked(globalThis.fetch).mockClear();
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: 'The shot' })).toHaveTextContent('27s'),
+    );
+    const asked = vi.mocked(globalThis.fetch).mock.calls.map(([url]) => url);
+    expect(asked).toEqual(
+      expect.arrayContaining([
+        '/api/shots?coffeeId=cof_a&limit=200',
+        '/api/coffees',
+        '/api/shots/meta/stats',
+      ]),
+    );
+  });
+
   it('deletes only after asking, then returns to the shot log', async () => {
     const { writes } = serve();
     renderAt('/shots/sht_1');
@@ -196,6 +220,49 @@ describe('Shot page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete shot' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Shot log' })).toBeInTheDocument();
     expect(writes).toEqual([{ method: 'DELETE', body: null }]);
+  });
+
+  it('has the log loaded before it opens on it after a delete', async () => {
+    serve();
+    const answer = vi.mocked(globalThis.fetch).getMockImplementation();
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/shots?coffeeId=cof_a&limit=200') await held;
+      return answer?.(url, init) ?? json(500, null);
+    });
+    vi.stubGlobal('fetch', fetch);
+    renderAt({ pathname: '/shots/sht_1', state: { back: '/shots?coffee=cof_a' } });
+    await userEvent.click(await screen.findByRole('button', { name: 'More for this shot' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete shot' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete shot' }));
+
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith('/api/shots?coffeeId=cof_a&limit=200', expect.anything()),
+    );
+    expect(screen.getByRole('button', { name: 'Deleting…' })).toBeDisabled();
+    release();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Shot log' })).toBeInTheDocument();
+  });
+
+  it('opens the log after a delete even when the log never answers', async () => {
+    serve();
+    const answer = vi.mocked(globalThis.fetch).getMockImplementation();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) =>
+        url === '/api/shots?limit=200'
+          ? new Promise<Response>(() => {})
+          : (answer?.(url, init) ?? json(500, null)),
+      ),
+    );
+    renderAt('/shots/sht_1');
+    await userEvent.click(await screen.findByRole('button', { name: 'More for this shot' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete shot' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete shot' }));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Shot log' }, { timeout: 3000 }),
+    ).toBeInTheDocument();
   });
 
   it('goes back to the shot log as it was filtered', async () => {
@@ -234,6 +301,11 @@ describe('Shot page: loading', () => {
     act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
     expect(screen.getByText('Loading shot')).toBeInTheDocument();
     expect(container.querySelector('.shot-skeleton-cup')).toBeInTheDocument();
+    // Everything the page always has, so nothing moves when the shot lands.
+    for (const part of ['.shot-head .bag-head-row', '.shot-readout', '.shot-recipe', '.shot-coach'])
+      expect(container.querySelector(part)).toBeInTheDocument();
+    // The way back works while it loads.
+    expect(screen.getByRole('link', { name: 'Shot log' })).toBeInTheDocument();
   });
 
   it('draws the shot at once when the log loaded it ahead', async () => {
@@ -390,6 +462,39 @@ describe('Shot page: the pour', () => {
     expect(screen.getByRole('dialog', { name: 'Add your pour' })).toBeInTheDocument();
     release();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('has the log ready when the drink saved but its photo did not', async () => {
+    serve();
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL: () => 'blob:preview', revokeObjectURL: () => {} }),
+    );
+    const answer = vi.mocked(globalThis.fetch).getMockImplementation();
+    const fetch = vi.fn(async (url: string, init?: RequestInit) =>
+      url.endsWith('/photo')
+        ? json(500, { error: 'Upload fell over' })
+        : (answer?.(url, init) ?? json(500, null)),
+    );
+    vi.stubGlobal('fetch', fetch);
+    renderAt('/shots/sht_1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add your pour' }));
+    const sheet = screen.getByRole('dialog', { name: 'Add your pour' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Latte' }));
+    await userEvent.upload(
+      within(sheet).getByTestId('pour-photo-input'),
+      new File(['jpeg bytes'], 'cup.jpg', { type: 'image/jpeg' }),
+    );
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Save pour' }));
+    expect(await within(sheet).findByText(/Upload fell over/)).toBeInTheDocument();
+
+    // The failed upload forgets every answer as well, so the log MUST be asked for after it.
+    await waitFor(() => {
+      const asked = fetch.mock.calls.map(([url]) => url);
+      expect(asked.lastIndexOf('/api/shots?limit=200')).toBeGreaterThan(
+        asked.indexOf('/api/shots/sht_1/photo'),
+      );
+    });
   });
 
   it('stays open while the pour saves, so a failure is never hidden', async () => {

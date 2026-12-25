@@ -60,14 +60,8 @@ import {
 } from '../components/ui';
 import { useToast } from '../components/Toast';
 import CardMenu, { type CardMenuItem } from '../components/CardMenu';
-import {
-  ProfileCurve,
-  ProfileShape,
-  STAGE_COLOUR,
-  STAGE_NAME,
-  curveBarFraction,
-  timeTicks,
-} from '../components/charts';
+import PhaseCurve from '../components/PhaseCurve';
+import { ProfileShape, STAGE_COLOUR, STAGE_NAME, curveBarFraction } from '../components/charts';
 import { fmt } from '../lib/format';
 import { EASE_OUT } from '../lib/motion';
 import { useTempUnit } from '../hooks/useTempUnit';
@@ -123,6 +117,8 @@ type FellowCheck =
 
 // The send dialog walks these in order; `done` holds what Fellow answered.
 type SendFlow =
+  // No Fellow account to send to: it says how to connect one, and goes no further.
+  | { step: 'connect' }
   | { step: 'confirm' }
   // Sync with Fellow: asking the machine where its copy stands, then what that means.
   | { step: 'checking' }
@@ -739,7 +735,7 @@ export default function ProfileEditor() {
       {fellowOn && !canSync && !(clonesOnPush && record.data?.syncState === 'pushed' && !edited) ? (
         <button
           className="btn profile-send"
-          onClick={() => setSendFlow({ step: 'confirm' })}
+          onClick={() => setSendFlow({ step: fellow.data?.connected ? 'confirm' : 'connect' })}
           disabled={working || isNew || overLimit}
           aria-label={sendLabel}
           title={sendLabel}
@@ -875,15 +871,6 @@ export default function ProfileEditor() {
             This came off your machine as one of Fellow's own profiles, so it is read-only up there.
             Editing it here is fine — sending it back saves a separate copy in your custom folder
             and leaves the original alone.
-          </Banner>
-        </div>
-      ) : null}
-
-      {fellowOn && !fellow.data?.connected ? (
-        <div className="mb-4 mt-1">
-          <Banner kind="info">
-            No Fellow account connected — <Link to="/fellow">connect one</Link> to send profiles to
-            the machine.
           </Banner>
         </div>
       ) : null}
@@ -1354,9 +1341,9 @@ export default function ProfileEditor() {
               </span>
             </div>
             <p className="profile-hint">
-              Optional pre-infusion to wet the puck at low pressure, one or more flat infusion
-              steps, an optional ramp down. A falling curve is made of successive steps, not a slope
-              — that is how the machine expresses it.
+              Start with a gentle pre-infusion, set your pressure for the main extraction, and
+              optionally taper off toward the end. To create a declining pressure profile, use a
+              series of steps at progressively lower pressures.
             </p>
 
             <div className="phase-plot">
@@ -1371,23 +1358,7 @@ export default function ProfileEditor() {
                   {shot.preInfusion ? <em>ml/s</em> : null}
                 </span>
               </div>
-              <div className="phase-curve">
-                <ProfileCurve profile={profile} bare />
-                <div className="phase-ticks" aria-hidden="true">
-                  {timeTicks(Math.max(1, total)).map((t) => (
-                    <span
-                      key={t}
-                      className="mono"
-                      style={{ left: `${(t / Math.max(1, total)) * 100}%` }}
-                      data-edge={
-                        t === 0 ? 'start' : t / Math.max(1, total) > 0.94 ? 'end' : undefined
-                      }
-                    >
-                      {t}s
-                    </span>
-                  ))}
-                </div>
-              </div>
+              <PhaseCurve profile={profile} />
               {shot.preInfusion ? (
                 <p className="phase-legend">
                   <svg width="18" height="6" aria-hidden="true">
@@ -1436,17 +1407,19 @@ export default function ProfileEditor() {
           <Modal
             key="send"
             title={
-              sendFlow.step === 'confirm'
-                ? clonesOnPush
-                  ? 'Save a copy to Fellow?'
-                  : 'Send to Fellow?'
-                : sendFlow.step === 'sending'
-                  ? 'Sending…'
-                  : sendFlow.step === 'checking'
-                    ? 'Checking…'
-                    : sendFlow.step === 'drifted'
-                      ? 'Changed in Fellow'
-                      : sendFlow.title
+              sendFlow.step === 'connect'
+                ? 'Connect your Fellow account'
+                : sendFlow.step === 'confirm'
+                  ? clonesOnPush
+                    ? 'Save a copy to Fellow?'
+                    : 'Send to Fellow?'
+                  : sendFlow.step === 'sending'
+                    ? 'Sending…'
+                    : sendFlow.step === 'checking'
+                      ? 'Checking…'
+                      : sendFlow.step === 'drifted'
+                        ? 'Changed in Fellow'
+                        : sendFlow.title
             }
             dismissible={sendFlow.step !== 'sending' && sendFlow.step !== 'checking'}
             narrow
@@ -1467,12 +1440,28 @@ export default function ProfileEditor() {
                           ? 'Changed in Fellow. Choose which version to keep.'
                           : ''}
               </p>
-              {sendFlow.step === 'drifted' ||
+              {sendFlow.step === 'connect' ||
+              sendFlow.step === 'drifted' ||
               sendFlow.step === 'checking' ||
               sendFlow.step === 'checked' ? null : (
                 <SendSteps flow={sendFlow} />
               )}
-              {sendFlow.step === 'checking' ? (
+              {sendFlow.step === 'connect' ? (
+                <>
+                  <p className="m-0">
+                    Sending a profile to your machine goes through your Fellow account, and none is
+                    connected yet.
+                  </p>
+                  <div className="send-actions fill">
+                    <Link className="btn btn-primary" to="/fellow">
+                      Connect Fellow
+                    </Link>
+                    <button className="btn" onClick={() => setSendFlow(null)}>
+                      Not now
+                    </button>
+                  </div>
+                </>
+              ) : sendFlow.step === 'checking' ? (
                 <p className="m-0">
                   <Working label="Asking Fellow" />
                 </p>

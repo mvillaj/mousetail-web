@@ -15,12 +15,7 @@
 .shot-page {
   max-width: 880px;
 }
-/* Stand-ins for the name, under the back link the loading page already has, and for the cup. */
-.shot-skeleton-title {
-  width: min(40%, 320px);
-  height: 32px;
-  border-radius: var(--radius-md);
-}
+/* Stands in for the cup, glass or photo. */
 .shot-skeleton-cup {
   width: 116px;
   aspect-ratio: 1;
@@ -907,11 +902,14 @@
   margin-top: -10px;
 }
 /* What the coach said, as on the log page: the wash, not the machine-coloured coach card. */
-.shot-coach {
+.shot-coach,
+.shot-coach-lines {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
+}
+.shot-coach {
   padding: 18px 22px;
   border-radius: var(--radius);
   background: var(--wash);
@@ -977,6 +975,10 @@
     flex: none;
     width: calc(92px * 116 / 132);
     padding: 4px;
+  }
+  /* Room for the glass's handle. */
+  .shot-skeleton-cup {
+    margin-right: calc(92px * 16 / 132);
   }
   /* Its label lines up with the verdict above it, not its padding. */
   .shot-pour-add {

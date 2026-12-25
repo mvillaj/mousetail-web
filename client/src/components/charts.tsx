@@ -1,5 +1,7 @@
+import { useRef } from 'react';
 import { ES1_LIMITS, totalDurationS, type Es1Profile, type Es1Stage } from '@brewlab/shared';
-import { smoothPressurePaths } from '../lib/curve';
+import { useSeen } from '../hooks/useSeen';
+import { smoothPressurePaths, type CurveProfile } from '../lib/curve';
 
 const STAGE_COLOUR: Record<Es1Stage['kind'], string> = {
   preinfusion: 'var(--stage-pre)',
@@ -44,8 +46,9 @@ export function ProfileCurve({
   width = 720,
   bare = false,
   spanS,
+  drawWhenSeen = false,
 }: {
-  profile: Es1Profile;
+  profile: CurveProfile;
   height?: number;
   // Narrower boxes render the same 9-unit labels larger, for charts drawn small.
   width?: number;
@@ -53,7 +56,11 @@ export function ProfileCurve({
   bare?: boolean;
   // The time axis's length. Charts given the same span compare at one scale; defaults to the profile's own.
   spanS?: number;
+  // Waits to be scrolled into view, then draws the curve slowly enough to watch. For a profile's own page, not a list of them.
+  drawWhenSeen?: boolean;
 }) {
+  const svg = useRef<SVGSVGElement>(null);
+  const seen = useSeen(svg, drawWhenSeen);
   const W = width;
   const H = height;
   const pad = bare ? BARE_PAD : CURVE_PAD;
@@ -76,7 +83,14 @@ export function ProfileCurve({
   }
 
   return (
-    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Pressure profile">
+    <svg
+      ref={svg}
+      className="chart"
+      viewBox={`0 0 ${W} ${H}`}
+      role="img"
+      aria-label="Pressure profile"
+      data-draw={drawWhenSeen ? (seen ? 'seen' : 'waiting') : undefined}
+    >
       <defs>
         <linearGradient id="crema-fill" x1="0" y1="0" x2="0" y2="1">
           <stop

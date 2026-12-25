@@ -18,6 +18,7 @@ import { ProfileCurve, STAGE_COLOUR, STAGE_NAME } from '../components/charts';
 import { baristaLine } from '../lib/coach';
 import { Confidence } from '../components/ui';
 import { SOURCE_URL } from '../components/LegalPage';
+import { useSeen } from '../hooks/useSeen';
 import { pressureAt, smoothPressurePaths } from '../lib/curve';
 import pour640 from '../assets/hero/pour-640.jpg';
 import pour1080 from '../assets/hero/pour-1080.jpg';
@@ -107,29 +108,11 @@ function HeroPull() {
   const figure = useRef<HTMLElement>(null);
   const [run, setRun] = useState(0);
   const [done, setDone] = useState(false);
-  const [inView, setInView] = useState(false);
 
   const { line, area, y } = HERO_PATHS;
 
   // The pull sits below the photo, so it waits to be seen before the pump starts.
-  useEffect(() => {
-    const el = figure.current;
-    if (!el || typeof IntersectionObserver === 'undefined') {
-      setInView(true);
-      return;
-    }
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setInView(true);
-          io.disconnect();
-        }
-      },
-      { threshold: 0.5 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+  const inView = useSeen(figure);
 
   useEffect(() => {
     // Written to the DOM directly: a React render per frame is too much reconciling.
