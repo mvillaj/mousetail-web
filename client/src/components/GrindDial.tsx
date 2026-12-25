@@ -9,6 +9,8 @@ interface Props {
   onChange: (next: string) => void;
   microns: number | null;
   problem: string | null;
+  // Lets the browser accept a logged setting that the dial no longer has.
+  unchecked?: boolean;
   labelledBy: string;
   describedBy: string;
   // The last shot's setting, marked on the ruler.
@@ -86,6 +88,7 @@ export default function GrindDial({
   onChange,
   microns,
   problem,
+  unchecked,
   labelledBy,
   describedBy,
   last,
@@ -141,9 +144,9 @@ export default function GrindDial({
               aria-labelledby={labelledBy}
               aria-describedby={describedBy}
               aria-invalid={problem ? true : undefined}
-              step={scale?.kind === 'stepless' ? 'any' : (scale?.step ?? 1)}
-              min={scale?.min}
-              max={scale?.max}
+              step={unchecked || scale?.kind === 'stepless' ? 'any' : (scale?.step ?? 1)}
+              min={unchecked ? undefined : scale?.min}
+              max={unchecked ? undefined : scale?.max}
               value={value}
               onChange={(e) => onChange(e.target.value)}
             />
