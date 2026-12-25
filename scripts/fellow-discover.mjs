@@ -30,15 +30,16 @@ const redacted = (body) =>
 
 let token = null;
 
-// GET an absolute URL and classify it with the oracle above.
-async function probe(url) {
+// GET an absolute URL and classify it with the oracle above. Without the token, a mapped route
+// answers 401 and gives up no data.
+async function probe(url, { signedIn = true } = {}) {
   let res, body;
   try {
     res = await fetch(url, {
       headers: {
         'Content-Type': 'application/json',
         'User-Agent': USER_AGENT,
-        Authorization: `Bearer ${token}`,
+        ...(signedIn ? { Authorization: `Bearer ${token}` } : {}),
       },
     });
   } catch (err) {
@@ -235,10 +236,71 @@ report(section5.filter((r) => r.mapped));
 console.log(dim(`  (${section5.filter((r) => !r.mapped).length} unmapped paths hidden)`));
 output.sections.otherStagesFull = section5;
 
+// Where the ES1 lives. The device resolves here, so a missing route means no such sub-resource.
+const SOLO = `${HOST}/v2/solo`;
+const soloDevice = `${SOLO}/devices/${encodeURIComponent(es1.id)}`;
+console.log(`\n${bold('6. ES1 routes')} ${dim('(/v2/solo/devices/{id})')}`);
+const soloRecord = await probe(soloDevice);
+const section6 = [soloRecord];
+const soloSubResources = [
+  ...subResources,
+  'active-profile',
+  'analytics',
+  'cleaning',
+  'events',
+  'extractions',
+  'logs',
+  'maintenance',
+  'metrics',
+  'sessions',
+  'shot-history',
+  'statistics',
+  'usage',
+];
+for (const sub of soloSubResources) {
+  section6.push(await probe(`${soloDevice}/${sub}`));
+}
+report(section6);
+output.sections.solo = section6;
+
+// Signed out: /v2/solo/profiles is known to return every user's profiles, and others here could too.
+console.log(`\n${bold('7. ES1 collections')} ${dim('(signed out: a 401 means the route exists)')}`);
+const section7 = [];
+for (const c of [
+  'devices',
+  'drops',
+  'events',
+  'history',
+  'logs',
+  'maintenance',
+  'sessions',
+  'shots',
+  'stats',
+  'telemetry',
+  'usage',
+]) {
+  section7.push(await probe(`${SOLO}/${c}`, { signedIn: false }));
+}
+report(section7);
+output.sections.soloCollections = section7;
+
+// Counters and cleaning intervals would show here. Other fields are named only, as they can identify the machine.
+console.log(`\n${bold('8. ES1 record')}`);
+const record = soloRecord.body ?? es1;
+const USAGE_FIELD =
+  /^total|Count$|Rem$|[dD]escale|[bB]ackflush|[sS]hower|[rR]inse|[cC]lean|[wW]ater|[sS]hot|[bB]rew|[uU]sage/;
+const isUsage = (key) =>
+  USAGE_FIELD.test(key) && (record[key] === null || typeof record[key] !== 'object');
+const keys = Object.keys(record).sort();
+for (const key of keys.filter(isUsage)) {
+  console.log(`  ${key.padEnd(28)} ${JSON.stringify(record[key])}`);
+}
+console.log(dim(`  Other fields: ${keys.filter((key) => !isUsage(key)).join(', ')}`));
+
 const outPath = resolve(dirname(fileURLToPath(import.meta.url)), 'fellow-discover-output.json');
 writeFileSync(outPath, JSON.stringify(output, null, 2));
 
-const hits = [...section1, ...section2, ...section3, ...section4, ...section5].filter(
+const hits = [...section1, ...section2, ...section3, ...section4, ...section5, ...section6].filter(
   (r) => r.mapped && r.status < 300,
 );
 console.log(
