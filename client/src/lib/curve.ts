@@ -1,4 +1,4 @@
-import { totalDurationS, type Es1Profile } from '@brewlab/shared';
+import { totalDurationS, type Es1Profile, type Es1Stage } from '@brewlab/shared';
 
 // Drawn as Fellow's app draws it: steps become short slopes with rounded corners, which never overshoot the lines they join.
 
@@ -23,7 +23,13 @@ function lineAt(s: Segment, t: number) {
   return s.a + (s.b - s.a) * u;
 }
 
-type CurveProfile = Pick<Es1Profile, 'stages'> & Partial<Pick<Es1Profile, 'transition'>>;
+export type CurveProfile = Pick<Es1Profile, 'stages'> &
+  Partial<Pick<Es1Profile, 'transition'>> & {
+    // Set on a curve part-way between two transitions, in place of `transition`'s own length.
+    edgeS?: number;
+  };
+
+const edgeOf = (p: CurveProfile) => p.edgeS ?? (p.transition === 'fast' ? FAST_EDGE_S : EDGE_S);
 
 export interface CurvePoint {
   t: number;
@@ -42,7 +48,7 @@ export function pressureCorners(profile: CurveProfile): CurvePoint[] {
   if (!segs.length) return [];
 
   const span = (s: Segment) => s.to - s.from;
-  const edgeS = profile.transition === 'fast' ? FAST_EDGE_S : EDGE_S;
+  const edgeS = edgeOf(profile);
   const start = Math.min(START_S, span(segs[0]) * 0.5);
 
   const pts: CurvePoint[] = [
@@ -129,4 +135,73 @@ export function smoothPressurePaths(
   const last = corners[corners.length - 1];
   const area = `${line} L${x(last.t).toFixed(2)},${y(0).toFixed(2)} L${x(0).toFixed(2)},${y(0).toFixed(2)} Z`;
   return { line, area };
+}
+
+type StagePair =
+  | { from: Es1Stage; to: Es1Stage }
+  | { from?: undefined; to: Es1Stage }
+  | { from: Es1Stage; to?: undefined };
+
+// The stages of both profiles in one order: the same stage paired, one only in either on its own.
+// Reordered stages, or a different profile's, share no order to merge by, so they pair by position. So
+// do repeated ids, which a saved profile may hold.
+function pairStages(from: Es1Stage[], to: Es1Stage[]): StagePair[] {
+  const fromIds = from.map((s) => s.id);
+  const toIds = to.map((s) => s.id);
+  const kept = fromIds.filter((id) => toIds.includes(id));
+  const keptInTo = toIds.filter((id) => fromIds.includes(id));
+  const sameOrder = kept.length === keptInTo.length && kept.every((id, i) => id === keptInTo[i]);
+  if (!kept.length || !sameOrder || new Set(kept).size < kept.length) {
+    const shared = Math.min(from.length, to.length);
+    return [
+      ...to.slice(0, shared).map((t, i) => ({ from: from[i], to: t })),
+      // Its id may already be on a stage paired above.
+      ...from.slice(shared).map((s) => ({ from: { ...s, id: `${s.id}-leaving` } })),
+      ...to.slice(shared).map((t) => ({ to: t })),
+    ];
+  }
+  const pairs: StagePair[] = [];
+  let next = 0;
+  for (const s of from) {
+    const match = to.findIndex((t) => t.id === s.id);
+    if (match < 0) {
+      pairs.push({ from: s });
+      continue;
+    }
+    for (; next < match; next++) pairs.push({ to: to[next] });
+    pairs.push({ from: s, to: to[match] });
+    next = match + 1;
+  }
+  return [...pairs, ...to.slice(next).map((t) => ({ to: t }))];
+}
+
+// A stage as it is before it is added or after it is removed: no time, at the pressure beside it, so
+// it opens out of the curve and closes into it.
+function collapsed(stage: Es1Stage, before?: Es1Stage, after?: Es1Stage): Es1Stage {
+  const bar = before?.endPressureBar ?? after?.pressureBar ?? stage.pressureBar;
+  return { ...stage, durationS: 0, pressureBar: bar, endPressureBar: bar };
+}
+
+// The curve `u` of the way from one profile to another, 0 to 1.
+export function curveBetween(from: CurveProfile, to: CurveProfile, u: number): CurveProfile {
+  if (u >= 1) return to;
+  const mix = (a: number, b: number) => a + (b - a) * u;
+  const pairs = pairStages(from.stages, to.stages);
+  const stages = pairs.map((pair, i): Es1Stage => {
+    const beside = (side: 'from' | 'to') => {
+      const before = pairs.slice(0, i).findLast((p) => p[side])?.[side];
+      const after = pairs.slice(i + 1).find((p) => p[side])?.[side];
+      return [before, after] as const;
+    };
+    const a = pair.from ?? collapsed(pair.to, ...beside('from'));
+    const b = pair.to ?? collapsed(pair.from, ...beside('to'));
+    return {
+      ...b,
+      durationS: mix(a.durationS, b.durationS),
+      pressureBar: mix(a.pressureBar, b.pressureBar),
+      endPressureBar: mix(a.endPressureBar, b.endPressureBar),
+      flowLimitMlS: mix(a.flowLimitMlS, b.flowLimitMlS),
+    };
+  });
+  return { stages, edgeS: mix(edgeOf(from), edgeOf(to)) };
 }

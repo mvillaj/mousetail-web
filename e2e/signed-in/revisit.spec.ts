@@ -29,3 +29,31 @@ test('a page you come back to arrives with what it showed, while it refreshes', 
   // The refresh is asked for after the remembered list is drawn, so wait for it to go out.
   await expect.poll(() => slowed, { timeout: 2000 }).toBeGreaterThan(0);
 });
+
+// A save forgets every remembered answer, so the log has to be asked for again before it is opened.
+test('the shot log is ready to go back to after a shot is edited', async ({ page }) => {
+  await page.goto('/log');
+  await page.getByLabel('Time (s)').fill('31');
+  await page.getByLabel('Yield (g)').fill('38');
+  await page.getByRole('button', { name: 'Log shot' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Shot logged' })).toBeVisible();
+
+  await page.goto('/shots');
+  const rows = page.getByRole('row').filter({ has: page.getByRole('cell') });
+  await rows.first().click();
+  await page.getByRole('button', { name: 'More for this shot' }).click();
+  await page.getByRole('menuitem', { name: 'Edit shot' }).click();
+  await page.getByLabel('Time (s)').fill('27');
+  const listed = page.waitForResponse('**/api/shots?limit=*');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('region', { name: 'The shot' })).toContainText('27s');
+  await (await listed).finished();
+
+  // From here the server is slow, so rows drawn now were already in hand.
+  await page.route('**/api/shots?limit=*', async (route) => {
+    await new Promise((r) => setTimeout(r, 3000));
+    await route.continue();
+  });
+  await page.getByRole('main').getByRole('link', { name: 'Shot log' }).click();
+  await expect(rows.first()).toContainText('27s', { timeout: 1000 });
+});

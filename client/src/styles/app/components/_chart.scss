@@ -25,6 +25,17 @@
   .chart .chart-fade {
     animation: fade-in 0.6s 0.3s var(--ease-out) both;
   }
+  /* --ease-out draws most of the line in the first few frames; this one is there to be watched. */
+  .chart[data-draw] .chart-draw {
+    animation-duration: 1.2s;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+  }
+  .chart[data-draw] .chart-fade {
+    animation-delay: 0.6s;
+  }
+  .chart[data-draw='waiting'] :is(.chart-draw, .chart-fade) {
+    animation-play-state: paused;
+  }
 }
 @keyframes chart-draw {
   from {

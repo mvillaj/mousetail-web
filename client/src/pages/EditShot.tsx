@@ -1,11 +1,12 @@
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import type { BrewProfileRecord, Coffee, Grinder, Shot } from '@brewlab/shared';
-import { useApi } from '../lib/api';
+import { rememberAnswer, useApi } from '../lib/api';
 import { shortDate } from '../lib/format';
 import { Banner } from '../components/ui';
 import { useToast } from '../components/Toast';
 import ShotLogForm from '../components/ShotLogForm';
+import { prefetchShotLog, shotLogFrom, shotRequest } from './shotRequests';
 
 export default function EditShot() {
   const { id = '' } = useParams();
@@ -13,7 +14,7 @@ export default function EditShot() {
   const location = useLocation();
   const toast = useToast();
 
-  const shot = useApi<Shot>(`/shots/${encodeURIComponent(id)}`);
+  const shot = useApi<Shot>(shotRequest(id));
   const coffees = useApi<Coffee[]>('/coffees');
   const grinders = useApi<Grinder[]>('/grinders');
   const profiles = useApi<BrewProfileRecord[]>('/profiles');
@@ -47,7 +48,9 @@ export default function EditShot() {
             grinders={grinders.data}
             profiles={profiles.data}
             editing={shot.data}
-            onSaved={() => {
+            onSaved={(saved) => {
+              rememberAnswer(shotRequest(id), saved);
+              void prefetchShotLog(shotLogFrom(location.state) ?? '/shots');
               toast({ kind: 'success', title: 'Shot updated' });
               // Opened from the shot, go back to it rather than stacking a second copy on history.
               const state: unknown = location.state;

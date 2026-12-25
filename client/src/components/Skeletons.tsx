@@ -323,6 +323,26 @@ export function ConfidenceSkeleton() {
   );
 }
 
+// What the coach said about a shot, on its own page.
+export function ShotCoachSkeleton() {
+  return (
+    <div className="shot-coach-lines">
+      <p>
+        <SkeletonText>After this shot the coach said</SkeletonText>{' '}
+        <strong>
+          <SkeletonText>grind 2 steps finer.</SkeletonText>
+        </strong>
+      </p>
+      <p className="shot-coach-reason">
+        <SkeletonText>
+          28s at 1:2 is inside the window. Pull it again and see if it repeats.
+        </SkeletonText>
+      </p>
+      <ConfidenceSkeleton />
+    </div>
+  );
+}
+
 // The shots listed on a coffee's page.
 export function BagShotsSkeleton() {
   return (

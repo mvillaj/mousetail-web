@@ -114,3 +114,40 @@ test('without the motion engine, rating leaves nothing frozen', async ({ page })
   await expect(four).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.rating-spark')).toHaveCount(0);
 });
+
+test("a profile's own page draws its curve once it is scrolled to, and its card does not wait", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  const me = page.waitForResponse('**/api/auth/me').then((res) => res.json());
+  // Owned by whoever is signed in: anyone else is sent to its page under Explore.
+  const mine = async () => ({ ...PROFILE, userId: (await me).id });
+  await page.route('**/api/profiles', async (route) => route.fulfill({ json: [await mine()] }));
+  await page.route(`**/api/profiles/${PROFILE.id}`, async (route) =>
+    route.fulfill({ json: await mine() }),
+  );
+  const chart = page.getByRole('img', { name: 'Pressure profile' });
+  const undrawn = () =>
+    chart
+      .locator('.chart-draw')
+      .evaluate((line) => Number.parseFloat(getComputedStyle(line).strokeDashoffset));
+
+  await page.goto('/profiles');
+  await expect(chart).toBeVisible();
+  await expect(chart).not.toHaveAttribute('data-draw');
+
+  await page.goto(`/profiles/${PROFILE.id}`);
+  await expect(chart).toHaveAttribute('data-draw', 'waiting');
+  // Longer than the drawing takes, so a curve that didn't wait would be done.
+  await page.waitForTimeout(1500);
+  expect(await undrawn()).toBe(1);
+
+  await chart.scrollIntoViewIfNeeded();
+  await expect.poll(undrawn).toBe(0);
+
+  // Editing reshapes the curve without drawing it again.
+  const bar = page.getByLabel('Infusion bar', { exact: true });
+  await bar.fill('7');
+  await bar.blur();
+  expect(await undrawn()).toBe(0);
+});

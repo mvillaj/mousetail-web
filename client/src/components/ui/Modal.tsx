@@ -29,10 +29,10 @@ const SCRIM: Variants = {
   open: { opacity: 1, transition: ENTER },
 };
 // At scale 1 Motion leaves no transform, which would trap fixed descendants like menus.
-// With reduced motion there MUST be no scale: MotionConfig alone would snap to it on the way out.
+// With reduced motion there MUST be no movement: MotionConfig alone would snap to it on the way out.
 const popup = (reduce: boolean): Variants => ({
-  closed: { opacity: 0, ...(reduce ? {} : { scale: 0.98 }), transition: EXIT },
-  open: { opacity: 1, ...(reduce ? {} : { scale: 1 }), transition: ENTER },
+  closed: { opacity: 0, ...(reduce ? {} : { scale: 0.95, y: 12 }), transition: EXIT },
+  open: { opacity: 1, ...(reduce ? {} : { scale: 1, y: 0 }), transition: ENTER },
 });
 
 function onScrollbar(e: ReactMouseEvent<HTMLElement>) {

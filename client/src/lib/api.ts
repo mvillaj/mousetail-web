@@ -93,24 +93,30 @@ interface Prefetched {
 
 const prefetched = new Map<string, Prefetched>();
 
-// Older than this and a prefetch is not used: the page fetches fresh instead.
+// Older than this and a prefetch no longer saves the page a request: its answer is drawn, then refreshed.
 export const PREFETCH_TTL_MS = 10_000;
 
-export function prefetch(paths: readonly string[]) {
+// Resolves once every answer is in, or has failed: a page that prefetches need not handle errors.
+export async function prefetch(paths: readonly string[]): Promise<void> {
   const now = Date.now();
   for (const path of paths) {
     const existing = prefetched.get(path);
     if (existing && now - existing.at < PREFETCH_TTL_MS) continue;
+    const since = generation;
     const entry: Prefetched = { at: now, promise: api(path) };
     entry.promise.then(
-      (data) => (entry.settled = { data }),
+      (data) => {
+        entry.settled = { data };
+        remember(path, data, since);
+      },
       (e: Error) => (entry.settled = { error: e.message }),
     );
     prefetched.set(path, entry);
   }
+  await Promise.allSettled(paths.map((path) => prefetched.get(path)?.promise));
 }
 
-export function clearPrefetched() {
+function clearPrefetched() {
   prefetched.clear();
 }
 

@@ -4,7 +4,6 @@ import {
   api,
   ApiError,
   clearCache,
-  clearPrefetched,
   prefetch,
   PREFETCH_TTL_MS,
   setTokenGetter,
@@ -107,7 +106,7 @@ describe('prefetch', () => {
   }
 
   afterEach(() => {
-    clearPrefetched();
+    clearCache();
     vi.useRealTimers();
   });
 
@@ -150,7 +149,7 @@ describe('prefetch', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it('ignores a prefetch that has gone stale', async () => {
+  it('draws a prefetch that has gone stale, then shows the fresh answer', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const fetch = serve(['old']);
     prefetch(['/shots']);
@@ -158,6 +157,7 @@ describe('prefetch', () => {
     vi.setSystemTime(Date.now() + PREFETCH_TTL_MS + 1);
     fetch.answer(['new']);
     const { result } = renderHook(() => useApi<string[]>('/shots'));
+    expect(result.current.data).toEqual(['old']);
     await waitFor(() => expect(result.current.data).toEqual(['new']));
     expect(fetch).toHaveBeenCalledTimes(2);
   });
@@ -166,9 +166,10 @@ describe('prefetch', () => {
     const fetch = serve(['theirs']);
     prefetch(['/shots']);
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
-    clearPrefetched();
+    clearCache();
     fetch.answer(['mine']);
     const { result } = renderHook(() => useApi<string[]>('/shots'));
+    expect(result.current.data).toBeNull();
     await waitFor(() => expect(result.current.data).toEqual(['mine']));
   });
 
