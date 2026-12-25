@@ -4,6 +4,7 @@ import { MemoryRouter, Link, Route, Routes } from 'react-router-dom';
 import { AnimatePresence, LazyMotion, domMax } from 'motion/react';
 import * as m from 'motion/react-m';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { hasUnsavedWork } from '../../lib/unsaved';
 import { useLeaveGuard } from '../useLeaveGuard';
 
 function Page({ active }: { active: boolean }) {
@@ -131,5 +132,12 @@ describe('useLeaveGuard', () => {
     const event = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('counts as unsaved work only while guarding', () => {
+    const { unmount } = renderPage(true);
+    expect(hasUnsavedWork()).toBe(true);
+    unmount();
+    expect(hasUnsavedWork()).toBe(false);
   });
 });

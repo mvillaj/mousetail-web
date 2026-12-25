@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { SignIn, SignUp } from '@clerk/clerk-react';
 import BrandLockup from '../components/BrandLockup';
 import { useClerkAppearance } from '../hooks/useClerkAppearance';
+import { holdUnsaved } from '../lib/unsaved';
 
 // If Clerk never renders the next form, let the box go rather than hold an empty space.
 const HOLD_LIMIT_MS = 1000;
@@ -13,6 +14,8 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const setMode = (m: 'login' | 'signup') =>
     navigate(m === 'login' ? '/sign-in' : '/sign-up', { replace: true });
   const appearance = useClerkAppearance();
+  // Clerk's step lives in memory, so a reload while the person fetches an emailed code would start over.
+  useEffect(() => holdUnsaved(), []);
 
   // Clerk empties the box a frame before it renders the other form. Hold the last height across that gap, or the centred card jumps.
   const formBox = useRef<HTMLDivElement>(null);

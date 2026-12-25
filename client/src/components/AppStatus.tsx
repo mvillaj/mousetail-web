@@ -1,15 +1,17 @@
 import { RefreshCw, WifiOff } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { useBackgroundUpdate } from '../hooks/useBackgroundUpdate';
 import { useOnline } from '../hooks/useOnline';
 import { Banner } from './ui';
 
-// Offline and update notices. Updates wait for a tap so a half-logged shot is never thrown away.
+// Offline and update notices. Updates apply in the background; the banner is for when that would lose something.
 export default function AppStatus() {
   const online = useOnline();
   const {
     needRefresh: [needRefresh],
     updateServiceWorker,
   } = useRegisterSW();
+  useBackgroundUpdate(needRefresh, () => updateServiceWorker(true));
 
   if (online && !needRefresh) return null;
 

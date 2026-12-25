@@ -47,7 +47,7 @@ describe('AppStatus', () => {
     expect(screen.queryByText(/you're offline/i)).not.toBeInTheDocument();
   });
 
-  it('offers a new version and reloads into it only on request', async () => {
+  it('offers a new version and leaves the page alone while it is in view', async () => {
     sw.needRefresh = true;
     render(<AppStatus />);
     expect(screen.getByText(/new version of mousetail/i)).toBeInTheDocument();

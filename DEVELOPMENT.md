@@ -191,7 +191,8 @@ Mousetail is a PWA: _Add to Home Screen_ in Safari
 on iOS, or _Install app_ in Chrome and Edge, and it opens full-screen beside
 the machine. The app shell is cached, so it opens without a network and says
 so; your data is never cached on the device, so logging a shot still needs a
-connection. New versions wait for you to tap _Reload_ rather than restarting
+connection. New versions apply while every Mousetail tab is hidden and nothing is
+unsaved; until then a banner offers _Reload_, so an update never restarts the app
 mid-shot. The service worker is only built by `pnpm build`, never in `pnpm dev`.
 Regenerate the icons with `pnpm --filter @brewlab/client icons`: the home-screen
 PNGs come from `client/public/icon.svg`, and `favicon.ico` from the simpler,
