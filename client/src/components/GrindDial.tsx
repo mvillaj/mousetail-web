@@ -98,6 +98,12 @@ export default function GrindDial({
     if (!grinder || !scale) return;
     const from = hasValue ? number : (scale.min + scale.max) / 2;
     const next = hasValue ? from + dir * scale.step : from;
+    if (hasValue && scale.kind === 'stepless') {
+      // Snapping would round away decimals the user typed. toFixed only drops float dust.
+      const clamped = Math.min(scale.max, Math.max(scale.min, next));
+      onChange(String(Number(clamped.toFixed(6))));
+      return;
+    }
     onChange(String(snapToScale(grinder, next)));
   }
 

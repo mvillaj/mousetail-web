@@ -21,8 +21,11 @@ test('add a grinder, calibrate it, change the default, then remove it', async ({
   const adding = page.getByRole('dialog', { name: 'Add a grinder' });
   await adding.getByRole('button', { name: 'Custom grinder' }).click();
   await adding.getByLabel('Name').fill(name);
+  await adding.getByRole('button', { name: 'Stepless' }).click();
+  await adding.getByRole('button', { name: 'Conical' }).click();
   await adding.getByRole('button', { name: 'Add to my shelf' }).click();
   await expect(card(name).getByText('Estimated', { exact: true })).toBeVisible();
+  await expect(card(name).getByText(/^conical burrs/)).toBeVisible();
 
   await card(name).getByRole('button', { name: 'Calibrate' }).click();
   await page.getByRole('button', { name: 'Save calibration' }).click();

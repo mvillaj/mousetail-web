@@ -8,18 +8,21 @@ const PHONE_SHOTS = 6;
 // Only a change gets a label, so a run on the same recipe reads quiet and the change stands out.
 function delta(shot: Shot, prev: Shot | undefined) {
   if (!prev) return null;
-  const n = (d: number) => (
-    <span className="mono">{`${d > 0 ? '+' : '−'}${fmt(Math.abs(d))}`}</span>
+  const n = (d: number, size = fmt(Math.abs(d))) => (
+    <span className="mono">{`${d > 0 ? '+' : '−'}${size}`}</span>
   );
   if (
+    shot.grinderId === prev.grinderId &&
     shot.grindSetting != null &&
     prev.grindSetting != null &&
     shot.grindSetting !== prev.grindSetting
   ) {
     const d = shot.grindSetting - prev.grindSetting;
+    // Settings keep their decimals; toFixed only drops float dust.
+    const size = String(Number(Math.abs(d).toFixed(6)));
     return (
       <>
-        {n(d)} step{Math.abs(d) === 1 ? '' : 's'}
+        {n(d, size)} step{size === '1' ? '' : 's'}
       </>
     );
   }

@@ -299,7 +299,7 @@ function ShotRow({ shot, bag }: { shot: Shot; bag: Bag | null }) {
         </span>
         {shot.grindSetting != null ? (
           <span>
-            grind <span className="mono">{fmt(shot.grindSetting)}</span>
+            grind <span className="mono">{shot.grindSetting}</span>
             {shot.grinderName ? <span className="faint"> on {shot.grinderName}</span> : null}
           </span>
         ) : null}
@@ -652,7 +652,7 @@ export default function CoffeeDetail() {
                     best at <b>{fmt(best.shotTimeS)}</b>s
                     {best.grindSetting != null ? (
                       <>
-                        , grind <span className="mono">{fmt(best.grindSetting)}</span>
+                        , grind <span className="mono">{best.grindSetting}</span>
                       </>
                     ) : null}
                   </span>

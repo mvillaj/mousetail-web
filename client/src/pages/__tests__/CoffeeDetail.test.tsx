@@ -233,6 +233,12 @@ describe('Coffee page', () => {
     expect(within(earlier as HTMLElement).getByText('25')).toBeInTheDocument();
   });
 
+  it('shows the grind it pulled best at with every decimal', async () => {
+    serve(coffee(), [shot('sht_1', daysAgo(1), { grindSetting: 1.25 })]);
+    renderPage();
+    expect(await screen.findByText(/best at/)).toHaveTextContent('grind 1.25');
+  });
+
   it('starts a new bag with its roast date, and the dial starts again from it', async () => {
     const fetch = serve(
       coffee(),

@@ -299,6 +299,33 @@ describe('ShotLogForm', () => {
     expect(grindInput()).toHaveValue(2);
   });
 
+  it('keeps typed decimals when a stepless setting is nudged, and stops at the end of the dial', async () => {
+    renderForm();
+    const raise = screen.getByRole('button', { name: 'Raise the setting' });
+    await userEvent.type(grindInput(), '1.25');
+    await userEvent.click(raise);
+    expect(grindInput()).toHaveValue(1.35);
+    await userEvent.click(screen.getByRole('button', { name: 'Lower the setting' }));
+    expect(grindInput()).toHaveValue(1.25);
+
+    await userEvent.clear(grindInput());
+    await userEvent.type(grindInput(), '9.95');
+    await userEvent.click(raise);
+    expect(grindInput()).toHaveValue(10);
+  });
+
+  it('says a stepless grinder takes any number', () => {
+    renderForm();
+    expect(screen.getByText('Fellow Opus 2 · stepless')).toBeInTheDocument();
+    expect(grindInput()).toHaveAccessibleDescription(/any number from 0 to 10/);
+  });
+
+  it('does not call a clicked grinder stepless', () => {
+    renderForm({ grinders: [grinder('fellow-opus')] });
+    expect(screen.getByText('Fellow Opus')).toBeInTheDocument();
+    expect(grindInput()).toHaveAccessibleDescription("Skip this if you don't know.");
+  });
+
   it('picks the lowest setting from an empty dial', async () => {
     renderForm();
     expect(grindInput()).toHaveValue(null);
