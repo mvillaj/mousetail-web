@@ -83,7 +83,13 @@ test('on a phone the toast sits at the bottom edge, moves nothing, and opens the
   await page.goto('/');
   await expect(toast(page)).toBeVisible();
   const heading = page.getByRole('heading', { level: 1 });
-  const before = await heading.boundingBox();
+  // Not its width: headless Linux hides the scrollbar, yet the open dialog's scroll lock still reserves 15px for it.
+  const place = async () => {
+    const box = await heading.boundingBox();
+    return box && { x: box.x, y: box.y, height: box.height };
+  };
+  const before = await place();
+  expect(before).not.toBeNull();
   // Once its entrance has settled.
   await expect
     .poll(async () => {
@@ -97,7 +103,7 @@ test('on a phone the toast sits at the bottom edge, moves nothing, and opens the
     .click();
   await expect(dialog(page)).toBeFocused();
   await expect(toast(page)).toHaveCount(0);
-  expect(await heading.boundingBox()).toEqual(before);
+  expect(await place()).toEqual(before);
 });
 
 test('opened from the phone menu, it gives focus back to the menu’s button', async ({ page }) => {
