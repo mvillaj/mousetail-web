@@ -28,6 +28,8 @@ demo brewers, not accounts: they exist so the Explore page has public profiles t
 show you on day one, and there is no password to sign in as them.
 
 ```bash
+pnpm build        # build the app into client/dist
+pnpm start        # serve that build and the API on http://localhost:4000; run pnpm build first
 pnpm test         # shared + server (node:test) and client (Vitest)
 pnpm test:e2e     # Playwright browser tests (see below)
 pnpm typecheck    # tsc across all three packages

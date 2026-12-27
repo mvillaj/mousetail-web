@@ -385,11 +385,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 16px;
-  margin-top: 5px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--text-dim);
+  gap: 4px 6px;
+  margin-top: 3px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--text-faint);
 }
 /* In the row the chip is a plain mark: the steaming cup and its words, with the tooltip kept. */
 .coffee-row .dialed-chip {
@@ -401,11 +402,19 @@
   box-shadow: none;
   border-radius: 4px;
   font-size: inherit;
-  color: var(--text);
+  font-weight: inherit;
+  color: var(--action-ink);
+}
+/* Brings the tap target to 24px without moving the text. */
+.coffee-row .dialed-chip::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
 }
 .coffee-row .dialed-chip-cup {
   width: 16px;
   height: 16px;
+  color: inherit;
 }
 .coffee-row-shared {
   display: inline-flex;
@@ -415,6 +424,10 @@
 .coffee-row-shared svg {
   width: 14px;
   height: 14px;
+}
+.coffee-row .dialed-chip + .coffee-row-shared::before {
+  content: '·' / '';
+  margin-right: 1px;
 }
 
 /* Its children take the state and bags columns; stacked, it becomes their line. */
