@@ -420,7 +420,7 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    box-shadow: var(--shadow-chip);
+    box-shadow: var(--shadow-bar);
   }
   /* Installed, it takes the place of the navigation pill, so it takes its shape. */
   .shell:has(> nav.tabbar) .profile-strip {
