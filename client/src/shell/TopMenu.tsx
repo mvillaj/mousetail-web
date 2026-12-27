@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { Link, matchPath, useLocation } from 'react-router-dom';
 import { Menu } from '@base-ui/react/menu';
+import { mergeProps } from '@base-ui/react/merge-props';
 import { AnimatePresence, useReducedMotion, type Transition } from 'motion/react';
 import * as m from 'motion/react-m';
 import { Check, Palette } from 'lucide-react';
@@ -255,15 +256,8 @@ function WhatsNewItem({ layoutId, whatsNew }: { layoutId: string; whatsNew: What
   return (
     <Menu.Item
       render={(props, { highlighted }) => (
-        <div
-          {...props}
-          className="top-menu-item"
-          onClick={(e) => {
-            // First: it closes the menu, and takes focus as it does.
-            props.onClick?.(e);
-            whatsNew.open();
-          }}
-        >
+        // The menu's own click runs first, the rightmost: it closes the menu, and takes focus as it does.
+        <div {...mergeProps<'div'>({ onClick: whatsNew.open }, props)} className="top-menu-item">
           {highlighted ? <Highlight layoutId={layoutId} /> : null}
           <span className="top-menu-row">
             <UnreadMark unread={whatsNew.unseen}>
