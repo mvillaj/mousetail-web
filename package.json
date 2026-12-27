@@ -33,17 +33,17 @@
     "test:e2e": "playwright test"
   },
   "devDependencies": {
-    "@clerk/backend": "^3.37.0",
-    "@clerk/testing": "^2.3.16",
+    "@clerk/backend": "^3.41.0",
+    "@clerk/testing": "^2.3.22",
     "@eslint/js": "^9.39.5",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.1",
     "concurrently": "^10.1.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "globals": "^17.15.0",
-    "prettier": "^3.10.2",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
     "typescript": "^5.7.3",
-    "typescript-eslint": "^8.76.0"
+    "typescript-eslint": "^8.77.0"
   }
 }
