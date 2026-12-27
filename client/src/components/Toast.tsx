@@ -11,23 +11,52 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { CircleAlert, CircleCheck, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react';
+import {
+  ArrowRight,
+  CircleAlert,
+  CircleCheck,
+  Info,
+  Megaphone,
+  TriangleAlert,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
+import { PHONE_LAYOUT, useMediaQuery } from '../hooks/useMediaQuery';
+import { EASE_OUT, MOTION, motionReady } from '../lib/motion';
 
 // Hovering or focusing the stack fans it out and pauses every timer; swipe right to dismiss.
 
-export type ToastKind = 'info' | 'success' | 'warn' | 'error';
+// An announcement invites rather than reports: quieter motion and no visible countdown.
+export type ToastKind = 'info' | 'success' | 'warn' | 'error' | 'announcement';
+
+interface ToastWords {
+  title: string;
+  description?: string;
+}
+
+interface ToastAction {
+  label: string;
+  // Runs once the toast has been put away and has given focus back.
+  onSelect: () => void;
+}
 
 export interface ToastInput {
   kind?: ToastKind;
   title: string;
   description?: string;
+  action?: ToastAction;
   // How long it stays, in ms, while nothing holds it.
   duration?: number;
+  // With an action: on a phone, one small row in these words, all of it the action's button.
+  compact?: ToastWords;
 }
 
 interface ToastItem {
@@ -35,14 +64,16 @@ interface ToastItem {
   kind: ToastKind;
   title: string;
   description?: string;
+  action?: ToastAction;
   duration: number;
+  compact?: ToastWords;
   // Set when swiped away: the release speed, so it leaves at the finger's pace.
   swipeVelocity?: number;
 }
 
 const DEFAULT_DURATION = 6000;
-// A failure is worth more reading time than a confirmation.
-const ERROR_DURATION = 12000;
+// A failure, or something to act on, is worth more reading time than a confirmation.
+const LONG_DURATION = 12000;
 // Older toasts past this many are kept in the list but not shown.
 const MAX_VISIBLE = 3;
 // How far each tucked toast peeks out, and the gap once fanned out (0.75rem).
@@ -64,16 +95,27 @@ const ICONS: Record<ToastKind, LucideIcon> = {
   success: CircleCheck,
   warn: TriangleAlert,
   error: CircleAlert,
+  announcement: Megaphone,
 };
 
-const ToastContext = createContext<((toast: ToastInput) => number) | null>(null);
+interface Toasts {
+  show: (toast: ToastInput) => number;
+  dismiss: (id: number, swipeVelocity?: number) => void;
+}
+
+const ToastContext = createContext<Toasts | null>(null);
+
+function useToasts() {
+  const toasts = useContext(ToastContext);
+  if (!toasts) throw new Error('useToast must be used inside ToastProvider');
+  return toasts;
+}
 
 // Show a toast. Returns its id.
-export function useToast() {
-  const show = useContext(ToastContext);
-  if (!show) throw new Error('useToast must be used inside ToastProvider');
-  return show;
-}
+export const useToast = () => useToasts().show;
+
+// Put one away early, by its id. Does nothing once it has gone.
+export const useDismissToast = () => useToasts().dismiss;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -89,7 +131,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         kind,
         title: t.title,
         description: t.description,
-        duration: t.duration ?? (kind === 'error' ? ERROR_DURATION : DEFAULT_DURATION),
+        action: t.action,
+        compact: t.action && t.compact,
+        duration:
+          t.duration ??
+          (kind === 'error' || kind === 'announcement' ? LONG_DURATION : DEFAULT_DURATION),
       },
       ...prev,
     ]);
@@ -106,21 +152,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     requestAnimationFrame(() => setToasts((prev) => prev.filter((t) => t.id !== id)));
   }, []);
 
+  const value = useMemo(() => ({ show, dismiss }), [show, dismiss]);
+
   return (
-    <ToastContext.Provider value={show}>
+    <ToastContext.Provider value={value}>
       {children}
       <Toaster toasts={toasts} dismiss={dismiss} />
     </ToastContext.Provider>
   );
 }
 
-function Toaster({
-  toasts,
-  dismiss,
-}: {
-  toasts: ToastItem[];
-  dismiss: (id: number, swipeVelocity?: number) => void;
-}) {
+function Toaster({ toasts, dismiss }: { toasts: ToastItem[]; dismiss: Toasts['dismiss'] }) {
+  const phone = useMediaQuery(PHONE_LAYOUT);
   const [heights, setHeights] = useState<Record<number, number>>({});
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -131,7 +174,8 @@ function Toaster({
 
   // Derived during render: https://react.dev/learn/you-might-not-need-an-effect
   const [seen, setSeen] = useState(toasts);
-  const [said, setSaid] = useState<ToastItem | null>(null);
+  // Kept as worded when shown, so turning the phone doesn't read it out again.
+  const [said, setSaid] = useState<{ id: number; urgent: boolean; text: string } | null>(null);
   if (seen !== toasts) {
     setSeen(toasts);
     // An emptied stack releases hover and focus, since its last toast can leave without a leave or blur event.
@@ -146,7 +190,13 @@ function Toaster({
     }
     // Ids only grow, so a front toast newer than the last one said is new.
     const newest = toasts[0];
-    if (newest && newest.id > (said?.id ?? 0)) setSaid(newest);
+    if (newest && newest.id > (said?.id ?? 0)) {
+      setSaid({
+        id: newest.id,
+        urgent: newest.kind === 'error',
+        text: announcement((phone && newest.compact) || newest),
+      });
+    }
   }
 
   useEffect(() => {
@@ -181,6 +231,7 @@ function Toaster({
   };
 
   const visible = toasts.slice(0, MAX_VISIBLE);
+  const last = visible.at(-1);
   const frontH = heights[toasts[0]?.id] ?? 0;
   // Each toast's offset up from the bottom once fanned out.
   const offsets: number[] = [];
@@ -189,20 +240,20 @@ function Toaster({
     offsets.push(run);
     run += (heights[t.id] ?? 0) + GAP;
   }
-  const stackH = empty
+  const stackH = !last
     ? 0
     : expanded
-      ? offsets[visible.length - 1] + (heights[visible.at(-1)!.id] ?? 0)
+      ? offsets[visible.length - 1] + (heights[last.id] ?? 0)
       : frontH + PEEK * (visible.length - 1);
 
   return createPortal(
     <section className="toast-region" aria-label="Notifications">
       {/* Screen readers only announce changes to a live region already on the page, so these stay put. */}
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        {said && said.kind !== 'error' ? <span key={said.id}>{announcement(said)}</span> : null}
+        {said && !said.urgent ? <span key={said.id}>{said.text}</span> : null}
       </div>
       <div className="sr-only" role="alert" aria-live="assertive" aria-atomic="true">
-        {said && said.kind === 'error' ? <span key={said.id}>{announcement(said)}</span> : null}
+        {said?.urgent ? <span key={said.id}>{said.text}</span> : null}
       </div>
       <ol
         ref={viewport}
@@ -234,7 +285,7 @@ function Toaster({
                 className="toast-slot"
                 data-behind={behind || undefined}
                 aria-hidden={!shown || undefined}
-                custom={{ swipe: t.swipeVelocity, y, h }}
+                custom={{ swipe: t.swipeVelocity, y, h, quiet: t.kind === 'announcement' }}
                 initial={false}
                 animate={{
                   y,
@@ -253,6 +304,7 @@ function Toaster({
                   onMeasure={measure}
                   onDismiss={dismiss}
                   onClose={close}
+                  compact={phone ? t.compact : undefined}
                 />
               </m.li>
             );
@@ -264,14 +316,28 @@ function Toaster({
   );
 }
 
-const announcement = (t: ToastItem) => (t.description ? `${t.title}. ${t.description}` : t.title);
+const announcement = ({ title, description }: ToastWords) => {
+  if (!description) return title;
+  return `${title}${title.endsWith('.') ? '' : '.'} ${description}`;
+};
 
-function exitFor({ swipe, y, h }: { swipe?: number; y: number; h: number }): TargetAndTransition {
+function exitFor({
+  swipe,
+  y,
+  h,
+  quiet,
+}: {
+  swipe?: number;
+  y: number;
+  h: number;
+  quiet: boolean;
+}): TargetAndTransition {
   if (swipe !== undefined) {
     // Thrown the way it was swiped, at the finger's speed: 80-360 ms.
     const duration = Math.min(0.36, Math.max(0.08, THROW / Math.max(swipe, 1)));
     return { x: THROW, opacity: 0, transition: { duration, ease: 'easeOut' as const } };
   }
+  if (quiet) return { opacity: 0, transition: { duration: MOTION.exit, ease: EASE_OUT } };
   return {
     y: y + h,
     scale: 0.96,
@@ -281,14 +347,30 @@ function exitFor({ swipe, y, h }: { swipe?: number; y: number; h: number }): Tar
   };
 }
 
+const RISE = {
+  initial: { y: '100%', scale: 0.96, opacity: 0, filter: 'blur(4px)' },
+  animate: { y: '0%', scale: 1, opacity: 1, filter: 'blur(0px)' },
+  transition: SPRING,
+};
+
+// An announcement only fades in, with a short rise.
+const drift = (rise: number) => ({
+  // It can come before the engine has loaded, and MUST be visible then.
+  initial: motionReady() ? { y: rise, opacity: 0 } : false,
+  animate: { y: 0, opacity: 1 },
+  transition: { duration: MOTION.enter, ease: 'easeOut' as const },
+});
+
 function ToastCard({
   toast,
+  compact,
   clipTo,
   onMeasure,
   onDismiss,
   onClose,
 }: {
   toast: ToastItem;
+  compact?: ToastWords;
   clipTo?: number;
   onMeasure: (id: number, h: number) => void;
   onDismiss: (id: number, swipeVelocity?: number) => void;
@@ -298,7 +380,10 @@ function ToastCard({
   const x = useMotionValue(0);
   const fade = useTransform(x, [0, 200], [1, 0]);
   const Icon = ICONS[toast.kind];
-  const { id } = toast;
+  const { id, action } = toast;
+  const quiet = toast.kind === 'announcement';
+  // Null when nothing pressed it: a keyboard or a screen reader clicks without a pointer.
+  const pressedAt = useRef<number | null>(null);
 
   useEffect(() => {
     const el = body.current;
@@ -318,16 +403,26 @@ function ToastCard({
     }
   }
 
+  function onActionDown(e: ReactPointerEvent) {
+    pressedAt.current = e.clientX;
+  }
+
+  function onAction(e: ReactMouseEvent, { onSelect }: ToastAction) {
+    const from = pressedAt.current;
+    pressedAt.current = null;
+    // A click from Enter or Space has no click count; one from a pointer does.
+    const viaKeyboard = e.detail === 0;
+    // A mouse let go at the end of a swipe also clicks.
+    if (!viaKeyboard && from !== null && Math.abs(e.clientX - from) > 8) return;
+    onClose(id, viaKeyboard);
+    onSelect();
+  }
+
   return (
     // Rises in from its edge; the slot around it handles the stack and the exit.
-    <m.div
-      className="toast-rise"
-      initial={{ y: '100%', scale: 0.96, opacity: 0, filter: 'blur(4px)' }}
-      animate={{ y: '0%', scale: 1, opacity: 1, filter: 'blur(0px)' }}
-      transition={SPRING}
-    >
+    <m.div className="toast-rise" {...(quiet ? drift(compact ? 5 : 8) : RISE)}>
       <m.div
-        className={`toast toast-${toast.kind}`}
+        className={`toast toast-${toast.kind}${compact ? ' toast-compact' : ''}`}
         drag="x"
         dragDirectionLock
         // Right throws it away; left gives a little and springs back.
@@ -343,22 +438,48 @@ function ToastCard({
           <m.span
             className="toast-icon"
             aria-hidden="true"
-            initial={{ scale: 0.5, opacity: 0, filter: 'blur(2px)' }}
+            initial={quiet ? false : { scale: 0.5, opacity: 0, filter: 'blur(2px)' }}
             animate={{ scale: 1, opacity: 1, filter: 'blur(0px)' }}
             transition={{ type: 'spring', stiffness: 500, damping: 24, delay: 0.2 }}
           >
             <Icon />
           </m.span>
-          <div className="toast-text">
-            <p className="toast-title">{toast.title}</p>
-            {toast.description ? <p className="toast-description">{toast.description}</p> : null}
-          </div>
+          {compact && action ? (
+            <button
+              type="button"
+              className="toast-open"
+              onPointerDown={onActionDown}
+              onClick={(e) => onAction(e, action)}
+            >
+              <span className="toast-text">
+                <span className="toast-title">{compact.title}</span>{' '}
+                <span className="toast-description">{compact.description}</span>
+              </span>{' '}
+              <span className="sr-only">{action.label}</span>
+              <ArrowRight aria-hidden="true" />
+            </button>
+          ) : (
+            <div className="toast-text">
+              <p className="toast-title">{toast.title}</p>
+              {toast.description ? <p className="toast-description">{toast.description}</p> : null}
+              {action ? (
+                <button
+                  type="button"
+                  className="text-action"
+                  onPointerDown={onActionDown}
+                  onClick={(e) => onAction(e, action)}
+                >
+                  {action.label}
+                  <ArrowRight aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+          )}
           <button
             type="button"
             className="toast-close"
             aria-label="Dismiss notification"
             data-toast-close={id}
-            // A click from Enter or Space has no click count; one from a pointer does.
             onClick={(e) => onClose(id, e.detail === 0)}
           >
             <X aria-hidden="true" />

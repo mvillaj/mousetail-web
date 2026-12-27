@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { LazyMotion, MotionGlobalConfig, domMax } from 'motion/react';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider, useToast, type ToastInput } from '../Toast';
 
 beforeAll(() => {
@@ -178,5 +178,103 @@ describe('Toast', () => {
 
   it('needs its provider', () => {
     expect(() => render(<Grab />)).toThrow('useToast must be used inside ToastProvider');
+  });
+});
+
+describe('an announcement', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const announce = (onSelect = vi.fn()) => {
+    act(
+      () =>
+        void show({
+          kind: 'announcement',
+          title: 'Something new is brewing.',
+          description: 'You can now scan a bag.',
+          action: { label: 'See it', onSelect },
+          compact: { title: 'New here', description: 'Bag scanning.' },
+        }),
+    );
+    return onSelect;
+  };
+
+  it('is read out politely, without taking focus', () => {
+    renderToaster();
+    announce();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /^Something new is brewing\. You can now scan a bag\.$/,
+    );
+    expect(document.body).toHaveFocus();
+  });
+
+  it('stays 12 seconds, and holds while its action has focus', () => {
+    renderToaster();
+    announce();
+    expect(screen.getByTestId('toast-progress')).toHaveStyle({ animationDuration: '12000ms' });
+    act(() => screen.getByRole('button', { name: 'See it' }).focus());
+    expect(screen.getByRole('list')).toHaveAttribute('data-paused');
+  });
+
+  it('goes when its action is chosen, which runs once', async () => {
+    renderToaster();
+    const onSelect = announce();
+    await userEvent.click(screen.getByRole('button', { name: 'See it' }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByRole('listitem')).toBeNull());
+  });
+
+  it('is not opened by a swipe let go over its action', () => {
+    renderToaster();
+    const onSelect = announce();
+    const action = screen.getByRole('button', { name: 'See it' });
+    fireEvent.pointerDown(action, { clientX: 100 });
+    fireEvent.click(action, { clientX: 200, detail: 1 });
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  describe('on a phone', () => {
+    beforeEach(() =>
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query === '(max-width: 860px)',
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })),
+    );
+    const row = () => screen.getByRole('button', { name: 'New here Bag scanning. See it' });
+
+    it('is one button in its short words, which are what is read out', async () => {
+      renderToaster();
+      const onSelect = announce();
+      expect(screen.getByRole('status')).toHaveTextContent(/^New here\. Bag scanning\.$/);
+      expect(screen.queryByText('Something new is brewing.')).toBeNull();
+      await userEvent.click(row());
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(screen.queryByRole('listitem')).toBeNull());
+    });
+
+    it('is not opened by its close button, or by a swipe let go over it', () => {
+      renderToaster();
+      const onSelect = announce();
+      fireEvent.pointerDown(row(), { clientX: 100 });
+      fireEvent.click(row(), { clientX: 140, detail: 1 });
+      expect(screen.getByRole('listitem')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }), { detail: 1 });
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it('still opens from the keyboard after a press let go elsewhere', () => {
+      renderToaster();
+      const onSelect = announce();
+      fireEvent.pointerDown(row(), { clientX: 100 });
+      fireEvent.click(row(), { clientX: 0, detail: 0 });
+      expect(onSelect).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves other toasts as they are', () => {
+      renderToaster();
+      act(() => void show({ title: 'Saved', description: 'Shot 12' }));
+      expect(screen.getByText('Shot 12')).toBeInTheDocument();
+      expect(screen.getAllByRole('button')).toHaveLength(1);
+    });
   });
 });

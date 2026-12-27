@@ -17,7 +17,8 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 48px 16px;
+  --overlay-margin: 48px;
+  padding: var(--overlay-margin) 16px;
   overflow-y: auto;
 }
 .modal {
@@ -39,4 +40,45 @@
 }
 .modal.narrow {
   max-width: 460px;
+}
+.modal-overline {
+  margin-bottom: 4px;
+  font-size: 0.84rem;
+  color: var(--text-dim);
+}
+/* With a footer: no taller than the screen, and the content scrolls between the title and the footer. */
+.overlay-scroll:has(> .fitted) {
+  padding-top: calc(var(--overlay-margin) + env(safe-area-inset-top));
+  padding-bottom: calc(var(--overlay-margin) + env(safe-area-inset-bottom));
+}
+/* A phone on its side has no height to spare. */
+@media (max-height: 480px) {
+  .overlay-scroll:has(> .fitted) {
+    --overlay-margin: 14px;
+  }
+}
+.modal.fitted {
+  --modal-pad: 26px;
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  padding-bottom: 0;
+}
+.modal-body {
+  min-height: 0;
+  /* Out to the dialog's edges, so the scrollbar sits there and focus rings aren't clipped. */
+  margin-inline: calc(-1 * var(--modal-pad));
+  padding: 4px var(--modal-pad) 32px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.modal-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-inline: calc(-1 * var(--modal-pad));
+  padding: 14px var(--modal-pad);
+  border-top: 1px solid var(--divider-subtle);
 }

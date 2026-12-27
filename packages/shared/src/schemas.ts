@@ -247,6 +247,14 @@ export const accountUpdateSchema = z.object({
 
 export const tempUnitSchema = z.object({ tempUnit: z.enum(TEMP_UNITS) });
 
+// The date comes first, so ids sort by age.
+export const announcementRefSchema = z.object({
+  id: z
+    .string()
+    .max(80)
+    .regex(/^\d{4}-\d{2}-\d{2}-[a-z0-9-]+$/),
+});
+
 // Empty clears the username, so the byline falls back to initials.
 export const publicIdentitySchema = z.object({
   username: z

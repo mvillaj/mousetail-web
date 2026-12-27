@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { NavLink, matchPath } from 'react-router-dom';
 import { useActive } from '../hooks/useActive';
-import { Smartphone } from '../components/NavIcons';
-import { opensHere, type NavLinkDef, type navFor } from './navLinks';
+import { Megaphone, Smartphone } from '../components/NavIcons';
+import UnreadMark from '../components/UnreadMark';
+import { opensHere, type NavLinkDef, type WhatsNewEntry, type navFor } from './navLinks';
 
 // The whole row, not just the 19px icon, triggers the icon's move.
 function NavItem({
@@ -55,6 +56,25 @@ function NavItem({
   );
 }
 
+function WhatsNewItem({ rail, whatsNew }: { rail: boolean; whatsNew: WhatsNewEntry }) {
+  const [active, activeHandlers] = useActive();
+  return (
+    <button
+      type="button"
+      className="nav-button"
+      aria-haspopup="dialog"
+      onClick={whatsNew.open}
+      title={rail ? 'What’s new' : undefined}
+      {...activeHandlers}
+    >
+      <UnreadMark unread={whatsNew.unseen}>
+        <Megaphone className="nav-icon" animate={active} />
+      </UnreadMark>
+      <span className="nav-text">What’s new</span>
+    </button>
+  );
+}
+
 function InstallItem({ rail, onInstall }: { rail: boolean; onInstall: () => void }) {
   const [active, activeHandlers] = useActive();
   const button = useRef<HTMLButtonElement>(null);
@@ -72,7 +92,7 @@ function InstallItem({ rail, onInstall }: { rail: boolean; onInstall: () => void
     <button
       ref={button}
       type="button"
-      className="nav-install"
+      className="nav-button nav-install"
       onClick={onInstall}
       title={rail ? 'Install Mousetail' : undefined}
       {...activeHandlers}
@@ -90,6 +110,7 @@ export default function Nav({
   from,
   going,
   onGo,
+  whatsNew,
   onInstall,
   ref,
 }: {
@@ -102,6 +123,8 @@ export default function Nav({
   // The link tapped, until its page arrives.
   going?: string | null;
   onGo?: (to: string) => void;
+  // Left out where there is nothing to announce.
+  whatsNew?: WhatsNewEntry;
   // Left out where there is nothing to install.
   onInstall?: () => void;
   ref?: RefObject<HTMLElement | null>;
@@ -112,15 +135,12 @@ export default function Nav({
         <div className="nav-group" key={group.section}>
           <div className="nav-label">{group.section}</div>
           {group.links.map((l) => (
-            <NavItem
-              key={l.to}
-              link={l}
-              rail={rail}
-              short={short}
-              from={from}
-              going={going}
-              onGo={onGo}
-            />
+            <Fragment key={l.to}>
+              {l.to === '/changelog' && whatsNew ? (
+                <WhatsNewItem rail={rail} whatsNew={whatsNew} />
+              ) : null}
+              <NavItem link={l} rail={rail} short={short} from={from} going={going} onGo={onGo} />
+            </Fragment>
           ))}
           {group.section === 'About' && onInstall ? (
             <InstallItem rail={rail} onInstall={onInstall} />

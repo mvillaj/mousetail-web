@@ -50,6 +50,9 @@ export function shortDate(iso: string): string {
   });
 }
 
+export const longDate = (iso: string) =>
+  localDate(iso).toLocaleDateString([], { year: 'numeric', month: 'long', day: 'numeric' });
+
 export const TASTE_LABELS: Record<number, string> = {
   [-2]: 'Sour / sharp',
   [-1]: 'Leaning sour',

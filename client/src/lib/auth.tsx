@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from 'react';
 import { useAuth as useClerkAuth } from '@clerk/clerk-react';
 import type { Machine, Me, PublicUser } from '@brewlab/shared';
 import { DASHBOARD_REQUESTS } from '../pages/dashboardRequests';
@@ -44,7 +52,7 @@ interface AuthState {
   initialMachines: Machine[] | null;
   logout: () => void;
   // Swap in the profile the server returned after an account change.
-  setUser: (user: PublicUser) => void;
+  setUser: Dispatch<SetStateAction<PublicUser | null>>;
   // Getting started is done or skipped; stop sending them there.
   markOnboarded: () => Promise<void>;
 }

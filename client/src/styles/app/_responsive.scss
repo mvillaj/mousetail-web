@@ -91,7 +91,8 @@
   .coach-headline {
     font-size: 1.75rem;
   }
-  .coach-actions .btn-ghost:not(.coach-pour) {
+  /* Done gives way to the installed app's tab bar. */
+  :where(.shell:has(> nav.tabbar)) .coach-actions .btn-ghost:not(.coach-pour) {
     display: none;
   }
   /* Home keeps its coffee link: on its own line under the next shot, at its own width. */
@@ -99,7 +100,7 @@
     display: inline-flex;
     order: 1;
   }
-  /* Done gives way to the tab bar; the pour stays, stacked under the next shot. */
+  /* The pour is stacked under the next shot. */
   .coach-actions .coach-pour {
     flex: 1 1 100%;
     justify-content: center;
@@ -141,8 +142,13 @@
     padding: 18px;
     border-radius: 20px;
   }
+  .modal.fitted {
+    --modal-pad: 18px;
+    padding-bottom: 0;
+  }
   .overlay-scroll {
-    padding: 14px 8px;
+    --overlay-margin: 14px;
+    padding-inline: 8px;
   }
 
   .chart text {
@@ -165,7 +171,7 @@
     min-height: 44px;
   }
   .nav a,
-  .nav-install,
+  .nav-button,
   .sidebar-toggle {
     min-height: 48px;
   }

@@ -22,6 +22,10 @@ export interface PublicUser {
   onboardedAt: string | null;
   // How temperatures are shown. Everything is stored and sent in Celsius.
   tempUnit: TempUnit;
+  // The newest What's new announcement they have opened. Null when none.
+  lastSeenAnnouncement: string | null;
+  // The newest one a toast has told them about, whether or not they opened it. Null when none.
+  lastPresentedAnnouncement: string | null;
 }
 
 // Profile plus bench in one round trip: the shell needs both to render.

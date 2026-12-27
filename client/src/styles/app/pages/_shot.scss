@@ -956,13 +956,13 @@
   max-width: 680px;
 }
 
-/* On phones the tab bar's Log shot carries the one press, so this steps back to secondary. */
+/* In the installed app the tab bar's Log shot carries the one press, so this steps back to secondary. */
 @include bp.mobile {
-  .shot-log-another {
+  .shell:has(> .tabbar) .shot-log-another {
     background: var(--wash);
     color: var(--text);
   }
-  .shot-log-another:hover {
+  .shell:has(> .tabbar) .shot-log-another:hover {
     background: var(--wash-strong);
   }
 }

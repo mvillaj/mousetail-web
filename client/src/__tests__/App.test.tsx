@@ -55,6 +55,12 @@ vi.mock('../lib/machines', () => ({
   }),
 }));
 
+// Nothing to announce: that has its own tests, in shell/__tests__/WhatsNew.test.tsx.
+vi.mock('../lib/announcements', async (original) => ({
+  ...(await original<typeof import('../lib/announcements')>()),
+  ANNOUNCEMENTS: [],
+}));
+
 // The routing is under test here, not the pages.
 vi.mock('../pages/Dashboard', () => ({ default: () => <h1>Dashboard page</h1> }));
 vi.mock('../pages/GettingStarted', () => ({ default: () => <h1>Getting started page</h1> }));
@@ -502,12 +508,19 @@ describe('the phone menu in a browser tab', () => {
     return screen.findByRole('menu', { name: 'Menu' });
   };
 
-  it('keeps Log shot on its own, with no tab bar or More sheet', () => {
-    const { container } = renderAt('/');
-    const bar = container.querySelector('.tabbar') as HTMLElement;
-    expect(within(bar).getByRole('link', { name: 'Log shot' })).toBeTruthy();
-    expect(within(bar).queryByRole('link', { name: 'Home' })).toBeNull();
+  it('has no tab bar, floating Log shot or More sheet', () => {
+    const { container } = renderAt('/shots/12');
+    expect(container.querySelector('.tabbar')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Log shot' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+  });
+
+  it('puts Log a shot above everything else, and marks it on its own page', async () => {
+    renderAt('/log');
+    const [first] = within(await openMenu()).getAllByRole('menuitem');
+    expect(first).toHaveAccessibleName('Log a shot');
+    expect(first).toHaveAttribute('href', '/log');
+    expect(first).toHaveAttribute('aria-current', 'page');
   });
 
   it('lists every destination, marks the current page, and goes where it is told', async () => {

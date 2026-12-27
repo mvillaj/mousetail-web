@@ -10,20 +10,11 @@ import {
 import { api, useApi } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { Banner, Empty, Field, Modal } from '../components/ui';
+import { longDate } from '../lib/format';
 import Markdown, { MarkdownInline } from '../components/Markdown';
 
 const KIND_LABEL: Record<ChangeKind, string> = { new: 'New', improved: 'Improved', fixed: 'Fixed' };
 const KIND_TAG: Record<ChangeKind, string> = { new: 'accent', improved: 'cool', fixed: 'good' };
-
-// Filed under a calendar date, so format it as one — no timezone shift.
-function longDate(ymd: string) {
-  const [y, m, d] = ymd.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString([], {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-}
 
 function today() {
   const d = new Date();

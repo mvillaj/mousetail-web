@@ -18,6 +18,8 @@ const local: PublicUser = {
   isAdmin: false,
   onboardedAt: '2026-01-02T00:00:00.000Z',
   tempUnit: 'F',
+  lastSeenAnnouncement: null,
+  lastPresentedAnnouncement: null,
 };
 
 const setUser = vi.fn();

@@ -231,8 +231,17 @@
 .nav-group:first-child .nav-label {
   padding-top: 0;
 }
+/* A row that acts rather than navigates. */
+.nav-button {
+  width: 100%;
+  border: none;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 .nav a,
-.nav-install {
+.nav-button {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -247,7 +256,7 @@
     color var(--motion-press);
 }
 .nav a:hover,
-.nav-install:hover {
+.nav-button:hover {
   background: var(--wash);
   color: var(--text);
 }
@@ -264,14 +273,6 @@
   color: var(--text);
 }
 /* An action among the pages, so it takes the finish's colour; the ink is that colour made readable as text. */
-.nav-install {
-  width: 100%;
-  border: none;
-  background: none;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-}
 .nav-install,
 .nav-install:hover {
   color: var(--action-ink);
@@ -447,7 +448,7 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
 
   /* Anything wider than the rail is cut at its own edge, not spilled. */
   .sidebar .nav a,
-  .nav-install,
+  .nav-button,
   .sidebar .nav-label,
   .sidebar-toggle,
   .sidebar .account-line {
@@ -464,7 +465,7 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
     white-space: normal;
   }
   /* Inside the row: the scrolling nav would clip a ring around it. */
-  .sidebar :is(.nav a, .nav-install) {
+  .sidebar :is(.nav a, .nav-button) {
     outline-offset: -2px;
   }
   /* The name of the icon under keyboard focus (RailLabel). */
@@ -575,7 +576,7 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
 @include bp.desktop {
   @media (prefers-reduced-motion: no-preference) {
     .shell[data-moved] :is(.sidebar, .main),
-    .shell[data-moved] .sidebar :is(.nav a, .nav-install, .sidebar-toggle, .sidebar-foot) {
+    .shell[data-moved] .sidebar :is(.nav a, .nav-button, .sidebar-toggle, .sidebar-foot) {
       animation-duration: 0.32s;
       animation-timing-function: var(--slide-ease);
       animation-delay: calc(var(--slide-from, 0) * -0.32s);
@@ -587,12 +588,12 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
       animation-name: rail-open;
     }
     /* Each row is cut on its own rounded edge, so a pill shrinks to its icon. */
-    .shell[data-moved] .sidebar :is(.nav a, .nav-install, .sidebar-toggle, .sidebar-foot) {
+    .shell[data-moved] .sidebar :is(.nav a, .nav-button, .sidebar-toggle, .sidebar-foot) {
       animation-name: row-close;
     }
     .shell[data-moved][data-sidebar='open']
       .sidebar
-      :is(.nav a, .nav-install, .sidebar-toggle, .sidebar-foot) {
+      :is(.nav a, .nav-button, .sidebar-toggle, .sidebar-foot) {
       animation-name: row-open;
     }
     .shell[data-moved] .main {

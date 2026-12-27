@@ -50,6 +50,8 @@ export function Modal({
   wide,
   narrow,
   dismissible = true,
+  overline,
+  footer,
   children,
 }: {
   title: string;
@@ -58,6 +60,10 @@ export function Modal({
   // For a short confirmation: a sentence and a row of buttons.
   narrow?: boolean;
   dismissible?: boolean;
+  // A quiet line above the title.
+  overline?: ReactNode;
+  // Stays in reach: the dialog fits the screen and its content scrolls above this.
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
@@ -96,7 +102,7 @@ export function Modal({
         <m.div
           ref={dialog}
           tabIndex={-1}
-          className={`modal${wide ? ' wide' : ''}${narrow ? ' narrow' : ''}`}
+          className={`modal${wide ? ' wide' : ''}${narrow ? ' narrow' : ''}${footer ? ' fitted' : ''}`}
           role="dialog"
           aria-modal="true"
           aria-label={title}
@@ -106,7 +112,14 @@ export function Modal({
           exit="closed"
         >
           <div className="spread mb-4">
-            <h2>{title}</h2>
+            {overline ? (
+              <div>
+                <div className="modal-overline">{overline}</div>
+                <h2>{title}</h2>
+              </div>
+            ) : (
+              <h2>{title}</h2>
+            )}
             <div className="modal-actions">
               <div className="modal-slot" ref={setSlot} />
               {/* Hidden rather than removed, so the header keeps its height. */}
@@ -121,7 +134,10 @@ export function Modal({
               </button>
             </div>
           </div>
-          <ModalSlot.Provider value={slot}>{children}</ModalSlot.Provider>
+          <ModalSlot.Provider value={slot}>
+            {footer ? <div className="modal-body">{children}</div> : children}
+          </ModalSlot.Provider>
+          {footer ? <div className="modal-foot">{footer}</div> : null}
         </m.div>
       </div>
     </div>

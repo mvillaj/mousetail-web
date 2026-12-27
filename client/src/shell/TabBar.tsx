@@ -1,7 +1,8 @@
-import { useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties, type RefObject } from 'react';
 import { NavLink, matchPath, useLocation } from 'react-router-dom';
 import { useBarMinimized } from '../hooks/useBarMinimized';
 import * as NavIcons from '../components/NavIcons';
+import UnreadMark from '../components/UnreadMark';
 
 const DESTINATION_TABS = [
   { to: '/', end: true, icon: NavIcons.LayoutGrid, label: 'Home' },
@@ -11,7 +12,18 @@ const DESTINATION_TABS = [
 
 // The installed app's phone navigation: a floating pill of destinations, with Log shot on its own beside it, under the thumb.
 // It folds to icons while the page scrolls down; a tap or keyboard focus opens it again.
-export default function TabBar({ moreOpen, onMore }: { moreOpen: boolean; onMore: () => void }) {
+export default function TabBar({
+  moreOpen,
+  onMore,
+  unread,
+  moreRef,
+}: {
+  moreOpen: boolean;
+  onMore: () => void;
+  // Something behind More has not been seen.
+  unread: boolean;
+  moreRef: RefObject<HTMLButtonElement | null>;
+}) {
   const [minimized, expand] = useBarMinimized();
   const { pathname } = useLocation();
   const active = DESTINATION_TABS.findIndex((t) => matchPath({ path: t.to, end: t.end }, pathname));
@@ -26,6 +38,7 @@ export default function TabBar({ moreOpen, onMore }: { moreOpen: boolean; onMore
     <nav
       className="tabbar"
       aria-label="Main"
+      data-home={pathname === '/' || undefined}
       data-minimized={minimized || undefined}
       onClickCapture={expand}
       onFocus={expand}
@@ -53,8 +66,10 @@ export default function TabBar({ moreOpen, onMore }: { moreOpen: boolean; onMore
             )}
           </NavLink>
         ))}
-        <button type="button" className="tab" onClick={onMore} aria-haspopup="dialog">
-          <NavIcons.Menu animate={moreOpen} />
+        <button ref={moreRef} type="button" className="tab" onClick={onMore} aria-haspopup="dialog">
+          <UnreadMark unread={unread}>
+            <NavIcons.Menu animate={moreOpen} />
+          </UnreadMark>
           <span className="tab-label">More</span>
         </button>
       </div>
@@ -65,7 +80,7 @@ export default function TabBar({ moreOpen, onMore }: { moreOpen: boolean; onMore
 
 // A link, not a button, so a page guarding unsaved work can ask first.
 // On /log the form's own Log shot is the one press, so the button goes quiet.
-export function LogShotLink() {
+function LogShotLink() {
   return (
     <NavLink to="/log" className={({ isActive }) => `tab-log${isActive ? ' active' : ''}`}>
       {({ isActive }) => (
