@@ -7,6 +7,8 @@ let launch: HTMLElement;
 beforeEach(() => {
   launch = document.createElement('div');
   launch.id = 'launch';
+  // jsdom has no Web Animations.
+  launch.getAnimations = () => [];
   document.body.append(launch);
   document.documentElement.dataset.standalone = '';
   vi.stubGlobal('CSS', { supports: () => true });
@@ -29,7 +31,7 @@ function transitionEnds(propertyName: string, visibility: 'hidden' | 'visible', 
 }
 
 describe('releaseLaunchScreen', () => {
-  it('goes once its wipe away ends', () => {
+  it('goes once its exit ends', () => {
     releaseLaunchScreen(launch);
     expect(launch.isConnected).toBe(true);
     transitionEnds('visibility', 'hidden');
@@ -42,9 +44,9 @@ describe('releaseLaunchScreen', () => {
     expect(launch.isConnected).toBe(true);
   });
 
-  it('goes when the wipe itself reports its end', () => {
+  it('goes when the fade itself reports its end', () => {
     releaseLaunchScreen(launch);
-    transitionEnds('clip-path', 'hidden');
+    transitionEnds('opacity', 'hidden');
     expect(launch.isConnected).toBe(false);
   });
 
@@ -67,21 +69,37 @@ describe('releaseLaunchScreen', () => {
     expect(launch.isConnected).toBe(true);
   });
 
-  it('is held for a minimum time, so a quick load still shows it', () => {
+  it('is held for a minimum time, so a quick load still shows it', async () => {
     vi.useFakeTimers();
     vi.spyOn(performance, 'now').mockReturnValue(0);
     releaseLaunchScreen(launch);
-    vi.advanceTimersByTime(999);
+    await vi.advanceTimersByTimeAsync(1499);
     expect(launch.dataset.held).toBeUndefined();
-    vi.advanceTimersByTime(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(launch.dataset.held).toBe('');
   });
 
-  it('counts the time already spent loading toward the hold', () => {
+  it('is held past the minimum until an entrance that started late has ended', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(performance, 'now').mockReturnValue(0);
+    let end = () => {};
+    const finished = new Promise<void>((resolve) => {
+      end = resolve;
+    });
+    launch.getAnimations = () => [{ finished } as unknown as Animation];
+    releaseLaunchScreen(launch);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(launch.dataset.held).toBeUndefined();
+    end();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(launch.dataset.held).toBe('');
+  });
+
+  it('counts the time already spent loading toward the hold', async () => {
     vi.useFakeTimers();
     vi.spyOn(performance, 'now').mockReturnValue(800);
     releaseLaunchScreen(launch);
-    vi.advanceTimersByTime(200);
+    await vi.advanceTimersByTimeAsync(700);
     expect(launch.dataset.held).toBe('');
   });
 
