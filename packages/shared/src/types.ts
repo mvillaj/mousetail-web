@@ -1,7 +1,7 @@
 import type { Es1Profile } from './es1.ts';
 import type { GrinderCalibration, GrinderScale } from './grinders.ts';
 import type { MachineCapabilities, MachineLimits } from './machines.ts';
-import type { LatteArtPattern, MilkDrink } from './schemas.ts';
+import type { LatteArtPattern, MilkDrink } from './values.ts';
 import type { TempUnit } from './temp.ts';
 
 export interface PublicUser {

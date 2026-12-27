@@ -261,6 +261,8 @@ export default defineConfig({
   ],
   // Share the repo-root .env with the server.
   envDir: '..',
+  // React, Base UI, Clerk and the shell need about 790 kB on every page. Just above that, so real growth still warns.
+  build: { chunkSizeWarningLimit: 850 },
   // A TypeScript-source workspace package must go through Vite's transform, not pre-bundling.
   optimizeDeps: { exclude: ['@brewlab/shared'] },
   server: {

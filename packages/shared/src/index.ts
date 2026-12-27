@@ -10,3 +10,6 @@ export * from './baseline.ts';
 export * from './recommendations.ts';
 export * from './shelf.ts';
 export * from './identity.ts';
+export * from './values.ts';
+export * from './profile-names.ts';
+export * from './url.ts';
