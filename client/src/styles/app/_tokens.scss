@@ -34,6 +34,8 @@
 
   --shadow-card: 0 1px 2px rgba(60, 40, 25, 0.05), 0 10px 28px -16px rgba(60, 40, 25, 0.18);
   --shadow-pop: 0 2px 6px rgba(60, 40, 25, 0.08), 0 24px 48px -20px rgba(60, 40, 25, 0.32);
+  /* The phone's bottom bars, which trade places: the navigation and the profile editor's toolbar. */
+  --shadow-bar: 0 2px 10px rgba(60, 40, 25, 0.06), 0 20px 56px -18px rgba(60, 40, 25, 0.24);
   --scrim: rgba(43, 33, 28, 0.36);
   --shadow-chip: 0 1px 3px rgba(40, 28, 20, 0.12);
 
@@ -115,6 +117,7 @@
 
   --shadow-card: none;
   --shadow-pop: 0 2px 6px rgba(0, 0, 0, 0.4), 0 24px 48px -20px rgba(0, 0, 0, 0.7);
+  --shadow-bar: 0 2px 10px rgba(0, 0, 0, 0.3), 0 20px 56px -18px rgba(0, 0, 0, 0.55);
   --scrim: rgba(8, 6, 5, 0.66);
   --shadow-chip: none;
 

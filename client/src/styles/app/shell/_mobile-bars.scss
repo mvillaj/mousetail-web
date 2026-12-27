@@ -69,7 +69,7 @@
     border-radius: 999px;
     background: color-mix(in oklab, var(--surface) 84%, transparent);
     backdrop-filter: saturate(1.5) blur(16px);
-    box-shadow: var(--shadow-pop);
+    box-shadow: var(--shadow-bar);
     transition:
       height var(--tabbar-fold),
       width var(--tabbar-fold);
