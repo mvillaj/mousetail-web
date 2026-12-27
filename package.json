@@ -14,6 +14,7 @@
     "dev:server": "pnpm --filter @brewlab/server dev",
     "dev:client": "pnpm --filter @brewlab/client dev",
     "build": "pnpm --filter @brewlab/client build",
+    "start": "pnpm --filter @brewlab/server start",
     "typecheck": "tsc -p packages/shared && tsc -p packages/fellow-es1 && tsc -p server && tsc -p client",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",

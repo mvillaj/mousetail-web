@@ -474,6 +474,10 @@ describe('CoffeeRow', () => {
     );
   });
 
+  it('leaves out the status row when the coffee is neither dialed in nor shared', () => {
+    expect(row(coffee({})).querySelector('.coffee-row-marks')).toBeNull();
+  });
+
   it('marks a shared coffee and keeps its actions at the end', () => {
     const el = row(
       coffee({ isPublic: true }),
