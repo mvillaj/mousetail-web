@@ -253,6 +253,8 @@ export default function ProfileEditor() {
   }, [record.data]);
 
   const total = totalDurationS(profile);
+  // More characters than the phone bar fits beside its icons at full size, such as 22.5→112.5 g.
+  const longReadout = `${profile.doseG}→${yieldG(profile)} g`.length > 11 || total >= 1000;
   const overLimit = total > ES1_LIMITS.totalDurationS.max;
 
   function patch(p: Partial<Es1Profile>) {
@@ -662,7 +664,10 @@ export default function ProfileEditor() {
     setBusy(true);
     try {
       const copy = await api<BrewProfileRecord>(`/profiles/${id}/clone`, { method: 'POST' });
-      if (open.current) navigate(`/profiles/${copy.id}`);
+      if (!open.current) return;
+      // The copy opens at once, with no loading page for the navigation to come back over.
+      rememberAnswer(`/profiles/${copy.id}`, copy);
+      navigate(`/profiles/${copy.id}`);
     } catch (err) {
       setBusy(false);
       toast({
@@ -1225,11 +1230,27 @@ export default function ProfileEditor() {
             <div className="profile-strip-text">
               <span className="profile-strip-name">{profile.name || 'Untitled'}</span>
               <span className="profile-strip-figures mono">
-                {total} s · {profile.doseG}→{yieldG(profile)} g
+                {total} s · {profile.doseG}
+                <span className="profile-arrow">→</span>
+                {yieldG(profile)} g
                 <span className="profile-strip-temp">
                   {' '}
                   · {formatTemp(profile.brewTempC, tempUnit)}
                 </span>
+              </span>
+            </div>
+            {/* The phone bar's figures; the title and Name field already say whose they are. */}
+            <div className="profile-readout mono" data-long={longReadout || undefined}>
+              <span className="profile-readout-yield">
+                {profile.doseG}
+                <span className="profile-arrow">→</span>
+                {yieldG(profile)} g
+                {!isNew && edited ? (
+                  <span className="profile-readout-dot" aria-hidden="true" />
+                ) : null}
+              </span>
+              <span className="profile-readout-rest">
+                {total} s · {formatRatio(profile.ratio)}
               </span>
             </div>
           </div>

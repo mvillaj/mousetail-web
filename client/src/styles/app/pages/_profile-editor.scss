@@ -40,6 +40,15 @@
   width: 112px;
   height: 30px;
 }
+/* In a tight bar the curve gives way before the figures do. */
+.profile-strip .profile-shape {
+  flex: 0 9999 112px;
+  min-width: 48px;
+}
+.profile-strip > .back {
+  flex: none;
+  white-space: nowrap;
+}
 .profile-strip-text {
   display: grid;
   min-width: 0;
@@ -60,6 +69,13 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* Less than a full mono space, which the narrowest phones have no room for. */
+.profile-arrow {
+  margin-inline: 0.2em;
+}
+.profile-readout {
+  display: none;
 }
 .profile-actions {
   margin-left: auto;
@@ -351,63 +367,147 @@
 }
 
 @include bp.mobile {
-  .profile-editor {
-    padding-bottom: 90px;
+  /* The editor is a workspace: its own bar takes the bottom edge from the floating navigation. */
+  .shell:has(.profile-editor) .tabbar {
+    translate: 0 var(--tabbar-top);
+    visibility: hidden;
   }
-  .profile-strip {
-    position: fixed;
+  /* The two trade places: one drops off the bottom edge as the other comes up from it.
+     Only on the way to a new page, so back and forward stay still. */
+  @media (prefers-reduced-motion: no-preference) {
+    .shell:has(.page[data-arriving]) > .tabbar {
+      transition:
+        translate 0.4s var(--spring) 80ms,
+        visibility 0s 80ms;
+    }
+    .shell:has(.page[data-arriving] .profile-editor) > .tabbar {
+      transition:
+        translate var(--motion-settle) ease-in,
+        visibility 0s var(--motion-settle);
+    }
+    .page[data-arriving] .profile-strip {
+      animation: editor-bar-up 0.4s var(--spring) 80ms backwards;
+    }
+  }
+  :root:has(.profile-editor) {
+    /* A focused field scrolls clear of the bar. */
+    scroll-padding-bottom: calc(var(--tabbar-top) + 16px);
+  }
+  /* The bar holds its own space in the page, so all that is left below it is the gap it floats at. */
+  .main:has(.profile-editor) {
+    padding-right: calc(18px + env(safe-area-inset-right));
+    padding-bottom: var(--tabbar-gap);
+    padding-left: calc(18px + env(safe-area-inset-left));
+  }
+  .profile-editor {
+    display: flex;
+    flex-direction: column;
+  }
+  /* Last in the column, so it takes the sheet's width and comes to rest under it. Sticks to the layout
+     viewport, so the on-screen keyboard covers it and leaves the room to the fields. */
+  .profile-strip,
+  .profile-strip[data-title-gone] {
+    order: 1;
     top: auto;
-    left: 12px;
-    right: 12px;
-    bottom: calc(var(--tabbar-top) + 12px);
+    bottom: var(--tabbar-gap);
     z-index: 40;
+    gap: 8px;
+    /* Toasts and status banners clear --tabbar-top, which counts on this height. */
+    height: var(--tabbar-height);
     min-height: 0;
-    margin: 0;
-    padding: 8px 8px 8px 18px;
+    margin: 12px 0 0;
+    padding: 0 8px 0 16px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 999px;
-    box-shadow: var(--shadow-pop);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-chip);
   }
-  .profile-strip[data-title-gone] {
-    border-bottom-color: var(--border);
+  /* Installed, it takes the place of the navigation pill, so it takes its shape. */
+  .shell:has(> nav.tabbar) .profile-strip {
+    padding-left: 20px;
+    border-radius: 999px;
   }
   .profile-strip > .back,
   .profile-strip .profile-shape,
-  .profile-strip-temp,
+  .profile-strip-text,
   .profile-send-text {
     display: none;
-  }
-  .profile-actions {
-    gap: 8px;
-  }
-  /* Icon only: square, and specific enough to beat the touch padding on .btn. */
-  .profile-strip .profile-send {
-    width: var(--btn-h);
-    padding-inline: 0;
   }
   .profile-strip-what {
     opacity: 1;
     transform: none;
     visibility: visible;
   }
-  .profile-strip-name {
-    font-size: 0.98rem;
+  .profile-readout {
+    display: grid;
+    line-height: 1.35;
+    white-space: nowrap;
   }
-  .profile-strip-figures {
-    font-size: 0.78rem;
+  .profile-readout-yield {
+    font-size: 0.95rem;
+    font-weight: 600;
   }
-  /* Just the dot: the bar has no room for the words. */
+  .profile-readout-rest {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+  }
+  .profile-readout-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-left: 7px;
+    border-radius: 50%;
+    background: var(--action);
+    vertical-align: 2px;
+  }
+  .profile-actions {
+    gap: 0;
+  }
+  .profile-strip .btn {
+    --btn-h: 44px;
+    padding-block: 0;
+  }
+  .profile-strip .save-button {
+    margin-left: 6px;
+    padding-inline: 10px;
+  }
+  .profile-strip .profile-send {
+    width: var(--btn-h);
+    padding-inline: 0;
+    background: transparent;
+    color: var(--text-dim);
+  }
+  .profile-strip .profile-send svg {
+    width: 20px;
+    height: 20px;
+  }
+  .profile-strip .profile-send:active:not(:disabled) {
+    background: var(--wash);
+    color: var(--text);
+  }
+  /* A touch leaves its hover behind, which would keep the circle. */
+  @media (hover: hover) {
+    .profile-strip .profile-send:hover:not(:disabled) {
+      background: var(--wash);
+      color: var(--text);
+    }
+  }
+  .profile-send[data-unsent]::after {
+    top: 7px;
+    right: 7px;
+  }
+  /* Spoken only: the dot beside the yield shows it. */
   .profile-dirty {
-    font-size: 0;
-  }
-  .profile-dirty:not(:empty)::before {
-    width: 9px;
-    height: 9px;
-    margin-right: 4px;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .profile-phone-back {
-    display: inline-block;
+    display: block;
+    align-self: flex-start;
     margin-bottom: 10px;
     padding: 6px 0;
   }
@@ -426,9 +526,46 @@
   }
 }
 
+/* Long figures beside both icons, such as 18.5→46.3 g, stay clear of the first one. */
+@media (max-width: 365px) {
+  .profile-readout-yield {
+    font-size: 0.82rem;
+  }
+  .profile-readout-rest {
+    font-size: 0.75rem;
+  }
+}
+@include bp.mobile {
+  .profile-readout[data-long] .profile-readout-yield {
+    font-size: 0.75rem;
+  }
+  .profile-readout[data-long] .profile-readout-rest {
+    font-size: 0.68rem;
+  }
+}
+/* The smallest phones: the steaming cup alone says "saving", so everything still fits. */
+@media (max-width: 350px) {
+  .shell:has(> nav.tabbar) .profile-strip {
+    padding-left: 16px;
+  }
+  .profile-strip .save-button {
+    min-width: 76px;
+    margin-left: 2px;
+  }
+  .profile-strip .save-text {
+    display: none;
+  }
+}
+
 @include bp.phone {
   .profile-sheet {
     padding: 22px 16px 24px;
     border-radius: 20px;
+  }
+}
+
+@keyframes editor-bar-up {
+  from {
+    translate: 0 var(--tabbar-top);
   }
 }

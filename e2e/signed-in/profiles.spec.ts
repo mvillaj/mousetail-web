@@ -1,5 +1,12 @@
 import { setupClerkTestingToken } from '@clerk/testing/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
+import { asInstalledApp } from '../installedApp';
+
+const edges = (el: Locator) =>
+  el.evaluate((node) => {
+    const { left, right, top, bottom } = node.getBoundingClientRect();
+    return { left, right, top, bottom };
+  });
 
 test.beforeEach(async ({ page }) => {
   await setupClerkTestingToken({ page });
@@ -346,10 +353,10 @@ test('the browser back button asks before leaving unsaved changes', async ({ pag
   await expect(page).toHaveURL(/\/profiles$/);
 });
 
-test('the phone tab bar asks before Log shot leaves unsaved changes', async ({ page }) => {
+test('on a phone, the wordmark asks before leaving unsaved changes', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/profiles/new');
-  await page.getByLabel('Name').fill('Tab bar e2e');
+  await page.getByLabel('Name').fill('Phone leave e2e');
   const save = page.getByRole('button', { name: /^(Save|Saved)$/ });
   await save.click();
   await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
@@ -359,10 +366,118 @@ test('the phone tab bar asks before Log shot leaves unsaved changes', async ({ p
   await expect(save).toBeEnabled();
 
   page.once('dialog', (d) => d.dismiss());
-  await page.getByRole('link', { name: 'Log shot' }).click();
+  await page.locator('.topbar .brand-link').click();
   await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
   await expect(page.getByLabel('Pre-infusion seconds')).toHaveValue('7');
 });
+
+const PHONES = [
+  { where: 'a narrow phone browser', width: 320, height: 568 },
+  {
+    where: 'a phone browser on its side',
+    width: 812,
+    height: 330,
+    insets: { left: 47, right: 47 },
+  },
+  {
+    where: 'the installed app',
+    width: 390,
+    height: 844,
+    installed: true,
+    insets: { top: 47, bottom: 34 },
+  },
+  {
+    where: 'the installed app on its side',
+    width: 844,
+    height: 390,
+    installed: true,
+    insets: { left: 47, right: 47, bottom: 21 },
+  },
+];
+
+for (const { where, width, height, installed, insets } of PHONES) {
+  test(`in ${where}, the editor's bar lines up with the sheet and clears the last field`, async ({
+    page,
+  }) => {
+    if (installed) await asInstalledApp(page);
+    await page.setViewportSize({ width, height });
+    const devtools = await page.context().newCDPSession(page);
+    await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: insets ?? {} });
+    await page.goto('/profiles/new');
+    const bar = page.locator('.profile-strip');
+    const sheet = page.locator('.profile-sheet');
+    await expect(bar.getByText('18→36 g', { exact: true })).toBeVisible();
+    await expect(bar.getByText(/^\d+ s · 1:2$/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Log shot' })).toBeHidden();
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
+
+    const stuck = await edges(bar);
+    const { left, right } = await edges(sheet);
+    expect(stuck).toMatchObject({ left, right });
+    expect(left).toBeGreaterThan(insets?.left ?? 0);
+    expect(right).toBeLessThan(width - (insets?.right ?? 0));
+    // One gap below it, not the home indicator's inset and a gap on top.
+    expect(height - stuck.bottom).toBe(insets?.bottom === 34 ? 20 : 12);
+
+    // Focus alone brings a low field into view, above the bar.
+    const last = page.getByLabel('Ramp-down end bar');
+    await last.focus();
+    expect((await edges(last)).bottom).toBeLessThanOrEqual(stuck.top);
+
+    // At the end the bar rests under the sheet, without having moved on screen. To the nearest pixel: scrolling rounds.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    expect((await edges(sheet)).bottom).toBeCloseTo(stuck.top - 12, 0);
+    expect((await edges(bar)).bottom).toBeCloseTo(stuck.bottom, 0);
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.getByRole('link', { name: '← profiles' }).click();
+    await expect(page).toHaveURL(/\/profiles$/);
+    await expect(page.getByRole('link', { name: 'Log shot' })).toBeVisible();
+  });
+}
+
+for (const installed of [false, true]) {
+  const where = installed ? 'the installed app' : 'a phone browser';
+  test(`in ${where}, the navigation and the editor bar trade places on a tap, not on back`, async ({
+    page,
+  }) => {
+    if (installed) await asInstalledApp(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/profiles');
+    await page.evaluate(() => {
+      const moves: string[] = [];
+      Object.assign(window, { moves });
+      document.addEventListener('transitionrun', (e) => {
+        if (e.propertyName === 'translate' && (e.target as Element).matches('.tabbar'))
+          moves.push('navigation');
+      });
+      document.addEventListener('animationstart', (e) => {
+        if ((e.target as Element).matches('.profile-strip')) moves.push('editor bar');
+      });
+    });
+    const takeMoves = () =>
+      page.evaluate(() => (window as unknown as { moves: string[] }).moves.splice(0).sort());
+    const nav = page.locator('.tabbar');
+    const bar = page.locator('.profile-strip');
+
+    await page.getByRole('button', { name: 'New profile' }).click();
+    await page.getByRole('button', { name: /Start from scratch/ }).click();
+    await expect(nav).toBeHidden();
+    // Both rest at the same height.
+    await expect.poll(async () => (await edges(bar)).bottom).toBe(844 - 12);
+    expect(await takeMoves()).toEqual(['editor bar', 'navigation']);
+
+    await page.getByRole('link', { name: '← profiles' }).click();
+    await expect(nav).toBeVisible();
+    await expect.poll(async () => (await edges(nav)).bottom).toBe(844 - 12);
+    expect(await takeMoves()).toEqual(['navigation']);
+
+    await page.goBack();
+    await expect(bar).toBeVisible();
+    await expect(nav).toBeHidden();
+    expect(await takeMoves()).toEqual([]);
+  });
+}
 
 test('a second profile with the same name is refused, and the edits stay', async ({ page }) => {
   await page.goto('/profiles/new');
@@ -407,7 +522,7 @@ test('a profile on the machine can be shared as a brew.link with a QR code', asy
   const created = (await call('/profiles', 'POST', {
     name,
     isPublic: false,
-    profile: { ...stock, id: 'new', name },
+    profile: { ...stock, id: 'new', name, doseG: 22.5, ratio: 5 },
   })) as { id: string };
   expect(created.id, JSON.stringify(created)).toMatch(/^prf_/);
 
@@ -449,6 +564,17 @@ test('a profile on the machine can be shared as a brew.link with a QR code', asy
     });
 
     await page.goto(`/profiles/${created.id}`);
+    // On small phones the longest figures stop short of the icons.
+    const desktop = page.viewportSize();
+    for (const width of [320, 360, 375]) {
+      await page.setViewportSize({ width, height: 640 });
+      await expect(page.getByRole('button', { name: 'Share via Fellow' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Sync with Fellow' })).toBeVisible();
+      const figures = await edges(page.locator('.profile-readout'));
+      const icons = await edges(page.locator('.profile-actions'));
+      expect(figures.right).toBeLessThanOrEqual(icons.left);
+    }
+    if (desktop) await page.setViewportSize(desktop);
     await page.getByRole('button', { name: 'Share via Fellow' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Share via Fellow' });

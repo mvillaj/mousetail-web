@@ -701,6 +701,32 @@ describe('Sending to Fellow', () => {
   });
 });
 
+describe('Profile editor phone bar', () => {
+  it('keeps duration, dose, yield and ratio current as the recipe changes', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url === '/api/fellow/status'
+          ? json(200, { optedIn: false })
+          : json(200, record('prf_lever', 'Lever')),
+      ),
+    );
+    const { container } = renderAt('/profiles/prf_lever');
+    const dose = await screen.findByLabelText('Dose (g)');
+    const ratio = screen.getByLabelText(/^Ratio/);
+    await userEvent.clear(dose);
+    await userEvent.type(dose, '20');
+    await userEvent.clear(ratio);
+    await userEvent.type(ratio, '2.5');
+    await userEvent.tab();
+
+    const readout = container.querySelector('.profile-readout');
+    expect(readout).toHaveTextContent('20→50 g');
+    expect(readout).toHaveTextContent(/\d+ s · 1:2\.5/);
+    expect(readout).not.toHaveTextContent('Lever');
+  });
+});
+
 describe('Profile editor names', () => {
   it('keeps the edits and says why when the name is already taken', async () => {
     vi.stubGlobal(
@@ -1712,6 +1738,22 @@ describe('publishing to Explore', () => {
       expect(screen.queryByText(/only a copy can be published/)).not.toBeInTheDocument();
     },
   );
+
+  it('opens the copy at once, without waiting to load it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/fellow/status') return json(200, { optedIn: false });
+        if (url === '/api/profiles/prf_lever/clone')
+          return json(201, record('prf_copy', 'Classic 9 bar'));
+        if (url === '/api/profiles/prf_copy') return new Promise<Response>(() => {});
+        return json(200, { ...record('prf_lever', 'Lever'), origin: 'factory' });
+      }),
+    );
+    renderAt('/profiles/prf_lever');
+    await userEvent.click(await screen.findByRole('button', { name: 'Duplicate' }));
+    expect(await screen.findByRole('heading', { name: 'Classic 9 bar' })).toBeInTheDocument();
+  });
 
   it('leaves someone where they went when the copy arrives after they left', async () => {
     let finish: () => void = () => {};
