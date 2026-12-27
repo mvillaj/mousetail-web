@@ -39,11 +39,6 @@ export default tseslint.config(
     },
   },
   {
-    // Untyped SQLite rows are still read as any; a warning until typed, capped by --max-warnings.
-    files: ['server/src/**'],
-    rules: { '@typescript-eslint/no-explicit-any': 'warn' },
-  },
-  {
     rules: {
       // A leading underscore marks a parameter that has to exist for its position.
       '@typescript-eslint/no-unused-vars': [

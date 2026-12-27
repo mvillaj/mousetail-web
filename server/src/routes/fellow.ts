@@ -30,7 +30,7 @@ import {
 } from '../lib/fellow-drift';
 import { recordDeletedCopy, recordMachineListing } from '../lib/machine-state';
 import { saveShareLink, shareTarget, type ShareableRow } from '../lib/share-links';
-import { toProfile } from '../lib/rows';
+import { required, toProfile } from '../lib/rows';
 import { tempUnitOf } from '../lib/temp-unit';
 import {
   isSessionExpired,
@@ -56,9 +56,19 @@ export const fellowRouter: Router = Router();
 
 fellowRouter.use(requireAuth);
 
+type ConnectionRow = {
+  access_token: string | null;
+  refresh_token: string | null;
+  email: string;
+  devices: string;
+  connected_at: string;
+  expired_at: string | null;
+};
+
 function loadConnection(userId: string) {
-  const row = db.prepare('SELECT * FROM fellow_connections WHERE user_id = ?').get(userId) as any;
-  if (!row) return null;
+  const row = db.prepare('SELECT * FROM fellow_connections WHERE user_id = ?').get(userId) as
+    ConnectionRow | undefined;
+  if (!row?.access_token) return null;
   let accessToken: string;
   try {
     accessToken = decryptSecret(row.access_token);
@@ -88,7 +98,7 @@ function loadConnection(userId: string) {
     // A row marked expired gets one more try while it holds a refresh token.
     expired: Boolean(row.expired_at) && !session.refreshToken,
     stored: { userId, session, connectedAt: row.connected_at } satisfies StoredSession,
-    devices: jsonCol(row.devices, [] as any[]),
+    devices: jsonCol<FellowDevice[]>(row.devices, []),
   };
 }
 
@@ -392,8 +402,7 @@ fellowRouter.put('/devices/:deviceId/active-profile', async (req: AuthedRequest,
   if (!conn) return;
   const { deviceId } = req.params;
   const { profileId } = parsed.data;
-  const devices = conn.devices as FellowDevice[];
-  if (!devices.some((d) => d.id === deviceId && d.supportsEspressoProfiles)) {
+  if (!conn.devices.some((d) => d.id === deviceId && d.supportsEspressoProfiles)) {
     res.status(404).json({ error: 'No such espresso machine on that Fellow account' });
     return;
   }
@@ -462,7 +471,7 @@ fellowRouter.post('/import/:deviceId/:remoteId', async (req: AuthedRequest, res)
     now,
   );
   const row = db.prepare('SELECT * FROM brew_profiles WHERE id = ?').get(pid);
-  res.status(201).json(toProfile(row as any));
+  res.status(201).json(toProfile(required(row, 'profile')));
 });
 
 fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
@@ -470,13 +479,21 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
   if (!conn) return;
   const row = db
     .prepare('SELECT * FROM brew_profiles WHERE id = ? AND user_id = ?')
-    .get(req.params.profileId, req.userId!) as any;
+    .get(req.params.profileId, req.userId!) as
+    | {
+        origin: string | null;
+        fellow_profile_id: string | null;
+        source_device_id: string | null;
+        source_wire: string | null;
+        synced_wire: string | null;
+      }
+    | undefined;
   if (!row) {
     res.status(404).json({ error: 'Profile not found' });
     return;
   }
   const target = req.body?.deviceId
-    ? conn.devices.find((d: any) => d.id === req.body.deviceId)
+    ? conn.devices.find((d) => d.id === req.body.deviceId)
     : defaultPushDevice(row, conn.devices);
   if (!target) {
     res.status(400).json({
@@ -685,13 +702,8 @@ fellowRouter.post('/pull/:profileId', async (req: AuthedRequest, res) => {
     return;
   }
   adoptMachineCopy(db, sent.row, wire);
-  res.json(
-    toProfile(
-      db.prepare('SELECT * FROM brew_profiles WHERE id = ?').get(sent.row.id) as Parameters<
-        typeof toProfile
-      >[0],
-    ),
-  );
+  const updated = db.prepare('SELECT * FROM brew_profiles WHERE id = ?').get(sent.row.id);
+  res.json(toProfile(required(updated, 'profile')));
 });
 
 // Deletes a profile here and on the machine. The machine's copy goes first, so when Fellow refuses,

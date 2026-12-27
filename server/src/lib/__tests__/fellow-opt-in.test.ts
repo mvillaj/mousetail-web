@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { Response } from 'express';
+import type { AuthedRequest } from '../auth.ts';
 import { OPT_IN_REQUIRED, fellowOptInGate } from '../fellow-opt-in.ts';
 
 // The failure worth catching is one that lets an un-warned user through to their machine.
@@ -17,7 +19,7 @@ function run(gate: ReturnType<typeof fellowOptInGate>, userId?: string) {
       return this;
     },
   };
-  gate({ userId } as any, res as any, () => {
+  gate({ userId } as AuthedRequest, res as unknown as Response, () => {
     passed = true;
   });
   return { status, body, passed };

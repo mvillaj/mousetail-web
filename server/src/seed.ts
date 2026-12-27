@@ -6,6 +6,8 @@ import {
   settingToMicrons,
   specToUserGrinder,
   specToUserMachine,
+  type Coffee,
+  type Es1Profile,
   type GrinderSpec,
   type MachineSpec,
 } from '@brewlab/shared';
@@ -73,7 +75,7 @@ function addGrinder(userId: string, spec: GrinderSpec, isDefault = false) {
   return { id: gid, ...g };
 }
 
-function addCoffee(ownerId: string, c: Record<string, any>) {
+function addCoffee(ownerId: string, c: Partial<Coffee> & Pick<Coffee, 'name' | 'roaster'>) {
   const cid = id('cof');
   db.prepare(
     `INSERT INTO coffees (id, owner_id, name, roaster, origin, region, producer, varietal, process,
@@ -101,7 +103,7 @@ function addCoffee(ownerId: string, c: Record<string, any>) {
   return cid;
 }
 
-function addProfile(userId: string, p: any, isPublic: boolean) {
+function addProfile(userId: string, p: Omit<Es1Profile, 'id'>, isPublic: boolean) {
   const pid = id('prf');
   const now = nowIso();
   db.prepare(
@@ -137,7 +139,7 @@ interface ShotSeed {
 function addShot(
   userId: string,
   coffeeId: string,
-  grinder: { id: string; calibration: any; scale: any; name: string; builtInId?: string | null },
+  grinder: ReturnType<typeof addGrinder>,
   machineId: string | null,
   profileId: string | null,
   s: ShotSeed,
@@ -158,7 +160,7 @@ function addShot(
     profileId,
     when.toISOString(),
     s.grindSetting,
-    Math.round(settingToMicrons(grinder as any, s.grindSetting)),
+    Math.round(settingToMicrons(grinder, s.grindSetting)),
     s.doseG,
     s.yieldG,
     s.shotTimeS,
@@ -458,7 +460,7 @@ for (const s of [
 }
 
 const counts = ['users', 'machines', 'grinders', 'coffees', 'brew_profiles', 'shots'].map((t) => {
-  const row = db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as any;
+  const row = db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number };
   return `${row.n} ${t}`;
 });
 

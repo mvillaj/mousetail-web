@@ -114,6 +114,14 @@ test('entities decode once, so an escaped entity stays text', () => {
   assert.ok(u.includes("café 'n' 'tis"), u);
 });
 
+test('entities in a structured product name and brand decode', () => {
+  const t = extractReadable(
+    '<script type="application/ld+json">{"@type":"Product","name":"Honey &amp; Fig","brand":{"name":"Ben &#38; Co"}}</script>',
+  );
+  assert.ok(t.includes('Product: Honey & Fig'), t);
+  assert.ok(t.includes('Brand: Ben & Co'), t);
+});
+
 test('hex references decode, and references to no printable character are dropped', () => {
   const t = extractReadable(
     '<main><p>it&#x27;s caf&#xE9; a&#0;b&#55296;c&#x1F;d&#x110000;e</p></main>',

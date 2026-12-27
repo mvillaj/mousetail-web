@@ -130,13 +130,13 @@ shotRouter.get('/meta/stats', (req: AuthedRequest, res) => {
               SUM(CASE WHEN rating >= 4 THEN 1 ELSE 0 END) AS good_shots
        FROM shots WHERE user_id = ?`,
     )
-    .get(req.userId!) as any;
+    .get(req.userId!);
   const streak = db
     .prepare(
       `SELECT COUNT(DISTINCT substr(brewed_at, 1, 10)) AS days FROM shots
        WHERE user_id = ? AND brewed_at >= date('now', '-30 days')`,
     )
-    .get(req.userId!) as any;
+    .get(req.userId!);
   res.json({
     total: row?.total ?? 0,
     avgRating: row?.avg_rating ?? null,

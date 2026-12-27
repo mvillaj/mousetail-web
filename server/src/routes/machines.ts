@@ -17,7 +17,7 @@ machineRouter.use(requireAuth);
 export function machinesFor(userId: string) {
   const rows = db
     .prepare('SELECT * FROM machines WHERE user_id = ? ORDER BY is_default DESC, created_at ASC')
-    .all(userId) as any[];
+    .all(userId);
   return rows.map(toMachine);
 }
 
@@ -59,7 +59,7 @@ machineRouter.post('/', (req: AuthedRequest, res) => {
 machineRouter.patch('/:id', (req: AuthedRequest, res) => {
   const existing = db
     .prepare('SELECT * FROM machines WHERE id = ? AND user_id = ?')
-    .get(req.params.id, req.userId!) as any;
+    .get(req.params.id, req.userId!);
   if (!existing) {
     res.status(404).json({ error: 'Machine not found' });
     return;

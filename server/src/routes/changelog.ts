@@ -18,9 +18,7 @@ const load = (entryId: string) =>
 
 // Public: release notes are worth reading before you sign up.
 changelogRouter.get('/', (_req, res) => {
-  const rows = db
-    .prepare(`${SELECT} ORDER BY c.published_on DESC, c.created_at DESC`)
-    .all() as any[];
+  const rows = db.prepare(`${SELECT} ORDER BY c.published_on DESC, c.created_at DESC`).all();
   res.json(rows.map(toChangelogEntry));
 });
 
