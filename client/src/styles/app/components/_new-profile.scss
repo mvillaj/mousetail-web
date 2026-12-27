@@ -88,21 +88,6 @@
   margin: -1px 0 -1px -5px;
 }
 
-/* The suggested-starting-point treatment, so the editor's panel reads as where this leads. */
-.np-ai {
-  padding: 14px 20px 16px;
-  background: var(--action-soft);
-  border: 1px solid var(--action-line);
-  border-radius: var(--radius-sm);
-}
-.np-ai h3 {
-  margin: 0 0 2px;
-  font-size: 1.25rem;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  font-variation-settings: 'opsz' 24;
-}
 /* An unboxed text action, right-aligned under the copy. */
 .np-link {
   display: flex;
@@ -134,22 +119,6 @@
   opacity: 0.45;
   cursor: not-allowed;
 }
-.np-ai .note-eyebrow {
-  font-size: 0.82rem;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--action-ink);
-}
-.np-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.np-eyebrow svg {
-  width: 14px;
-  height: 14px;
-}
-
 .np-view {
   display: block;
 }

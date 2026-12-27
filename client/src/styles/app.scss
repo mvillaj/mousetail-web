@@ -16,6 +16,7 @@
 @use 'app/components/grid';
 @use 'app/components/button';
 @use 'app/components/form';
+@use 'app/components/slider';
 @use 'app/components/tabs';
 @use 'app/components/tag';
 @use 'app/components/empty';
@@ -24,6 +25,7 @@
 @use 'app/components/list';
 @use 'app/components/rating';
 @use 'app/components/modal';
+@use 'app/components/ai-panel';
 @use 'app/components/new-profile';
 @use 'app/components/install';
 @use 'app/pages/auth';
@@ -48,7 +50,7 @@
 @use 'app/components/fade-in-photo';
 @use 'app/components/coffee-card';
 @use 'app/pages/coffee';
-@use 'app/components/photo-field';
+@use 'app/components/coffee-form';
 @use 'app/components/send-flow';
 @use 'app/components/delete-profile';
 @use 'app/components/drift';

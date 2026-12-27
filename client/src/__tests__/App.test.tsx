@@ -397,7 +397,7 @@ describe('page transitions', () => {
   it('keeps the page through a replace, and swaps it on a push to another path', async () => {
     authUser = { displayName: 'Old', onboardedAt: '2026-10-01T00:00:00.000Z' };
     render(
-      <MemoryRouter initialEntries={['/coffees/new']}>
+      <MemoryRouter initialEntries={['/coffees/first']}>
         <ThemeProvider>
           <App />
           <Link to="/coffees/other">Other coffee</Link>

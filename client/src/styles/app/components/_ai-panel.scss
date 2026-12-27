@@ -1,0 +1,38 @@
+/* Where a model feature starts: the suggested-starting-point treatment, so the two read as one voice. */
+.ai-panel {
+  padding: 14px 20px 16px;
+  background: var(--action-soft);
+  border: 1px solid var(--action-line);
+  border-radius: var(--radius-sm);
+}
+.ai-panel h3 {
+  margin: 0 0 2px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  font-variation-settings: 'opsz' 24;
+}
+.ai-panel .note-eyebrow {
+  font-size: 0.82rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--action-ink);
+}
+.ai-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ai-eyebrow svg {
+  width: 14px;
+  height: 14px;
+}
+.ai-panel h3 + p {
+  margin: 0;
+}
+/* The panel's own tint, lighter: the neutral field turns gray against it. :where() lets focus keep its border. */
+:where(.ai-panel) textarea {
+  background: color-mix(in oklab, var(--action) 4%, var(--surface));
+  border-color: color-mix(in oklab, var(--action) 45%, var(--border-strong));
+}

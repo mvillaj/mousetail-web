@@ -17,6 +17,8 @@ const ShotDetail = lazyPage(() => import('./pages/ShotDetail'));
 const EditShot = lazyPage(() => import('./pages/EditShot'));
 const Coffees = lazyPage(() => import('./pages/Coffees'));
 const CoffeeDetail = lazyPage(() => import('./pages/CoffeeDetail'));
+const AddCoffee = lazyPage(() => import('./pages/AddCoffee'));
+const EditCoffee = lazyPage(() => import('./pages/EditCoffee'));
 const Explore = lazyPage(() => import('./pages/Explore'));
 const Grinders = lazyPage(() => import('./pages/Grinders'));
 const Machines = lazyPage(() => import('./pages/Machines'));
@@ -36,6 +38,8 @@ const PRELOADED = [
   { path: '/shots', page: Shots },
   { path: '/shots/:id', page: ShotDetail },
   { path: '/coffees', page: Coffees },
+  // Ahead of the coffee's own page, whose path it matches too.
+  { path: '/coffees/new', page: AddCoffee },
   { path: '/coffees/:id', page: CoffeeDetail },
 ];
 
@@ -108,7 +112,9 @@ export default function App() {
         <Route path="/shots/:id/edit" element={<EditShot />} />
         <Route path="/log" element={<LogShot />} />
         <Route path="/coffees" element={<Coffees />} />
+        <Route path="/coffees/new" element={<AddCoffee />} />
         <Route path="/coffees/:id" element={<CoffeeDetail />} />
+        <Route path="/coffees/:id/edit" element={<EditCoffee />} />
         <Route path="/explore" element={<Explore />} />
         <Route path="/grinders" element={<Grinders />} />
         <Route path="/machines" element={<Machines />} />

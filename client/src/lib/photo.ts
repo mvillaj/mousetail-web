@@ -2,6 +2,8 @@
 
 // The longest side of an uploaded photo, in pixels. Enough for a 2× screen.
 export const PHOTO_MAX_EDGE = 1200;
+// For a photo the model reads: small print blurs at 1200.
+export const SCAN_MAX_EDGE = 2000;
 
 // Scales a size down to fit within `max` on its longest side. Never scales up.
 export function fitWithin(width: number, height: number, max: number) {
@@ -91,6 +93,11 @@ export async function preparePhoto(file: Blob, crop?: SquareCrop): Promise<Blob>
   return encode(await openImage(file), crop);
 }
 
+// A larger copy of the whole photo, for reading a bag's label.
+export async function prepareScan(file: Blob): Promise<Blob> {
+  return encode(await openImage(file), undefined, SCAN_MAX_EDGE);
+}
+
 // A shrunk, upright preview to crop on, and the photo's own upright size, which a crop is judged by.
 export async function prepareCropPreview(
   file: Blob,
@@ -100,11 +107,15 @@ export async function prepareCropPreview(
   return { preview: await encode(image), width, height };
 }
 
-async function encode(image: OpenedImage, crop?: SquareCrop): Promise<Blob> {
+async function encode(
+  image: OpenedImage,
+  crop?: SquareCrop,
+  maxEdge = PHOTO_MAX_EDGE,
+): Promise<Blob> {
   const { sx, sy, sw, sh } = crop
     ? cropRect(image.width, image.height, crop)
     : { sx: 0, sy: 0, sw: image.width, sh: image.height };
-  const { width, height } = fitWithin(sw, sh, PHOTO_MAX_EDGE);
+  const { width, height } = fitWithin(sw, sh, maxEdge);
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;

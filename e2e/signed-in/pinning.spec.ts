@@ -8,12 +8,12 @@ test.beforeEach(async ({ page }) => {
 // Adds a coffee through the form, as someone would, and comes back to the shelf.
 async function addCoffee(page: Page, name: string) {
   await page.goto('/coffees');
-  await page.getByRole('button', { name: 'Add coffee' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add coffee' });
-  await dialog.getByLabel('Coffee name').fill(name);
-  await dialog.getByLabel('Roaster').fill('E2E Roasters');
-  await dialog.getByRole('button', { name: 'Add coffee' }).click();
-  await expect(page).toHaveURL(/\/coffees\/[^/]+$/);
+  await page.getByRole('link', { name: 'Add coffee' }).click();
+  const form = page.getByRole('form', { name: 'Add coffee' });
+  await form.getByLabel('Coffee name').fill(name);
+  await form.getByLabel('Roaster', { exact: true }).fill('E2E Roasters');
+  await form.getByRole('button', { name: 'Add coffee' }).click();
+  await expect(page).toHaveURL(/\/coffees\/(?!new$)[^/]+$/);
 }
 
 test('pin a coffee to the top of the shelf, and it stays pinned', async ({ page }) => {

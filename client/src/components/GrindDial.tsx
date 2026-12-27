@@ -207,7 +207,7 @@ export default function GrindDial({
               max={scale.max}
               step={scale.step}
               value={hasValue ? Math.min(scale.max, Math.max(scale.min, number)) : scale.min}
-              className={hasValue ? undefined : 'idle'}
+              className={hasValue ? 'slider' : 'slider idle'}
               onChange={(e) => onChange(e.target.value)}
               // Empty, the range already sits at its minimum, so choosing that fires no change.
               onClick={hasValue ? undefined : (e) => onChange(e.currentTarget.value)}

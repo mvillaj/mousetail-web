@@ -160,68 +160,6 @@
   position: relative;
   padding-top: var(--reserve);
 }
-.grind-dial-track input[type='range'] {
-  -webkit-appearance: none;
-  appearance: none;
-  display: block;
-  height: var(--thumb);
-  margin: 0;
-  background: transparent;
-  cursor: pointer;
-  --filled: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--fill));
-}
-.grind-dial-track input[type='range']::-webkit-slider-runnable-track {
-  height: 6px;
-  border-radius: 999px;
-  background: linear-gradient(
-    to right,
-    var(--action) var(--filled),
-    var(--border-strong) var(--filled)
-  );
-}
-.grind-dial-track input[type='range']::-moz-range-track {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--border-strong);
-}
-.grind-dial-track input[type='range']::-moz-range-progress {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--action);
-}
-.grind-dial-track input[type='range']::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: var(--thumb);
-  height: var(--thumb);
-  margin-top: calc((6px - var(--thumb)) / 2);
-  border-radius: 50%;
-  background: var(--action);
-  border: 3px solid var(--field);
-  transition: transform 0.2s var(--spring);
-}
-.grind-dial-track input[type='range']::-moz-range-thumb {
-  width: var(--thumb);
-  height: var(--thumb);
-  box-sizing: border-box;
-  border-radius: 50%;
-  background: var(--action);
-  border: 3px solid var(--field);
-}
-.grind-dial-track input[type='range']:active::-webkit-slider-thumb {
-  transform: scale(1.12);
-}
-/* The global input:focus border and ring would box the whole slider; the thumb shows keyboard focus instead. */
-.grind-dial-track input[type='range']:focus {
-  border-color: transparent;
-  box-shadow: none;
-}
-.grind-dial-track input[type='range']:focus-visible {
-  outline: none;
-}
-.grind-dial-track input[type='range']:focus-visible::-webkit-slider-thumb,
-.grind-dial-track input[type='range']:focus-visible::-moz-range-thumb {
-  box-shadow: 0 0 0 4px var(--focus-ring);
-}
 .grind-dial-track input.idle {
   opacity: 0.5;
 }
@@ -282,8 +220,7 @@
   color: var(--text-dim);
 }
 @media (prefers-reduced-motion: reduce) {
-  .grind-dial-grounds polygon,
-  .grind-dial-track input[type='range']::-webkit-slider-thumb {
+  .grind-dial-grounds polygon {
     transition: none;
   }
 }

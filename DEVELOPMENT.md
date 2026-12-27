@@ -174,6 +174,13 @@ and the coffee form fills in: name, roaster, origin, varietal, process, roast
 level, altitude and tasting notes. It fills the form; you still check it and
 press save.
 
+Or scan a photo of the bag, which can also give the roast date. The browser sends
+a copy up to 2000 px on its long side, large enough for small print, and the server
+passes it to the model without storing it. A scan fills only blank fields, so a second photo
+of the back adds to the front. The first scan becomes the bag photo if there isn't
+one. A roast date that is ambiguous, in the future or really a best-by date is left
+blank.
+
 Given a link the server fetches the page itself. A
 shop page is mostly _other coffees_, so `server/src/lib/page-text.ts` drops
 navigation, headers, footers and the you-may-also-like rack, and puts the page's
@@ -183,7 +190,7 @@ addresses, with every redirect hop re-checked.
 
 Where the text names a place but not its country, the model may complete it, and
 any field filled that way is listed back to you as something to check, so you can
-tell what came off the page from what came from the model.
+tell what came off the page or bag from what came from the model.
 
 ## Profile suggestions
 

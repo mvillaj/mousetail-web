@@ -29,13 +29,13 @@ test('a published coffee is bylined with the username, not the real name', async
     await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
 
     await page.goto('/coffees');
-    await page.getByRole('button', { name: 'Add coffee' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Add coffee' });
-    await dialog.getByLabel('Coffee name').fill(coffee);
-    await dialog.getByLabel('Roaster').fill('E2E Roasters');
-    await dialog.getByLabel(/Publish to the shared library/).check();
-    await dialog.getByRole('button', { name: 'Add coffee' }).click();
-    await expect(page).toHaveURL(/\/coffees\/[^/]+$/);
+    await page.getByRole('link', { name: 'Add coffee' }).click();
+    const form = page.getByRole('form', { name: 'Add coffee' });
+    await form.getByLabel('Coffee name').fill(coffee);
+    await form.getByLabel('Roaster', { exact: true }).fill('E2E Roasters');
+    await form.getByLabel(/Publish to the shared library/).check();
+    await form.getByRole('button', { name: 'Add coffee' }).click();
+    await expect(page).toHaveURL(/\/coffees\/(?!new$)[^/]+$/);
 
     await page.goto('/explore');
     const card = page.locator('.coffee-card', {
@@ -60,13 +60,13 @@ test('your own published coffee has no Clone, and Hide mine takes it out of the 
 }) => {
   const coffee = `E2E Mine ${Date.now().toString(36)}`;
   await page.goto('/coffees');
-  await page.getByRole('button', { name: 'Add coffee' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add coffee' });
-  await dialog.getByLabel('Coffee name').fill(coffee);
-  await dialog.getByLabel('Roaster').fill('E2E Roasters');
-  await dialog.getByLabel(/Publish to the shared library/).check();
-  await dialog.getByRole('button', { name: 'Add coffee' }).click();
-  await expect(page).toHaveURL(/\/coffees\/[^/]+$/);
+  await page.getByRole('link', { name: 'Add coffee' }).click();
+  const form = page.getByRole('form', { name: 'Add coffee' });
+  await form.getByLabel('Coffee name').fill(coffee);
+  await form.getByLabel('Roaster', { exact: true }).fill('E2E Roasters');
+  await form.getByLabel(/Publish to the shared library/).check();
+  await form.getByRole('button', { name: 'Add coffee' }).click();
+  await expect(page).toHaveURL(/\/coffees\/(?!new$)[^/]+$/);
 
   await page.goto('/explore');
   const mine = page.getByRole('link', { name: coffee });

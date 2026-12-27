@@ -79,10 +79,11 @@ export default function Privacy() {
           measures page visits, and forwards mail sent to <ContactLink />.
         </li>
         <li>
-          <strong>Anthropic</strong> receives text only when you use a model feature: the bag text
-          or roaster page you give us when reading a bag, or a coffee&apos;s details and your
-          flavour goal when asking for a profile. When you paste a roaster link, our server fetches
-          that page, not your browser.
+          <strong>Anthropic</strong> receives data only when you use a model feature: the bag text,
+          roaster page or photo you give us when reading a bag, or a coffee&apos;s details and your
+          flavour goal when asking for a profile. A photo you scan is shrunk in your browser first,
+          which strips location data. When you paste a roaster link, our server fetches that page,
+          not your browser.
         </li>
         <li>
           <strong>Fellow</strong> receives your Fellow sign-in and the profiles you send, only if

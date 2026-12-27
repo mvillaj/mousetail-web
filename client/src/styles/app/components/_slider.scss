@@ -1,0 +1,73 @@
+/* A native range in the app's own track and thumb. `--fill`, 0 to 1, is how much of the track is coloured. */
+input[type='range'].slider {
+  --thumb: 22px;
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  height: var(--thumb);
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  --filled: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--fill));
+}
+input[type='range'].slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--action) var(--filled),
+    var(--border-strong) var(--filled)
+  );
+}
+input[type='range'].slider::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+input[type='range'].slider::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--action);
+}
+input[type='range'].slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc((6px - var(--thumb)) / 2);
+  border-radius: 50%;
+  background: var(--action);
+  border: 3px solid var(--field);
+  transition: transform 0.2s var(--spring);
+}
+input[type='range'].slider::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--action);
+  border: 3px solid var(--field);
+}
+input[type='range'].slider:active::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+/* The global input:focus border and ring would box the whole slider; the thumb shows keyboard focus instead. */
+input[type='range'].slider:focus {
+  border-color: transparent;
+  box-shadow: none;
+}
+input[type='range'].slider:focus-visible {
+  outline: none;
+}
+input[type='range'].slider:focus-visible::-webkit-slider-thumb,
+input[type='range'].slider:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+input[type='range'].slider:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (prefers-reduced-motion: reduce) {
+  input[type='range'].slider::-webkit-slider-thumb {
+    transition: none;
+  }
+}

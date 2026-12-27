@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Coffee } from '@brewlab/shared';
 import Coffees from '../Coffees';
@@ -290,12 +290,23 @@ describe('My coffees: pinning', () => {
 });
 
 describe('My coffees: the more menu', () => {
-  it('edits a coffee from its menu', async () => {
+  it('opens a coffee to edit from its menu', async () => {
     serve([coffee('cof_b', 'Peru', '2026-02-01')]);
-    renderShelf();
+    function Editor() {
+      const { pathname, state } = useLocation();
+      return <p>{`${pathname} from ${(state as { from: string }).from}`}</p>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/coffees']}>
+        <Routes>
+          <Route path="/coffees" element={<Coffees />} />
+          <Route path="/coffees/:id/edit" element={<Editor />} />
+        </Routes>
+      </MemoryRouter>,
+    );
     await userEvent.click(await screen.findByRole('button', { name: 'More for Peru' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
-    expect(await screen.findByRole('heading', { name: 'Edit coffee' })).toBeInTheDocument();
+    expect(await screen.findByText('/coffees/cof_b/edit from shelf')).toBeInTheDocument();
   });
 
   it('deletes a coffee from its menu', async () => {

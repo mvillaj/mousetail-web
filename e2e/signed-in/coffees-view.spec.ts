@@ -9,12 +9,12 @@ test('switch the shelf to a list, and find it a list on coming back', async ({ p
   // Unique per run, like coffees.spec.ts: the Clerk user outlives the database.
   const name = `E2E List ${Date.now()}`;
   await page.goto('/coffees');
-  await page.getByRole('button', { name: 'Add coffee' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add coffee' });
-  await dialog.getByLabel('Coffee name').fill(name);
-  await dialog.getByLabel('Roaster').fill('E2E Roasters');
-  await dialog.getByRole('button', { name: 'Add coffee' }).click();
-  await expect(page).toHaveURL(/\/coffees\/[^/]+$/);
+  await page.getByRole('link', { name: 'Add coffee' }).click();
+  const form = page.getByRole('form', { name: 'Add coffee' });
+  await form.getByLabel('Coffee name').fill(name);
+  await form.getByLabel('Roaster', { exact: true }).fill('E2E Roasters');
+  await form.getByRole('button', { name: 'Add coffee' }).click();
+  await expect(page).toHaveURL(/\/coffees\/(?!new$)[^/]+$/);
 
   await page.goto('/coffees');
   const views = page.getByRole('group', { name: 'Show coffees as' });

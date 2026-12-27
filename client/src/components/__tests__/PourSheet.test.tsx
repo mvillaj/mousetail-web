@@ -8,17 +8,22 @@ import PourSheet from '../PourSheet';
 const prepared = vi.hoisted(() => [] as unknown[]);
 // The size of the next photo picked.
 const crop = vi.hoisted(() => ({ width: 1600, height: 1200 }));
+// A test can hold a photo here while it's being prepared.
+const preparing = vi.hoisted(() => ({ until: Promise.resolve() }));
 vi.mock('../../lib/photo', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/photo')>()),
   preparePhoto: async (file: Blob, crop?: unknown) => {
     prepared.push(crop ?? null);
     return new Blob([file], { type: 'image/webp' });
   },
-  prepareCropPreview: async (file: Blob) => ({
-    preview: new Blob([file], { type: 'image/webp' }),
-    width: crop.width,
-    height: crop.height,
-  }),
+  prepareCropPreview: async (file: Blob) => {
+    await preparing.until;
+    return {
+      preview: new Blob([file], { type: 'image/webp' }),
+      width: crop.width,
+      height: crop.height,
+    };
+  },
 }));
 
 const SHOT = {
@@ -68,6 +73,7 @@ const pickPhoto = () =>
 beforeEach(() => {
   crop.width = 1600;
   crop.height = 1200;
+  preparing.until = Promise.resolve();
   vi.stubGlobal(
     'URL',
     Object.assign(URL, { createObjectURL: () => 'blob:preview', revokeObjectURL: () => {} }),
@@ -296,6 +302,16 @@ describe('PourSheet', () => {
     fireEvent.keyDown(frame, { key: 'ArrowLeft' });
     expect(frame.querySelector('img')?.getAttribute('style')).toBe(before);
     release();
+  });
+
+  it('holds Remove while a replacement is prepared, which would undo it', async () => {
+    open({ ...SHOT, photoUrl: '/api/photos/old' });
+    let ready = () => {};
+    preparing.until = new Promise((resolve) => (ready = resolve));
+    await pickPhoto();
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeDisabled();
+    ready();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Remove' })).toBeEnabled());
   });
 
   it('takes an existing photo down when it is removed', async () => {

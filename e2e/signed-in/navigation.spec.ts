@@ -83,10 +83,10 @@ test('a dialog opened while its page fades in covers the bars', async ({ page })
     });
   });
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'My coffees' }).click();
+  await page.getByRole('menuitem', { name: 'Grinders' }).click();
   await expect(page.locator('.top-menu')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Add coffee' }).first().click();
-  const dialog = page.getByRole('dialog', { name: 'Add coffee' });
+  await page.getByRole('button', { name: 'Add grinder' }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Add a grinder' });
   await expect(dialog).toBeVisible();
   expect(
     await page.evaluate(() => document.elementFromPoint(4, 4)?.closest('.overlay') != null),

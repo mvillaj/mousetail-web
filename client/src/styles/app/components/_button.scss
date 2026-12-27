@@ -73,6 +73,27 @@
   padding: 5px 13px;
   font-size: 0.84rem;
 }
+/* Unboxed: words, and an icon if there is one, in line with the text around them. */
+.btn.btn-text {
+  padding-inline: 0;
+  border-inline-width: 0;
+  background: transparent;
+  text-align: left;
+  white-space: normal;
+}
+.btn-text:not(.btn-danger) {
+  color: var(--text-dim);
+}
+.btn-text:not(.btn-danger):hover:not(:disabled) {
+  color: var(--text);
+}
+/* Quieter than a danger button until it's reached for. */
+.btn-text.btn-danger {
+  color: color-mix(in oklab, var(--bad) 82%, var(--text-dim));
+}
+.btn-text.btn-danger:hover:not(:disabled) {
+  color: var(--bad);
+}
 .btn-lg {
   min-height: 50px;
   padding: 12px 24px;

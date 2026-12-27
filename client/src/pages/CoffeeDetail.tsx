@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { AnimatePresence } from 'motion/react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   CalendarDays,
@@ -37,7 +37,6 @@ import {
 import { CoffeeDetailSkeleton } from './PageSkeleton';
 import { useElapsed } from '../hooks/useElapsed';
 import CardMenu from '../components/CardMenu';
-import CoffeeForm from '../components/CoffeeForm';
 import CoffeePhoto from '../components/CoffeePhoto';
 import DialInStrip from '../components/DialInStrip';
 import { FreezerDatesDialog, FreezerDialog } from '../components/FreezerDialogs';
@@ -325,7 +324,7 @@ export default function CoffeeDetail() {
   const coffee = useApi<Coffee>(requests.coffee);
   const shots = useApi<Shot[]>(requests.shots);
   const coffees = useApi<Coffee[]>('/coffees');
-  const [editing, setEditing] = useState(false);
+  const navigate = useNavigate();
   const [bagging, setBagging] = useState(false);
   // spareId null is the open bag.
   const [storing, setStoring] = useState<
@@ -434,7 +433,12 @@ export default function CoffeeDetail() {
               <CardMenu
                 label="More for this coffee"
                 items={[
-                  { label: 'Edit coffee', icon: Pencil, onSelect: () => setEditing(true) },
+                  {
+                    label: 'Edit coffee',
+                    icon: Pencil,
+                    onSelect: () =>
+                      navigate(`/coffees/${c.id}/edit`, { state: { from: 'coffee' } }),
+                  },
                   {
                     label: 'Add a bag',
                     icon: PackagePlus,
@@ -707,18 +711,6 @@ export default function CoffeeDetail() {
       </div>
 
       <AnimatePresence>
-        {editing ? (
-          <Modal key="editing" title="Edit coffee" onClose={() => setEditing(false)} wide>
-            <CoffeeForm
-              existing={c}
-              onSaved={() => {
-                setEditing(false);
-                void coffee.reload();
-                void coffees.reload();
-              }}
-            />
-          </Modal>
-        ) : null}
         {bagging ? (
           <BagDialog
             // Keyed by mode so reopening mid-exit in the other mode mounts a fresh dialog.

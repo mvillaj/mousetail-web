@@ -10,15 +10,15 @@ test('add a coffee, land on its page, and find it on the shelf', async ({ page }
   const name = `E2E Guji ${Date.now()}`;
 
   await page.goto('/coffees');
-  await page.getByRole('button', { name: 'Add coffee' }).click();
+  await page.getByRole('link', { name: 'Add coffee' }).click();
 
-  const dialog = page.getByRole('dialog', { name: 'Add coffee' });
-  await dialog.getByLabel('Coffee name').fill(name);
-  await dialog.getByLabel('Roaster').fill('E2E Roasters');
-  await dialog.getByRole('button', { name: 'Add coffee' }).click();
+  const form = page.getByRole('form', { name: 'Add coffee' });
+  await form.getByLabel('Coffee name').fill(name);
+  await form.getByLabel('Roaster', { exact: true }).fill('E2E Roasters');
+  await form.getByRole('button', { name: 'Add coffee' }).click();
 
   // Saving opens the new coffee's own page.
-  await expect(page).toHaveURL(/\/coffees\/[^/]+$/);
+  await expect(page).toHaveURL(/\/coffees\/(?!new$)[^/]+$/);
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 
   // After a full load, so it reached the API and not just local state.
@@ -35,20 +35,20 @@ test('finish a bag, start the next one, then put the coffee away', async ({ page
   };
 
   await page.goto('/coffees');
-  await page.getByRole('button', { name: 'Add coffee' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add coffee' });
-  await dialog.getByLabel('Coffee name').fill(name);
-  await dialog.getByLabel('Roaster').fill('E2E Roasters');
-  await dialog.getByLabel('Roast date').fill(daysAgo(20));
-  await dialog.getByRole('button', { name: 'Add coffee' }).click();
+  await page.getByRole('link', { name: 'Add coffee' }).click();
+  const form = page.getByRole('form', { name: 'Add coffee' });
+  await form.getByLabel('Coffee name').fill(name);
+  await form.getByLabel('Roaster', { exact: true }).fill('E2E Roasters');
+  await form.getByLabel('Roast date').fill(daysAgo(20));
+  await form.getByRole('button', { name: 'Add coffee' }).click();
 
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
   await expect(page.getByRole('img', { name: '20 days off roast, in its window' })).toBeVisible();
 
   await page.getByRole('button', { name: 'More for this coffee' }).click();
   await page.getByRole('menuitem', { name: 'Edit coffee' }).click();
-  const edit = page.getByRole('dialog', { name: 'Edit coffee' });
-  await edit.getByLabel('Roaster').fill('E2E Roasters & Co');
+  const edit = page.getByRole('form', { name: 'Edit coffee' });
+  await edit.getByLabel('Roaster', { exact: true }).fill('E2E Roasters & Co');
   await edit.getByRole('button', { name: 'Save changes' }).click();
   await expect(edit).toHaveCount(0);
   await expect(page.getByText('E2E Roasters & Co')).toBeVisible();
@@ -83,12 +83,12 @@ test('freeze a bag, find it in the freezer, then take it out', async ({ page }) 
   };
 
   await page.goto('/coffees');
-  await page.getByRole('button', { name: 'Add coffee' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add coffee' });
-  await dialog.getByLabel('Coffee name').fill(name);
-  await dialog.getByLabel('Roaster').fill('E2E Roasters');
-  await dialog.getByLabel('Roast date').fill(daysAgo(20));
-  await dialog.getByRole('button', { name: 'Add coffee' }).click();
+  await page.getByRole('link', { name: 'Add coffee' }).click();
+  const form = page.getByRole('form', { name: 'Add coffee' });
+  await form.getByLabel('Coffee name').fill(name);
+  await form.getByLabel('Roaster', { exact: true }).fill('E2E Roasters');
+  await form.getByLabel('Roast date').fill(daysAgo(20));
+  await form.getByRole('button', { name: 'Add coffee' }).click();
   await expect(page.getByRole('img', { name: '20 days off roast, in its window' })).toBeVisible();
 
   await page.getByRole('button', { name: 'More for this coffee' }).click();
@@ -134,21 +134,21 @@ test('add a bag photo, see it on the card, then take it down', async ({ page }) 
     return Array.from(new Uint8Array(await blob.arrayBuffer()));
   });
 
-  await page.getByRole('button', { name: 'Add coffee' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add coffee' });
-  await dialog.getByLabel('Coffee name').fill(name);
-  await dialog.getByLabel('Roaster').fill('E2E Roasters');
-  await dialog.locator('input[type="file"]').setInputFiles({
+  await page.getByRole('link', { name: 'Add coffee' }).click();
+  const form = page.getByRole('form', { name: 'Add coffee' });
+  await form.getByLabel('Coffee name').fill(name);
+  await form.getByLabel('Roaster', { exact: true }).fill('E2E Roasters');
+  await form.getByTestId('photo-input').setInputFiles({
     name: 'bag.jpg',
     mimeType: 'image/jpeg',
     buffer: Buffer.from(jpeg),
   });
-  await expect(dialog.getByRole('button', { name: 'Replace photo' })).toBeVisible();
+  await expect(form.getByRole('button', { name: 'Replace photo' })).toBeVisible();
 
   const upload = page.waitForRequest(
     (r) => r.method() === 'PUT' && /\/api\/coffees\/[^/]+\/photo$/.test(r.url()),
   );
-  await dialog.getByRole('button', { name: 'Add coffee' }).click();
+  await form.getByRole('button', { name: 'Add coffee' }).click();
   // Shrunk and re-encoded before it left the browser.
   const sent = (await upload).postDataBuffer()!;
   expect(sent.length).toBeLessThan(400_000);
@@ -168,17 +168,137 @@ test('add a bag photo, see it on the card, then take it down', async ({ page }) 
   await expect(cardPhoto).toBeVisible();
   await expect
     .poll(() => cardPhoto.evaluate((img: HTMLImageElement) => img.naturalWidth))
-    .toBe(900);
+    .toBe(1200);
 
   // Take it down from the card's menu; the roast tile stands in.
   await card.getByRole('button', { name: `More for ${name}` }).click();
   await page.getByRole('menuitem', { name: 'Edit' }).click();
-  const edit = page.getByRole('dialog', { name: 'Edit coffee' });
-  await edit.getByRole('button', { name: 'Remove' }).click();
+  const edit = page.getByRole('form', { name: 'Edit coffee' });
+  await edit.getByRole('button', { name: 'Remove photo' }).click();
   await edit.getByRole('button', { name: 'Save changes' }).click();
   await expect(edit).toBeHidden();
   await expect(card.locator('.coffee-photo-empty')).toBeVisible();
   await expect(card.locator('img')).toHaveCount(0);
+});
+
+test('scan a bag, check what it filled in, and save it with its photo', async ({ page }) => {
+  const name = `E2E Scan ${Date.now()}`;
+  await page.route('**/api/ai/status', (route) => route.fulfill({ json: { enabled: true } }));
+  await page.route('**/api/ai/extract-coffee-photo', (route) =>
+    route.fulfill({
+      json: {
+        name,
+        roaster: 'E2E Roasters',
+        origin: 'Colombia',
+        region: 'San Adolfo',
+        producer: null,
+        varietal: null,
+        process: 'washed',
+        roastLevel: null,
+        altitudeMasl: 1750,
+        roastDate: '2026-12-01',
+        tastingNotes: ['cocoa', 'orange'],
+        notFound: ['producer', 'varietal', 'roastLevel'],
+        derived: ['origin'],
+      },
+    }),
+  );
+  await page.goto('/coffees');
+  const jpeg = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 3024;
+    canvas.height = 4032;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#2a6f97';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), 'image/jpeg', 0.9));
+    return Array.from(new Uint8Array(await blob.arrayBuffer()));
+  });
+
+  await page.getByRole('link', { name: 'Add coffee' }).click();
+  const form = page.getByRole('form', { name: 'Add coffee' });
+  await expect(form.getByRole('button', { name: 'Scan bag' })).toBeEnabled();
+  await form.getByTestId('scan-input').setInputFiles({
+    name: 'bag.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from(jpeg),
+  });
+
+  await expect(form.getByLabel('Coffee name')).toHaveValue(name);
+  await expect(form.getByLabel('Roast date')).toHaveValue('2026-12-01');
+  await expect(form.getByText('Check origin')).toBeVisible();
+  await expect(form.getByRole('button', { name: 'Replace photo' })).toBeVisible();
+  await form.getByRole('button', { name: 'Add coffee' }).click();
+
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  await expect(page.locator('.bag-photo img')).toHaveAttribute('src', /^\/api\/photos\//);
+});
+
+test.describe('on a phone', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
+
+  test('scan a bag, frame its photo in the sheet, and save it', async ({ page }) => {
+    const name = `E2E Phone ${Date.now()}`;
+    await page.route('**/api/ai/status', (route) => route.fulfill({ json: { enabled: true } }));
+    await page.route('**/api/ai/extract-coffee-photo', (route) =>
+      route.fulfill({
+        json: {
+          name,
+          roaster: 'E2E Roasters',
+          origin: 'Colombia',
+          region: null,
+          producer: null,
+          varietal: null,
+          process: 'washed',
+          roastLevel: null,
+          altitudeMasl: null,
+          roastDate: null,
+          tastingNotes: [],
+          notFound: ['region'],
+          derived: [],
+        },
+      }),
+    );
+    await page.goto('/coffees/new');
+    const form = page.getByRole('form', { name: 'Add coffee' });
+    await expect(form.getByLabel('Coffee name')).toBeVisible();
+    const jpeg = await page.evaluate(async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1800;
+      canvas.height = 2400;
+      canvas.getContext('2d')!.fillRect(0, 0, 1800, 2400);
+      const blob = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), 'image/jpeg'));
+      return Array.from(new Uint8Array(await blob.arrayBuffer()));
+    });
+    await form.getByText('Fill in from the bag').tap();
+    await expect(form.getByRole('button', { name: 'Scan bag' })).toBeEnabled();
+    await form.getByTestId('scan-input').setInputFiles({
+      name: 'bag.jpg',
+      mimeType: 'image/jpeg',
+      buffer: Buffer.from(jpeg),
+    });
+
+    // Folded down to the result, with the rest a tap away.
+    await expect(form.getByLabel('Link or bag copy')).toBeHidden();
+    await expect(form.getByRole('heading', { name: 'Coffee details imported.' })).toBeVisible();
+    await expect(form.getByRole('button', { name: 'Scan another side' })).toBeVisible();
+
+    await form.getByRole('button', { name: 'Edit photo' }).tap();
+    const sheet = page.getByRole('dialog', { name: 'Edit photo' });
+    await sheet.getByRole('slider', { name: 'Zoom' }).fill('1.2');
+    await sheet.getByRole('button', { name: 'Done' }).tap();
+    await expect(sheet).toHaveCount(0);
+
+    // The bar comes to rest below the last field rather than over it.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const publish = await form.getByText('Publish to the shared library').boundingBox();
+    const bar = await form.getByRole('button', { name: 'Add coffee' }).boundingBox();
+    expect(publish!.y + publish!.height).toBeLessThan(bar!.y);
+
+    await form.getByRole('button', { name: 'Add coffee' }).tap();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await expect(page.locator('.bag-photo img')).toHaveAttribute('src', /^\/api\/photos\//);
+  });
 });
 
 test('keep a spare bag in the freezer, then open it as the next bag', async ({ page }) => {
@@ -190,12 +310,12 @@ test('keep a spare bag in the freezer, then open it as the next bag', async ({ p
   };
 
   await page.goto('/coffees');
-  await page.getByRole('button', { name: 'Add coffee' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add coffee' });
-  await dialog.getByLabel('Coffee name').fill(name);
-  await dialog.getByLabel('Roaster').fill('E2E Roasters');
-  await dialog.getByLabel('Roast date').fill(daysAgo(20));
-  await dialog.getByRole('button', { name: 'Add coffee' }).click();
+  await page.getByRole('link', { name: 'Add coffee' }).click();
+  const form = page.getByRole('form', { name: 'Add coffee' });
+  await form.getByLabel('Coffee name').fill(name);
+  await form.getByLabel('Roaster', { exact: true }).fill('E2E Roasters');
+  await form.getByLabel('Roast date').fill(daysAgo(20));
+  await form.getByRole('button', { name: 'Add coffee' }).click();
   await expect(page.getByRole('img', { name: '20 days off roast, in its window' })).toBeVisible();
 
   await page.getByRole('button', { name: 'More for this coffee' }).click();

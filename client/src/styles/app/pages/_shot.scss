@@ -158,7 +158,7 @@
 .pour-photo-cropping {
   cursor: default;
 }
-/* The window the cup photo is positioned in before it's cut to a square. */
+/* The window a cup or bag photo is positioned in before it's cut to a square. */
 .photo-crop {
   position: relative;
   overflow: hidden;
@@ -173,7 +173,7 @@
   outline: none;
   box-shadow: 0 0 0 4px var(--focus-ring);
 }
-.photo-crop img {
+.cropped-photo {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -181,6 +181,20 @@
   max-width: none;
   object-fit: cover;
   pointer-events: none;
+}
+.cropped-photo[data-pending] {
+  opacity: 0;
+}
+/* An animation, not a transition: a photo from this device can load before it's first drawn, with nothing to transition from. */
+@media (prefers-reduced-motion: no-preference) {
+  .cropped-photo:not([data-pending], [data-instant]) {
+    animation: cropped-photo-in 0.25s var(--ease-out);
+  }
+}
+@keyframes cropped-photo-in {
+  from {
+    opacity: 0;
+  }
 }
 .photo-crop-hint {
   position: absolute;
@@ -204,7 +218,7 @@
   flex-wrap: nowrap;
   align-items: center;
 }
-.pour-zoom {
+.photo-zoom {
   width: 96px;
 }
 .pour-choices {

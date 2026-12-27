@@ -18,7 +18,7 @@ I started Mousetail as a way to log my espresso shots and experiment with pressu
 - **Shot logging:** Record dose, yield, extraction time, temperature, pre-infusion, grind setting, and taste.
 - **Dial-in coach:** Get a suggestion for one adjustment to make on your next shot based on extraction time and taste.
 - **Grinder calibration:** Compare grind settings across grinders using estimated micron equivalents, with support for custom grinders and calibration.
-- **Coffee library:** Manage your coffees, import details from a roaster's website or bag text, and share or clone coffees through Explore.
+- **Coffee library:** Manage your coffees, import details from a roaster's website, bag text or a photo of the bag, and share or clone coffees through Explore.
 - **Profile studio:** Build multi-stage pressure profiles with a live pressure curve, starting from scratch or from Fellow's factory profiles.
 - **Profile suggestions:** Generate a starting profile based on a coffee's roast, process, altitude, and tasting notes.
 - **Fellow integration:** Connect your Fellow account to send custom profiles to your ES1.

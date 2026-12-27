@@ -10,6 +10,7 @@ import {
   fitWithin,
   openImage,
   preparePhoto,
+  prepareScan,
 } from '../photo';
 
 describe('fitWithin', () => {
@@ -151,6 +152,12 @@ describe('preparePhoto', () => {
     encodes = { 'image/webp': 'image/webp' };
     await preparePhoto(new Blob());
     expect(drawn).toEqual([0, 0, 2400, 1800, 0, 0, 1200, 900]);
+  });
+
+  it('keeps a scan larger, so small print stays legible', async () => {
+    encodes = { 'image/webp': 'image/webp' };
+    await prepareScan(new Blob());
+    expect(drawn).toEqual([0, 0, 2400, 1800, 0, 0, 2000, 1500]);
   });
 
   it('cuts out just the square when given a crop', async () => {

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import { useId, useRef, useState, type CSSProperties } from 'react';
 import { Camera, Coffee } from 'lucide-react';
 import { AnimatePresence, type Transition } from 'motion/react';
 import * as m from 'motion/react-m';
@@ -11,16 +11,11 @@ import {
 } from '@brewlab/shared';
 import { api } from '../lib/api';
 import { LATTE_ART_LABELS, MILK_DRINK_LABELS } from '../lib/format';
-import {
-  CENTRED,
-  maxCropZoom,
-  prepareCropPreview,
-  preparePhoto,
-  type SquareCrop,
-} from '../lib/photo';
+import { preparePhoto } from '../lib/photo';
+import { usePhotoEdit } from '../hooks/usePhotoEdit';
 import { Plus } from './NavIcons';
 import FadeInPhoto from './FadeInPhoto';
-import PhotoCrop from './PhotoCrop';
+import PhotoCrop, { PhotoZoom } from './PhotoCrop';
 import { Banner, Working } from './ui';
 
 // The pattern row grows in under the drinks rather than pushing Save down in one jump.
@@ -91,21 +86,6 @@ function Choices<T extends string>({
   );
 }
 
-// What saving does to the photo: leave it, put up the square `crop` of this file, or take it down.
-type PhotoChange =
-  | { kind: 'keep' }
-  | {
-      kind: 'set';
-      file: Blob;
-      width: number;
-      height: number;
-      preview: string;
-      crop: SquareCrop;
-      // Set by the first crop change, so the drag hint goes however the photo was moved.
-      moved: boolean;
-    }
-  | { kind: 'remove' };
-
 // The milk drink, pattern and cup photo that followed a shot. Shown inside a Modal.
 export default function PourSheet({
   shot,
@@ -121,8 +101,14 @@ export default function PourSheet({
 }) {
   const [drink, setDrink] = useState<MilkDrink | null>(shot.milkDrink);
   const [pattern, setPattern] = useState<LatteArtPattern | null>(shot.latteArt);
-  const [photo, setPhoto] = useState<PhotoChange>({ kind: 'keep' });
-  const [preparing, setPreparing] = useState(false);
+  const {
+    photo,
+    shown: shownPhoto,
+    preparing,
+    pick,
+    changeCrop,
+    remove,
+  } = usePhotoEdit(shot.photoUrl);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -130,43 +116,21 @@ export default function PourSheet({
   const [photoHovered, setPhotoHovered] = useState(false);
   const [photoFocused, setPhotoFocused] = useState(false);
 
-  const preview = photo.kind === 'set' ? photo.preview : null;
-  useEffect(() => () => (preview ? URL.revokeObjectURL(preview) : undefined), [preview]);
-  const shownPhoto =
-    photo.kind === 'set' ? photo.preview : photo.kind === 'remove' ? null : shot.photoUrl;
-
   async function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     // Cleared so picking the same file again still fires a change.
     e.target.value = '';
     if (!file) return;
-    setPreparing(true);
     setError(null);
     try {
-      // The preview is shrunk and turned upright; the square is cut from the original on save.
-      const { preview, width, height } = await prepareCropPreview(file);
-      setPhoto({
-        kind: 'set',
-        file,
-        width,
-        height,
-        preview: URL.createObjectURL(preview),
-        crop: CENTRED,
-        moved: false,
-      });
+      await pick(file);
       // The box under the pointer is about to give way to the crop window, so it never sees the
       // pointer leave; reset here, or the plus is already "hovered" when Remove brings it back.
       setPhotoHovered(false);
       setPhotoFocused(false);
     } catch (err) {
       setError((err as Error).message);
-    } finally {
-      setPreparing(false);
     }
-  }
-
-  function changeCrop(update: (crop: SquareCrop) => SquareCrop) {
-    setPhoto((p) => (p.kind === 'set' ? { ...p, crop: update(p.crop), moved: true } : p));
   }
 
   function pickDrink(next: MilkDrink | null) {
@@ -267,20 +231,12 @@ export default function PourSheet({
           {shownPhoto ? (
             <div className="row pour-photo-controls">
               {photo.kind === 'set' ? (
-                <input
-                  type="range"
-                  className="pour-zoom"
-                  aria-label="Zoom"
-                  min={1}
-                  max={maxCropZoom(photo.width, photo.height)}
-                  step={0.01}
-                  value={photo.crop.zoom}
-                  onChange={(e) => {
-                    const zoom = Number(e.target.value);
-                    changeCrop((crop) => ({ ...crop, zoom }));
-                  }}
-                  // Too small to zoom at all: any closer and the square would come out blurry.
-                  disabled={saving || maxCropZoom(photo.width, photo.height) <= 1}
+                <PhotoZoom
+                  width={photo.width}
+                  height={photo.height}
+                  crop={photo.crop}
+                  onChange={changeCrop}
+                  disabled={saving}
                 />
               ) : null}
               <button
@@ -294,8 +250,9 @@ export default function PourSheet({
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
-                onClick={() => setPhoto(shot.photoUrl ? { kind: 'remove' } : { kind: 'keep' })}
-                disabled={saving}
+                onClick={remove}
+                // A replacement on its way would undo it.
+                disabled={preparing || saving}
               >
                 Remove
               </button>
