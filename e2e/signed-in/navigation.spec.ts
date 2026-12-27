@@ -268,6 +268,7 @@ test('the installed app keeps the tab bar, and a tab lights up when tapped', asy
   await page.goto('/');
   const tabs = page.locator('nav.tabbar');
   await expect(page.getByRole('button', { name: 'Menu' })).toHaveCount(0);
+  await expect(page.locator('.nav-install')).toHaveCount(0);
   const shots = tabs.getByRole('link', { name: 'Shots' });
   await expect(tabs.getByRole('link', { name: 'Home' })).toHaveClass(/active/);
 

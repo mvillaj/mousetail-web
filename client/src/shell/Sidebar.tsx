@@ -22,7 +22,15 @@ export function SidebarBrand() {
 const NAV_FADE = 52;
 
 // Scrolls on a short window, with edge fades and a pointer-only chevron; the scrollbar shows only while scrolling.
-export function SidebarNav({ groups, rail }: { groups: ReturnType<typeof navFor>; rail: boolean }) {
+export function SidebarNav({
+  groups,
+  rail,
+  onInstall,
+}: {
+  groups: ReturnType<typeof navFor>;
+  rail: boolean;
+  onInstall?: () => void;
+}) {
   const nav = useRef<HTMLElement>(null);
   const { above, below } = useScrollEdges(nav);
   const placedAt = useRef<number | null>(null);
@@ -106,7 +114,7 @@ export function SidebarNav({ groups, rail }: { groups: ReturnType<typeof navFor>
       data-settled={settled || undefined}
       style={gutterStyle}
     >
-      <Nav groups={groups} rail={rail} ref={nav} />
+      <Nav groups={groups} rail={rail} onInstall={onInstall} ref={nav} />
       <button
         type="button"
         className="nav-more"

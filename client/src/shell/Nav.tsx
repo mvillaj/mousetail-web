@@ -1,5 +1,7 @@
-import { useState, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { NavLink, matchPath } from 'react-router-dom';
+import { useActive } from '../hooks/useActive';
+import { Smartphone } from '../components/NavIcons';
 import { opensHere, type NavLinkDef, type navFor } from './navLinks';
 
 // The whole row, not just the 19px icon, triggers the icon's move.
@@ -53,6 +55,34 @@ function NavItem({
   );
 }
 
+function InstallItem({ rail, onInstall }: { rail: boolean; onInstall: () => void }) {
+  const [active, activeHandlers] = useActive();
+  const button = useRef<HTMLButtonElement>(null);
+  // It goes once used. Focus moves to the row above first, or a keyboard would start again from the top.
+  useLayoutEffect(() => {
+    const el = button.current;
+    return () => {
+      const above = el?.previousElementSibling;
+      if (document.activeElement === el && above instanceof HTMLElement) {
+        above.focus({ preventScroll: true });
+      }
+    };
+  }, []);
+  return (
+    <button
+      ref={button}
+      type="button"
+      className="nav-install"
+      onClick={onInstall}
+      title={rail ? 'Install Mousetail' : undefined}
+      {...activeHandlers}
+    >
+      <Smartphone className="nav-icon" animate={active} />
+      <span className="nav-text">Install Mousetail</span>
+    </button>
+  );
+}
+
 export default function Nav({
   groups,
   rail = false,
@@ -60,6 +90,7 @@ export default function Nav({
   from,
   going,
   onGo,
+  onInstall,
   ref,
 }: {
   groups: ReturnType<typeof navFor>;
@@ -71,6 +102,8 @@ export default function Nav({
   // The link tapped, until its page arrives.
   going?: string | null;
   onGo?: (to: string) => void;
+  // Left out where there is nothing to install.
+  onInstall?: () => void;
   ref?: RefObject<HTMLElement | null>;
 }) {
   return (
@@ -89,6 +122,9 @@ export default function Nav({
               onGo={onGo}
             />
           ))}
+          {group.section === 'About' && onInstall ? (
+            <InstallItem rail={rail} onInstall={onInstall} />
+          ) : null}
         </div>
       ))}
     </nav>

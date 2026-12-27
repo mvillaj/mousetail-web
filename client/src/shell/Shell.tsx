@@ -1,11 +1,14 @@
 import { Suspense, useRef, useState, type CSSProperties } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
+import { AnimatePresence } from 'motion/react';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useMachines } from '../lib/machines';
 import { slideProgress, useSidebar } from '../hooks/useSidebar';
 import { useScrollToTop } from '../hooks/useScrollToTop';
+import { useInstall } from '../hooks/useInstall';
 import { useStandalone } from '../hooks/useStandalone';
 import BrandLockup from '../components/BrandLockup';
+import InstallDialog from '../components/InstallDialog';
 import RailLabel from '../components/RailLabel';
 import PageErrorBoundary from '../components/PageErrorBoundary';
 import { PageFallback } from '../pages/PageSkeleton';
@@ -21,6 +24,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const nav = navFor(capabilities);
   const [more, setMore] = useState(false);
   const standalone = useStandalone();
+  const { canInstall, install, shownGuide, closeGuide } = useInstall();
 
   const sidebar = useSidebar();
   const aside = useRef<HTMLElement>(null);
@@ -52,7 +56,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     >
       <aside className="sidebar" ref={aside}>
         <SidebarBrand />
-        <SidebarNav groups={nav} rail={!sidebar.open} />
+        <SidebarNav
+          groups={nav}
+          rail={!sidebar.open}
+          onInstall={canInstall ? install : undefined}
+        />
         <button
           type="button"
           className="sidebar-toggle"
@@ -75,7 +83,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <BrandLockup />
         </Link>
         {/* Installed, the app has the tab bar and no browser bar to share the screen with. */}
-        {standalone ? null : <TopMenu groups={nav} header={header} />}
+        {standalone ? null : (
+          <TopMenu groups={nav} header={header} onInstall={canInstall ? install : undefined} />
+        )}
       </header>
 
       <main className="main">
@@ -100,6 +110,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <LogShotLink />
         </div>
       )}
+
+      <AnimatePresence>
+        {shownGuide ? <InstallDialog guide={shownGuide} onClose={closeGuide} /> : null}
+      </AnimatePresence>
     </div>
   );
 }

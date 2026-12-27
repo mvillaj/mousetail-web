@@ -105,6 +105,13 @@
   .nav-icon {
   color: var(--text);
 }
+/* As in the sidebar (.nav-install). */
+.top-menu-install {
+  color: var(--action-ink);
+}
+.top-menu-install .nav-icon {
+  color: var(--action);
+}
 .top-menu-label {
   flex: 1;
   min-width: 0;

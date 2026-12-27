@@ -1,4 +1,12 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render as renderBare,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { Link, MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { LazyMotion, domMax } from 'motion/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,6 +15,10 @@ import MoreSheet from '../shell/MoreSheet';
 import { navFor } from '../shell/navLinks';
 import { LOADING_DELAY_MS } from '../hooks/useDelayPassed';
 import { ThemeProvider } from '../lib/theme';
+import { ToastProvider } from '../components/Toast';
+
+// As main.tsx does: the shell shows toasts.
+const render = (ui: ReactNode) => renderBare(ui, { wrapper: ToastProvider });
 
 // As the installed app reports itself; jsdom has no matchMedia, so a plain tab otherwise.
 function stubStandalone() {
@@ -784,7 +796,7 @@ describe('loading', () => {
   });
 
   const renderLoading = () =>
-    render(
+    renderBare(
       <MemoryRouter>
         <ThemeProvider>
           <App />
