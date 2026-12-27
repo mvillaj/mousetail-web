@@ -110,6 +110,8 @@ describe('useInstall', () => {
   it('is unavailable in the installed app', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: query === '(display-mode: standalone)',
+      addEventListener: () => {},
+      removeEventListener: () => {},
     }));
     const hook = await load(CHROME);
     offer(() => Promise.resolve());

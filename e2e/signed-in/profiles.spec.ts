@@ -432,15 +432,16 @@ for (const { where, width, height, installed, insets } of PHONES) {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.getByRole('link', { name: '← profiles' }).click();
     await expect(page).toHaveURL(/\/profiles$/);
-    await expect(page.getByRole('link', { name: 'Log shot' })).toBeVisible();
+    await expect(page.locator('.tabbar')).toHaveCount(installed ? 1 : 0);
+    if (installed) await expect(page.getByRole('link', { name: 'Log shot' })).toBeVisible();
   });
 }
 
 for (const installed of [false, true]) {
-  const where = installed ? 'the installed app' : 'a phone browser';
-  test(`in ${where}, the navigation and the editor bar trade places on a tap, not on back`, async ({
-    page,
-  }) => {
+  const what = installed
+    ? 'in the installed app, the navigation and the editor bar trade places'
+    : 'in a phone browser, the editor bar comes up';
+  test(`${what} on a tap, not on back`, async ({ page }) => {
     if (installed) await asInstalledApp(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/profiles');
@@ -465,12 +466,15 @@ for (const installed of [false, true]) {
     await expect(nav).toBeHidden();
     // Both rest at the same height.
     await expect.poll(async () => (await edges(bar)).bottom).toBe(844 - 12);
-    expect(await takeMoves()).toEqual(['editor bar', 'navigation']);
+    expect(await takeMoves()).toEqual(installed ? ['editor bar', 'navigation'] : ['editor bar']);
 
     await page.getByRole('link', { name: '← profiles' }).click();
-    await expect(nav).toBeVisible();
-    await expect.poll(async () => (await edges(nav)).bottom).toBe(844 - 12);
-    expect(await takeMoves()).toEqual(['navigation']);
+    await expect(bar).toHaveCount(0);
+    if (installed) {
+      await expect(nav).toBeVisible();
+      await expect.poll(async () => (await edges(nav)).bottom).toBe(844 - 12);
+    }
+    expect(await takeMoves()).toEqual(installed ? ['navigation'] : []);
 
     await page.goBack();
     await expect(bar).toBeVisible();

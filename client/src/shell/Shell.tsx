@@ -6,16 +6,18 @@ import { useMachines } from '../lib/machines';
 import { slideProgress, useSidebar } from '../hooks/useSidebar';
 import { useScrollToTop } from '../hooks/useScrollToTop';
 import { useInstall } from '../hooks/useInstall';
+import { useWhatsNew } from '../hooks/useWhatsNew';
 import { useStandalone } from '../hooks/useStandalone';
 import BrandLockup from '../components/BrandLockup';
 import InstallDialog from '../components/InstallDialog';
 import RailLabel from '../components/RailLabel';
+import WhatsNewDialog from '../components/WhatsNewDialog';
 import PageErrorBoundary from '../components/PageErrorBoundary';
 import { PageFallback } from '../pages/PageSkeleton';
-import { navFor } from './navLinks';
+import { navFor, type WhatsNewEntry } from './navLinks';
 import { SidebarBrand, SidebarNav } from './Sidebar';
 import AccountSettings from './AccountSettings';
-import TabBar, { LogShotLink } from './TabBar';
+import TabBar from './TabBar';
 import TopMenu from './TopMenu';
 import MoreSheet from './MoreSheet';
 
@@ -25,6 +27,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [more, setMore] = useState(false);
   const standalone = useStandalone();
   const { canInstall, install, shownGuide, closeGuide } = useInstall();
+  const news = useWhatsNew();
+  const whatsNew: WhatsNewEntry | undefined = news.latest && {
+    unseen: news.unseen,
+    open: news.show,
+  };
+  const moreButton = useRef<HTMLButtonElement>(null);
 
   const sidebar = useSidebar();
   const aside = useRef<HTMLElement>(null);
@@ -59,6 +67,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         <SidebarNav
           groups={nav}
           rail={!sidebar.open}
+          whatsNew={whatsNew}
           onInstall={canInstall ? install : undefined}
         />
         <button
@@ -84,7 +93,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </Link>
         {/* Installed, the app has the tab bar and no browser bar to share the screen with. */}
         {standalone ? null : (
-          <TopMenu groups={nav} header={header} onInstall={canInstall ? install : undefined} />
+          <TopMenu
+            groups={nav}
+            header={header}
+            whatsNew={whatsNew}
+            onInstall={canInstall ? install : undefined}
+          />
         )}
       </header>
 
@@ -102,17 +116,38 @@ export default function Shell({ children }: { children: React.ReactNode }) {
 
       {standalone ? (
         <>
-          <TabBar moreOpen={more} onMore={() => setMore(true)} />
-          {more ? <MoreSheet groups={nav} onClose={() => setMore(false)} /> : null}
+          <TabBar
+            moreOpen={more}
+            onMore={() => setMore(true)}
+            unread={news.unseen}
+            moreRef={moreButton}
+          />
+          {more ? (
+            <MoreSheet
+              groups={nav}
+              whatsNew={
+                whatsNew && {
+                  ...whatsNew,
+                  // Its row leaves with the sheet, so the dialog MUST have the button to give focus back to.
+                  open: () => {
+                    moreButton.current?.focus();
+                    whatsNew.open();
+                  },
+                }
+              }
+              onClose={() => setMore(false)}
+            />
+          ) : null}
         </>
-      ) : (
-        <div className="tabbar">
-          <LogShotLink />
-        </div>
-      )}
+      ) : null}
 
       <AnimatePresence>
         {shownGuide ? <InstallDialog guide={shownGuide} onClose={closeGuide} /> : null}
+      </AnimatePresence>
+      <AnimatePresence>
+        {news.latest && news.open ? (
+          <WhatsNewDialog announcement={news.latest} onClose={news.close} />
+        ) : null}
       </AnimatePresence>
     </div>
   );

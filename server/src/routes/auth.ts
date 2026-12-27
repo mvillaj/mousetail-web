@@ -5,6 +5,7 @@ import { db, nowIso } from '../lib/db';
 import { deleteClerkUser, mirrorClerkProfile } from '../lib/accounts';
 import { isAdmin, isClerkNotFound, requireAuth, type AuthedRequest } from '../lib/auth';
 import { clerkErrorMessage, profileFromClerk } from '../lib/clerk-profile';
+import { savePresentedAnnouncement, saveSeenAnnouncement } from '../lib/announcements';
 import { markOnboarded } from '../lib/onboarding';
 import { savePublicIdentity } from '../lib/public-identity';
 import { saveTempUnit } from '../lib/temp-unit';
@@ -23,6 +24,8 @@ type UserRow = {
   created_at: string;
   onboarded_at: string | null;
   temp_unit: PublicUser['tempUnit'];
+  last_seen_announcement: string | null;
+  last_presented_announcement: string | null;
 };
 
 const publicUser = (r: UserRow): PublicUser => ({
@@ -36,6 +39,8 @@ const publicUser = (r: UserRow): PublicUser => ({
   isAdmin: isAdmin(r.id),
   onboardedAt: r.onboarded_at ?? null,
   tempUnit: r.temp_unit,
+  lastSeenAnnouncement: r.last_seen_announcement,
+  lastPresentedAnnouncement: r.last_presented_announcement,
 });
 
 const readUser = (userId: string) =>
@@ -95,6 +100,23 @@ authRouter.patch('/me/temp-unit', requireAuth, (req: AuthedRequest, res) => {
     return;
   }
   res.json(readUser(req.userId!));
+});
+
+// Told about it, which is not the same as having read it. Both are safe to repeat, and an older id never replaces a newer one.
+authRouter.post('/me/announcement-presented', requireAuth, (req: AuthedRequest, res) => {
+  if (!savePresentedAnnouncement(db, req.userId!, req.body)) {
+    res.status(400).json({ error: 'Unknown announcement' });
+    return;
+  }
+  res.status(204).end();
+});
+
+authRouter.post('/me/announcement-seen', requireAuth, (req: AuthedRequest, res) => {
+  if (!saveSeenAnnouncement(db, req.userId!, req.body)) {
+    res.status(400).json({ error: 'Unknown announcement' });
+    return;
+  }
+  res.status(204).end();
 });
 
 // Local data goes first. If Clerk then fails, the next request provisions an empty bench and the user can retry.

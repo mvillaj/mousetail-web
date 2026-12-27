@@ -209,6 +209,15 @@ describe('Dashboard coach and finished bags', () => {
     expect(totals).toHaveTextContent('1day brewing in the past month');
   });
 
+  it('still offers to log a shot when the shots fail', () => {
+    answers = { ...loaded };
+    delete answers['/shots?limit=200'];
+    errors = { '/shots?limit=200': 'Request failed (500)' };
+    renderPage();
+    const coach = screen.getByText(/The coach needs your shots/).closest('section') as HTMLElement;
+    expect(within(coach).getByRole('link', { name: 'Log a shot' })).toHaveAttribute('href', '/log');
+  });
+
   it('names the totals when only they fail', () => {
     answers = {
       ...loaded,

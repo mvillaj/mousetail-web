@@ -55,8 +55,8 @@ export default function Loading({ shell }: { shell: boolean }) {
         <PageSkeleton pathname={pathname} />
       </main>
 
-      <div className="tabbar" aria-hidden="true">
-        {standalone ? (
+      {standalone ? (
+        <div className="tabbar" data-home={pathname === '/' || undefined} aria-hidden="true">
           <span className="tabbar-pill">
             {[0, 1, 2, 3].map((i) => (
               <span className="tab" key={i}>
@@ -64,9 +64,9 @@ export default function Loading({ shell }: { shell: boolean }) {
               </span>
             ))}
           </span>
-        ) : null}
-        <span className="tab-log" />
-      </div>
+          <span className="tab-log" />
+        </div>
+      ) : null}
     </div>
   );
 }

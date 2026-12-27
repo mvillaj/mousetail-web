@@ -5,7 +5,7 @@ import { useScrollEdges } from '../hooks/useScrollEdges';
 import { useScrolling } from '../hooks/useScrolling';
 import BrandLockup from '../components/BrandLockup';
 import BrandRing from '../components/BrandRing';
-import type { navFor } from './navLinks';
+import type { WhatsNewEntry, navFor } from './navLinks';
 import Nav from './Nav';
 
 // The rail shows the ring; open, its drop runs along as the word is written. All in the stylesheet.
@@ -25,10 +25,12 @@ const NAV_FADE = 52;
 export function SidebarNav({
   groups,
   rail,
+  whatsNew,
   onInstall,
 }: {
   groups: ReturnType<typeof navFor>;
   rail: boolean;
+  whatsNew?: WhatsNewEntry;
   onInstall?: () => void;
 }) {
   const nav = useRef<HTMLElement>(null);
@@ -114,7 +116,7 @@ export function SidebarNav({
       data-settled={settled || undefined}
       style={gutterStyle}
     >
-      <Nav groups={groups} rail={rail} onInstall={onInstall} ref={nav} />
+      <Nav groups={groups} rail={rail} whatsNew={whatsNew} onInstall={onInstall} ref={nav} />
       <button
         type="button"
         className="nav-more"

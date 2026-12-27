@@ -100,7 +100,10 @@ collect on `main` and ship together. A release gets a version, `0.MINOR.PATCH`,
 kept in the root `package.json` (the workspace packages stay at `0.1.0`).
 
 1. In a PR, bump the root `version`: the minor for anything new, the patch for
-   fixes only.
+   fixes only. If it carries a new What's new announcement
+   (`client/src/lib/announcements.ts`), set its `publishedOn`, and the date in its
+   id, to that day, never a later one: people who join from then on aren't shown it.
+   Its `toast` says what they can now do; the toast is shown once, on the dashboard.
 2. Once it is merged, publish the release, which also creates the tag:
    `gh release create v0.6.0 --target main --generate-notes`.
    CI tests that commit again, then waits for approval of the `production`

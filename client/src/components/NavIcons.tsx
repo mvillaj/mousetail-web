@@ -199,6 +199,20 @@ export const Sprout: NavIcon = (p) => (
   </Svg>
 );
 
+// What's new: the megaphone tilts up and calls.
+export const Megaphone: NavIcon = (p) => (
+  <Svg {...p}>
+    <m.g
+      variants={wiggle({ rotate: [0, -12, 4, -6, 0] }, { duration: 0.6, ease: 'easeInOut' })}
+      style={{ originX: 0.2, originY: 0.7 }}
+    >
+      <path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z" />
+      <path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14" />
+      <path d="M8 6v8" />
+    </m.g>
+  </Svg>
+);
+
 // Changelog: the book flexes, spine and covers together.
 export const BookOpen: NavIcon = (p) => (
   <Svg {...p}>

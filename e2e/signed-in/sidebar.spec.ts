@@ -407,10 +407,10 @@ test('a window made shorter keeps the current page in the menu', async ({ page }
   await expect.poll(inView).toBe(true);
 });
 
-test('phones keep the tab bar, with no rail', async ({ page }) => {
+test('phones have the menu, with no rail', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto('/shots');
   await expect(heading(page)).toBeVisible();
   await expect(sidebar(page)).toBeHidden();
-  await expect(page.locator('.tabbar')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
 });

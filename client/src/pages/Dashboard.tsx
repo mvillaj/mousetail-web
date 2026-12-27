@@ -250,7 +250,15 @@ export default function Dashboard() {
             ) : shots.error ? (
               <section className="coach is-empty">
                 <ShotGlass yieldG={0} width={100} className="coach-glass" saucer />
-                <p className="coach-reason">The coach needs your shots, and they didn't load.</p>
+                <div>
+                  <p className="coach-reason">The coach needs your shots, and they didn't load.</p>
+                </div>
+                <div className="coach-actions">
+                  <Link className="btn btn-primary" to="/log">
+                    <Plus aria-hidden="true" />
+                    Log a shot
+                  </Link>
+                </div>
               </section>
             ) : nothingOpen ? (
               <section className="coach is-empty" aria-label="What to change next">

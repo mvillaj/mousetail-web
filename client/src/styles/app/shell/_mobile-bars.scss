@@ -1,6 +1,6 @@
 @use '../breakpoints' as bp;
 
-/* Phone and tablet: a slim top bar, and a floating tab bar with Log shot beside it. */
+/* Phone and tablet: a slim top bar, and in the installed app a floating tab bar with Log shot beside it. */
 .topbar,
 .tabbar {
   display: none;
@@ -41,6 +41,10 @@
     /* Where the bar's top edge sits; anything fixed above the bar clears this. */
     --tabbar-top: calc(var(--tabbar-gap) + var(--tabbar-height));
   }
+  /* A browser tab has no bar, only an edge to keep clear of. An editor's own bar still needs the room. */
+  :root:not(:has(.tabbar, .profile-editor)) {
+    --tabbar-top: calc(env(safe-area-inset-bottom) + 6px);
+  }
 
   .tabbar {
     --tabbar-fold: 0.4s var(--spring);
@@ -79,6 +83,14 @@
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     width: calc(100% - var(--tab-size) - 10px);
+  }
+  /* The dashboard has a Log a shot button of its own, so the pill takes the whole width. */
+  .tabbar[data-home] .tabbar-pill {
+    width: 100%;
+  }
+  .tabbar[data-home] .tab-log {
+    opacity: 0;
+    visibility: hidden;
   }
   /* Folded: icon-sized tabs, so the pill pulls in to the left and the page shows beside it. */
   .tabbar[data-minimized] .tabbar-pill {
@@ -181,9 +193,16 @@
   /* The pill's material around a Crema disc, inset as far as the highlight is in the pill. */
   .tab-log {
     flex: none;
-    /* On its own in a browser tab, it keeps to the right. */
-    margin-left: auto;
+    /* Out of the row, so the pill can grow and shrink beside it. */
+    position: absolute;
+    right: 0;
+    bottom: 0;
     width: var(--tab-size);
+    transition:
+      height var(--tabbar-fold),
+      width var(--tabbar-fold),
+      opacity var(--motion-popover) var(--ease-out),
+      visibility var(--motion-popover);
   }
   .tab-log-disc {
     display: grid;
@@ -228,7 +247,7 @@
   .main {
     padding: 24px 18px calc(var(--tabbar-top) + 28px);
   }
-  /* Phones use the tab bar's Log shot; a second one only pushes the coach down. */
+  /* Phones have it in the menu or the tab bar; a second one only pushes the coach down. */
   .page-head .head-log {
     display: none;
   }
@@ -288,7 +307,7 @@
 .sheet .nav-label {
   display: none;
 }
-.sheet .nav a {
+.sheet :is(.nav a, .nav-button) {
   min-height: 48px;
   background: var(--surface-2);
   min-width: 0;
@@ -299,14 +318,14 @@
 /* As in the phone menu, a tap washes the tile only while the finger is down. A touch also leaves its
    hover behind, which would keep the label dark. */
 @media (hover: none) {
-  .sheet .nav a:not(.active) {
+  .sheet :is(.nav a, .nav-button):not(.active) {
     transition: background var(--motion-settle) ease-out;
   }
-  .sheet .nav a:active:not(.active) {
+  .sheet :is(.nav a, .nav-button):active:not(.active) {
     background: color-mix(in oklab, var(--text) 8%, var(--surface-2));
     transition-duration: 0s;
   }
-  .sheet .nav a:hover:not(.active) {
+  .sheet :is(.nav a, .nav-button):hover:not(.active) {
     color: var(--text-dim);
   }
 }

@@ -635,7 +635,7 @@ export function ShotsHead({ back }: { back?: { back: string } }) {
   return (
     <div className="page-head spread">
       <h1>Shot log</h1>
-      {/* Phones have the tab bar's Log shot; head-log hides this one there. */}
+      {/* Phones have it in the menu or the tab bar; head-log hides this one there. */}
       <Link className="btn btn-primary head-log" to="/log" state={back}>
         Log a shot
       </Link>

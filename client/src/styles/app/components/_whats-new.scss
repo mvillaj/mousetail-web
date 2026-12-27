@@ -1,0 +1,86 @@
+/* One featured improvement, then the rest as ruled rows. */
+.whats-new-featured img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 18px;
+  border: 1px solid var(--divider-subtle);
+  border-radius: var(--radius-sm);
+}
+.whats-new-featured h3 {
+  font-size: 1.55rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+  font-variation-settings: 'opsz' 36;
+}
+.whats-new-featured p {
+  max-width: 56ch;
+  margin: 8px 0 0;
+  color: var(--text-dim);
+}
+.whats-new-featured .text-action {
+  margin-top: 14px;
+}
+.whats-new-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.whats-new-featured + .whats-new-list {
+  margin-top: 24px;
+  border-top: 1px solid var(--divider-subtle);
+}
+.whats-new-list li {
+  display: flex;
+  gap: 14px;
+  padding: 14px 0;
+}
+.whats-new-list li + li {
+  border-top: 1px solid var(--divider-subtle);
+}
+.whats-new-list li:last-child {
+  padding-bottom: 0;
+}
+.whats-new-list li > svg {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  /* Level with the title's capitals. */
+  margin-top: 2px;
+  color: var(--text-dim);
+}
+.whats-new-list h3 {
+  font-family: var(--sans);
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.whats-new-list .text-action {
+  margin-top: 6px;
+  font-size: 0.88rem;
+}
+.whats-new-list p {
+  margin: 1px 0 0;
+  font-size: 0.9rem;
+  color: var(--text-dim);
+}
+
+/* On an icon's corner in the navigation, until the latest announcement is seen. */
+.unread-mark {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.unread-dot {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--action);
+}
+:root[data-theme='dark'][data-finish='black'] .unread-dot {
+  background: var(--text);
+}

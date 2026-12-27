@@ -97,12 +97,41 @@
   padding: 0 12px;
   font-weight: 500;
 }
-.top-menu-item:is([data-active], [data-going]) .nav-icon {
+.top-menu-item:not(.top-menu-quick):is([data-active], [data-going]) .nav-icon {
   color: var(--action);
 }
 :root[data-theme='dark'][data-finish='black']
-  .top-menu-item:is([data-active], [data-going])
+  .top-menu-item:not(.top-menu-quick):is([data-active], [data-going])
   .nav-icon {
+  color: var(--text);
+}
+/* Log a shot: a row like the rest, given its weight by the disc. */
+.top-menu-quick .top-menu-row {
+  min-height: 58px;
+  padding: 0 12px 0 8px;
+  font-size: 1.06rem;
+}
+.top-menu-disc {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--action);
+}
+.top-menu-disc .nav-icon {
+  width: 21px;
+  height: 21px;
+  color: var(--on-action);
+}
+.top-menu-arrow {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: var(--action);
+}
+:root[data-theme='dark'][data-finish='black'] .top-menu-arrow {
   color: var(--text);
 }
 /* As in the sidebar (.nav-install). */
@@ -157,23 +186,9 @@
 [role='group']:first-child > .top-menu-group {
   padding-top: 6px;
 }
-/* Sets About apart from the Settings section above it. */
+/* Sets Log a shot and About apart from the sections between them. */
 .top-menu-sep {
   height: 1px;
   margin: 6px 12px;
   background: var(--border);
-}
-/* Restates the tab bar's fold, which this would otherwise replace. */
-.tab-log {
-  transition:
-    height var(--tabbar-fold),
-    width var(--tabbar-fold),
-    opacity var(--motion-popover) var(--ease-out),
-    scale var(--motion-popover) var(--ease-out);
-}
-/* Log shot can't be reached past the open menu, and the menu's foot would overlap it. */
-.shell:has(.top-menu-trigger[data-popup-open]) .tab-log {
-  opacity: 0;
-  scale: 0.8;
-  pointer-events: none;
 }

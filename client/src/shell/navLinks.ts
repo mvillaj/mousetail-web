@@ -12,6 +12,12 @@ export interface NavLinkDef {
   show: boolean;
 }
 
+// Opens a dialog over the current page, so it is not a link.
+export interface WhatsNewEntry {
+  unseen: boolean;
+  open: () => void;
+}
+
 export function navFor(caps: MachineCapabilities) {
   const groups: { section: string; links: NavLinkDef[] }[] = [
     {

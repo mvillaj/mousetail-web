@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 import { useGoing } from '../hooks/useGoing';
 import { usePageScrollLock } from '../hooks/usePageScrollLock';
 import { MOTION } from '../lib/motion';
-import type { navFor } from './navLinks';
+import type { WhatsNewEntry, navFor } from './navLinks';
 import Nav from './Nav';
 import AccountSettings from './AccountSettings';
 
@@ -15,9 +15,11 @@ const SHEET_OUT_MS = MOTION.exit * 1000;
 
 export default function MoreSheet({
   groups,
+  whatsNew,
   onClose,
 }: {
   groups: ReturnType<typeof navFor>;
+  whatsNew?: WhatsNewEntry;
   onClose: () => void;
 }) {
   const location = useLocation();
@@ -66,7 +68,22 @@ export default function MoreSheet({
         </div>
         <div className="sheet-body">
           {/* The page it opened on stays marked, so no other tile lights up as it goes. */}
-          <Nav groups={rest} short from={opened.pathname} going={going} onGo={setGoing} />
+          <Nav
+            groups={rest}
+            short
+            from={opened.pathname}
+            going={going}
+            onGo={setGoing}
+            whatsNew={
+              whatsNew && {
+                ...whatsNew,
+                open: () => {
+                  close();
+                  whatsNew.open();
+                },
+              }
+            }
+          />
           <AccountSettings inline />
         </div>
       </div>

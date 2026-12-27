@@ -37,6 +37,12 @@ test('a shot is logged on its own page, then the coach answers in place', async 
   const coach = page.getByRole('region', { name: 'What to change next' });
   await expect(coach.getByRole('heading', { name: /finer/ })).toBeVisible();
 
+  // A phone browser has no tab bar to leave by, so Done stays.
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(coach.getByRole('link', { name: 'Done' })).toBeVisible();
+  if (desktop) await page.setViewportSize(desktop);
+
   // The next shot follows this one: the recipe carries over, time and yield are measured again.
   await coach.getByRole('button', { name: 'Log the next shot' }).click();
   await expect(page.getByLabel('Time (s)')).toHaveValue('');

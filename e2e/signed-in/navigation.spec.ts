@@ -120,13 +120,11 @@ test('in a browser tab, the phone menu goes where it is told, and the wordmark g
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/shots');
-  await expect(page.locator('nav.tabbar')).toHaveCount(0);
-  await expect(page.locator('.tabbar').getByRole('link', { name: 'Log shot' })).toBeVisible();
+  // Nothing floats over the page.
+  await expect(page.locator('.tabbar')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Menu' }).click();
   const menu = page.getByRole('menu', { name: 'Menu' });
-  // Out of reach past the open menu, so out of sight too.
-  await expect(page.locator('.tab-log')).toHaveCSS('opacity', '0');
   await expect(menu.getByRole('menuitem', { name: 'Shot log' })).toHaveAttribute(
     'aria-current',
     'page',
@@ -134,7 +132,6 @@ test('in a browser tab, the phone menu goes where it is told, and the wordmark g
   await menu.getByRole('menuitem', { name: 'Grinders' }).click();
   await expect(page).toHaveURL(/\/grinders$/);
   await expect(menu).toBeHidden();
-  await expect(page.locator('.tab-log')).toHaveCSS('opacity', '1');
 
   await page.locator('header.topbar').getByRole('link', { name: 'mousetail' }).click();
   await expect(page.getByRole('heading', { level: 1, name: /, E2E$/ })).toBeVisible();
@@ -299,4 +296,34 @@ test('the phone tab bar folds to icons on the way down, and opens on the way bac
 
   await page.mouse.wheel(0, -100);
   await expect(bar).not.toHaveAttribute('data-minimized');
+});
+
+test('in a browser tab, Log a shot is the first thing in the phone menu', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/coffees');
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  const menu = page.getByRole('menu', { name: 'Menu' });
+  const first = menu.getByRole('menuitem').first();
+  await expect(first).toHaveAccessibleName('Log a shot');
+  await first.click();
+  await expect(page).toHaveURL(/\/log$/);
+  await expect(menu).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Log shot' })).toBeVisible();
+});
+
+test('in the installed app, the dashboard leaves Log shot to its own button', async ({ page }) => {
+  await asInstalledApp(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const floating = page.locator('.tabbar').getByRole('link', { name: 'Log shot' });
+  const own = page
+    .locator('.main')
+    .getByRole('link', { name: /^Log (a|the next) shot$/ })
+    .filter({ visible: true });
+  await expect(own).toHaveCount(1);
+  await expect(floating).toHaveCount(0);
+
+  await own.click();
+  await expect(page).toHaveURL(/\/log$/);
+  await expect(floating).toBeVisible();
 });

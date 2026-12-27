@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useId,
   useRef,
@@ -15,11 +16,13 @@ import { Check, Palette } from 'lucide-react';
 import { EASE_OUT, MOTION, motionReady, popoverFade } from '../lib/motion';
 import { FINISHES, useTheme } from '../lib/theme';
 import { useGoing } from '../hooks/useGoing';
+import { PHONE_LAYOUT } from '../hooks/useMediaQuery';
 import { useOpenUntilNavigation } from '../hooks/useOpenUntilNavigation';
 import { THEMES } from '../components/Appearance';
 import MenuToggle from '../components/MenuToggle';
 import * as NavIcons from '../components/NavIcons';
-import { opensHere, type NavLinkDef, type navFor } from './navLinks';
+import UnreadMark from '../components/UnreadMark';
+import { opensHere, type NavLinkDef, type WhatsNewEntry, type navFor } from './navLinks';
 
 // After animate-ui's Base UI menubar: one highlight glides between the rows.
 const GLIDE: Transition = { type: 'spring', stiffness: 500, damping: 40 };
@@ -35,9 +38,6 @@ const menuDrop = () =>
     // Plain ease-out: EASE_OUT has the drop over by the second frame.
     transition: { duration: MOTION.enter, ease: 'easeOut' },
   }) as const;
-
-// The phone layout the menu lives in. Keep with $mobile-max in styles/app/_breakpoints.scss.
-const PHONE_LAYOUT = '(max-width: 860px)';
 
 function Popup({
   open,
@@ -195,13 +195,18 @@ interface Whereabouts {
   go: (to: string) => void;
 }
 
+const LOG_SHOT: NavLinkDef = { to: '/log', label: 'Log a shot', icon: NavIcons.Coffee, show: true };
+
 // One destination; the current page is tinted and dotted.
 function NavItem({
   link,
+  quick = false,
   layoutId,
   where,
 }: {
   link: NavLinkDef;
+  // The shortcut at the top: a larger row, its icon in a disc and an arrow after it.
+  quick?: boolean;
   layoutId: string;
   where: Whereabouts;
 }) {
@@ -212,7 +217,7 @@ function NavItem({
         <Link
           {...props}
           to={link.to}
-          className="top-menu-item"
+          className={`top-menu-item${quick ? ' top-menu-quick' : ''}`}
           data-active={active || undefined}
           data-going={where.going === link.to || undefined}
           aria-current={active ? 'page' : undefined}
@@ -226,11 +231,47 @@ function NavItem({
         >
           {highlighted ? <Highlight layoutId={layoutId} /> : null}
           <span className="top-menu-row">
-            <link.icon className="nav-icon" animate={highlighted} />
+            {quick ? (
+              <span className="top-menu-disc">
+                <link.icon className="nav-icon" animate={highlighted} />
+              </span>
+            ) : (
+              <link.icon className="nav-icon" animate={highlighted} />
+            )}
             <span className="top-menu-label">{link.label}</span>
-            {active ? <span className="top-menu-dot" aria-hidden="true" /> : null}
+            {active ? (
+              <span className="top-menu-dot" aria-hidden="true" />
+            ) : quick ? (
+              <NavIcons.ArrowRight className="top-menu-arrow" animate={highlighted} />
+            ) : null}
           </span>
         </Link>
+      )}
+    />
+  );
+}
+
+function WhatsNewItem({ layoutId, whatsNew }: { layoutId: string; whatsNew: WhatsNewEntry }) {
+  return (
+    <Menu.Item
+      render={(props, { highlighted }) => (
+        <div
+          {...props}
+          className="top-menu-item"
+          onClick={(e) => {
+            // First: it closes the menu, and takes focus as it does.
+            props.onClick?.(e);
+            whatsNew.open();
+          }}
+        >
+          {highlighted ? <Highlight layoutId={layoutId} /> : null}
+          <span className="top-menu-row">
+            <UnreadMark unread={whatsNew.unseen}>
+              <NavIcons.Megaphone className="nav-icon" animate={highlighted} />
+            </UnreadMark>
+            <span className="top-menu-label">What’s new</span>
+          </span>
+        </div>
       )}
     />
   );
@@ -241,10 +282,12 @@ function AboutMenu({
   links,
   glide,
   where,
+  whatsNew,
 }: {
   links: NavLinkDef[];
   glide: string;
   where: Whereabouts;
+  whatsNew?: WhatsNewEntry;
 }) {
   const [open, setOpen] = useOpenUntilNavigation();
   const within = links.some((l) => matchPath({ path: l.to, end: l.end ?? false }, where.pathname));
@@ -256,7 +299,9 @@ function AboutMenu({
           <div {...props} className="top-menu-item" data-active={within || undefined}>
             {highlighted ? <Highlight layoutId={glide} /> : null}
             <span className="top-menu-row">
-              <NavIcons.MessageCircleCode className="nav-icon" animate={highlighted} />
+              <UnreadMark unread={whatsNew?.unseen ?? false}>
+                <NavIcons.MessageCircleCode className="nav-icon" animate={highlighted} />
+              </UnreadMark>
               <span className="top-menu-label">About</span>
               {within ? <span className="top-menu-dot" aria-hidden="true" /> : null}
             </span>
@@ -265,7 +310,12 @@ function AboutMenu({
       />
       <Popup open={open} label="About" sideOffset={4}>
         {links.map((l) => (
-          <NavItem key={l.to} link={l} layoutId={`${glide}-about`} where={where} />
+          <Fragment key={l.to}>
+            {l.to === '/changelog' && whatsNew ? (
+              <WhatsNewItem layoutId={`${glide}-about`} whatsNew={whatsNew} />
+            ) : null}
+            <NavItem link={l} layoutId={`${glide}-about`} where={where} />
+          </Fragment>
         ))}
       </Popup>
     </Menu.SubmenuRoot>
@@ -301,10 +351,13 @@ function InstallItem({ glide, onInstall }: { glide: string; onInstall: () => voi
 export default function TopMenu({
   groups,
   header,
+  whatsNew,
   onInstall,
 }: {
   groups: ReturnType<typeof navFor>;
   header: RefObject<HTMLElement | null>;
+  // Left out where there is nothing to announce.
+  whatsNew?: WhatsNewEntry;
   // Left out where there is nothing to install.
   onInstall?: () => void;
 }) {
@@ -338,13 +391,17 @@ export default function TopMenu({
       <Menu.Trigger
         ref={trigger}
         className="btn btn-ghost btn-icon top-menu-trigger"
-        aria-label="Menu"
+        aria-label={whatsNew?.unseen ? 'Menu, unread' : 'Menu'}
         title="Menu"
       >
-        <MenuToggle open={open} />
+        <UnreadMark unread={whatsNew?.unseen ?? false}>
+          <MenuToggle open={open} />
+        </UnreadMark>
       </Menu.Trigger>
       {/* 12px below the bar, as far as the edge it keeps from the screen's side. */}
       <Popup open={open} label="Menu" sideOffset={12} anchor={header} drops>
+        <NavItem link={LOG_SHOT} quick layoutId={glide} where={where} />
+        <Menu.Separator className="top-menu-sep" />
         {sections.map((g) => (
           <Menu.Group key={g.section}>
             <GroupLabel>{g.section}</GroupLabel>
@@ -357,7 +414,21 @@ export default function TopMenu({
         {about.length > 0 ? (
           <>
             <Menu.Separator className="top-menu-sep" />
-            <AboutMenu links={about} glide={glide} where={where} />
+            <AboutMenu
+              links={about}
+              glide={glide}
+              where={where}
+              whatsNew={
+                whatsNew && {
+                  ...whatsNew,
+                  // As for Install, below.
+                  open: () => {
+                    trigger.current?.focus();
+                    whatsNew.open();
+                  },
+                }
+              }
+            />
           </>
         ) : null}
         {onInstall ? (

@@ -94,6 +94,50 @@
 .btn-text.btn-danger:hover:not(:disabled) {
   color: var(--bad);
 }
+/* Somewhere to go next, in the accent: words and an arrow that slides ahead, with no box or underline. */
+.text-action {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--action-ink);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color var(--motion-press);
+}
+/* A full touch target around one line of text. */
+.text-action::after {
+  content: '';
+  position: absolute;
+  inset: -10px -8px;
+}
+.text-action svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  transition: transform var(--motion-settle) var(--spring);
+}
+.text-action:hover {
+  color: var(--text);
+}
+.text-action:hover svg {
+  transform: translateX(3px);
+}
+.text-action:active {
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .text-action:hover svg {
+    transform: none;
+  }
+}
 .btn-lg {
   min-height: 50px;
   padding: 12px 24px;
