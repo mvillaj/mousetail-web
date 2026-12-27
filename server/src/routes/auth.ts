@@ -13,7 +13,19 @@ import { machinesFor } from './machines';
 
 export const authRouter: Router = Router();
 
-const publicUser = (r: any): PublicUser => ({
+type UserRow = {
+  id: string;
+  email: string;
+  display_name: string;
+  real_name: string | null;
+  username: string | null;
+  show_real_name: number;
+  created_at: string;
+  onboarded_at: string | null;
+  temp_unit: PublicUser['tempUnit'];
+};
+
+const publicUser = (r: UserRow): PublicUser => ({
   id: r.id,
   email: r.email,
   displayName: r.display_name,
@@ -27,7 +39,7 @@ const publicUser = (r: any): PublicUser => ({
 });
 
 const readUser = (userId: string) =>
-  publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(userId));
+  publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as UserRow);
 
 // Called on load to force first-sight provisioning before anything else needs the row; the bench rides along.
 authRouter.get('/me', requireAuth, (req: AuthedRequest, res) => {

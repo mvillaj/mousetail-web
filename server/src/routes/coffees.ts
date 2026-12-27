@@ -1,6 +1,7 @@
 import { Router, type Response } from 'express';
 import {
   coffeeInputSchema,
+  type CoffeeInput,
   freezeBagSchema,
   freezerStintSchema,
   newBagSchema,
@@ -63,7 +64,7 @@ coffeeRouter.get('/', (req: AuthedRequest, res) => {
 function writeCoffee(
   cid: string,
   ownerId: string,
-  data: any,
+  data: CoffeeInput,
   clonedFromId: string | null,
   createdAt: string,
 ) {
@@ -107,7 +108,7 @@ coffeeRouter.post('/', (req: AuthedRequest, res) => {
 coffeeRouter.patch('/:id', (req: AuthedRequest, res) => {
   const existing = db
     .prepare('SELECT * FROM coffees WHERE id = ? AND owner_id = ?')
-    .get(req.params.id, req.userId!) as any;
+    .get(req.params.id, req.userId!);
   if (!existing) {
     res.status(404).json({ error: 'Coffee not found' });
     return;
@@ -122,7 +123,7 @@ coffeeRouter.patch('/:id', (req: AuthedRequest, res) => {
   if (
     d.roastDate &&
     d.roastDate !== existing.roast_date &&
-    roastedAfterFreezing(db, existing.id, d.roastDate)
+    roastedAfterFreezing(db, req.params.id, d.roastDate)
   ) {
     res.status(400).json({ error: "Roast date can't be after the freeze date" });
     return;
@@ -294,12 +295,12 @@ coffeeRouter.delete('/:id/photo', (req: AuthedRequest, res) => {
 
 // Copy someone else's published bag onto my shelf, private by default.
 coffeeRouter.post('/:id/clone', (req: AuthedRequest, res) => {
-  const src = db.prepare('SELECT * FROM coffees WHERE id = ?').get(req.params.id) as any;
+  const src = db.prepare('SELECT * FROM coffees WHERE id = ?').get(req.params.id);
   if (!src || (!src.is_public && src.owner_id !== req.userId)) {
     res.status(404).json({ error: 'Coffee not found' });
     return;
   }
-  if (clonesBy(db, req.userId!).has(src.id)) {
+  if (clonesBy(db, req.userId!).has(req.params.id)) {
     res.status(409).json({ error: 'You have already cloned this coffee.' });
     return;
   }
@@ -311,10 +312,10 @@ coffeeRouter.post('/:id/clone', (req: AuthedRequest, res) => {
       cid,
       req.userId!,
       { ...toCoffee(src), isPublic: false, roastDate: null },
-      src.id,
+      req.params.id,
       nowIso(),
     );
-    copyPhoto(db, src.id, cid, nowIso());
+    copyPhoto(db, req.params.id, cid, nowIso());
     db.exec('COMMIT');
   } catch (err) {
     db.exec('ROLLBACK');

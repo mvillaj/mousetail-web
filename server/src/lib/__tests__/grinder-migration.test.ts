@@ -71,9 +71,11 @@ function addGrinder(db: DatabaseSync, gid: string, builtInId: string, row: (type
 }
 
 function read(db: DatabaseSync, gid: string) {
-  const r = db
-    .prepare('SELECT scale, calibration, notes FROM grinders WHERE id = ?')
-    .get(gid) as any;
+  const r = db.prepare('SELECT scale, calibration, notes FROM grinders WHERE id = ?').get(gid) as {
+    scale: string;
+    calibration: string;
+    notes: string | null;
+  };
   return { scale: JSON.parse(r.scale), calibration: JSON.parse(r.calibration), notes: r.notes };
 }
 
@@ -135,7 +137,7 @@ test('shots keep the setting and microns they were logged with', () => {
 
   const shot = db
     .prepare('SELECT grind_setting, grind_microns FROM shots WHERE id = ?')
-    .get('sht_1') as any;
-  assert.equal(shot.grind_setting, 4);
-  assert.equal(shot.grind_microns, 262);
+    .get('sht_1');
+  assert.equal(shot?.grind_setting, 4);
+  assert.equal(shot?.grind_microns, 262);
 });

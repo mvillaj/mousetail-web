@@ -7,7 +7,7 @@ import { brotliCompressSync, constants as zlib } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
-import { DROP, WORD } from './src/components/brandMark';
+import { DROP, WORD } from './src/components/brandMark.ts';
 
 // Shared with index.html, which cannot import it.
 const DESCRIPTION =

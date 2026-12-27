@@ -40,7 +40,7 @@ profileRouter.use(requireAuth);
 profileRouter.get('/', (req: AuthedRequest, res) => {
   const rows = db
     .prepare(`${SELECT} WHERE p.user_id = ? ORDER BY p.updated_at DESC`)
-    .all(req.userId!) as any[];
+    .all(req.userId!);
   res.json(rows.map(toProfile));
 });
 
@@ -79,7 +79,7 @@ profileRouter.post('/', (req: AuthedRequest, res) => {
 profileRouter.patch('/:id', (req: AuthedRequest, res) => {
   const existing = db
     .prepare('SELECT * FROM brew_profiles WHERE id = ? AND user_id = ?')
-    .get(req.params.id, req.userId!) as any;
+    .get(req.params.id, req.userId!);
   if (!existing) {
     res.status(404).json({ error: 'Profile not found' });
     return;
@@ -153,7 +153,7 @@ profileRouter.delete('/:id', (req: AuthedRequest, res) => {
 
 // Copy a published profile — mine or someone else's — into my library.
 profileRouter.post('/:id/clone', (req: AuthedRequest, res) => {
-  const src = db.prepare('SELECT * FROM brew_profiles WHERE id = ?').get(req.params.id) as any;
+  const src = db.prepare('SELECT * FROM brew_profiles WHERE id = ?').get(req.params.id);
   if (!src || (!src.is_public && src.user_id !== req.userId)) {
     res.status(404).json({ error: 'Profile not found' });
     return;

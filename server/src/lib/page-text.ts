@@ -106,12 +106,14 @@ function productFacts(html: string): string[] {
       continue;
     }
     for (const node of Array.isArray(data) ? data : [data]) {
-      const d = node as Record<string, any>;
-      const type = String(d?.['@type'] ?? '');
-      if (!/product/i.test(type)) continue;
-      if (d.name) out.push(`Product: ${d.name}`);
-      const brand = typeof d.brand === 'string' ? d.brand : d.brand?.name;
-      if (brand) out.push(`Brand: ${brand}`);
+      const d = node as Record<string, unknown> | null;
+      if (!d || !/product/i.test(String(d['@type'] ?? ''))) continue;
+      if (d.name) out.push(`Product: ${decode(String(d.name))}`);
+      const brand =
+        typeof d.brand === 'string'
+          ? d.brand
+          : (d.brand as { name?: unknown } | undefined | null)?.name;
+      if (brand) out.push(`Brand: ${decode(String(brand))}`);
       if (d.description) {
         out.push(
           `Description: ${decode(String(d.description).replace(ANY_TAG, ' '))

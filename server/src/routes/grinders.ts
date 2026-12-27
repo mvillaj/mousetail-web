@@ -22,7 +22,7 @@ grinderRouter.use(requireAuth);
 grinderRouter.get('/', (req: AuthedRequest, res) => {
   const rows = db
     .prepare('SELECT * FROM grinders WHERE user_id = ? ORDER BY is_default DESC, created_at ASC')
-    .all(req.userId!) as any[];
+    .all(req.userId!);
   res.json(rows.map(toGrinder));
 });
 
@@ -61,7 +61,7 @@ grinderRouter.post('/', (req: AuthedRequest, res) => {
 grinderRouter.patch('/:id', (req: AuthedRequest, res) => {
   const existing = db
     .prepare('SELECT * FROM grinders WHERE id = ? AND user_id = ?')
-    .get(req.params.id, req.userId!) as any;
+    .get(req.params.id, req.userId!);
   if (!existing) {
     res.status(404).json({ error: 'Grinder not found' });
     return;
@@ -111,7 +111,7 @@ grinderRouter.post('/convert', (req: AuthedRequest, res) => {
   const load = (gid: string) => {
     const row = db
       .prepare('SELECT * FROM grinders WHERE id = ? AND user_id = ?')
-      .get(gid, req.userId!) as any;
+      .get(gid, req.userId!);
     return row ? toGrinder(row) : null;
   };
   const from = load(fromId);

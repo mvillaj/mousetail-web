@@ -44,13 +44,15 @@ const SELECT = `
 export function shelfOf(db: DatabaseSync, ownerId: string): Coffee[] {
   const freezer = shelfFreezer(db, ownerId);
   const spares = shelfSpares(db, ownerId);
-  return (
-    db.prepare(`${SELECT} WHERE c.owner_id = ? ORDER BY c.created_at DESC`).all(ownerId) as any[]
-  ).map((r) => ({
-    ...toCoffee(r),
-    freezer: freezer.get(r.id) ?? [],
-    spareBags: spares.get(r.id) ?? [],
-  }));
+  return db
+    .prepare(`${SELECT} WHERE c.owner_id = ? ORDER BY c.created_at DESC`)
+    .all(ownerId)
+    .map(toCoffee)
+    .map((coffee) => ({
+      ...coffee,
+      freezer: freezer.get(coffee.id) ?? [],
+      spareBags: spares.get(coffee.id) ?? [],
+    }));
 }
 
 // The shared library, for anyone, signed in or not.
@@ -77,18 +79,18 @@ export function publicCoffees(
     .prepare(
       `${SELECT} WHERE ${clauses.join(' AND ')} ORDER BY shot_count DESC, c.created_at DESC LIMIT 200`,
     )
-    .all(...params) as any[];
+    .all(...params);
   // The viewer's own coffees show their bags here too, freezer and spares included, as on their shelf.
   const freezer = viewerId ? shelfFreezer(db, viewerId) : new Map<string, FreezerStint[]>();
   const spares = viewerId ? shelfSpares(db, viewerId) : new Map<string, SpareBag[]>();
   const clones = viewerId ? clonesBy(db, viewerId) : new Map<string, string>();
-  return rows.map((r) =>
+  return rows.map(toCoffee).map((coffee) =>
     forViewer(
       {
-        ...toCoffee(r),
-        freezer: freezer.get(r.id) ?? [],
-        spareBags: spares.get(r.id) ?? [],
-        myCloneId: viewerId ? (clones.get(r.id) ?? null) : undefined,
+        ...coffee,
+        freezer: freezer.get(coffee.id) ?? [],
+        spareBags: spares.get(coffee.id) ?? [],
+        myCloneId: viewerId ? (clones.get(coffee.id) ?? null) : undefined,
       },
       viewerId,
     ),
@@ -111,7 +113,7 @@ export function coffeeFor(
   coffeeId: string,
   viewerId: string | undefined,
 ): Coffee | null {
-  const row = db.prepare(`${SELECT} WHERE c.id = ?`).get(coffeeId) as any;
+  const row = db.prepare(`${SELECT} WHERE c.id = ?`).get(coffeeId);
   if (!row || (!row.is_public && row.owner_id !== viewerId)) return null;
   if (row.owner_id === viewerId) return withBags(db, toCoffee(row));
   return forViewer(toCoffee(row), viewerId);

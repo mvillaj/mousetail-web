@@ -175,7 +175,7 @@ aiRouter.post('/suggest-profile/:coffeeId', async (req: AuthedRequest, res) => {
        JOIN users u ON u.id = c.owner_id
        WHERE c.id = ? AND (c.owner_id = ? OR c.is_public = 1)`,
     )
-    .get(req.params.coffeeId, req.userId!) as any;
+    .get(req.params.coffeeId, req.userId!);
   if (!row) {
     res.status(404).json({ error: 'Coffee not found' });
     return;
