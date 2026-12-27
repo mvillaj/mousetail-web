@@ -205,11 +205,19 @@ Spend is capped per user and per instance each day.
 
 Mousetail is a PWA: _Add to Home Screen_ in Safari
 on iOS, or _Install app_ in Chrome and Edge, and it opens full-screen beside
-the machine. The app shell is cached, so it opens without a network and says
-so; your data is never cached on the device, so logging a shot still needs a
-connection. New versions apply while every Mousetail tab is hidden and nothing is
-unsaved; until then a banner offers _Reload_, so an update never restarts the app
-mid-shot. The service worker is only built by `pnpm build`, never in `pnpm dev`.
+the machine.
+
+_Install Mousetail_, at the end of the sidebar's menu and of the phone menu, opens
+the browser's own dialog once the browser offers one. Safari and Android browsers
+get written steps when there is no offer; desktop Chrome and Edge don't show the
+action until there is (`client/src/lib/install.ts`). It hides in the installed app
+and once the browser reports an install, which Safari never does. `pnpm dev`
+serves no manifest, so test the browser's dialog on a build.
+
+The app shell is cached, so it opens without a network and says so; your data is
+never cached on the device, so logging a shot still needs a connection.
+New versions apply while every Mousetail tab is hidden and nothing is unsaved;
+until then a banner offers _Reload_, so an update never restarts the app mid-shot. The service worker is only built by `pnpm build`, never in `pnpm dev`.
 Regenerate the icons with `pnpm --filter @brewlab/client icons`: the home-screen
 PNGs come from `client/public/icon.svg`, and `favicon.ico` from the simpler,
 tab-sized `client/public/favicon-ico.svg`. Keep both full-bleed squares: phones

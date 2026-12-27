@@ -1,0 +1,46 @@
+/* Installing by hand: what it is for, then the browser's own steps. */
+.install {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.install p {
+  margin: 0;
+}
+.install-lead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+/* Rounded as a phone rounds it: the file is a full-bleed square. */
+.install-lead img {
+  flex: none;
+  border-radius: 13px;
+}
+.install-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  border-block: 1px solid var(--divider-subtle);
+}
+.install-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 12px 0;
+  counter-increment: step;
+}
+.install-steps li + li {
+  border-top: 1px solid var(--divider-subtle);
+}
+.install-steps li::before {
+  content: counter(step);
+  flex: none;
+  width: 1.2ch;
+  font-family: var(--mono);
+  color: var(--text-faint);
+}
+.install-steps b {
+  font-weight: 600;
+}

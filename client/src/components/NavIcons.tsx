@@ -231,6 +231,33 @@ export const MessageCircleCode: NavIcon = (p) => (
   </Svg>
 );
 
+// Install: apps land on the home screen one by one, then clear together (after animate-ui's Smartphone).
+const APPS = [5, 8.5].flatMap((y) => [7.4, 10.9, 14.4].map((x) => ({ x, y })));
+const app = (i: number): Variants =>
+  wiggle(
+    { opacity: [0, 0, 1, 1, 0] },
+    { duration: 1.5, ease: 'easeInOut', times: [0, 0.04 + i * 0.09, 0.14 + i * 0.09, 0.8, 1] },
+  );
+export const Smartphone: NavIcon = (p) => (
+  <Svg {...p}>
+    <rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
+    <path d="M12 18h.01" />
+    {APPS.map(({ x, y }, i) => (
+      <m.rect
+        key={i}
+        variants={app(i)}
+        x={x}
+        y={y}
+        width="2.2"
+        height="2.2"
+        rx="0.5"
+        fill="currentColor"
+        stroke="none"
+      />
+    ))}
+  </Svg>
+);
+
 // Menu: the lines slide out and back in turn, top to bottom.
 const line = (i: number): Variants =>
   wiggle({ x: [0, 3, 0] }, { ...quick, duration: 0.35, delay: i * 0.06 });

@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useRef,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -271,20 +272,48 @@ function AboutMenu({
   );
 }
 
+function InstallItem({ glide, onInstall }: { glide: string; onInstall: () => void }) {
+  return (
+    <Menu.Item
+      render={(props, { highlighted }) => (
+        <div
+          {...props}
+          className="top-menu-item top-menu-install"
+          onClick={(e) => {
+            // First: it closes the menu, and takes focus as it does.
+            props.onClick?.(e);
+            onInstall();
+          }}
+        >
+          {highlighted ? <Highlight layoutId={glide} /> : null}
+          <span className="top-menu-row">
+            <NavIcons.Smartphone className="nav-icon" animate={highlighted} />
+            <span className="top-menu-label">Install Mousetail</span>
+          </span>
+        </div>
+      )}
+    />
+  );
+}
+
 // The phone's nav in a browser tab. Installed, the app keeps the tab bar instead (see Shell).
 // Hung from the top bar, not the button, so it opens below the bar's edge.
 export default function TopMenu({
   groups,
   header,
+  onInstall,
 }: {
   groups: ReturnType<typeof navFor>;
   header: RefObject<HTMLElement | null>;
+  // Left out where there is nothing to install.
+  onInstall?: () => void;
 }) {
   const [open, setOpen] = useOpenUntilNavigation();
   const { pathname } = useLocation();
   const [going, setGoing] = useGoing();
   const where = { pathname, going, go: setGoing };
   const glide = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
   // Past the breakpoint the top bar hides, and the menu would float where it was.
   useEffect(() => {
     if (!open) return;
@@ -307,6 +336,7 @@ export default function TopMenu({
       }}
     >
       <Menu.Trigger
+        ref={trigger}
         className="btn btn-ghost btn-icon top-menu-trigger"
         aria-label="Menu"
         title="Menu"
@@ -329,6 +359,16 @@ export default function TopMenu({
             <Menu.Separator className="top-menu-sep" />
             <AboutMenu links={about} glide={glide} where={where} />
           </>
+        ) : null}
+        {onInstall ? (
+          <InstallItem
+            glide={glide}
+            onInstall={() => {
+              // The row leaves with the menu, so the dialog MUST have the button to give focus back to.
+              trigger.current?.focus();
+              onInstall();
+            }}
+          />
         ) : null}
       </Popup>
     </Menu.Root>
