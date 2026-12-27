@@ -12,7 +12,7 @@ import {
   publicOnlyLookup,
   type FetchOptions,
 } from '../page-text.ts';
-import { asUrl } from '../../../../packages/shared/src/ai.ts';
+import { asUrl } from '../../../../packages/shared/src/url.ts';
 
 // Shaped after a real Shopify page whose nav and recommendations mention Colombia; none of it is the coffee's origin.
 const SHOP_PAGE = `<!doctype html><html><head><title>Outpost</title>

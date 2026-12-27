@@ -29,20 +29,15 @@ import {
   capabilitiesOf,
   specToUserMachine,
 } from '../machines.ts';
+import { brewProfileInputSchema } from '../schemas.ts';
+import { PROFILE_DESCRIPTION_MAX, PROFILE_ROASTER_MAX } from '../values.ts';
+import { coffeeExtractionSchema, shotToProfile, suggestProfileRequestSchema } from '../ai.ts';
 import {
-  PROFILE_DESCRIPTION_MAX,
-  PROFILE_ROASTER_MAX,
-  brewProfileInputSchema,
-} from '../schemas.ts';
-import {
-  coffeeExtractionSchema,
   fitProfileName,
   sameProfileName,
   uniqueProfileName,
   profileNameFor,
-  shotToProfile,
-  suggestProfileRequestSchema,
-} from '../ai.ts';
+} from '../profile-names.ts';
 import {
   EDIT_LIMITS,
   applyTargets,

@@ -2,6 +2,13 @@ import { z } from 'zod';
 import { ES1_LIMITS, TRANSITIONS } from './es1.ts';
 import { usernameProblem } from './identity.ts';
 import { TEMP_UNITS } from './temp.ts';
+import {
+  LATTE_ART_PATTERNS,
+  MILK_DRINKS,
+  PROFILE_DESCRIPTION_MAX,
+  PROFILE_ROASTER_MAX,
+  changeKinds,
+} from './values.ts';
 
 const L = ES1_LIMITS;
 
@@ -145,11 +152,6 @@ export const shotInputSchema = z.object({
   notes: z.string().max(4000).nullish(),
 });
 
-export const MILK_DRINKS = ['cortado', 'flat-white', 'latte', 'cappuccino', 'other'] as const;
-export const LATTE_ART_PATTERNS = ['heart', 'tulip', 'rosetta', 'swan', 'other'] as const;
-export type MilkDrink = (typeof MILK_DRINKS)[number];
-export type LatteArtPattern = (typeof LATTE_ART_PATTERNS)[number];
-
 // What went into the cup after the shot. A pattern needs milk to be poured into.
 export const pourInputSchema = z
   .object({
@@ -193,12 +195,6 @@ export const es1StageSchema = z
       });
     }
   });
-
-// Fellow's own notes run past 500 characters (Dark Roast is 542), so imports must fit.
-export const PROFILE_DESCRIPTION_MAX = 1000;
-
-// Fellow publishes no limit on the roaster; this is a cautious cap, well above real names.
-export const PROFILE_ROASTER_MAX = 100;
 
 export const es1ProfileSchema = z
   .object({
@@ -269,8 +265,6 @@ export const publicIdentitySchema = z.object({
     .nullable(),
   showRealName: z.boolean(),
 });
-
-export const changeKinds = ['new', 'improved', 'fixed'] as const;
 
 export const changelogEntryInputSchema = z.object({
   title: z.string().trim().min(1, 'Give the update a title').max(120),
