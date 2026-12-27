@@ -113,6 +113,7 @@ const renderPage = () =>
     <MemoryRouter initialEntries={['/coffees/cof_1']}>
       <Routes>
         <Route path="/coffees/:id" element={<CoffeeDetail />} />
+        <Route path="/coffees/:id/edit" element={<p>The edit page</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -287,13 +288,12 @@ describe('Coffee page', () => {
     ).toBeInTheDocument();
   });
 
-  it('edits the coffee from its page', async () => {
+  it('opens the coffee to edit from its page', async () => {
     serve(coffee(), []);
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: 'More for this coffee' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Edit coffee' }));
-    const dialog = screen.getByRole('dialog', { name: 'Edit coffee' });
-    expect(within(dialog).getByDisplayValue('Kenya Kiambu')).toBeInTheDocument();
+    expect(await screen.findByText('The edit page')).toBeInTheDocument();
   });
 
   it('says when a bag change fails, and keeps the bag as it was', async () => {

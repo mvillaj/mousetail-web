@@ -82,7 +82,7 @@ export const coffeeInputSchema = z.object({
 });
 
 // A local calendar day, no later than today anywhere on Earth. `noun` starts each message.
-const dayUpToToday = (noun: string) =>
+export const dayUpToToday = (noun: string) =>
   z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, `${noun} must be a date like 2026-12-01`)

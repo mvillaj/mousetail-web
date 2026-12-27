@@ -216,11 +216,9 @@ const COFFEES_VIEWS = [
 export function CoffeesHead({
   view,
   onView,
-  onAdd,
 }: {
   view: CoffeesView;
   onView?: (view: CoffeesView) => void;
-  onAdd?: () => void;
 }) {
   return (
     <div className="page-head spread">
@@ -232,9 +230,9 @@ export function CoffeesHead({
           value={view}
           onChange={(v) => onView?.(v)}
         />
-        <button className="btn btn-primary" onClick={onAdd}>
+        <Link className="btn btn-primary" to="/coffees/new">
           Add coffee
-        </button>
+        </Link>
       </div>
     </div>
   );
@@ -962,6 +960,7 @@ export function PageSkeleton({ pathname }: { pathname: string }) {
       </>
     );
   }
+  if (at('/coffees/new')) return <GenericSkeleton />;
   if (at('/coffees/:id')) return <CoffeeDetailSkeleton />;
   if (at('/shots/:id')) {
     return (

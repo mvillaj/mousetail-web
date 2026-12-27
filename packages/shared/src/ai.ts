@@ -18,6 +18,8 @@ export const coffeeExtractionSchema = z.object({
   process: z.enum(PROCESS_VALUES).nullable(),
   roastLevel: z.enum(ROAST_VALUES).nullable(),
   altitudeMasl: z.number().nullable(),
+  // YYYY-MM-DD. Printed on many bags, almost never on a roaster's page.
+  roastDate: z.string().nullable(),
   tastingNotes: z.array(z.string()),
   // Fields the text did not cover, so the UI can say so rather than imply certainty.
   notFound: z.array(z.string()),

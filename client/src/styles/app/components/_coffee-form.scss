@@ -1,0 +1,503 @@
+@use '../breakpoints' as bp;
+
+/* The add and edit coffee page. Its strip, sheet and sections are the profile editor's. */
+/* Everything that opens or folds here, on the pour sheet's reveal curve: PourSheet.tsx. */
+.coffee-form,
+.photo-editor {
+  --reveal: 0.28s cubic-bezier(0.25, 0.1, 0.35, 1);
+}
+.coffee-form {
+  /* Between any two fields, across or down, in every section. */
+  --field-gap: 18px;
+}
+.coffee-error {
+  margin-top: 16px;
+}
+.coffee-form .coffee-fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--field-gap);
+}
+.coffee-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--field-gap);
+}
+
+/* The AI section: its heading is the control that folds it. */
+.bag-read {
+  margin-top: 20px;
+  padding: 0 16px 8px;
+}
+.bag-read summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  /* The same open or folded, or the heading would shift: the panel holds the rest of the space below. */
+  padding: 12px 0 4px;
+  list-style: none;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.bag-read summary::-webkit-details-marker {
+  display: none;
+}
+.bag-read summary:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+.bag-read summary h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.25;
+}
+/* The heading's two lines the other way up, so folding down to it moves nothing else. */
+.bag-read-summary h2 {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+.bag-read-summary h2 svg {
+  margin-top: 3px;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  stroke-width: 2.5;
+  color: var(--good);
+}
+.bag-read-summary p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+.bag-read .ai-eyebrow {
+  margin: 0;
+  line-height: 1.4;
+}
+.bag-read-chevron {
+  /* Level with the middle of the two-line heading, and still there if that wraps. */
+  align-self: start;
+  margin-top: 12px;
+  width: 18px;
+  height: 18px;
+  color: var(--action-ink);
+  transition: transform 0.2s var(--ease-out);
+}
+.bag-read [open] .bag-read-chevron {
+  transform: rotate(180deg);
+}
+.bag-read-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 0 6px;
+}
+/* Two lines to start with; grows with a longer paste. */
+.bag-read textarea {
+  field-sizing: content;
+  min-height: calc(2lh + 20px);
+  max-height: 10lh;
+}
+.bag-read-lead {
+  margin: 0 0 4px;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+.bag-read-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bag-read-note {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--text-dim);
+}
+/* A row that opens from nothing to its content's height, in step with the fold. */
+.bag-read-reveal,
+.bag-read-again {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.bag-read-reveal > div,
+.bag-read-again > div {
+  min-height: 0;
+  /* `clip` with a margin, so a focus ring isn't cut off. */
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+/* The action's tap area is taller than its words; without that, the result sits evenly between the rule and the edge. */
+.bag-read-reveal:has(.btn-text) {
+  margin-bottom: -10px;
+}
+.bag-read-again[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+}
+.bag-read-result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--action-line);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+.bag-read-result h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 0.92rem;
+  line-height: 1.4;
+  letter-spacing: 0;
+  color: var(--text);
+}
+.bag-read-result h3 svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  stroke-width: 2.5;
+  color: var(--good);
+}
+.bag-read-result p {
+  margin: 0;
+}
+.bag-read-result strong {
+  color: var(--text);
+}
+.bag-read .btn-text {
+  color: var(--action-ink);
+}
+.bag-read .btn-text:hover:not(:disabled) {
+  color: var(--action-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Its camera clicks instead. */
+  .bag-read .bag-read-scan:hover:not(:disabled) {
+    text-decoration: none;
+  }
+  .bag-read-summary {
+    animation: bag-read-fade 0.28s ease-out;
+  }
+  .bag-read-reveal {
+    animation:
+      bag-read-open var(--reveal),
+      bag-read-fade 0.28s ease-out;
+  }
+  .bag-read-again {
+    transition:
+      grid-template-rows var(--reveal),
+      opacity 0.2s ease-out,
+      visibility 0.28s;
+  }
+}
+@keyframes bag-read-open {
+  from {
+    grid-template-rows: 0fr;
+    /* Takes back the gap above it too, which would otherwise appear at once. */
+    margin-top: -8px;
+  }
+}
+@keyframes bag-read-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* Browsers without ::details-content open and close it at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .bag-read details {
+    interpolate-size: allow-keywords;
+  }
+  .bag-read details::details-content {
+    block-size: 0;
+    overflow: clip;
+    /* Room for the text box's focus ring. */
+    overflow-clip-margin: 6px;
+    opacity: 0;
+    transition:
+      block-size var(--reveal),
+      opacity 0.2s var(--ease-out),
+      content-visibility 0.28s allow-discrete;
+  }
+  .bag-read [open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+}
+
+/* The bag beside its name, as on the shelf. */
+.coffee-identity {
+  display: grid;
+  /* Capped, or on a wide screen the photo outgrows the fields beside it. */
+  grid-template-columns: min(28%, 244px) minmax(0, 1fr);
+  gap: 20px 24px;
+}
+/* The AI section or the page title is above it, so it needs no rule of its own. */
+.coffee-details {
+  margin-top: 26px;
+}
+.coffee-identity-photo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.photo-hint {
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+/* A row under the photo, opening from nothing as a photo arrives. Closed, it takes back the gap above it. */
+.photo-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 0fr;
+  margin-top: -8px;
+  opacity: 0;
+}
+.photo-row[data-open] {
+  grid-template-rows: 1fr;
+  margin-top: 0;
+  opacity: 1;
+}
+.photo-row > * {
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+/* The location line keeps its place at the foot of the column while the rows open above it. */
+.photo-hint-privacy {
+  margin-top: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .photo-row {
+    transition:
+      grid-template-rows var(--reveal),
+      margin-top var(--reveal),
+      opacity 0.28s ease-out;
+  }
+  .coffee-identity-photo .bag-crop-place[data-settling] {
+    animation: bag-crop-settle var(--reveal);
+  }
+  .coffee-cover-edit {
+    animation: bag-read-fade 0.25s ease-out;
+  }
+}
+@keyframes bag-crop-settle {
+  from {
+    margin-bottom: 5%;
+  }
+}
+.bag-zoom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-dim);
+}
+.bag-zoom > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.bag-zoom .photo-zoom {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.coffee-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+/* As wide as "Replace photo", so its shorter "Preparing" doesn't re-wrap the row. */
+.coffee-photo-actions .btn:not(.btn-danger) {
+  min-width: 7.35rem;
+  justify-content: flex-start;
+}
+@media (pointer: coarse) {
+  .bag-zoom .photo-zoom,
+  .coffee-photo-actions .btn,
+  .bag-read .btn-text {
+    min-height: 44px;
+  }
+  .bag-read-reveal:has(.btn-text) {
+    margin-bottom: -14px;
+  }
+}
+.bag-crop {
+  aspect-ratio: 1;
+  border-radius: var(--radius-sm);
+  background: var(--wash);
+}
+/* The phone's cover: the photo large and centred, above the coffee's own details. */
+.coffee-cover {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: clamp(240px, 70vw, 280px);
+  max-width: 100%;
+  margin: 22px auto 0;
+}
+.coffee-cover:has(.photo-tile) {
+  margin-bottom: 21px;
+}
+.coffee-cover .photo-hint {
+  text-align: center;
+}
+.coffee-cover-photo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  /* The words under the photo, as tall as a finger. */
+  line-height: 44px;
+  color: var(--text-dim);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.coffee-cover-photo:active:not(:disabled) {
+  color: var(--text);
+}
+.coffee-cover-photo:focus-visible {
+  outline: none;
+  color: var(--text);
+}
+.coffee-cover-photo:focus-visible .coffee-cover-frame {
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+.coffee-cover-frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--wash);
+}
+.photo-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.photo-editor > .btn-primary {
+  align-self: flex-end;
+  margin-top: 8px;
+}
+.photo-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  /* Slightly portrait, like a bag, and taller where that evens it up with the fields beside it. */
+  flex: 1 0 auto;
+  aspect-ratio: 20 / 21;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  color: var(--text-dim);
+  background: var(--field);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition:
+    color var(--motion-press),
+    border-color var(--motion-press),
+    background var(--motion-press);
+}
+.photo-tile:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--action);
+}
+.photo-tile:focus-visible {
+  outline: none;
+  border-color: var(--action);
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+.photo-tile:disabled {
+  cursor: default;
+}
+.photo-tile[data-filled] {
+  /* A saved photo is square, so its frame is too. */
+  flex: none;
+  aspect-ratio: 1;
+  border-style: solid;
+  border-color: var(--border);
+}
+.photo-tile .coffee-photo {
+  position: absolute;
+  inset: 0;
+}
+.photo-tile-label {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.photo-tile-label > svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.5;
+}
+.photo-tile[data-filled] .photo-tile-label {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  padding: 3px 10px;
+  font-size: 0.8rem;
+  color: var(--text);
+  background: var(--surface);
+  border-radius: 999px;
+}
+
+@include bp.phone {
+  .coffee-form {
+    --field-gap: 16px;
+  }
+  /* The cover's own Edit photo, or its caption, already leaves room above the heading. */
+  .coffee-details {
+    margin-top: 9px;
+  }
+  /* Short answers share a line; names, which run long, take a whole one. */
+  .coffee-form .coffee-fields {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  }
+  .coffee-field-long {
+    grid-column: 1 / -1;
+  }
+  .bag-read {
+    padding-inline: 14px;
+  }
+}
+@include bp.mobile {
+  /* The phone bar holds a name here, not figures, so a long one is cut short. */
+  .coffee-form .profile-readout > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .coffee-form .profile-readout {
+    min-width: 0;
+  }
+  /* Two lines of text and a button sit better in the card's corners than in the installed app's pill. */
+  .shell:has(> nav.tabbar) .coffee-form .profile-strip {
+    padding-left: 16px;
+    border-radius: var(--radius);
+  }
+}

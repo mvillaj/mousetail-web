@@ -1,5 +1,5 @@
-import { useEffect, useEffectEvent, useRef } from 'react';
-import { clampCrop, type SquareCrop } from '../lib/photo';
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react';
+import { clampCrop, maxCropZoom, type SquareCrop } from '../lib/photo';
 
 type Point = { x: number; y: number };
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -8,7 +8,53 @@ const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const KEY_STEP = 0.05;
 const KEY_ZOOM = 0.25;
 
-// A round window onto a photo: drag to move it, pinch to zoom, or use the arrow keys and + and -.
+// The photo's size in a square window, as a multiple of the window's width.
+const across = (width: number, height: number, zoom: number) =>
+  (width / Math.min(width, height)) * zoom;
+const down = (width: number, height: number, zoom: number) =>
+  (height / Math.min(width, height)) * zoom;
+
+// The photo as its crop frames it, for a square box that clips what falls outside.
+// It fades in once it has loaded, as saved photos do; `fadeIn` is off for one that was already on screen.
+export function CroppedPhoto({
+  src,
+  width,
+  height,
+  crop,
+  fadeIn = true,
+}: {
+  src: string;
+  width: number;
+  height: number;
+  crop: SquareCrop;
+  fadeIn?: boolean;
+}) {
+  const [loaded, setLoaded] = useState(!fadeIn);
+  const shown = clampCrop(width, height, crop);
+  const w = across(width, height, shown.zoom) * 100;
+  const h = down(width, height, shown.zoom) * 100;
+  return (
+    <img
+      className="cropped-photo"
+      data-pending={loaded ? undefined : ''}
+      data-instant={fadeIn ? undefined : ''}
+      onLoad={() => setLoaded(true)}
+      // A broken photo shows rather than leaving a blank frame.
+      onError={() => setLoaded(true)}
+      src={src}
+      alt=""
+      draggable={false}
+      style={{
+        width: `${w}%`,
+        height: `${h}%`,
+        left: `${50 - shown.x * w}%`,
+        top: `${50 - shown.y * h}%`,
+      }}
+    />
+  );
+}
+
+// A window onto a photo, square unless `className` rounds it: drag to move it, pinch to zoom, or use the arrow keys and + and -.
 // It reports a crop in fractions of the photo; the caller cuts the square out when it saves.
 // `width` and `height` are the photo's own upright size, so the crop is judged as the save will judge it.
 export default function PhotoCrop({
@@ -16,7 +62,9 @@ export default function PhotoCrop({
   width,
   height,
   crop,
-  moved,
+  moved = false,
+  hint = true,
+  fadeIn,
   onChange,
   disabled = false,
   className,
@@ -26,7 +74,10 @@ export default function PhotoCrop({
   height: number;
   crop: SquareCrop;
   // The photo has been moved or zoomed, from here or outside: the drag hint has done its job.
-  moved: boolean;
+  moved?: boolean;
+  // Off where the page says how to move it beside the photo instead.
+  hint?: boolean;
+  fadeIn?: boolean;
   onChange: (update: (crop: SquareCrop) => SquareCrop) => void;
   disabled?: boolean;
   className?: string;
@@ -40,10 +91,8 @@ export default function PhotoCrop({
     onChange((c) => clampCrop(width, height, change(clampCrop(width, height, c))));
   }
 
-  // The photo's size in the window, as a multiple of the window's width.
-  const short = Math.min(width, height);
-  const across = (c: SquareCrop) => (width / short) * c.zoom;
-  const down = (c: SquareCrop) => (height / short) * c.zoom;
+  const wide = (c: SquareCrop) => across(width, height, c.zoom);
+  const tall = (c: SquareCrop) => down(width, height, c.zoom);
   const shown = clampCrop(width, height, crop);
 
   // Zooms by `factor` keeping the photo still under `at`, a point in the page.
@@ -56,8 +105,8 @@ export default function PhotoCrop({
       const next = clampCrop(width, height, { ...c, zoom: c.zoom * factor });
       return {
         zoom: next.zoom,
-        x: c.x + ox / (box.width * across(c)) - ox / (box.width * across(next)),
-        y: c.y + oy / (box.width * down(c)) - oy / (box.width * down(next)),
+        x: c.x + ox / (box.width * wide(c)) - ox / (box.width * wide(next)),
+        y: c.y + oy / (box.width * tall(c)) - oy / (box.width * tall(next)),
       };
     });
   }
@@ -69,8 +118,8 @@ export default function PhotoCrop({
     pointers.current.set(e.pointerId, now);
     if (pointers.current.size === 1) {
       const box = e.currentTarget.getBoundingClientRect().width;
-      const dx = (now.x - last.x) / (box * across(shown));
-      const dy = (now.y - last.y) / (box * down(shown));
+      const dx = (now.x - last.x) / (box * wide(shown));
+      const dy = (now.y - last.y) / (box * tall(shown));
       update((c) => ({ ...c, x: c.x - dx, y: c.y - dy }));
     } else if (pointers.current.size === 2) {
       const other = [...pointers.current].find(([id]) => id !== e.pointerId)?.[1];
@@ -91,8 +140,8 @@ export default function PhotoCrop({
     // Cmd/Ctrl with + or - zooms the page, and Cmd+Arrow moves the caret: those stay the browser's.
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     // A step is a share of what's visible, so it feels the same at any zoom.
-    const stepX = KEY_STEP / across(shown);
-    const stepY = KEY_STEP / down(shown);
+    const stepX = KEY_STEP / wide(shown);
+    const stepY = KEY_STEP / tall(shown);
     const moves: Record<string, (c: SquareCrop) => SquareCrop> = {
       ArrowLeft: (c) => ({ ...c, x: c.x - stepX }),
       ArrowRight: (c) => ({ ...c, x: c.x + stepX }),
@@ -123,8 +172,6 @@ export default function PhotoCrop({
     return () => el.removeEventListener('wheel', listener);
   }, []);
 
-  const w = across(shown) * 100;
-  const h = down(shown) * 100;
   return (
     <div
       ref={frame}
@@ -147,20 +194,47 @@ export default function PhotoCrop({
       onLostPointerCapture={onPointerEnd}
       onKeyDown={onKeyDown}
     >
-      <img
-        src={src}
-        alt=""
-        draggable={false}
-        style={{
-          width: `${w}%`,
-          height: `${h}%`,
-          left: `${50 - shown.x * w}%`,
-          top: `${50 - shown.y * h}%`,
-        }}
-      />
-      <span className="photo-crop-hint" aria-hidden="true">
-        Drag to move
-      </span>
+      <CroppedPhoto src={src} width={width} height={height} crop={crop} fadeIn={fadeIn} />
+      {hint ? (
+        <span className="photo-crop-hint" aria-hidden="true">
+          Drag to move
+        </span>
+      ) : null}
     </div>
+  );
+}
+
+// The slider that goes with it, for a mouse or anyone who can't pinch.
+export function PhotoZoom({
+  width,
+  height,
+  crop,
+  onChange,
+  disabled = false,
+}: {
+  width: number;
+  height: number;
+  crop: SquareCrop;
+  onChange: (update: (crop: SquareCrop) => SquareCrop) => void;
+  disabled?: boolean;
+}) {
+  const max = maxCropZoom(width, height);
+  return (
+    <input
+      type="range"
+      className="slider photo-zoom"
+      style={{ '--fill': max > 1 ? (crop.zoom - 1) / (max - 1) : 0 } as CSSProperties}
+      aria-label="Zoom"
+      min={1}
+      max={max}
+      step={0.01}
+      value={crop.zoom}
+      onChange={(e) => {
+        const zoom = Number(e.target.value);
+        onChange((c) => ({ ...c, zoom }));
+      }}
+      // Too small to zoom at all: any closer and the square would come out blurry.
+      disabled={disabled || max <= 1}
+    />
   );
 }

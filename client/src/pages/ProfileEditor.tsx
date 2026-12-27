@@ -65,6 +65,7 @@ import { ProfileShape, STAGE_COLOUR, STAGE_NAME, curveBarFraction } from '../com
 import { fmt } from '../lib/format';
 import { EASE_OUT } from '../lib/motion';
 import { useTempUnit } from '../hooks/useTempUnit';
+import { useTitleGone } from '../hooks/useTitleGone';
 import { SendResult, SendSteps, type SendOutcome } from '../components/SendFlow';
 import MakeActive, { type SentTo } from '../components/MakeActive';
 import ProfileDrift, { type DriftChange } from '../components/ProfileDrift';
@@ -395,17 +396,7 @@ export default function ProfileEditor() {
   }, [focusKey, profile]);
 
   // The strip shows the profile's name and shape once the title has scrolled away.
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  const [titleGone, setTitleGone] = useState(false);
-  useEffect(() => {
-    const el = titleRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([e]) => setTitleGone(!e.isIntersecting), {
-      rootMargin: '-64px 0px 0px 0px',
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [loadedId]);
+  const [titleRef, titleGone] = useTitleGone();
 
   // Mirrors the server: only a profile Mousetail created is replaced in place.
   const replacesOnPush = origin === 'custom' && Boolean(record.data?.fellowProfileId);

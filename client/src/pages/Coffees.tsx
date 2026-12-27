@@ -1,15 +1,14 @@
 import { useNavigate } from 'react-router-dom';
 import { PackageCheck, PackageOpen, Pencil, Pin, Snowflake, Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { AnimatePresence, LayoutGroup, useInstantLayoutTransition } from 'motion/react';
+import { LayoutGroup, useInstantLayoutTransition } from 'motion/react';
 import * as m from 'motion/react-m';
 import { splitShelf, type Coffee } from '@brewlab/shared';
 import { api, useApi } from '../lib/api';
-import { Banner, Empty, Modal } from '../components/ui';
+import { Banner, Empty } from '../components/ui';
 import { Placeholder } from '../components/Skeletons';
 import CoffeeCard, { CoffeeRow, EAGER_CARDS } from '../components/CoffeeCard';
 import CardMenu from '../components/CardMenu';
-import CoffeeForm from '../components/CoffeeForm';
 import { useCoffeesView } from '../hooks/useCoffeesView';
 import { CoffeesHead, ShelfSkeleton } from './PageSkeleton';
 
@@ -30,7 +29,6 @@ export default function Coffees() {
   const coffees = useApi<Coffee[]>('/coffees');
   const instantLayout = useInstantLayoutTransition();
   const [view, setView] = useCoffeesView();
-  const [editing, setEditing] = useState<Coffee | null | undefined>(undefined);
   const [pinError, setPinError] = useState<string | null>(null);
   // Said out loud by screen readers: a card moving groups isn't otherwise.
   const [said, setSaid] = useState('');
@@ -115,7 +113,11 @@ export default function Coffees() {
             <CardMenu
               label={`More for ${c.name}`}
               items={[
-                { label: 'Edit', icon: Pencil, onSelect: () => setEditing(c) },
+                {
+                  label: 'Edit',
+                  icon: Pencil,
+                  onSelect: () => navigate(`/coffees/${c.id}/edit`, { state: { from: 'shelf' } }),
+                },
                 { label: 'Delete', icon: Trash2, onSelect: () => void remove(c), danger: true },
               ]}
             />
@@ -199,7 +201,6 @@ export default function Coffees() {
           instantLayout();
           setView(next);
         }}
-        onAdd={() => setEditing(null)}
       />
 
       {pinError ? <Banner kind="bad">{pinError}</Banner> : null}
@@ -225,30 +226,6 @@ export default function Coffees() {
           Add the bag you are drinking now — everything else hangs off it.
         </Empty>
       )}
-
-      <AnimatePresence>
-        {editing !== undefined ? (
-          <Modal
-            key="editing"
-            title={editing ? 'Edit coffee' : 'Add coffee'}
-            onClose={() => setEditing(undefined)}
-            wide
-          >
-            <CoffeeForm
-              existing={editing}
-              onSaved={(saved) => {
-                const wasNew = !editing;
-                setEditing(undefined);
-                setPinError(null);
-                setSaid('');
-                void coffees.reload();
-                // Straight to the new coffee, where the profile suggestion is.
-                if (wasNew) navigate(`/coffees/${saved.id}`);
-              }}
-            />
-          </Modal>
-        ) : null}
-      </AnimatePresence>
     </>
   );
 }

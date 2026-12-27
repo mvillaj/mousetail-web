@@ -153,8 +153,8 @@ export default function NewProfileDialog({
             </button>
           </div>
 
-          <section className="np-ai" aria-labelledby="np-ai-title">
-            <p className="note-eyebrow np-eyebrow">
+          <section className="ai-panel" aria-labelledby="np-ai-title">
+            <p className="note-eyebrow ai-eyebrow">
               <Sparkles aria-hidden="true" />
               AI-assisted
             </p>

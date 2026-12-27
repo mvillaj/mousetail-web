@@ -309,6 +309,18 @@ export const ArrowRight: NavIcon = (p) => (
   </Svg>
 );
 
+// Camera: it clicks, the body giving a little as the lens closes and opens (after animate-ui's Camera).
+const press = wiggle({ scale: [1, 0.94, 1] }, { duration: 0.4, ease: 'easeInOut' });
+const shutter = wiggle({ scale: [1, 0.7, 1.1, 1] }, { duration: 0.5, ease: 'easeInOut' });
+export const Camera: NavIcon = (p) => (
+  <Svg {...p}>
+    <m.g variants={press}>
+      <path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z" />
+      <m.circle variants={shutter} cx="12" cy="13" r="3" />
+    </m.g>
+  </Svg>
+);
+
 // Trash: the lid lifts off the can while hovered, and shuts on leave (after animate-ui's Trash2).
 const lift: Transition = { duration: 0.3, ease: 'easeInOut' };
 const lid: Variants = { rest: { y: 0, transition: lift }, hover: { y: -1, transition: lift } };
