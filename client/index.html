@@ -66,10 +66,10 @@
     </script>
     <!-- The launch screen vite.config.ts writes into the body. Inline, so it is styled at first paint.
          It shows in the installed app while the page is empty, on its bare boot ground or drawing
-         placeholders for the first page, and wipes away to the left once that page has content and
+         placeholders for the first page, and lifts away once that page has content and
          launchScreen.ts has marked it held, a moment after launch, so a quick load still shows the mark.
-         launchScreen.ts gives up on the page's placeholders, though not on boot, after a few seconds. The mark waits out
-         LOADING_DELAY_MS, so a quick launch never flashes it. -->
+         launchScreen.ts gives up on the page's placeholders, though not on boot, after a few seconds. The mark plays
+         the sign-in page's entrance (.brand-pour in _sidebar.scss), and launchScreen.ts waits for it to end. -->
     <style>
       #launch {
         display: none;
@@ -83,45 +83,55 @@
         background: var(--bg, #f7f3ee);
         color: var(--text, #2b211c);
         pointer-events: none;
-        clip-path: inset(0);
         transition:
-          clip-path 0.7s cubic-bezier(0.65, 0, 0.35, 1),
-          visibility 0s 0.7s;
+          opacity 0.35s ease-out,
+          visibility 0s 0.35s;
       }
       [data-standalone]
         body:not(:has(#root:empty, #root .boot, #root [data-page-loading]))
         #launch[data-held],
       [data-standalone] body:not(:has(#root:empty, #root .boot)) #launch[data-done] {
-        clip-path: inset(0 100% 0 0);
+        --launch-lift: translateY(-20px) scale(1.04);
+        opacity: 0;
         visibility: hidden;
-      }
-      /* No sweep across the screen: a plain fade instead. */
-      @media (prefers-reduced-motion: reduce) {
-        [data-standalone] #launch {
-          transition:
-            opacity 0.2s,
-            visibility 0s 0.2s;
-        }
-        [data-standalone]
-          body:not(:has(#root:empty, #root .boot, #root [data-page-loading]))
-          #launch[data-held],
-        [data-standalone] body:not(:has(#root:empty, #root .boot)) #launch[data-done] {
-          clip-path: none;
-          opacity: 0;
-        }
       }
       #launch svg {
         width: min(60vw, 240px);
         fill: currentColor;
-        animation: launch-in 0.3s 0.25s both;
+        transform: var(--launch-lift, none);
+        transition: transform 0.35s cubic-bezier(0.4, 0, 1, 1);
+      }
+      #launch path {
+        animation: launch-write 0.9s cubic-bezier(0.45, 0, 0.2, 1) both;
       }
       /* Always house orange, as in BrandLockup. */
       #launch .launch-drop {
         fill: #d9622b;
+        transform-box: fill-box;
+        transform-origin: 50% 0;
+        animation: launch-drop 0.45s 0.8s cubic-bezier(0.3, 1.4, 0.5, 1) both;
       }
-      @keyframes launch-in {
+      @keyframes launch-write {
         from {
-          opacity: 0;
+          clip-path: inset(0 100% 0 0);
+        }
+        to {
+          clip-path: inset(0);
+        }
+      }
+      @keyframes launch-drop {
+        from {
+          transform: scale(0.3, 0);
+        }
+      }
+      /* The mark holds still, and the screen only fades. */
+      @media (prefers-reduced-motion: reduce) {
+        #launch svg {
+          transform: none;
+        }
+        #launch path,
+        #launch .launch-drop {
+          animation: none;
         }
       }
     </style>
