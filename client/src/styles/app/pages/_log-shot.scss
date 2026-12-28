@@ -67,6 +67,10 @@
   color: var(--bad);
   font-weight: 600;
 }
+.shot-log-check {
+  color: var(--warn-text);
+  font-weight: 600;
+}
 .log-coach {
   max-width: 760px;
 }
@@ -112,6 +116,36 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
+}
+/* The scale's message takes a line of its own under the heading and the button. */
+.shot-log-pull-head {
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 0;
+}
+.scale-control {
+  display: contents;
+}
+.scale-control .btn {
+  flex: none;
+}
+.scale-weight {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-left: auto;
+}
+.scale-weight .mono {
+  min-width: 5.5ch;
+  font-size: 1.1rem;
+  font-weight: 600;
+  text-align: right;
+}
+.scale-control .shot-log-hint {
+  flex-basis: 100%;
+}
+.scale-control .shot-log-hint:not(:empty) {
+  margin-top: 8px;
 }
 .shot-log-section:first-child .field + .shot-log-head {
   margin-top: 14px;

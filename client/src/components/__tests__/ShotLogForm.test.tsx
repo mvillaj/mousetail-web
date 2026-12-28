@@ -11,6 +11,7 @@ import {
   type Machine,
   type Shot,
 } from '@brewlab/shared';
+import type { ScaleShot } from '../../lib/shotDetector';
 import ShotLogForm from '../ShotLogForm';
 
 const apiMock = vi.fn();
@@ -199,6 +200,73 @@ describe('ShotLogForm', () => {
     expect(screen.getByText('Type the time off your timer.')).toBeInTheDocument();
     expect(screen.getByLabelText('Time (s)')).toHaveFocus();
     expect(screen.getByLabelText('Time (s)')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  describe('with a shot from a scale', () => {
+    const form = (scaleShot: ScaleShot | null) => (
+      <MemoryRouter>
+        <ShotLogForm
+          coffees={[]}
+          grinders={[opus2]}
+          profiles={[profile('p1', 'Classic'), profile('p2', 'Gentle', 20)]}
+          scaleShot={scaleShot}
+          onSaved={vi.fn()}
+        />
+      </MemoryRouter>
+    );
+    const yieldInput = () => screen.getByLabelText('Yield (g)');
+    const timeInput = () => screen.getByLabelText('Time (s)');
+
+    it('fills in the yield, keeps it over the profile’s, and saves it', async () => {
+      const { rerender } = render(form(null));
+      expect(yieldInput()).toHaveValue(36);
+      rerender(form({ yieldG: 35.4, pourS: 21.7 }));
+      expect(yieldInput()).toHaveValue(35.4);
+      expect(yieldInput()).toHaveAccessibleDescription(/From your scale · ratio/);
+      await userEvent.selectOptions(screen.getByLabelText('Profile'), 'p2');
+      expect(yieldInput()).toHaveValue(35.4);
+
+      // The scale can't see the shot start, so the time is still asked for.
+      expect(timeInput()).toHaveValue(null);
+      expect(timeInput()).toHaveAccessibleDescription(
+        "Your machine's time, not the scale's. The scale only sees the pour: 22 s.",
+      );
+      await userEvent.click(logButton());
+      expect(timeInput()).toHaveAccessibleDescription('Type the time your machine shows.');
+      expect(apiMock).not.toHaveBeenCalled();
+      await userEvent.type(timeInput(), '29');
+      await userEvent.click(logButton());
+      await waitFor(() => expect(apiMock).toHaveBeenCalled());
+      expect(body()).toMatchObject({ yieldG: 35.4, shotTimeS: 29 });
+    });
+
+    it('never overwrites a typed yield', async () => {
+      const { rerender } = render(form(null));
+      await userEvent.clear(yieldInput());
+      await userEvent.type(yieldInput(), '40');
+      rerender(form({ yieldG: 35.4, pourS: 21.7 }));
+      expect(yieldInput()).toHaveValue(40);
+      expect(yieldInput()).not.toHaveAccessibleDescription(/From your scale/);
+    });
+
+    it('takes a later pour until the time is in', async () => {
+      const { rerender } = render(form({ yieldG: 18, pourS: 9 }));
+      rerender(form({ yieldG: 36, pourS: 22 }));
+      expect(yieldInput()).toHaveValue(36);
+      await userEvent.type(timeInput(), '29');
+      rerender(form({ yieldG: 150, pourS: 18 }));
+      expect(yieldInput()).toHaveValue(36);
+    });
+
+    it('questions a time shorter than the pour, but not one that only rounds down', async () => {
+      render(form({ yieldG: 36, pourS: 21.7 }));
+      await userEvent.type(timeInput(), '21');
+      expect(timeInput()).toHaveAccessibleDescription(/The scale only sees the pour/);
+      await userEvent.clear(timeInput());
+      await userEvent.type(timeInput(), '19');
+      expect(timeInput()).toHaveAccessibleDescription(/22 s of pour, so this looks short/);
+      expect(logButton()).toBeEnabled();
+    });
   });
 
   it('folds the coffee into the recipe when following a shot', () => {
