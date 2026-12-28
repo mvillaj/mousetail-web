@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const packageFile = fileURLToPath(new URL('../package.json', import.meta.url));
 
-const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+// A fixed path, so a stray `git` earlier in PATH can't run instead.
+const git = (...args) => execFileSync('/usr/bin/git', args, { cwd: root, encoding: 'utf8' }).trim();
 
 function fail(message) {
   console.error(message);
@@ -20,7 +21,9 @@ function nextVersion(current, bump) {
   const [major, minor, patch] = current.split('.').map(Number);
   if (bump === 'minor') return `${major}.${minor + 1}.0`;
   if (bump === 'patch') return `${major}.${minor}.${patch + 1}`;
-  return bump;
+  // Rebuilt from numbers, so no raw argument text reaches git.
+  const [exactMajor, exactMinor, exactPatch] = bump.split('.').map(Number);
+  return `${exactMajor}.${exactMinor}.${exactPatch}`;
 }
 
 const bump = process.argv[2] ?? '';
