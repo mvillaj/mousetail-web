@@ -19,6 +19,8 @@ let state: ScaleState = { ...OFF, problem: null, shot: null };
 // Kept while the page is open, so connecting again skips the browser's list.
 let device: BluetoothDevice | null = null;
 let detector = createShotDetector();
+// The start of the pour last logged, which may still drip and be reported again.
+let loggedPour: number | null = null;
 // Changes on every connect and disconnect, so a connection given up on can't finish.
 let attempt = 0;
 const listeners = new Set<() => void>();
@@ -44,7 +46,8 @@ function onReading(this: BluetoothRemoteGATTCharacteristic) {
   const weightG = this.value ? readWeight(this.value) : null;
   if (state.status !== 'on' || weightG == null) return;
   const shot = detector.add(performance.now(), weightG);
-  update({ weightG, pouring: detector.pouring, ...(shot ? { shot } : null) });
+  const unlogged = shot && shot.startedAt !== loggedPour ? { shot } : null;
+  update({ weightG, pouring: detector.pouring, ...unlogged });
 }
 
 function onLost() {
@@ -120,7 +123,12 @@ export function disconnectScale() {
   device?.gatt?.disconnect();
 }
 
-// Once its shot is logged, so it can't fill in the next one.
+// So a logged shot can't fill in the next one. A later pour, weighed while it was written up, is kept.
+export function scaleShotLogged(shot: ScaleShot) {
+  loggedPour = shot.startedAt;
+  if (state.shot?.startedAt === shot.startedAt) clearScaleShot();
+}
+
 export function clearScaleShot() {
   if (state.shot) update({ shot: null });
 }

@@ -76,6 +76,7 @@ describe('shot detector', () => {
     const snatched = new Bench().wait(1).pour(20, 1.8).read(-81.4).wait(3);
     const pressed = new Bench().wait(1).pour(20, 1.8).wait(0.5).read(55).read(-81.4).wait(3);
     const slowly = new Bench().wait(1).pour(20, 1.8).read(35.2).read(34.4).read(33.5).read(20);
+    slowly.wait(3);
     for (const { shots } of [snatched, pressed, slowly]) {
       expect(shots.map((s) => s.yieldG)).toEqual([36]);
     }
@@ -98,6 +99,30 @@ describe('shot detector', () => {
   it('corrects the shot when a paused pour picks up again', () => {
     const { shots } = new Bench().wait(1).pour(10, 1.5).wait(4).pour(12, 1.75).wait(3);
     expect(shots.at(-1)?.yieldG).toBe(36);
+  });
+
+  it('keeps weighing through a nudged or briefly lifted cup', () => {
+    const nudged = new Bench().wait(1).pour(11, 1.8).read(23).read(19.9).pour(9, 1.8).wait(3);
+    const lifted = new Bench().wait(1).pour(11, 1.8).read(-60).wait(1).read(20.2).pour(9, 1.8);
+    lifted.wait(3);
+    expect(nudged.shots.map((s) => s.yieldG)).toEqual([36.1]);
+    expect(lifted.shots.map((s) => s.yieldG)).toEqual([36.4]);
+  });
+
+  it('counts the drips that land before a long soak', () => {
+    const bench = new Bench().wait(1).pour(3, 1).wait(20);
+    expect(bench.shots).toEqual([]);
+    expect(bench.detector.pouring).toBe(false);
+    const [shot] = bench.pour(20, 1.65).wait(3).shots;
+    expect(shot.yieldG).toBe(36);
+    // From when it picked up: the soak isn't pour.
+    expect(Math.abs(shot.pourS - 20)).toBeLessThan(1);
+  });
+
+  it('counts both halves of a shot that pauses, as the same pour', () => {
+    const { shots } = new Bench().wait(1).pour(9, 1.4).wait(13).pour(13, 1.8).wait(3);
+    expect(shots.map((s) => s.yieldG)).toEqual([12.6, 36]);
+    expect(shots[0].startedAt).toBe(shots[1].startedAt);
   });
 
   it('finds one shot after another, with the first cup left on', () => {

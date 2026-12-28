@@ -44,7 +44,8 @@ interface LogProps extends Lists {
   scaleControl?: ReactNode;
   // The latest shot a scale weighed, if one has.
   scaleShot?: ScaleShot | null;
-  onSaved: (shot: Shot, suggestion: Suggestion) => void;
+  // `weighed` is the scale's shot this one was logged from, if any.
+  onSaved: (shot: Shot, suggestion: Suggestion, weighed: ScaleShot | null) => void;
 }
 
 // Correcting a shot already logged: everything it says is the starting point.
@@ -164,9 +165,13 @@ export default function ShotLogForm(props: Props) {
   const [busy, setBusy] = useState(false);
 
   // A later pour replaces the first one weighed, but not once a time is in: that shot is over, and
-  // what's on the scale now is something else.
+  // what's on the scale now is something else. Only its own late drips still count.
   const [weighed, setWeighed] = useState(scaleShot ?? null);
-  if (scaleShot && scaleShot !== weighed && (!weighed || shotTimeS === '')) setWeighed(scaleShot);
+  // Kept while the time is retyped, when the field is empty for a moment.
+  const [timeGiven, setTimeGiven] = useState(false);
+  const samePour = scaleShot?.startedAt === weighed?.startedAt;
+  const open = !weighed || samePour || (!timeGiven && shotTimeS === '');
+  if (scaleShot && scaleShot !== weighed && open) setWeighed(scaleShot);
   // What was typed is never overwritten.
   const yieldWeighed = weighed != null && !yieldTyped;
   const yieldGrams = yieldWeighed ? String(weighed.yieldG) : yieldText;
@@ -223,6 +228,7 @@ export default function ShotLogForm(props: Props) {
     if (!p) return;
     setDoseG(String(p.doseG));
     setYieldText(String(yieldG(p)));
+    setYieldTyped(false);
     setBrewTemp({ c: p.brewTempC, text: String(shownTemp(p.brewTempC, tempUnit)) });
   }
 
@@ -282,7 +288,7 @@ export default function ShotLogForm(props: Props) {
           method: 'POST',
           body,
         });
-        props.onSaved(res.shot, res.suggestion);
+        props.onSaved(res.shot, res.suggestion, weighed);
       }
     } catch (err) {
       setError((err as Error).message);
@@ -439,6 +445,7 @@ export default function ShotLogForm(props: Props) {
               value={shotTimeS}
               onChange={(e) => {
                 setShotTimeS(e.target.value);
+                if (weighed && e.target.value !== '') setTimeGiven(true);
                 setTimeMissing(false);
               }}
               aria-invalid={timeMissing || undefined}

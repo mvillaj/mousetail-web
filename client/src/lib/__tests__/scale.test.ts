@@ -38,6 +38,39 @@ describe('scale connection', () => {
     expect(lib.scaleState()).toMatchObject({ status: 'on', shot: null });
   });
 
+  it('forgets the shot that was logged, late drips and all, but not the one after', async () => {
+    await lib.connectScale();
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    let grams = 0;
+    const pour = (seconds: number, gPerS: number) => {
+      for (let i = 0; i < seconds * 10; i++) {
+        now += 100;
+        grams += gPerS / 10;
+        scale.send(Math.round(grams * 10) / 10);
+      }
+    };
+    pour(1, 0);
+    pour(20, 1.8);
+    pour(3, 0);
+    const first = lib.scaleState().shot;
+    if (!first) throw new Error('The first shot was not found');
+    expect(first.yieldG).toBe(36);
+    lib.scaleShotLogged(first);
+    pour(1, 0.8);
+    pour(3, 0);
+    expect(lib.scaleState().shot).toBeNull();
+
+    grams = 0;
+    pour(4, 0);
+    pour(20, 1.7);
+    pour(3, 0);
+    // The first shot saved late MUST NOT take the second with it.
+    lib.scaleShotLogged(first);
+    expect(lib.scaleState().shot).toMatchObject({ yieldG: 34 });
+    clock.mockRestore();
+  });
+
   it('says so when nothing was picked, and offers the list again', async () => {
     pickerClosed();
     await lib.connectScale();

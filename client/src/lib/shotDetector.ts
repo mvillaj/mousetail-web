@@ -2,6 +2,8 @@ export interface ScaleShot {
   yieldG: number;
   // First drips to the machine stopping. The scale can't see the shot's start, so this is not the shot time.
   pourS: number;
+  // When the first drips fell, on the readings' clock. The same pour reported again has the same one.
+  startedAt: number;
 }
 
 interface Sample {
@@ -22,11 +24,16 @@ const HANDLING_G_PER_S = 10;
 const HANDLING_MIN_G = 1;
 const POUR_STARTS_G = 0.5;
 const LIFTED_G = 2;
+// A cup back at its weight this soon was nudged, or lifted for a moment, and the pour goes on.
+const BUMP_MS = 2000;
+// The most that lands meanwhile. Faster than any espresso.
+const BUMP_G_PER_S = 5;
 const RATE_WINDOW_MS = 500;
 const SETTLED_MS = 1500;
 const RESETTLED_MS = 3000;
 // A pour that stalls and picks up again this soon is still the same shot.
-const RESUME_MS = 10_000;
+const RESUME_MS = 30_000;
+// A few drips and then this long without any is a soak, not the pour.
 const STALLED_MS = 15_000;
 // Less than this is beans, a rinse or a drip. The most is what a shot can be saved with.
 const SHOT_MIN_G = 10;
@@ -57,24 +64,29 @@ export function createShotDetector(): ShotDetector {
   // Every sample since the first drips.
   let pour: Sample[] | null = null;
   let settledAt: number | null = null;
+  let bumpedAt: number | null = null;
+  // The weight of the early drips, while they soak.
+  let soakG: number | null = null;
   let recent: Sample[] = [];
 
   function measure(trace: Sample[], empty: Sample): ScaleShot | null {
     const yieldG = round1(trace[trace.length - 1].g - empty.g);
     const pourS = (stopTime(trace) - empty.t) / 1000;
     const isShot = yieldG >= SHOT_MIN_G && yieldG <= SHOT_MAX_G && pourS >= SHOT_MIN_S;
-    return isShot ? { yieldG, pourS } : null;
+    return isShot ? { yieldG, pourS, startedAt: empty.t } : null;
   }
 
   function reset(to: Sample | null) {
     rest = to;
     pour = null;
     settledAt = null;
+    bumpedAt = null;
+    soakG = null;
   }
 
   return {
     get pouring() {
-      return pour != null && settledAt == null;
+      return pour != null && settledAt == null && soakG == null;
     },
 
     add(t, g) {
@@ -88,7 +100,13 @@ export function createShotDetector(): ShotDetector {
 
       if (pour && rest) {
         const top = Math.max(...pour.map((s) => s.g));
-        if (handled || g < top - LIFTED_G) {
+        if (bumpedAt == null && (handled || g < top - LIFTED_G)) bumpedAt = t;
+        if (bumpedAt != null) {
+          const landed = POUR_STARTS_G + (BUMP_G_PER_S * (t - bumpedAt)) / 1000;
+          if (g >= top - POUR_STARTS_G && g <= top + landed) bumpedAt = null;
+          else if (t - bumpedAt < BUMP_MS) return null;
+        }
+        if (bumpedAt != null) {
           // The cup was lifted or the scale zeroed itself. What it weighed until then still counts.
           const full = pour.findLastIndex((s) => s.g === top);
           const shot = settledAt == null ? measure(pour.slice(0, full + 1), rest) : null;
@@ -103,6 +121,15 @@ export function createShotDetector(): ShotDetector {
           }
           return null;
         }
+        if (soakG != null) {
+          if (g - soakG < POUR_STARTS_G) {
+            // What dripped still counts towards the yield, but the pour is timed from where it picks up.
+            rest = { t, g: Math.min(rest.g, g) };
+            pour = [now];
+            return null;
+          }
+          soakG = null;
+        }
         pour.push(now);
         const earlier = before(pour, t, SETTLED_MS);
         if (earlier && g - earlier.g <= 0.1) {
@@ -112,7 +139,7 @@ export function createShotDetector(): ShotDetector {
             return shot;
           }
           const stalled = before(pour, t, STALLED_MS);
-          if (stalled && g - stalled.g <= 0.1) reset(now);
+          if (stalled && g - stalled.g <= 0.1) soakG = g;
         }
         return null;
       }

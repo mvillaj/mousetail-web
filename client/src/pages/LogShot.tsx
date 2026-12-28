@@ -16,7 +16,7 @@ import { useApi } from '../lib/api';
 import { baristaLine } from '../lib/coach';
 import { fmt, pourCaption } from '../lib/format';
 import { EASE_OUT_QUINT, motionReady } from '../lib/motion';
-import { clearScaleShot, disconnectScale } from '../lib/scale';
+import { clearScaleShot, disconnectScale, scaleShotLogged } from '../lib/scale';
 import { holdUnsaved } from '../lib/unsaved';
 import { useScale } from '../hooks/useScale';
 import { useWakeLock } from '../hooks/useWakeLock';
@@ -364,8 +364,8 @@ export default function LogShot() {
                     basedOn={basedOn}
                     scaleControl={<ScaleControl />}
                     scaleShot={scaleShot}
-                    onSaved={(shot, suggestion) => {
-                      clearScaleShot();
+                    onSaved={(shot, suggestion, weighed) => {
+                      if (weighed) scaleShotLogged(weighed);
                       setSaved({ shot, suggestion });
                       void shots.reload();
                     }}

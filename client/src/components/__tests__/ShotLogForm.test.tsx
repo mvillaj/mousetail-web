@@ -214,13 +214,18 @@ describe('ShotLogForm', () => {
         />
       </MemoryRouter>
     );
+    const weighed = (yieldG: number, pourS: number, startedAt = 0) => ({
+      yieldG,
+      pourS,
+      startedAt,
+    });
     const yieldInput = () => screen.getByLabelText('Yield (g)');
     const timeInput = () => screen.getByLabelText('Time (s)');
 
     it('fills in the yield, keeps it over the profile’s, and saves it', async () => {
       const { rerender } = render(form(null));
       expect(yieldInput()).toHaveValue(36);
-      rerender(form({ yieldG: 35.4, pourS: 21.7 }));
+      rerender(form(weighed(35.4, 21.7)));
       expect(yieldInput()).toHaveValue(35.4);
       expect(yieldInput()).toHaveAccessibleDescription(/From your scale · ratio/);
       await userEvent.selectOptions(screen.getByLabelText('Profile'), 'p2');
@@ -244,22 +249,37 @@ describe('ShotLogForm', () => {
       const { rerender } = render(form(null));
       await userEvent.clear(yieldInput());
       await userEvent.type(yieldInput(), '40');
-      rerender(form({ yieldG: 35.4, pourS: 21.7 }));
+      rerender(form(weighed(35.4, 21.7)));
       expect(yieldInput()).toHaveValue(40);
       expect(yieldInput()).not.toHaveAccessibleDescription(/From your scale/);
     });
 
-    it('takes a later pour until the time is in', async () => {
-      const { rerender } = render(form({ yieldG: 18, pourS: 9 }));
-      rerender(form({ yieldG: 36, pourS: 22 }));
+    it('takes a later pour until the time is in, and then only late drips', async () => {
+      const { rerender } = render(form(weighed(18, 9, 1)));
+      rerender(form(weighed(36, 22, 2)));
       expect(yieldInput()).toHaveValue(36);
       await userEvent.type(timeInput(), '29');
-      rerender(form({ yieldG: 150, pourS: 18 }));
+      rerender(form(weighed(150, 18, 3)));
       expect(yieldInput()).toHaveValue(36);
+      // Retyping the time empties it for a moment.
+      await userEvent.clear(timeInput());
+      expect(yieldInput()).toHaveValue(36);
+      rerender(form(weighed(36.6, 22, 2)));
+      expect(yieldInput()).toHaveValue(36.6);
+    });
+
+    it('fills in over a target that a new profile put there', async () => {
+      const { rerender } = render(form(null));
+      await userEvent.clear(yieldInput());
+      await userEvent.type(yieldInput(), '41');
+      await userEvent.selectOptions(screen.getByLabelText('Profile'), 'p2');
+      expect(yieldInput()).not.toHaveValue(41);
+      rerender(form(weighed(33.2, 21)));
+      expect(yieldInput()).toHaveValue(33.2);
     });
 
     it('questions a time shorter than the pour, but not one that only rounds down', async () => {
-      render(form({ yieldG: 36, pourS: 21.7 }));
+      render(form(weighed(36, 21.7)));
       await userEvent.type(timeInput(), '21');
       expect(timeInput()).toHaveAccessibleDescription(/The scale only sees the pour/);
       await userEvent.clear(timeInput());
