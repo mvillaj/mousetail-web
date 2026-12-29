@@ -45,6 +45,8 @@ interface LogProps extends Lists {
   basedOn?: Shot | null;
   // Connects a scale, shown beside the pull's heading.
   scaleControl?: ReactNode;
+  // Draws the pour, shown under the time and yield.
+  scaleCurve?: ReactNode;
   // The latest shot a scale weighed, if one has.
   scaleShot?: ScaleShot | null;
   // `weighed` is the scale's shot this one was logged from, if any.
@@ -57,6 +59,7 @@ interface EditProps extends Lists {
   defaultCoffeeId?: never;
   basedOn?: never;
   scaleControl?: never;
+  scaleCurve?: never;
   scaleShot?: never;
   onSaved: (shot: Shot) => void;
 }
@@ -492,6 +495,7 @@ export default function ShotLogForm(props: Props) {
             />
           </Field>
         </div>
+        {props.scaleCurve}
       </section>
 
       <section className="shot-log-section" aria-labelledby="log-taste">

@@ -12,6 +12,8 @@ export interface Trace {
   points: TracePoint[];
   // The lines across it, the last at the top. Defaults to round numbers that hold its highest point.
   ticks?: number[];
+  // Its scale reaches at least this, so a line still being drawn doesn't keep changing height.
+  atLeast?: number;
   // Drawn dashed: asked for, not measured.
   planned?: boolean;
 }
@@ -51,8 +53,8 @@ export default function Traces({
 
   return (
     <div className="traces">
-      {traces.map(({ label, unit, summary, colour, points, planned, ...trace }) => {
-        const ticks = trace.ticks ?? valueTicks(Math.max(0, ...points.map((p) => p.v)));
+      {traces.map(({ label, unit, summary, colour, points, atLeast = 0, planned, ...trace }) => {
+        const ticks = trace.ticks ?? valueTicks(Math.max(atLeast, ...points.map((p) => p.v)));
         const top = ticks[ticks.length - 1];
         const y = (v: number) => 100 - (v / top) * 100;
         const now = at == null ? null : valueAt(points, at);

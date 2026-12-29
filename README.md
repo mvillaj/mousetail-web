@@ -16,7 +16,7 @@ I started Mousetail as a way to log my espresso shots and experiment with pressu
 ## Features
 
 - **Shot logging:** Record dose, yield, extraction time, temperature, pre-infusion, grind setting, and taste.
-- **Bookoo scales:** Connect a Themis Ultra over Bluetooth to fill in a shot's yield and keep its weight and flow, shown with the profile's planned pressure, in Chrome or Edge on a computer or Android. The Themis Mini uses the same messages but hasn't been tested.
+- **Bookoo scales:** Connect a Themis Ultra over Bluetooth to watch the weight and flow as a shot pours, fill in its yield and keep the curve beside the profile's planned pressure, in Chrome or Edge on a computer or Android. The Themis Mini uses the same messages but hasn't been tested.
 - **Dial-in coach:** Get a suggestion for one adjustment to make on your next shot based on extraction time and taste.
 - **Grinder calibration:** Compare grind settings across grinders using estimated micron equivalents, with support for custom grinders and calibration.
 - **Coffee library:** Manage your coffees, import details from a roaster's website, bag text or a photo of the bag, and share or clone coffees through Explore.

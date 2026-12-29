@@ -8,12 +8,15 @@ export interface ScaleState {
   problem: ScaleProblem | null;
   weightG: number | null;
   pouring: boolean;
+  // The pour under way as weights every SHOT_CURVE_STEP_S. Empty when none is.
+  trace: readonly number[];
   // The latest shot weighed and not yet logged.
   shot: ScaleShot | null;
 }
 
 const CONNECT_TIMEOUT_MS = 15_000;
-const OFF = { status: 'off', weightG: null, pouring: false } as const;
+const NO_TRACE: readonly number[] = [];
+const OFF = { status: 'off', weightG: null, pouring: false, trace: NO_TRACE } as const;
 
 let state: ScaleState = { ...OFF, problem: null, shot: null };
 // Kept while the page is open, so connecting again skips the browser's list.
@@ -47,7 +50,9 @@ function onReading(this: BluetoothRemoteGATTCharacteristic) {
   if (state.status !== 'on' || weightG == null) return;
   const shot = detector.add(performance.now(), weightG);
   const unlogged = shot && shot.startedAt !== loggedPour ? { shot } : null;
-  update({ weightG, pouring: detector.pouring, ...unlogged });
+  const pour = detector.pourSoFar();
+  const trace = pour && pour.startedAt !== loggedPour ? pour.weightsG : NO_TRACE;
+  update({ weightG, pouring: detector.pouring, trace, ...unlogged });
 }
 
 function onLost() {

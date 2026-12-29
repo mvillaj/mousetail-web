@@ -171,6 +171,8 @@ weaker end.
 
 The detector also returns the pour as a weight every 0.25 s. `POST /shots` takes it as `curve` and keeps it in `shot_curves`, with a copy of the profile's stages, since the profile may change later. Only reads of a single shot return it, so lists stay small. Flow isn't stored: `client/src/lib/scaleCurve.ts` works it out from the weights over 2 s. The scale sends a flow of its own, but 0.2 to 0.3 s late.
 
+While coffee lands, `LiveCurve.tsx` draws the pour so far on the log page, timed from the first drips. Planned pressure waits for the shot page.
+
 The scale can't see the machine's button, so the shot page works the start of the pour back from the typed time: the shot and the pour stop together. A shorter time than the pour can't be the machine's, and then no pressure is drawn.
 
 Web Bluetooth needs HTTPS or `localhost`, so testing from a tablet on your network needs a deployed build.

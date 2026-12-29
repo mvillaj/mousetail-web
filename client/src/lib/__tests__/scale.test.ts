@@ -52,12 +52,15 @@ describe('scale connection', () => {
     };
     pour(1, 0);
     pour(20, 1.8);
+    expect(lib.scaleState().trace.at(-1)).toBeCloseTo(36, 0);
     pour(3, 0);
+    expect(lib.scaleState().trace).toEqual([]);
     const first = lib.scaleState().shot;
     if (!first) throw new Error('The first shot was not found');
     expect(first.yieldG).toBe(36);
     lib.scaleShotLogged(first);
     pour(1, 0.8);
+    expect(lib.scaleState()).toMatchObject({ pouring: true, trace: [] });
     pour(3, 0);
     expect(lib.scaleState().shot).toBeNull();
 

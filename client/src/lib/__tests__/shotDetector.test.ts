@@ -69,6 +69,17 @@ describe('shot detector', () => {
     expect(bench.detector.pouring).toBe(false);
   });
 
+  it('gives the pour so far, as the finished shot will have it', () => {
+    const bench = new Bench().wait(2);
+    expect(bench.detector.pourSoFar()).toBeNull();
+    const soFar = bench.pour(10, 1.8).detector.pourSoFar();
+    expect(soFar?.weightsG.at(-1)).toBe(18);
+    const [shot] = bench.pour(10, 1.8).wait(3).shots;
+    expect(shot.startedAt).toBe(soFar?.startedAt);
+    expect(shot.weightsG.slice(0, 40)).toEqual(soFar?.weightsG.slice(0, 40));
+    expect(bench.detector.pourSoFar()).toBeNull();
+  });
+
   it('weighs only the coffee when the cup was never tared', () => {
     const { shots } = new Bench().wait(1).read(81.4).wait(3).pour(20, 1.8).wait(3);
     expect(shots.map((s) => s.yieldG)).toEqual([36]);
