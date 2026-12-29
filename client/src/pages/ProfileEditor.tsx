@@ -69,6 +69,7 @@ import { useTempUnit } from '../hooks/useTempUnit';
 import { useTitleGone } from '../hooks/useTitleGone';
 import { SendResult, SendSteps, type SendOutcome } from '../components/SendFlow';
 import MakeActive, { type SentTo } from '../components/MakeActive';
+import AskingFellow from '../components/AskingFellow';
 import ProfileDrift, { type DriftChange } from '../components/ProfileDrift';
 import Tooltip from '../components/Tooltip';
 import BrewLink from '../components/BrewLink';
@@ -115,8 +116,10 @@ interface PushResult extends SendOutcome, SentTo {
 const UNSENT_NOTE = 'You have changes your machine doesn’t have yet.';
 
 // What /fellow/check says about the machine's copy.
-type FellowCheck =
-  { status: 'gone' | 'unknown' | 'in_sync' } | { status: 'changed'; changes: DriftChange[] };
+type CheckAnswer =
+  | { status: 'gone' | 'unknown' }
+  | ({ status: 'in_sync' } & SentTo)
+  | { status: 'changed'; changes: DriftChange[] };
 
 // The send dialog walks these in order; `done` holds what Fellow answered.
 type SendFlow =
@@ -125,7 +128,8 @@ type SendFlow =
   | { step: 'confirm' }
   // Sync with Fellow: asking the machine where its copy stands, then what that means.
   | { step: 'checking' }
-  | { step: 'checked'; title: string; message: string; canSend: boolean }
+  // `sent` is set when the machine's copy is current, so it can be made active.
+  | { step: 'checked'; title: string; message: string; canSend: boolean; sent?: SentTo }
   // `savesFirst` keeps the confirm step's copy on screen while saving clears `edited`.
   | { step: 'sending'; savesFirst: boolean }
   // The machine's copy changed in the Fellow app, so nothing was sent until the user chooses a side.
@@ -593,7 +597,7 @@ export default function ProfileEditor() {
   async function syncWithFellow() {
     setSendFlow({ step: 'checking' });
     try {
-      const check = await api<FellowCheck>(`/fellow/check/${id}`);
+      const check = await api<CheckAnswer>(`/fellow/check/${id}`);
       if (check.status === 'changed') {
         setSendFlow({ step: 'drifted', changes: check.changes });
       } else if (check.status === 'in_sync') {
@@ -611,6 +615,7 @@ export default function ProfileEditor() {
                 title: 'In sync',
                 message: 'This profile matches the one on your machine.',
                 canSend: false,
+                sent: check,
               },
         );
       } else if (check.status === 'unknown') {
@@ -1473,12 +1478,11 @@ export default function ProfileEditor() {
                   </div>
                 </>
               ) : sendFlow.step === 'checking' ? (
-                <p className="m-0">
-                  <Working label="Asking Fellow" />
-                </p>
+                <AskingFellow />
               ) : sendFlow.step === 'checked' ? (
                 <>
                   <p className="m-0">{sendFlow.message}</p>
+                  {sendFlow.sent ? <MakeActive sent={sendFlow.sent} /> : null}
                   <div className="send-actions fill" ref={doneActions}>
                     {sendFlow.canSend ? (
                       <button className="btn btn-primary" onClick={() => pushToFellow()}>
@@ -1594,9 +1598,9 @@ export default function ProfileEditor() {
           >
             <div className="send-flow">
               {shareFlow.step === 'making' ? (
-                <p role="status">
-                  <Working label="Asking Fellow for a link" />
-                </p>
+                <div role="status">
+                  <AskingFellow label="Asking Fellow for a link" />
+                </div>
               ) : shareFlow.step === 'ready' ? (
                 <>
                   <p className="m-0">

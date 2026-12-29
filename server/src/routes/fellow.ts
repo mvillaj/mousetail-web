@@ -604,7 +604,7 @@ fellowRouter.post('/push/:profileId', async (req: AuthedRequest, res) => {
   });
 });
 
-// The profile is already sent, so a failure here only means it is offered as not active.
+// The profile is already on the machine, so a failure here only means it is offered as not active.
 async function isActive(stored: StoredSession, deviceId: string, fellowProfileId: string) {
   try {
     const active = await renewer.withSession(stored, (session) =>
@@ -612,7 +612,7 @@ async function isActive(stored: StoredSession, deviceId: string, fellowProfileId
     );
     return active === fellowProfileId;
   } catch (err) {
-    logger.warn({ err, userId: stored.userId }, 'Could not read the active profile after a push');
+    logger.warn({ err, userId: stored.userId }, 'Could not read whether a profile is active');
     return false;
   }
 }
@@ -682,14 +682,20 @@ async function loadSentProfile(req: AuthedRequest, res: Response) {
 fellowRouter.get('/check/:profileId', async (req: AuthedRequest, res) => {
   const sent = await loadSentProfile(req, res);
   if (!sent) return;
-  res.json(
-    checkAgainstMachine(
-      sent.row.synced_wire,
-      sent.row.fellow_profile_id,
-      sent.onMachine,
-      tempUnitOf(db, req.userId!),
-    ),
+  const { source_device_id: deviceId, fellow_profile_id: fellowProfileId } = sent.row;
+  const check = checkAgainstMachine(
+    sent.row.synced_wire,
+    fellowProfileId,
+    sent.onMachine,
+    tempUnitOf(db, req.userId!),
   );
+  if (check.status !== 'in_sync') {
+    res.json(check);
+    return;
+  }
+  // Nothing to send, so making it active is what is left to offer, as after a push.
+  const active = await isActive(sent.stored, deviceId, fellowProfileId);
+  res.json({ ...check, deviceId, fellowProfileId, active });
 });
 
 // Fellow's copy replaces the one here: the way out of a drift warning without sending.

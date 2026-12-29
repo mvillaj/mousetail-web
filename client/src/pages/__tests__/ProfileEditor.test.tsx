@@ -1619,11 +1619,38 @@ describe('syncing with Fellow', () => {
     expect(calls.some((c) => c.includes('/fellow/push'))).toBe(false);
   });
 
+  const inSync = (active: boolean) => () =>
+    json(200, { status: 'in_sync', deviceId: 'FS_1', fellowProfileId: 'fp_1', active });
+
+  it('offers to make a profile that is in sync active, without sending it', async () => {
+    const calls = serve(sent, inSync(false));
+    await sync();
+
+    const dialog = await screen.findByRole('dialog', { name: 'In sync' });
+    expect(within(dialog).getByRole('button', { name: 'Done' })).toHaveFocus();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Activate' }));
+
+    expect(await within(dialog).findByRole('button', { name: 'Active' })).toBeInTheDocument();
+    expect(calls).toContain('PUT /api/fellow/devices/FS_1/active-profile');
+    expect(calls).not.toContain('POST /api/fellow/push/prf_lever');
+  });
+
+  it('says a profile in sync is the active one, instead of offering to activate it', async () => {
+    serve(sent, inSync(true));
+    await sync();
+
+    const dialog = await screen.findByRole('dialog', { name: 'In sync' });
+    expect(within(dialog).getByText('This is your active profile.')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Activate' })).toBeNull();
+  });
+
   it('offers to send when Fellow is unchanged but this profile has unsent changes', async () => {
-    const calls = serve({ ...sent, syncState: 'stale' }, () => json(200, { status: 'in_sync' }));
+    const calls = serve({ ...sent, syncState: 'stale' }, inSync(false));
     await sync();
 
     const dialog = await screen.findByRole('dialog', { name: 'Fellow is unchanged' });
+    // The machine's copy is the older one, so it is sent before it can be made active.
+    expect(within(dialog).queryByRole('button', { name: 'Activate' })).toBeNull();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send to Fellow' }));
 
     expect(await screen.findByRole('dialog', { name: 'Sent' })).toBeInTheDocument();
