@@ -18,6 +18,7 @@ afterEach(async () => {
   document.head.innerHTML = '';
   document.body.innerHTML = '';
   Reflect.deleteProperty(document, 'visibilityState');
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -106,6 +107,27 @@ describe('moving to a new build', () => {
     await moving;
     expect(timeout).not.toHaveBeenCalled();
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['holds off when someone is back', 'visible', 0],
+    ['reloads when it is still hidden', 'hidden', 1],
+  ] as const)('a page that slept through the check %s', async (_what, state, reloads) => {
+    const page = await freshPage();
+    vi.useFakeTimers();
+    let wake = (_answer: Response) => {};
+    serve(() => new Promise((resolve) => (wake = resolve)));
+    setVisibility('hidden');
+    const reload = vi.fn();
+    const moving = page.moveToNewBuild(reload);
+    vi.setSystemTime(Date.now() + 60_000);
+    wake(new Response(shell('index-new.js')));
+    await vi.waitFor(() => expect(page.updateReady()).toBe(true));
+    expect(reload).not.toHaveBeenCalled();
+    setVisibility(state);
+    await vi.advanceTimersByTimeAsync(500);
+    await moving;
+    expect(reload).toHaveBeenCalledTimes(reloads);
   });
 
   it.each([

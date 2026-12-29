@@ -51,11 +51,15 @@ let unsure = false;
 export async function moveToNewBuild(reload = reloadPage) {
   unsure = true;
   // No time limit: iOS pauses a page moments after it is left, and the answer comes once it wakes.
+  const asked = Date.now();
   const another = await isAnotherBuild('/index.html');
+  const slept = Date.now() - asked > 1000;
   unsure = another === null;
   if (!another) return;
   reloadOwed = true;
   setReady(true);
+  // A page can wake to the answer before it is told that someone is back.
+  if (slept) await new Promise((resolve) => setTimeout(resolve, 500));
   payOwedReload(reload);
 }
 
