@@ -93,6 +93,43 @@ describe('moving to a new build', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  // iOS pauses a page as it is left, just as the new worker takes over.
+  it('asks without a time limit, so a paused page gets its answer when it wakes', async () => {
+    const page = await freshPage();
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    let wake = (_answer: Response) => {};
+    serve(() => new Promise((resolve) => (wake = resolve)));
+    setVisibility('hidden');
+    const reload = vi.fn();
+    const moving = page.moveToNewBuild(reload);
+    wake(new Response(shell('index-new.js')));
+    await moving;
+    expect(timeout).not.toHaveBeenCalled();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['failed', () => Promise.reject(new TypeError('Load failed'))],
+    ['was never answered', () => new Promise<Response>(() => {})],
+  ])('asks again on coming back when the first try %s', async (_what, answer) => {
+    const page = await freshPage();
+    serve(answer);
+    setVisibility('hidden');
+    const reload = vi.fn();
+    void page.moveToNewBuild(reload);
+    await new Promise((done) => setTimeout(done));
+    expect(reload).not.toHaveBeenCalled();
+
+    serveBuild('index-new.js');
+    setVisibility('visible');
+    page.payOwedReload(reload);
+    await vi.waitFor(() => expect(page.updateReady()).toBe(true));
+    expect(reload).not.toHaveBeenCalled();
+    setVisibility('hidden');
+    page.payOwedReload(reload);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('waits for unsaved work, then reloads the next time the page is hidden', async () => {
     const page = await freshPage();
     const release = page.hold();
