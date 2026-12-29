@@ -27,7 +27,7 @@ function valueTicks(max: number): number[] {
 
 function valueAt(points: TracePoint[], t: number): number | null {
   if (!points.length || t < points[0].t || t > points[points.length - 1].t) return null;
-  return points.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a)).v;
+  return points.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), points[0]).v;
 }
 
 // Measures of one shot, each on its own scale, over one time axis. Pointing at a moment reads them all.
