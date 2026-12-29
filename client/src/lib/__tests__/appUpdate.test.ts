@@ -18,6 +18,7 @@ afterEach(async () => {
   document.head.innerHTML = '';
   document.body.innerHTML = '';
   Reflect.deleteProperty(document, 'visibilityState');
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -88,6 +89,64 @@ describe('moving to a new build', () => {
     await page.moveToNewBuild(reload);
     expect(reload).not.toHaveBeenCalled();
     expect(page.updateReady()).toBe(true);
+    setVisibility('hidden');
+    page.payOwedReload(reload);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  // iOS pauses a page as it is left, just as the new worker takes over.
+  it('asks without a time limit, so a paused page gets its answer when it wakes', async () => {
+    const page = await freshPage();
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    let wake = (_answer: Response) => {};
+    serve(() => new Promise((resolve) => (wake = resolve)));
+    setVisibility('hidden');
+    const reload = vi.fn();
+    const moving = page.moveToNewBuild(reload);
+    wake(new Response(shell('index-new.js')));
+    await moving;
+    expect(timeout).not.toHaveBeenCalled();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['holds off when someone is back', 'visible', 0],
+    ['reloads when it is still hidden', 'hidden', 1],
+  ] as const)('a page that slept through the check %s', async (_what, state, reloads) => {
+    const page = await freshPage();
+    vi.useFakeTimers();
+    let wake = (_answer: Response) => {};
+    serve(() => new Promise((resolve) => (wake = resolve)));
+    setVisibility('hidden');
+    const reload = vi.fn();
+    const moving = page.moveToNewBuild(reload);
+    vi.setSystemTime(Date.now() + 60_000);
+    wake(new Response(shell('index-new.js')));
+    await vi.waitFor(() => expect(page.updateReady()).toBe(true));
+    expect(reload).not.toHaveBeenCalled();
+    setVisibility(state);
+    await vi.advanceTimersByTimeAsync(500);
+    await moving;
+    expect(reload).toHaveBeenCalledTimes(reloads);
+  });
+
+  it.each([
+    ['failed', () => Promise.reject(new TypeError('Load failed'))],
+    ['was never answered', () => new Promise<Response>(() => {})],
+  ])('asks again on coming back when the first try %s', async (_what, answer) => {
+    const page = await freshPage();
+    serve(answer);
+    setVisibility('hidden');
+    const reload = vi.fn();
+    void page.moveToNewBuild(reload);
+    await new Promise((done) => setTimeout(done));
+    expect(reload).not.toHaveBeenCalled();
+
+    serveBuild('index-new.js');
+    setVisibility('visible');
+    page.payOwedReload(reload);
+    await vi.waitFor(() => expect(page.updateReady()).toBe(true));
+    expect(reload).not.toHaveBeenCalled();
     setVisibility('hidden');
     page.payOwedReload(reload);
     expect(reload).toHaveBeenCalledTimes(1);
