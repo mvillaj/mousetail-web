@@ -54,7 +54,8 @@ export function serveClient(app: Express, dist: string) {
           res.setHeader('Cache-Control', IMMUTABLE);
           res.setHeader('Vary', 'Accept-Encoding');
         } else if (ALWAYS_REVALIDATE.has(rel)) {
-          res.setHeader('Cache-Control', 'no-cache');
+          // Cloudflare caches scripts, and turns their no-cache into hours for the browser. It leaves private alone.
+          res.setHeader('Cache-Control', rel.endsWith('.js') ? 'private, no-cache' : 'no-cache');
         }
         if (rel === '/manifest.webmanifest') {
           res.setHeader('Content-Type', 'application/manifest+json');
@@ -64,7 +65,11 @@ export function serveClient(app: Express, dist: string) {
   );
   // Deep links get index.html; /api, assets and worker files 404 so the browser never runs HTML as script.
   app.use((req, res, next) => {
-    if (NO_FALLBACK.test(req.path)) return next();
+    if (NO_FALLBACK.test(req.path)) {
+      // Unmarked, Cloudflare and the browser keep the 404 for hours, past the deploy that adds the file.
+      if (!req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
+      return next();
+    }
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(join(dist, 'index.html'));
   });

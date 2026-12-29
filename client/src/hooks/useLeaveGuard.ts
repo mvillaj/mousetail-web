@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useIsPresent } from 'motion/react';
-import { holdUnsaved } from '../lib/unsaved';
+import { holdUnsaved, isDiscarding } from '../lib/unsaved';
 
 // BrowserRouter has no blocker, so links are caught at the document and popstate by a listener added before the router's. navigate() calls are not caught.
 export function useLeaveGuard(active: boolean, message: string) {
@@ -12,6 +12,7 @@ export function useLeaveGuard(active: boolean, message: string) {
     const releaseUnsaved = holdUnsaved();
 
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isDiscarding()) return;
       e.preventDefault();
       // Older browsers still want a returnValue to show the prompt.
       e.returnValue = '';

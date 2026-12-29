@@ -1,4 +1,4 @@
-// What a reload would lose, so an update never applies over it. Doubtful cases count as unsaved: the banner still offers the update.
+// What a reload would lose, so an update never applies over it. Doubtful cases count as unsaved: the menus still offer the update.
 
 let holds = 0;
 
@@ -24,10 +24,20 @@ function onInput(e: Event) {
 
 if (typeof document !== 'undefined') document.addEventListener('input', onInput, true);
 
+const workInProgress = () => holds > 0 || editedFields.some((f) => f.isConnected);
+
 export function hasUnsavedWork(): boolean {
-  return (
-    holds > 0 ||
-    editedFields.some((f) => f.isConnected) ||
-    document.querySelector('[role="dialog"]') !== null
-  );
+  return workInProgress() || document.querySelector('[role="dialog"]') !== null;
+}
+
+let discarding = false;
+
+// They agreed to lose it, so a leave guard MUST NOT ask a second time.
+export const isDiscarding = () => discarding;
+
+// Asks before a reload they chose. An open dialog alone doesn't count: the phone's menu is one.
+export function confirmDiscard(message: string): boolean {
+  if (!workInProgress()) return true;
+  discarding = window.confirm(message);
+  return discarding;
 }

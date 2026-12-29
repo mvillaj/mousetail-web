@@ -97,6 +97,12 @@ jobs:
           VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.E2E_CLERK_PUBLISHABLE_KEY }}
           CLERK_SECRET_KEY: ${{ secrets.E2E_CLERK_SECRET_KEY }}
 
+      # Three production builds and their service workers, which the suite above runs without. A failed test above MUST NOT hide this one.
+      - run: pnpm test:updates
+        if: success() || failure()
+        env:
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.E2E_CLERK_PUBLISHABLE_KEY }}
+
       # Failure-only screenshots; open with `pnpm exec playwright show-report`. Anyone can download this, so it MUST NOT hold traces.
       - uses: actions/upload-artifact@v7
         if: failure()
