@@ -76,6 +76,7 @@ input[data-out-of-range]:focus {
   border-color: var(--bad);
 }
 input[type='number'],
+input.numeric,
 .numeric {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;

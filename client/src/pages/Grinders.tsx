@@ -20,7 +20,7 @@ import {
 import { api, useApi } from '../lib/api';
 import EquipmentCardHead from '../components/EquipmentCardHead';
 import { useToast } from '../components/Toast';
-import { Banner, Empty, Field, Modal, Segmented, Skeleton } from '../components/ui';
+import { Banner, DecimalInput, Empty, Field, Modal, Segmented, Skeleton } from '../components/ui';
 import { Meter } from '../components/charts';
 
 const CALIBRATION_STATUS: Record<CalibrationSource, string> = {
@@ -303,13 +303,12 @@ function Converter({ grinders }: { grinders: Grinder[] }) {
           </select>
         </Field>
         <Field label={`Setting (${from.scale.unitLabel})`}>
-          <input
-            type="number"
+          <DecimalInput
             step={from.scale.step}
             min={from.scale.min}
             max={from.scale.max}
             value={setting}
-            onChange={(e) => setSetting(e.target.value)}
+            onChange={setSetting}
           />
         </Field>
         <Field label="To">
@@ -405,7 +404,8 @@ const NEW_CUSTOM: CustomDraft = {
 };
 
 // Significant digits rather than decimals, so a finely marked dial's small figures survive.
-const shownMicrons = (n: number) => String(Number(n.toPrecision(4)));
+// Calibrating can leave float dust where zero belongs, which would print as "1.11e-16".
+const shownMicrons = (n: number) => String(Math.abs(n) < 1e-6 ? 0 : Number(n.toPrecision(4)));
 
 const draftOf = (g: Grinder): CustomDraft => ({
   name: g.name,
@@ -489,23 +489,19 @@ function CustomGrinderFields({
           />
         </Field>
       </div>
+      {/* A phone's decimal keypad has no minus key, and all but the step can be negative. */}
       <div className="grid grid-4">
         <Field label="Unit label">
           <input value={draft.unitLabel} onChange={(e) => set({ unitLabel: e.target.value })} />
         </Field>
         <Field label="Min">
-          <input type="number" value={draft.min} onChange={(e) => set({ min: e.target.value })} />
+          <DecimalInput inputMode="text" value={draft.min} onChange={(min) => set({ min })} />
         </Field>
         <Field label="Max">
-          <input type="number" value={draft.max} onChange={(e) => set({ max: e.target.value })} />
+          <DecimalInput inputMode="text" value={draft.max} onChange={(max) => set({ max })} />
         </Field>
         <Field label={draft.adjustment === 'stepless' ? '− / + moves by' : 'Step'}>
-          <input
-            type="number"
-            step="0.1"
-            value={draft.step}
-            onChange={(e) => set({ step: e.target.value })}
-          />
+          <DecimalInput step="0.1" value={draft.step} onChange={(step) => set({ step })} />
         </Field>
       </div>
       {limitsReversed(draft) ? <Banner kind="bad">The min must be below the max.</Banner> : null}
@@ -518,18 +514,20 @@ function CustomGrinderFields({
               : 'Rough is fine — calibrate later.'
           }
         >
-          <input
-            type="number"
+          <DecimalInput
+            inputMode="text"
+            askThousands
             step="0.1"
             value={draft.umPerUnit}
-            onChange={(e) => set({ umPerUnit: e.target.value })}
+            onChange={(umPerUnit) => set({ umPerUnit })}
           />
         </Field>
         <Field label="µm at setting zero">
-          <input
-            type="number"
+          <DecimalInput
+            inputMode="text"
+            askThousands
             value={draft.interceptUm}
-            onChange={(e) => set({ interceptUm: e.target.value })}
+            onChange={(interceptUm) => set({ interceptUm })}
           />
         </Field>
       </div>
@@ -725,19 +723,18 @@ function Calibrate({ grinder, onSaved }: { grinder: Grinder; onSaved: () => void
       ].map(({ label, state, set }) => (
         <div key={label} className="grid grid-2">
           <Field label={`${label} — setting`}>
-            <input
-              type="number"
+            <DecimalInput
               step={grinder.scale.step}
               value={state.setting}
-              onChange={(e) => set({ ...state, setting: e.target.value })}
+              onChange={(setting) => set({ ...state, setting })}
             />
           </Field>
           <Field label="behaves like (µm)">
-            <input
-              type="number"
+            <DecimalInput
+              askThousands
               step="10"
               value={state.microns}
-              onChange={(e) => set({ ...state, microns: e.target.value })}
+              onChange={(microns) => set({ ...state, microns })}
             />
           </Field>
         </div>

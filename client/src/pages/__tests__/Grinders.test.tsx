@@ -236,8 +236,8 @@ describe('Grinder cards', () => {
     grinders = [{ ...k6, builtInId: null, scale }];
     renderPage();
     await userEvent.click(await screen.findByRole('button', { name: `Calibrate ${k6.name}` }));
-    expect(screen.getByLabelText('Reference point A — setting')).toHaveValue(10);
-    expect(screen.getByLabelText('Reference point B — setting')).toHaveValue(40);
+    expect(screen.getByLabelText('Reference point A — setting')).toHaveValue('10');
+    expect(screen.getByLabelText('Reference point B — setting')).toHaveValue('40');
   });
 
   it('shows the old value rounded, and saves only two filled, different points', async () => {
@@ -257,6 +257,26 @@ describe('Grinder cards', () => {
     expect(saveButton).toBeDisabled();
     await userEvent.clear(lastSize);
     await userEvent.type(lastSize, '500');
+    expect(saveButton).toBeEnabled();
+  });
+
+  it('asks which number "1,000" µm is, and saves nothing until it is retyped', async () => {
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: `Calibrate ${k6.name}` }));
+    const dialog = within(screen.getByRole('dialog', { name: `Calibrate ${k6.name}` }));
+    const saveButton = dialog.getByRole('button', { name: 'Save calibration' });
+    const lastSize = dialog.getAllByLabelText('behaves like (µm)')[1];
+    await userEvent.clear(lastSize);
+    await userEvent.type(lastSize, '1,000');
+    await userEvent.tab();
+    expect(lastSize).toHaveValue('1,000');
+    expect(lastSize).toBeInvalid();
+    expect(dialog.getByText(/Type 1000 or 1\.000/)).toBeInTheDocument();
+    expect(saveButton).toBeDisabled();
+
+    await userEvent.clear(lastSize);
+    await userEvent.type(lastSize, '1000');
+    expect(dialog.queryByText(/Type 1000 or/)).toBeNull();
     expect(saveButton).toBeEnabled();
   });
 
@@ -416,8 +436,8 @@ describe('Grinder cards', () => {
       const dialog = await openEdit();
       expect(dialog.getByLabelText('Name')).toHaveValue('Shop grinder');
       expect(dialog.getByLabelText('Unit label')).toHaveValue('marks');
-      expect(dialog.getByLabelText('Max')).toHaveValue(85);
-      expect(dialog.getByLabelText('µm per dial unit')).toHaveValue(33.33);
+      expect(dialog.getByLabelText('Max')).toHaveValue('85');
+      expect(dialog.getByLabelText('µm per dial unit')).toHaveValue('33.33');
       expect(dialog.getByRole('button', { name: 'Stepped' })).toHaveAttribute(
         'aria-pressed',
         'true',
@@ -455,6 +475,14 @@ describe('Grinder cards', () => {
       await retype(dialog.getByLabelText('µm at setting zero'), '35');
       await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }));
       expect(saved().body.calibration).toMatchObject({ umPerUnit: 0.1234, interceptUm: 35 });
+    });
+
+    it('shows float dust left by calibrating as zero, so it can be edited', async () => {
+      const dialog = await openEdit({ umPerUnit: 10, interceptUm: 1.11e-16, source: 'measured' });
+      const atZero = dialog.getByLabelText('µm at setting zero');
+      expect(atZero).toHaveValue('0');
+      await userEvent.type(atZero, '{Backspace}35');
+      expect(atZero).toHaveValue('35');
     });
 
     it('stays open with what was typed when the save fails', async () => {

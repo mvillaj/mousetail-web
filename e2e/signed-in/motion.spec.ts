@@ -55,12 +55,12 @@ async function openShotForm(page: Page) {
     route.request().method() === 'GET' ? route.fulfill({ json: [PROFILE] }) : route.continue(),
   );
   await page.goto('/log');
-  await expect(page.getByRole('spinbutton', { name: 'Grind', exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Grind', exact: true })).toBeVisible();
 }
 
 test('the grind dial rolls its digits, and is a plain input to type into', async ({ page }) => {
   await openShotForm(page);
-  const input = page.getByRole('spinbutton', { name: 'Grind', exact: true });
+  const input = page.getByRole('textbox', { name: 'Grind', exact: true });
   const rolling = page.locator('.grind-dial-rolling');
 
   await page.getByRole('button', { name: 'Raise the setting' }).click();
@@ -112,7 +112,7 @@ test('in forced colours, the grind dial is the plain input, shown once', async (
   await page.emulateMedia({ forcedColors: 'active' });
   await openShotForm(page);
   await page.getByRole('button', { name: 'Raise the setting' }).click();
-  await expect(page.getByRole('spinbutton', { name: 'Grind', exact: true })).not.toHaveValue('');
+  await expect(page.getByRole('textbox', { name: 'Grind', exact: true })).not.toHaveValue('');
   await expect(page.locator('.grind-dial-rolling')).toBeHidden();
 });
 
