@@ -9,20 +9,28 @@ import { Banner, Working } from './ui';
 export interface SentTo {
   deviceId?: string;
   fellowProfileId?: string;
-  // Already the machine's active profile, so there is nothing to offer.
+  // Already the machine's active profile, so it says so instead of offering.
   active?: boolean;
 }
 
 export const setActiveProfile = (deviceId: string, profileId: string) =>
   api(`/fellow/devices/${deviceId}/active-profile`, { method: 'PUT', body: { profileId } });
 
-// Offered once a profile is sent: select it on the machine too.
+// For a profile that is on the machine: select it there too, or say that it already is.
 export default function MakeActive({ sent }: { sent: SentTo }) {
   const [state, setState] = useState<'idle' | 'working' | 'active'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [pointedAt, pointerHandlers] = useActive();
   const { deviceId, fellowProfileId, active } = sent;
-  if (!deviceId || !fellowProfileId || active) return null;
+  if (!deviceId || !fellowProfileId) return null;
+  if (active) {
+    return (
+      <div className="make-active" data-active="">
+        <Coffee className="make-active-icon" aria-hidden="true" />
+        <p>This is your active profile.</p>
+      </div>
+    );
+  }
 
   async function makeActive(device: string, profile: string) {
     if (state !== 'idle') return;

@@ -38,6 +38,27 @@
   height: 22px;
   color: var(--text-dim);
 }
+/* Nothing to press, so it reads as a result: centred, in the colours of a success. */
+.make-active[data-active] {
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  color: var(--good);
+  background: var(--tint-good-bg);
+}
+/* After a send, the result above already has the tint. */
+.send-result ~ .make-active[data-active] {
+  padding: 0;
+  background: none;
+}
+.make-active[data-active] p {
+  margin: 0;
+}
+.make-active[data-active] .make-active-icon {
+  color: inherit;
+}
 .make-active-copy {
   flex: 1;
   min-width: 0;
@@ -62,6 +83,99 @@
 .make-active-btn[data-done]:hover {
   color: var(--good);
   cursor: default;
+}
+/* Asking Fellow: dots light in turn from Mousetail to Fellow, and each end brightens at its turn. */
+.asking-fellow {
+  --trip: 1.8s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0 6px;
+  color: var(--text-dim);
+}
+.asking-fellow-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.asking-fellow-ring,
+.asking-fellow-fellow {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  color: var(--text);
+}
+/* The ring and its drop are two drawings of one mark, so they share a cell. */
+.asking-fellow-ring {
+  display: grid;
+}
+.asking-fellow-ring .brand-ring {
+  display: block;
+  grid-area: 1 / 1;
+}
+.asking-fellow-dots {
+  display: flex;
+  gap: 12px;
+}
+.asking-fellow-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+/* The lit dot lies over the dim one, so lighting it only fades and scales. */
+.asking-fellow-dots i::before {
+  content: '';
+  display: block;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--action);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .asking-fellow-dots i::before {
+    animation: fellow-dot var(--trip) ease-in-out infinite both;
+  }
+  @for $i from 1 through 5 {
+    .asking-fellow-dots i:nth-child(#{$i})::before {
+      animation-delay: calc(var(--trip) * #{($i - 1) * 0.1});
+    }
+  }
+  .asking-fellow-ring {
+    animation: fellow-lit var(--trip) ease-in-out infinite;
+  }
+  /* Brightest as the last dot passes. */
+  .asking-fellow-fellow {
+    animation: fellow-lit var(--trip) ease-in-out calc(var(--trip) * -0.4) infinite;
+  }
+}
+/* Nothing progresses, so the middle dot stays lit. */
+@media (prefers-reduced-motion: reduce) {
+  .asking-fellow-dots i:nth-child(3)::before {
+    opacity: 1;
+  }
+}
+@keyframes fellow-dot {
+  0%,
+  45%,
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+  16% {
+    opacity: 1;
+    transform: scale(1.3);
+  }
+}
+@keyframes fellow-lit {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
 }
 .send-steps {
   list-style: none;

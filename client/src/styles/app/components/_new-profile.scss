@@ -17,9 +17,7 @@
   color: var(--text-dim);
 }
 
-/* The shared header top-aligns on phones, which drops the close button below a one-line title. */
 .modal:has(> .np-menu, > .np-view) > .spread {
-  align-items: center;
   margin-bottom: 10px;
 }
 

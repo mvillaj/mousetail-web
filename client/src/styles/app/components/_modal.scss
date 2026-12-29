@@ -41,6 +41,10 @@
 .modal.narrow {
   max-width: 460px;
 }
+/* .spread top-aligns on phones, which would drop the close button below a one-line title. */
+.modal > .spread {
+  align-items: center;
+}
 .modal-overline {
   margin-bottom: 4px;
   font-size: 0.84rem;

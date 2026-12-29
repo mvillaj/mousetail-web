@@ -14,10 +14,14 @@ const answerWith = (...answers: Response[]) => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-it('offers nothing when the profile is already active, or Fellow gave no id for it', () => {
-  const { container, rerender } = render(<MakeActive sent={{ ...sent, active: true }} />);
-  expect(container).toBeEmptyDOMElement();
-  rerender(<MakeActive sent={{ ...sent, fellowProfileId: '' }} />);
+it('says so, with nothing to press, when the profile is already active', () => {
+  render(<MakeActive sent={{ ...sent, active: true }} />);
+  expect(screen.getByText('This is your active profile.')).toBeInTheDocument();
+  expect(screen.queryByRole('button')).not.toBeInTheDocument();
+});
+
+it('offers nothing when Fellow gave no id for the profile', () => {
+  const { container } = render(<MakeActive sent={{ ...sent, fellowProfileId: '' }} />);
   expect(container).toBeEmptyDOMElement();
 });
 
