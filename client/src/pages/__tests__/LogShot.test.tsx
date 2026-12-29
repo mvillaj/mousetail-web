@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILT_IN_MACHINES, suggestNextShot, type Coffee, type Shot } from '@brewlab/shared';
 import { clearCache } from '../../lib/api';
 import { hasUnsavedWork } from '../../lib/unsaved';
+import { fakeScale } from '../../test/fakeScale';
 import LogShot from '../LogShot';
 
 const spec = BUILT_IN_MACHINES.find((m) => m.id === 'generic-espresso')!;
@@ -112,6 +113,52 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Log a shot page', () => {
+  it('offers no scale in a browser without Bluetooth', async () => {
+    serve({ list: [shot('sht_1')] });
+    renderAt('/log');
+    await lastShot();
+    expect(screen.queryByRole('button', { name: 'Connect scale' })).not.toBeInTheDocument();
+  });
+
+  it('fills in each shot’s own yield from one connection, and lets go on leaving', async () => {
+    const scale = fakeScale();
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const pull = (yieldG: number) =>
+      act(() => {
+        const read = (grams: number) => {
+          now += 100;
+          scale.send(Math.round(grams * 10) / 10);
+        };
+        for (let i = 0; i < 40; i++) read(0);
+        for (let i = 1; i <= 200; i++) read((yieldG * i) / 200);
+        for (let i = 0; i < 30; i++) read(yieldG);
+      });
+    const { posted } = serve({ list: [shot('sht_1')] });
+    const page = renderAt('/log');
+    await lastShot();
+
+    expect(hasUnsavedWork()).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Connect scale' }));
+    await screen.findByRole('button', { name: 'Disconnect' });
+    // An update must not reload the page under a pour.
+    expect(hasUnsavedWork()).toBe(true);
+    pull(37.2);
+    expect(screen.getByLabelText('Yield (g)')).toHaveValue('37.2');
+    await logIt();
+    expect(posted[0]).toMatchObject({ yieldG: 37.2, shotTimeS: 27 });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Log the next shot' }));
+    await waitFor(() => expect(screen.getByLabelText('Yield (g)')).toHaveValue(''));
+    pull(34.8);
+    expect(screen.getByLabelText('Yield (g)')).toHaveValue('34.8');
+
+    page.unmount();
+    expect(scale.gatt.connected).toBe(false);
+    clock.mockRestore();
+    scale.remove();
+  });
+
   it('follows the latest shot of a bag that is still open', async () => {
     serve({
       list: [

@@ -16,10 +16,14 @@ import { useApi } from '../lib/api';
 import { baristaLine } from '../lib/coach';
 import { fmt, pourCaption } from '../lib/format';
 import { EASE_OUT_QUINT, motionReady } from '../lib/motion';
+import { clearScaleShot, disconnectScale, scaleShotLogged } from '../lib/scale';
 import { holdUnsaved } from '../lib/unsaved';
+import { useScale } from '../hooks/useScale';
+import { useWakeLock } from '../hooks/useWakeLock';
 import CheckMark from '../components/CheckMark';
 import { Banner, Confidence, Modal } from '../components/ui';
 import PourSheet from '../components/PourSheet';
+import ScaleControl from '../components/ScaleControl';
 import ShotLogForm from '../components/ShotLogForm';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
 import { shotLogFrom } from './shotRequests';
@@ -172,7 +176,20 @@ export default function LogShot() {
   const [following, setFollowing] = useState<Shot | null>(null);
   // The coach's answer lives only here: an update that reloaded to a blank form would make the shot look unlogged.
   const showingCoach = saved !== null;
-  useEffect(() => (showingCoach ? holdUnsaved() : undefined), [showingCoach]);
+  const scaleShot = useScale((s) => s.shot);
+  const scaleOn = useScale((s) => s.status === 'on');
+  useWakeLock(scaleOn);
+  // A reload would drop the scale too, maybe mid-pour.
+  const keepOpen = showingCoach || scaleOn;
+  useEffect(() => (keepOpen ? holdUnsaved() : undefined), [keepOpen]);
+  // A scale talks to one device at a time, so it's let go when the page is left.
+  useEffect(
+    () => () => {
+      disconnectScale();
+      clearScaleShot();
+    },
+    [],
+  );
   const reduce = useReducedMotion() ?? false;
   // Still, or with no engine yet, everything simply appears.
   const move = motionReady() && !reduce;
@@ -345,7 +362,10 @@ export default function LogShot() {
                     // The link's coffee picks the first shot only; after that the followed shot's coffee leads.
                     defaultCoffeeId={following ? undefined : (coffeeParam ?? undefined)}
                     basedOn={basedOn}
-                    onSaved={(shot, suggestion) => {
+                    scaleControl={<ScaleControl />}
+                    scaleShot={scaleShot}
+                    onSaved={(shot, suggestion, weighed) => {
+                      if (weighed) scaleShotLogged(weighed);
                       setSaved({ shot, suggestion });
                       void shots.reload();
                     }}

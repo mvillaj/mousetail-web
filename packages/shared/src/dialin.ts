@@ -202,7 +202,7 @@ export function suggestNextShot(s: ShotLike, earlier: readonly ShotLike[] = []):
       direction: 'finer',
       steps: 1,
       headline: 'Go finer — 1 step',
-      reason: `${t}s is ${targetTimeS - t}s short of ${timeLabel}. Tighten the grind before touching anything else.`,
+      reason: `${t}s is ${round1(targetTimeS - t)}s short of ${timeLabel}. Tighten the grind before touching anything else.`,
       confidence: timeSure('medium'),
     };
   }
@@ -211,7 +211,7 @@ export function suggestNextShot(s: ShotLike, earlier: readonly ShotLike[] = []):
       direction: 'coarser',
       steps: 1,
       headline: 'Go coarser — 1 step',
-      reason: `${t}s is ${t - targetTimeS}s past ${timeLabel}. Open the grind up a step.`,
+      reason: `${t}s is ${round1(t - targetTimeS)}s past ${timeLabel}. Open the grind up a step.`,
       confidence: timeSure('medium'),
     };
   }

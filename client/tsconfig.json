@@ -2,7 +2,7 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "jsx": "react-jsx",
-    "types": ["vite/client", "node", "vite-plugin-pwa/react"],
+    "types": ["vite/client", "node", "vite-plugin-pwa/react", "web-bluetooth"],
     "noEmit": true
   },
   "include": ["src/**/*", "vite.config.ts"]

@@ -163,6 +163,14 @@ hints. Grinder calibrations are community estimates, tagged `measured`,
 `community` or `estimated`, and a conversion is only ever as confident as its
 weaker end.
 
+## Bookoo scales
+
+`client/src/lib/bookoo.ts` reads the weight messages that the Themis Mini and Ultra share, from [Bookoo's published protocol](https://github.com/BooKooCode/OpenSource). Only the Ultra has been tested. Mousetail listens and never sends the scale a command.
+
+`client/src/lib/shotDetector.ts` finds a shot from weight alone, because the Mini sends nothing that marks one. It doesn't use the scale's timer: in automatic mode that starts at the first drips and runs on until the dripping stops. The shot time is still typed, since the scale can't see when the shot was started. The tests replay two shots recorded from an Ultra.
+
+Web Bluetooth needs HTTPS or `localhost`, so testing from a tablet on your network needs a deployed build.
+
 ## Profile editor
 
 The ES1 runs a shot as ordered, timed phases; each phase

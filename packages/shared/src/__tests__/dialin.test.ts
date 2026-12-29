@@ -37,6 +37,12 @@ describe('a dark roast, short-ratio recipe', () => {
     assert.equal(s.targetRatio, undefined);
   });
 
+  test('gives a decimal time off target to one decimal', () => {
+    const on30 = { doseG: 18, yieldG: 35.5, profileRatio: 2, profileDurationS: 30 };
+    assert.match(suggestNextShot({ ...on30, shotTimeS: 22.8 }).reason, /^22\.8s is 7\.2s short/);
+    assert.match(suggestNextShot({ ...on30, shotTimeS: 37.1 }).reason, /^37\.1s is 7\.1s past/);
+  });
+
   test('judges time against the profile, not a generic window', () => {
     // 22 s is inside a generic 28 s ± 5 s window but well short of a 30 s profile.
     const s = suggestNextShot({

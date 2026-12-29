@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import {
@@ -23,6 +23,7 @@ import { api } from '../lib/api';
 import { useMachines } from '../lib/machines';
 import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import { fmt } from '../lib/format';
+import type { ScaleShot } from '../lib/shotDetector';
 import { useTempUnit } from '../hooks/useTempUnit';
 import { Banner, DecimalInput, Field, RatingInput } from './ui';
 import GrindDial from './GrindDial';
@@ -39,7 +40,12 @@ interface LogProps extends Lists {
   defaultCoffeeId?: string;
   // The shot this one follows. Its recipe and grind are copied; what was measured is not.
   basedOn?: Shot | null;
-  onSaved: (shot: Shot, suggestion: Suggestion) => void;
+  // Connects a scale, shown beside the pull's heading.
+  scaleControl?: ReactNode;
+  // The latest shot a scale weighed, if one has.
+  scaleShot?: ScaleShot | null;
+  // `weighed` is the scale's shot this one was logged from, if any.
+  onSaved: (shot: Shot, suggestion: Suggestion, weighed: ScaleShot | null) => void;
 }
 
 // Correcting a shot already logged: everything it says is the starting point.
@@ -47,6 +53,8 @@ interface EditProps extends Lists {
   editing: Shot;
   defaultCoffeeId?: never;
   basedOn?: never;
+  scaleControl?: never;
+  scaleShot?: never;
   onSaved: (shot: Shot) => void;
 }
 
@@ -61,6 +69,9 @@ const TASTE_CHOICES = [
   { value: 2, label: 'Bitter' },
 ] as const;
 
+// The machine shows whole seconds, and the scale notices the stop a moment late.
+const POUR_SLACK_S = 1;
+
 const grinderLabel = (g: Grinder) =>
   g.scale.kind === 'stepless' ? `${g.name} · stepless` : g.name;
 
@@ -70,7 +81,15 @@ const emptyGrindHint = ({ scale }: Grinder) =>
     : "Skip this if you don't know.";
 
 export default function ShotLogForm(props: Props) {
-  const { coffees: allCoffees, grinders, profiles, defaultCoffeeId, basedOn, editing } = props;
+  const {
+    coffees: allCoffees,
+    grinders,
+    profiles,
+    defaultCoffeeId,
+    basedOn,
+    scaleShot,
+    editing,
+  } = props;
   const { machines, active } = useMachines();
   const tempUnit = useTempUnit();
   // The recipe and grind come from the shot being corrected, else the one being followed.
@@ -124,7 +143,8 @@ export default function ShotLogForm(props: Props) {
   const [profileId, setProfileId] = useState(initial.profileId);
   const [grindSetting, setGrindSetting] = useState(initial.grindSetting);
   const [doseG, setDoseG] = useState(initial.doseG);
-  const [yieldGrams, setYieldGrams] = useState(initial.yieldGrams);
+  const [yieldText, setYieldText] = useState(initial.yieldGrams);
+  const [yieldTyped, setYieldTyped] = useState(false);
   // Measured every time, so never copied: a copied time would feed the coach a number nobody read.
   const [shotTimeS, setShotTimeS] = useState(initial.shotTimeS);
   // Celsius is what's stored; the text is only how it's shown, so an untouched value saves exactly.
@@ -143,6 +163,20 @@ export default function ShotLogForm(props: Props) {
   const timeInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // A later pour replaces the first one weighed, but not once a time is in: that shot is over, and
+  // what's on the scale now is something else. Only its own late drips still count.
+  const [weighed, setWeighed] = useState(scaleShot ?? null);
+  // Kept while the time is retyped, when the field is empty for a moment.
+  const [timeGiven, setTimeGiven] = useState(false);
+  const samePour = scaleShot?.startedAt === weighed?.startedAt;
+  const open = !weighed || samePour || (!timeGiven && shotTimeS === '');
+  if (scaleShot && scaleShot !== weighed && open) setWeighed(scaleShot);
+  // What was typed is never overwritten.
+  const yieldWeighed = weighed != null && !yieldTyped;
+  const yieldGrams = yieldWeighed ? String(weighed.yieldG) : yieldText;
+  const shorterThanPour =
+    weighed != null && Number(shotTimeS) > 0 && Number(shotTimeS) < weighed.pourS - POUR_SLACK_S;
 
   const record = usable.find((p) => p.id === profileId) ?? null;
   const grinder = grinders.find((g) => g.id === grinderId) ?? null;
@@ -193,7 +227,8 @@ export default function ShotLogForm(props: Props) {
     const p = usable.find((x) => x.id === pid)?.profile;
     if (!p) return;
     setDoseG(String(p.doseG));
-    setYieldGrams(String(yieldG(p)));
+    setYieldText(String(yieldG(p)));
+    setYieldTyped(false);
     setBrewTemp({ c: p.brewTempC, text: String(shownTemp(p.brewTempC, tempUnit)) });
   }
 
@@ -253,7 +288,7 @@ export default function ShotLogForm(props: Props) {
           method: 'POST',
           body,
         });
-        props.onSaved(res.shot, res.suggestion);
+        props.onSaved(res.shot, res.suggestion, weighed);
       }
     } catch (err) {
       setError((err as Error).message);
@@ -362,13 +397,30 @@ export default function ShotLogForm(props: Props) {
       </section>
 
       <section className="shot-log-section" aria-labelledby="log-pull">
-        <h2 id="log-pull">The pull</h2>
+        <div className="shot-log-head shot-log-pull-head">
+          <h2 id="log-pull">The pull</h2>
+          {props.scaleControl}
+        </div>
         <div className="shot-log-figures">
           <Field
             label="Time (s)"
             hint={
               timeMissing ? (
-                <span className="shot-log-missing">Type the time off your timer.</span>
+                <span className="shot-log-missing">
+                  {weighed ? 'Type the time your machine shows.' : 'Type the time off your timer.'}
+                </span>
+              ) : weighed && shorterThanPour ? (
+                <span className="shot-log-check">
+                  Your scale saw <span className="mono">{Math.round(weighed.pourS)}</span> s of
+                  pour, so this looks short. Use your machine's time.
+                </span>
+              ) : weighed ? (
+                <>
+                  Your machine's time, not the scale's. The scale only sees the pour:{' '}
+                  <span className="nowrap">
+                    <span className="mono">{Math.round(weighed.pourS)}</span> s.
+                  </span>
+                </>
               ) : editing ? (
                 'Pre-infusion included.'
               ) : basedOn ? (
@@ -391,6 +443,7 @@ export default function ShotLogForm(props: Props) {
               value={shotTimeS}
               onChange={(text) => {
                 setShotTimeS(text);
+                if (weighed && text !== '') setTimeGiven(true);
                 setTimeMissing(false);
               }}
               aria-invalid={timeMissing || undefined}
@@ -401,7 +454,8 @@ export default function ShotLogForm(props: Props) {
             hint={
               ratioText ? (
                 <>
-                  Ratio <span className="mono">{ratioText}</span>
+                  {yieldWeighed ? 'From your scale · ratio ' : 'Ratio '}
+                  <span className="mono">{ratioText}</span>
                 </>
               ) : basedOn ? (
                 <>
@@ -420,7 +474,10 @@ export default function ShotLogForm(props: Props) {
               step="0.1"
               min="1"
               value={yieldGrams}
-              onChange={setYieldGrams}
+              onChange={(text) => {
+                setYieldText(text);
+                setYieldTyped(true);
+              }}
               required
             />
           </Field>
