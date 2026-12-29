@@ -218,6 +218,7 @@ describe('ShotLogForm', () => {
       yieldG,
       pourS,
       startedAt,
+      weightsG: [0, yieldG / 2, yieldG],
     });
     const yieldInput = () => screen.getByLabelText('Yield (g)');
     const timeInput = () => screen.getByLabelText('Time (s)');
@@ -242,7 +243,11 @@ describe('ShotLogForm', () => {
       await userEvent.type(timeInput(), '29');
       await userEvent.click(logButton());
       await waitFor(() => expect(apiMock).toHaveBeenCalled());
-      expect(body()).toMatchObject({ yieldG: 35.4, shotTimeS: 29 });
+      expect(body()).toMatchObject({
+        yieldG: 35.4,
+        shotTimeS: 29,
+        curve: { stepS: 0.25, pourS: 21.7, weightsG: [0, 17.7, 35.4] },
+      });
     });
 
     it('never overwrites a typed yield', async () => {
@@ -278,6 +283,28 @@ describe('ShotLogForm', () => {
       expect(yieldInput()).toHaveValue('36');
       rerender(form(weighed(36.6, 22, 2)));
       expect(yieldInput()).toHaveValue('36.6');
+    });
+
+    it.each([
+      { why: 'a yield corrected a little', typed: '37', kept: true },
+      { why: 'a yield from another cup', typed: '40', kept: false },
+    ])('saves the curve with $why: $kept', async ({ typed, kept }) => {
+      render(form(weighed(35.4, 21.7)));
+      await userEvent.clear(yieldInput());
+      await userEvent.type(yieldInput(), typed);
+      await userEvent.type(timeInput(), '29');
+      await userEvent.click(logButton());
+      await waitFor(() => expect(apiMock).toHaveBeenCalled());
+      expect(body().curve != null).toBe(kept);
+    });
+
+    it('saves a pour of over three minutes without its curve', async () => {
+      render(form({ ...weighed(36, 170), weightsG: Array<number>(722).fill(1) }));
+      await userEvent.type(timeInput(), '200');
+      await userEvent.click(logButton());
+      await waitFor(() => expect(apiMock).toHaveBeenCalled());
+      expect(body()).toMatchObject({ yieldG: 36, shotTimeS: 200 });
+      expect(body().curve).toBeUndefined();
     });
 
     it('fills in over a target that a new profile put there', async () => {

@@ -14,6 +14,7 @@ import {
   type Process,
   type RoastLevel,
   type Shot,
+  type ShotCurve,
 } from '@brewlab/shared';
 import { decliningTempFromWire } from '../fellow/live.ts';
 import { jsonCol } from './db.ts';
@@ -116,6 +117,13 @@ type ShotRow = {
   profile_ratio?: unknown;
   profile_duration_s?: unknown;
   photo_id?: string | null;
+};
+
+type ShotCurveRow = {
+  step_s: number;
+  pour_s: number;
+  weights_g: string;
+  plan: string | null;
 };
 
 type ProfileRow = OwnerColumns & {
@@ -286,6 +294,16 @@ export const toShot = (row: Row): Shot => {
     latteArt: r.latte_art ?? null,
     photoUrl: r.photo_id ? photoUrl(r.photo_id) : null,
     createdAt: r.created_at,
+  };
+};
+
+export const toShotCurve = (row: Row): ShotCurve => {
+  const r = row as ShotCurveRow;
+  return {
+    stepS: r.step_s,
+    pourS: r.pour_s,
+    weightsG: jsonCol<number[]>(r.weights_g, []),
+    plan: jsonCol<ShotCurve['plan']>(r.plan, null),
   };
 };
 

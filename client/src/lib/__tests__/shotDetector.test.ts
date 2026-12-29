@@ -40,6 +40,26 @@ describe('shot detector', () => {
     expect(Math.abs(found[0].pourS - pourS)).toBeLessThan(0.6);
   });
 
+  it('keeps the pour as evenly spaced weights, from the first drips to the last', () => {
+    const [shot] = new Bench().wait(2).pour(20, 1.8).wait(3).shots;
+    expect(shot.weightsG[0]).toBe(0);
+    expect(shot.weightsG[4]).toBe(1.8);
+    expect(shot.weightsG[40]).toBe(18);
+    expect(shot.weightsG.at(-1)).toBe(36);
+    // 20 s of pour, and the time it took to be sure it was over.
+    expect(shot.weightsG.length).toBeGreaterThan(84);
+    expect(shot.weightsG.length).toBeLessThan(92);
+  });
+
+  it('draws a nudge as the pour it interrupted, and counts from an untared cup', () => {
+    const bench = new Bench().wait(1).read(80).wait(4).pour(11, 1.8).read(103).read(99.9);
+    const [shot] = bench.pour(9, 1.8).wait(3).shots;
+    const steps = shot.weightsG.slice(1).map((g, i) => g - shot.weightsG[i]);
+    expect(shot.weightsG[0]).toBe(0);
+    expect(Math.min(...steps)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...steps)).toBeLessThan(1);
+  });
+
   it('knows when coffee is landing', () => {
     const bench = new Bench().wait(2);
     expect(bench.detector.pouring).toBe(false);
@@ -115,6 +135,9 @@ describe('shot detector', () => {
     expect(bench.detector.pouring).toBe(false);
     const [shot] = bench.pour(20, 1.65).wait(3).shots;
     expect(shot.yieldG).toBe(36);
+    // The curve starts at the first reading past the 3 g that soaked.
+    expect(shot.weightsG[0]).toBeGreaterThanOrEqual(3);
+    expect(shot.weightsG[0]).toBeLessThan(3.5);
     // From when it picked up: the soak isn't pour.
     expect(Math.abs(shot.pourS - 20)).toBeLessThan(1);
   });

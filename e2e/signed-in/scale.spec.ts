@@ -5,7 +5,14 @@ test.beforeEach(async ({ page }) => {
   await setupClerkTestingToken({ page });
 });
 
-test('a connected scale fills in the yield, and the time is still typed', async ({ page }) => {
+test('a connected scale fills in the yield, and its curve is kept with the shot', async ({
+  page,
+}) => {
+  await page.goto('/profiles/new');
+  await page.getByLabel('Name').fill('Weighed e2e');
+  await page.getByRole('button', { name: /^(Save|Saved)$/ }).click();
+  await expect(page).toHaveURL(/\/profiles\/(?!new)[^/]+$/);
+
   // No real Bluetooth in a test, so a scale that weighs what it is told to stands in.
   await page.addInitScript(() => {
     const weight = Object.assign(new EventTarget(), {
@@ -57,6 +64,24 @@ test('a connected scale fills in the yield, and the time is still typed', async 
   await expect(page.getByText(/From your scale · ratio/)).toBeVisible();
   await expect(page.getByLabel('Time (s)')).toHaveValue('');
   await page.getByLabel('Time (s)').fill('27');
+  const profile = page.getByLabel('Profile');
+  if (!(await profile.isVisible())) await page.getByText('Recipe', { exact: true }).click();
+  await profile.selectOption('Weighed e2e');
+  // The profile's own target MUST NOT replace what was weighed.
+  await expect(page.getByLabel('Yield (g)')).toHaveValue('36');
   await page.getByRole('button', { name: 'Log shot' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Shot logged' })).toBeVisible();
+
+  // The saved shot shows what the scale saw, under the profile's pressure.
+  await page.goto('/shots');
+  await page
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell') })
+    .first()
+    .click();
+  const scale = page.getByRole('region', { name: 'On the scale' });
+  await expect(scale.getByRole('img', { name: 'Weight: 36 g' })).toBeVisible();
+  await expect(scale.getByRole('img', { name: /^Flow: peak 1\.[89] g\/s$/ })).toBeVisible();
+  await expect(scale.getByRole('img', { name: /^Planned pressure/ })).toBeVisible();
+  await expect(scale).toContainText('20 s of pour in this 27 s shot, so it began about 7 s in');
 });

@@ -27,3 +27,7 @@ export const PROFILE_DESCRIPTION_MAX = 1000;
 export const PROFILE_ROASTER_MAX = 100;
 
 export const changeKinds = ['new', 'improved', 'fixed'] as const;
+
+// A shot's weights from a scale: how far apart they are kept, and the longest pour kept.
+export const SHOT_CURVE_STEP_S = 0.25;
+export const SHOT_CURVE_MAX_S = 180;

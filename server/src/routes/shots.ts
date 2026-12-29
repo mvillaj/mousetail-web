@@ -1,5 +1,11 @@
 import { Router } from 'express';
-import { earlierShots, pourInputSchema, shotInputSchema, suggestNextShot } from '@brewlab/shared';
+import {
+  earlierShots,
+  newShotSchema,
+  pourInputSchema,
+  shotInputSchema,
+  suggestNextShot,
+} from '@brewlab/shared';
 import { db, id } from '../lib/db';
 import { requireAuth, type AuthedRequest } from '../lib/auth';
 import { readPhotoBody } from '../lib/photos';
@@ -37,7 +43,7 @@ shotRouter.get('/:id', (req: AuthedRequest, res) => {
 });
 
 shotRouter.post('/', (req: AuthedRequest, res) => {
-  const parsed = shotInputSchema.safeParse(req.body);
+  const parsed = newShotSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid shot' });
     return;

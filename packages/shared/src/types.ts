@@ -127,6 +127,17 @@ export interface FreezerStint {
   thawedOn: string | null;
 }
 
+// What a scale saw while a shot poured, and the pressure its profile asked for.
+export interface ShotCurve {
+  stepS: number;
+  // From the start of the pour to the machine stopping. The scale can't see the shot's own start.
+  pourS: number;
+  // Every `stepS` from the start of the pour, on past the stop to the last drips.
+  weightsG: number[];
+  // As the profile was when the shot was logged.
+  plan: Pick<Es1Profile, 'stages' | 'transition'> | null;
+}
+
 export interface Shot {
   id: string;
   userId: string;
@@ -163,6 +174,8 @@ export interface Shot {
   latteArt: LatteArtPattern | null;
   // A new photo gets a new URL, so it is cacheable.
   photoUrl: string | null;
+  // Only on a shot read by itself, never in a list. Null without a scale.
+  curve?: ShotCurve | null;
   createdAt: string;
 }
 

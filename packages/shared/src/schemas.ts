@@ -7,6 +7,8 @@ import {
   MILK_DRINKS,
   PROFILE_DESCRIPTION_MAX,
   PROFILE_ROASTER_MAX,
+  SHOT_CURVE_MAX_S,
+  SHOT_CURVE_STEP_S,
   changeKinds,
 } from './values.ts';
 
@@ -152,6 +154,20 @@ export const shotInputSchema = z.object({
   notes: z.string().max(4000).nullish(),
 });
 
+// The scale's readings only come with a new shot. An edit leaves them alone.
+export const newShotSchema = shotInputSchema.extend({
+  curve: z
+    .object({
+      stepS: z.literal(SHOT_CURVE_STEP_S),
+      pourS: z.number().min(1).max(SHOT_CURVE_MAX_S),
+      weightsG: z
+        .array(z.number().min(0).max(250))
+        .min(2)
+        .max(SHOT_CURVE_MAX_S / SHOT_CURVE_STEP_S + 1),
+    })
+    .optional(),
+});
+
 // What went into the cup after the shot. A pattern needs milk to be poured into.
 export const pourInputSchema = z
   .object({
@@ -288,6 +304,7 @@ export type GrinderInput = z.infer<typeof grinderInputSchema>;
 export type MachineInput = z.infer<typeof machineInputSchema>;
 export type CoffeeInput = z.infer<typeof coffeeInputSchema>;
 export type ShotInput = z.infer<typeof shotInputSchema>;
+export type NewShotInput = z.infer<typeof newShotSchema>;
 export type PourInput = z.infer<typeof pourInputSchema>;
 export type BrewProfileInput = z.infer<typeof brewProfileInputSchema>;
 export type ChangelogEntryInput = z.infer<typeof changelogEntryInputSchema>;

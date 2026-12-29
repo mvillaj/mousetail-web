@@ -1,9 +1,13 @@
+import { SHOT_CURVE_STEP_S } from '@brewlab/shared';
+
 export interface ScaleShot {
   yieldG: number;
   // First drips to the machine stopping. The scale can't see the shot's start, so this is not the shot time.
   pourS: number;
   // When the first drips fell, on the readings' clock. The same pour reported again has the same one.
   startedAt: number;
+  // Every SHOT_CURVE_STEP_S from `startedAt`, on past the stop to the last drips.
+  weightsG: number[];
 }
 
 interface Sample {
@@ -57,6 +61,23 @@ function stopTime(trace: Sample[]): number {
   return last?.t ?? trace[trace.length - 1].t;
 }
 
+// Readings come unevenly, and none are kept while a cup is nudged, so the gaps are filled in straight lines.
+function evenly(trace: Sample[], empty: Sample): number[] {
+  const stepMs = SHOT_CURVE_STEP_S * 1000;
+  const end = trace[trace.length - 1];
+  const weights: number[] = [];
+  let next = 0;
+  for (let i = 0; i <= Math.ceil((end.t - empty.t) / stepMs); i++) {
+    const t = Math.min(end.t, empty.t + i * stepMs);
+    while (trace[next].t < t) next++;
+    const to = trace[next];
+    const from = trace[next - 1] ?? empty;
+    const g = to.t > from.t ? from.g + ((to.g - from.g) * (t - from.t)) / (to.t - from.t) : to.g;
+    weights.push(Math.max(0, round1(g - empty.g)));
+  }
+  return weights;
+}
+
 // Finds a shot from weight alone, as the Mini sends nothing else that marks one.
 export function createShotDetector(): ShotDetector {
   // The empty cup: its weight, and when it last weighed that.
@@ -73,7 +94,7 @@ export function createShotDetector(): ShotDetector {
     const yieldG = round1(trace[trace.length - 1].g - empty.g);
     const pourS = (stopTime(trace) - empty.t) / 1000;
     const isShot = yieldG >= SHOT_MIN_G && yieldG <= SHOT_MAX_G && pourS >= SHOT_MIN_S;
-    return isShot ? { yieldG, pourS, startedAt: empty.t } : null;
+    return isShot ? { yieldG, pourS, startedAt: empty.t, weightsG: evenly(trace, empty) } : null;
   }
 
   function reset(to: Sample | null) {

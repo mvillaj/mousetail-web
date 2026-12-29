@@ -68,6 +68,10 @@ function fillBench(db: DatabaseSync, u: string) {
     `sht_${u}`,
     T,
   );
+  run(
+    `INSERT INTO shot_curves (shot_id, step_s, pour_s, weights_g) VALUES (?, 0.25, 20, '[0,36]')`,
+    `sht_${u}`,
+  );
   run(`INSERT INTO photo_blobs (id, mime, bytes) VALUES (?, 'image/png', x'00')`, `pic_${u}`);
   run(
     `INSERT INTO fellow_connections (user_id, mode, email, connected_at) VALUES (?, 'live', 'f@example.com', ?)`,
@@ -92,6 +96,7 @@ const userTables = [
   'brew_profiles',
   'shots',
   'shot_photos',
+  'shot_curves',
   // No foreign key, like a bucket: deleteClerkUser removes these itself.
   'photo_blobs',
   'fellow_connections',
