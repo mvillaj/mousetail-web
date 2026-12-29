@@ -39,10 +39,13 @@ export function useWhatsNew() {
   }
 
   const cameFrom = useRef<string | null>(null);
+  // Its own save counts as unsaved work, and StrictMode runs the effect again while that is out.
+  const announced = useRef(false);
   const arrive = useEffectEvent((from: string | null) => {
     if (pathname !== '/' || !latest || !user || !isUnannounced(latest, user)) return;
     // Straight from logging a shot they are still dialling in, so it waits for the next visit.
-    if (from === '/log' || hasUnsavedWork()) return;
+    if (from === '/log' || (hasUnsavedWork() && !announced.current)) return;
+    announced.current = true;
     record('presented', latest);
     toastId.current = toast({
       kind: 'announcement',

@@ -13,12 +13,14 @@ import { Menu } from '@base-ui/react/menu';
 import { mergeProps } from '@base-ui/react/merge-props';
 import { AnimatePresence, useReducedMotion, type Transition } from 'motion/react';
 import * as m from 'motion/react-m';
-import { Check, Palette } from 'lucide-react';
+import { Check, Palette, RefreshCw } from 'lucide-react';
+import { updateNow } from '../lib/appUpdate';
 import { EASE_OUT, MOTION, motionReady, popoverFade } from '../lib/motion';
 import { FINISHES, useTheme } from '../lib/theme';
 import { useGoing } from '../hooks/useGoing';
 import { PHONE_LAYOUT } from '../hooks/useMediaQuery';
 import { useOpenUntilNavigation } from '../hooks/useOpenUntilNavigation';
+import { useUpdateReady } from '../hooks/useUpdateReady';
 import { THEMES } from '../components/Appearance';
 import MenuToggle from '../components/MenuToggle';
 import * as NavIcons from '../components/NavIcons';
@@ -316,6 +318,23 @@ function AboutMenu({
   );
 }
 
+function UpdateItem({ glide }: { glide: string }) {
+  return (
+    <Menu.Item
+      onClick={() => updateNow()}
+      render={(props, { highlighted }) => (
+        <div {...props} className="top-menu-item">
+          {highlighted ? <Highlight layoutId={glide} /> : null}
+          <span className="top-menu-row">
+            <RefreshCw className="nav-icon" aria-hidden="true" />
+            <span className="top-menu-label">Update Mousetail</span>
+          </span>
+        </div>
+      )}
+    />
+  );
+}
+
 function InstallItem({ glide, onInstall }: { glide: string; onInstall: () => void }) {
   return (
     <Menu.Item
@@ -360,6 +379,7 @@ export default function TopMenu({
   const [going, setGoing] = useGoing();
   const where = { pathname, going, go: setGoing };
   const glide = useId();
+  const updateReady = useUpdateReady();
   const trigger = useRef<HTMLButtonElement>(null);
   // Past the breakpoint the top bar hides, and the menu would float where it was.
   useEffect(() => {
@@ -425,6 +445,7 @@ export default function TopMenu({
             />
           </>
         ) : null}
+        {updateReady ? <UpdateItem glide={glide} /> : null}
         {onInstall ? (
           <InstallItem
             glide={glide}

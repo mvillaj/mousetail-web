@@ -240,11 +240,46 @@ export default defineConfig({
         // Cache the WebP so the splash works offline; the JPEG fallback is for browsers without WebP.
         // Sources the icon PNGs and favicon.ico are drawn from; no page loads them.
         globIgnores: ['**/pour-*.jpg', 'icon.svg', 'favicon-ico.svg'],
-        navigateFallback: '/index.html',
-        // API responses are per-user: a signed-out phone must not read the last account's shots.
-        navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
+        // A first visit is held to its own build too: unclaimed, a release mid-visit would drop its files.
+        clientsClaim: true,
+        // Page loads are answered below, server first. Either default would answer them from the cache.
+        directoryIndex: null,
+        navigateFallback: null,
+        // Workbox copies these functions into sw.js as text, so they MUST NOT use anything from this file.
         runtimeCaching: [
+          {
+            // API responses are per-user: a signed-out phone must not read the last account's shots.
+            urlPattern: ({ request, sameOrigin, url }) =>
+              request.mode === 'navigate' && sameOrigin && !url.pathname.startsWith('/api/'),
+            // Not NetworkFirst: its cached page could be a build whose scripts this worker doesn't hold.
+            handler: 'NetworkOnly',
+            options: {
+              precacheFallback: { fallbackURL: '/index.html' },
+              plugins: [
+                {
+                  requestWillFetch: async ({ request }) => {
+                    const slow = new AbortController();
+                    setTimeout(() => slow.abort(), 3000);
+                    return new Request(request, { signal: slow.signal });
+                  },
+                  fetchDidSucceed: async ({ response }) => {
+                    // A redirect the browser follows itself; it can't be read or rebuilt.
+                    if (response.type === 'opaqueredirect') return response;
+                    // The server restarts on a deploy.
+                    if (response.status >= 500) throw new Error(`Server error ${response.status}`);
+                    // Read to the end within the three seconds, so a stalled page falls back as well.
+                    return new Response(await response.blob(), response);
+                  },
+                },
+              ],
+            },
+          },
+          {
+            // A page newer than its worker: its files are in the cache of the worker still waiting.
+            urlPattern: ({ sameOrigin, url }) => sameOrigin && url.pathname.startsWith('/assets/'),
+            handler: async ({ request }) => (await caches.match(request)) ?? fetch(request),
+          },
           {
             // Exact-version clerk-js files never change, so the cache is always right.
             urlPattern: ({ url }) => /^\/npm\/@clerk\/clerk-js@\d+\.\d+\.\d+\//.test(url.pathname),
