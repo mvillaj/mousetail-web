@@ -13,21 +13,25 @@ const TYPES: Record<string, string> = {
   '.webmanifest': 'application/manifest+json',
 };
 
-interface Site {
+export interface Site {
   url: string;
   // Replaces what the server holds, as a deploy does: the last build's files are gone.
   deploy: (build: Build) => void;
   // How it answers page loads. `stalled` sends headers and never finishes.
   pages: 'ok' | 'error' | 'silent' | 'stalled';
+  // A file it doesn't answer for until the next deploy, so a worker needing it can't finish installing.
+  held: string | null;
 }
 
 export const test = base.extend<{ site: Site }>({
   // eslint-disable-next-line no-empty-pattern
   site: async ({}, use) => {
     let live: Build = 'one';
-    const server = createServer((req, res) => {
+    let deployed = Promise.withResolvers<void>();
+    const server = createServer(async (req, res) => {
       const { pathname } = new URL(req.url ?? '/', 'http://site');
       if (pathname.startsWith('/api/')) return res.writeHead(401).end('{}');
+      if (pathname === site.held) await deployed.promise;
       const file = join(buildDir(live), pathname);
       const isFile = extname(pathname) !== '' && existsSync(file);
       if (!isFile && pathname.startsWith('/assets/')) return res.writeHead(404).end();
@@ -47,8 +51,12 @@ export const test = base.extend<{ site: Site }>({
       url: `http://localhost:${(server.address() as AddressInfo).port}`,
       deploy: (build) => {
         live = build;
+        site.held = null;
+        deployed.resolve();
+        deployed = Promise.withResolvers();
       },
       pages: 'ok',
+      held: null,
     };
     await use(site);
     server.closeAllConnections();

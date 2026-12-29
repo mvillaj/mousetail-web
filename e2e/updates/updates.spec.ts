@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { lazyChunk } from './builds';
 import {
   canImport,
@@ -9,6 +9,7 @@ import {
   updateDownloaded,
   visit,
   workerWaiting,
+  type Site,
 } from './site';
 
 // Terms and Privacy need no account.
@@ -121,12 +122,8 @@ test('a first visit is brought up to date too', async ({ page, site }) => {
   await expectBuild(page, 'two');
 });
 
-test('a hard-refreshed page is not reloaded in view when a new worker takes over', async ({
-  page,
-  context,
-  site,
-}) => {
-  await visit(page, site.url + PAGE);
+// Leaves a page on build one, in view, under build two's worker.
+async function takenOverInView(page: Page, context: BrowserContext, site: Site) {
   // As Shift+Reload does: the page has no worker, so nothing keeps a new one waiting.
   const loaded = page.waitForEvent('load');
   await (await context.newCDPSession(page)).send('Page.reload', { ignoreCache: true });
@@ -142,6 +139,71 @@ test('a hard-refreshed page is not reloaded in view when a new worker takes over
     await (await navigator.serviceWorker.getRegistration())?.update();
     await takenOver;
   });
+  return loads;
+}
+
+const openPrivacy = (page: Page) =>
+  page.getByRole('main').getByRole('link', { name: 'privacy policy' }).click();
+const privacyPage = (page: Page) => page.getByRole('heading', { level: 1, name: 'Privacy policy' });
+
+test('a page left behind by its worker still opens pages it had not loaded', async ({
+  page,
+  context,
+  site,
+}) => {
+  await visit(page, site.url + PAGE);
+  await takenOverInView(page, context, site);
+  // Activated, so the worker has dropped build one's files.
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+  await openPrivacy(page);
+  await expect(privacyPage(page)).toBeVisible();
+  await expectBuild(page, 'two');
+});
+
+test('a page left behind keeps unsaved work until its owner reloads', async ({
+  page,
+  context,
+  site,
+}) => {
+  await visit(page, site.url + PAGE);
+  const loads = await takenOverInView(page, context, site);
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+  await page.evaluate(() => {
+    const field = document.createElement('input');
+    document.body.append(field);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await openPrivacy(page);
+  const notice = page.getByRole('alert').filter({ hasText: "This page didn't load" });
+  await expect(notice).toBeVisible();
+  expect(loads.count).toBe(0);
+  await notice.getByRole('button', { name: 'Reload' }).click();
+  await expect(privacyPage(page)).toBeVisible();
+  await expectBuild(page, 'two');
+});
+
+test('a page whose build was replaced before it was saved still opens pages it had not loaded', async ({
+  page,
+  site,
+}) => {
+  await visit(page, site.url + PAGE);
+  site.deploy('two');
+  site.held = lazyChunk('two', 'Privacy');
+  await page.goto(site.url + PAGE);
+  await expectBuild(page, 'two');
+  site.deploy('three');
+  await openPrivacy(page);
+  await expect(privacyPage(page)).toBeVisible();
+  await expectBuild(page, 'three');
+});
+
+test('a hard-refreshed page is not reloaded in view when a new worker takes over', async ({
+  page,
+  context,
+  site,
+}) => {
+  await visit(page, site.url + PAGE);
+  const loads = await takenOverInView(page, context, site);
   await page.waitForTimeout(1000);
   expect(loads.count).toBe(0);
   await expectBuild(page, 'one');

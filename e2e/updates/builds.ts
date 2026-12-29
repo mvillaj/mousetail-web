@@ -12,10 +12,12 @@ const BUILDS: Build[] = ['one', 'two', 'three'];
 
 export const buildDir = (build: Build) => join(process.env.UPDATE_BUILDS ?? '', build);
 
-// A page most visits never open, so its file is only fetched when asked for.
-export function lazyChunk(build: Build): string {
-  const file = readdirSync(join(buildDir(build), 'assets')).find((f) => /^About-.*\.js$/.test(f));
-  if (!file) throw new Error(`No About chunk in build ${build}`);
+// A page's own file, only fetched when the page is opened. Few visits open About.
+export function lazyChunk(build: Build, page = 'About'): string {
+  const file = readdirSync(join(buildDir(build), 'assets')).find(
+    (f) => f.startsWith(`${page}-`) && f.endsWith('.js'),
+  );
+  if (!file) throw new Error(`No ${page} chunk in build ${build}`);
   return `/assets/${file}`;
 }
 

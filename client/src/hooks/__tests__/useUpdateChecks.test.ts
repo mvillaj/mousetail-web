@@ -1,8 +1,9 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useUpdateChecks } from '../useUpdateChecks';
 
 const update = vi.fn(async () => {});
+const registration: { update: typeof update; waiting?: object } = { update };
 
 async function comeBackAfter(minutes: number) {
   vi.setSystemTime(Date.now() + minutes * 60 * 1000);
@@ -16,11 +17,14 @@ beforeEach(() => {
   update.mockReset();
   Object.defineProperty(navigator, 'serviceWorker', {
     configurable: true,
-    value: { getRegistration: async () => ({ update }) },
+    value: { getRegistration: async () => registration },
   });
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
+  delete registration.waiting;
+  document.head.innerHTML = '';
   Reflect.deleteProperty(navigator, 'serviceWorker');
 });
 
@@ -41,3 +45,25 @@ it('tries again on the next return when a check fails', async () => {
   await comeBackAfter(1);
   expect(update).toHaveBeenCalledTimes(2);
 });
+
+it.each([
+  ['coming back to the app', () => document.dispatchEvent(new Event('visibilitychange'))],
+  ['coming back online', () => window.dispatchEvent(new Event('online'))],
+])(
+  'offers a waiting update on %s, when the server could not be asked before',
+  async (_when, back) => {
+    vi.resetModules();
+    const { useUpdateChecks: useChecks } = await import('../useUpdateChecks');
+    const app = await import('../../lib/appUpdate');
+    document.head.innerHTML = '<script type="module" src="/assets/index-old.js"></script>';
+    registration.waiting = {};
+    const fetch = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    fetch.mockImplementation(async () => new Response('<script src="/assets/index-new.js">'));
+    vi.stubGlobal('fetch', fetch);
+    renderHook(() => useChecks());
+    await app.noticeUpdate();
+    expect(app.updateReady()).toBe(false);
+    back();
+    await waitFor(() => expect(app.updateReady()).toBe(true));
+  },
+);

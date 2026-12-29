@@ -245,8 +245,10 @@ Updates (`client/vite.config.ts`, `client/src/lib/appUpdate.ts`):
   asks first if something would be lost.
 - Anything a reload would lose MUST hold it off with `holdUnsaved()`
   (`client/src/lib/unsaved.ts`): forms, saves in flight, timers, a connected scale.
-- A page can be one release behind the server, so API changes MUST keep working with
-  the previous client.
+- A new worker drops the last build's files. A page left behind, or one whose build was
+  replaced before it was saved, opens any page it hasn't loaded yet in the new build.
+- A client can be several releases behind the server: a tab left in view, or a device
+  back from months offline. API changes MUST keep working with older clients.
 
 `pnpm test:updates` checks this with three builds in a browser. The service worker is only built by `pnpm build`, never in `pnpm dev`.
 Regenerate the icons with `pnpm --filter @brewlab/client icons`: the home-screen

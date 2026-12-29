@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { noticeUpdate, updateNow, updateReady } from '../appUpdate';
+import { noticeUpdate, openInNewBuild, updateNow, updateReady } from '../appUpdate';
 import { holdUnsaved, isDiscarding } from '../unsaved';
 
 const shell = (entry: string) => `<script type="module" src="/assets/${entry}"></script>`;
@@ -43,6 +43,14 @@ describe('noticeUpdate', () => {
     await noticeUpdate();
     expect(updateReady()).toBe(false);
   });
+});
+
+it('keeps offering an update when a later check fails', async () => {
+  serveBuild('index-new.js');
+  await noticeUpdate();
+  serve(() => Promise.reject(new TypeError('Failed to fetch')));
+  await noticeUpdate();
+  expect(updateReady()).toBe(true);
 });
 
 describe('moving to a new build', () => {
@@ -97,6 +105,27 @@ describe('moving to a new build', () => {
     release();
     page.payOwedReload(reload);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('openInNewBuild', () => {
+  it.each([
+    ['moves on when a release replaced this build', 'index-new.js', true],
+    ['leaves an ordinary failed download alone', 'index-old.js', false],
+  ])('%s', async (_what, entry, moves) => {
+    serveBuild(entry);
+    const reload = vi.fn();
+    expect(await openInNewBuild(reload)).toBe(moves);
+    expect(reload).toHaveBeenCalledTimes(moves ? 1 : 0);
+  });
+
+  it('never cuts off a save still on its way', async () => {
+    serveBuild('index-new.js');
+    const release = holdUnsaved();
+    const reload = vi.fn();
+    expect(await openInNewBuild(reload)).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+    release();
   });
 });
 
