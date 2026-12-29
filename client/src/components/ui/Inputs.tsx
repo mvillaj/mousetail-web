@@ -68,7 +68,7 @@ export function Field({
 }
 
 // Digits with a decimal comma or point, finished or not: "18,", "-" and ".5" all get typed on the way to a number.
-const DECIMAL_TEXT = /^-?\d*[.,]?\d*$/;
+const DECIMAL_TEXT = /^-?\d*(?:[.,]\d*)?$/;
 
 // Keyboards and IMEs can send full-width or Arabic digits and separators. NFKC covers the full-width ones.
 const toAscii = (text: string) =>
