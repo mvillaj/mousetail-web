@@ -20,12 +20,12 @@ export function subscribeToUpdateReady(notify: () => void) {
 }
 
 // Every build names its entry script by its contents, so a shell without this page's is another build.
-// Null when it can't tell: offline, or the server is restarting.
+// Null when it can't tell: offline, too slow, or the server is restarting.
 async function isAnotherBuild(shell: string): Promise<boolean | null> {
   const entry = document.querySelector('script[type="module"][src]')?.getAttribute('src');
   if (!entry) return false;
   try {
-    const res = await fetch(shell, { cache: 'no-store' });
+    const res = await fetch(shell, { cache: 'no-store', signal: AbortSignal.timeout(3000) });
     return res.ok ? !(await res.text()).includes(entry) : null;
   } catch {
     return null;
@@ -63,11 +63,23 @@ export function updateNow(reload = reloadPage) {
 }
 
 // For a page whose files went with this build. It was being opened anyway, so it opens in the new build
-// instead. False when that isn't why it failed, or when a save is still on its way.
-export async function openInNewBuild(reload = reloadPage): Promise<boolean> {
-  if (!(await isAnotherBuild('/')) || workInProgress()) return false;
+// instead. False when that isn't why it failed, when a save is still on its way, or once they have moved on.
+export async function openInNewBuild(
+  stillOpening: () => boolean,
+  reload = reloadPage,
+): Promise<boolean> {
+  if (!(await isAnotherBuild('/')) || workInProgress() || !stillOpening()) return false;
   reload();
   return true;
+}
+
+// Called as a page starts to open. Says whether they are still waiting for it: at its address, with no
+// dialog opened since. The menu they opened it from can be a dialog.
+export function trackOpening(): () => boolean {
+  const { pathname } = window.location;
+  const dialogs = () => [...document.querySelectorAll('[role="dialog"]')];
+  const before = dialogs();
+  return () => window.location.pathname === pathname && dialogs().every((d) => before.includes(d));
 }
 
 function reloadPage() {

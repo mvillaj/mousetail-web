@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { noticeUpdate, openInNewBuild, updateNow, updateReady } from '../appUpdate';
+import { noticeUpdate, openInNewBuild, trackOpening, updateNow, updateReady } from '../appUpdate';
 import { holdUnsaved, isDiscarding } from '../unsaved';
 
 const shell = (entry: string) => `<script type="module" src="/assets/${entry}"></script>`;
@@ -115,7 +115,7 @@ describe('openInNewBuild', () => {
   ])('%s', async (_what, entry, moves) => {
     serveBuild(entry);
     const reload = vi.fn();
-    expect(await openInNewBuild(reload)).toBe(moves);
+    expect(await openInNewBuild(trackOpening(), reload)).toBe(moves);
     expect(reload).toHaveBeenCalledTimes(moves ? 1 : 0);
   });
 
@@ -123,9 +123,52 @@ describe('openInNewBuild', () => {
     serveBuild('index-new.js');
     const release = holdUnsaved();
     const reload = vi.fn();
-    expect(await openInNewBuild(reload)).toBe(false);
+    expect(await openInNewBuild(trackOpening(), reload)).toBe(false);
     expect(reload).not.toHaveBeenCalled();
     release();
+  });
+
+  it('gives up on a server that never answers, so the failure can be shown', async () => {
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
+    vi.stubGlobal(
+      'fetch',
+      (_url: string, { signal }: RequestInit) =>
+        new Promise((_resolve, reject) =>
+          signal?.addEventListener('abort', () => reject(signal.reason as Error)),
+        ),
+    );
+    const reload = vi.fn();
+    const opening = openInNewBuild(trackOpening(), reload);
+    limit.abort();
+    expect(await opening).toBe(false);
+    expect(timeout).toHaveBeenCalledWith(3000);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['went to another page', () => window.history.pushState(null, '', '/elsewhere')],
+    [
+      'opened a dialog',
+      () => document.body.insertAdjacentHTML('beforeend', '<div role="dialog"></div>'),
+    ],
+  ])('leaves someone alone who %s during the check', async (_what, moveOn) => {
+    const start = window.location.href;
+    serveBuild('index-new.js');
+    const reload = vi.fn();
+    const opening = openInNewBuild(trackOpening(), reload);
+    moveOn();
+    expect(await opening).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+    window.history.replaceState(null, '', start);
+  });
+
+  it('moves on from a menu that was already open', async () => {
+    document.body.innerHTML = '<div role="dialog"></div>';
+    serveBuild('index-new.js');
+    const reload = vi.fn();
+    expect(await openInNewBuild(trackOpening(), reload)).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });
 

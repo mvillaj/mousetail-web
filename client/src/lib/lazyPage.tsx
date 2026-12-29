@@ -1,5 +1,5 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
-import { openInNewBuild } from './appUpdate';
+import { openInNewBuild, trackOpening } from './appUpdate';
 
 // Pages whose download failed, each with a way to start a fresh attempt.
 const failed = new Set<() => void>();
@@ -12,6 +12,7 @@ export function lazyPage<P extends object>(load: () => Promise<{ default: Compon
   let ahead: Promise<{ default: ComponentType<P> }> | null = null;
   const attempt = () =>
     lazy(() => {
+      const stillOpening = trackOpening();
       const download = ahead ?? load();
       ahead = null;
       return download.catch(async (error: unknown) => {
@@ -19,7 +20,7 @@ export function lazyPage<P extends object>(load: () => Promise<{ default: Compon
           current = attempt();
         });
         // Never resolves: the last page stays up until the new build replaces it.
-        if (await openInNewBuild()) return new Promise<never>(() => {});
+        if (await openInNewBuild(stillOpening)) return new Promise<never>(() => {});
         throw error;
       });
     });
