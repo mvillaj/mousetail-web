@@ -9,7 +9,7 @@ test("the grind setting is held to the default grinder's dial", async ({ page })
   await page.goto('/log');
 
   // Getting started put the Opus 2 on the bench: a stepless 0-10 dial.
-  const grind = page.getByRole('spinbutton', { name: 'Grind', exact: true });
+  const grind = page.getByRole('textbox', { name: 'Grind', exact: true });
   await grind.fill('12');
   await expect(page.getByText('Fellow Opus 2 goes from 0 to 10')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Log shot' })).toBeDisabled();
@@ -55,6 +55,25 @@ test('a shot is logged on its own page, then the coach answers in place', async 
 
   await page.getByRole('link', { name: 'Shot log' }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Shot log' })).toBeVisible();
+});
+
+test('a dose typed with a decimal comma is logged as typed', async ({ page }) => {
+  await page.goto('/log');
+  await page.getByLabel('Time (s)').fill('30');
+  await page.getByLabel('Yield (g)').fill('36');
+  const dose = page.getByLabel('Dose (g)');
+  if (!(await dose.isVisible())) await page.getByText('Recipe', { exact: true }).click();
+  // Key by key, since the browser drops a comma from a number field as it is typed.
+  await dose.clear();
+  await dose.pressSequentially('18,3');
+  await expect(dose).toHaveValue('18,3');
+
+  const logged = page.waitForRequest(
+    (r) => r.method() === 'POST' && r.url().endsWith('/api/shots'),
+  );
+  await page.getByRole('button', { name: 'Log shot' }).click();
+  expect((await logged).postDataJSON()).toMatchObject({ doseG: 18.3 });
+  await expect(page.getByRole('heading', { level: 1, name: 'Shot logged' })).toBeVisible();
 });
 
 test('a logged shot opens on its own page, can be corrected, and deleted', async ({ page }) => {

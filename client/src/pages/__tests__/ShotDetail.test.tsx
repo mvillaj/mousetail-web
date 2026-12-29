@@ -324,8 +324,8 @@ describe('Edit shot page', () => {
     const { writes } = serve();
     renderAt({ pathname: '/shots/sht_1/edit' });
     const time = await screen.findByLabelText('Time (s)');
-    expect(time).toHaveValue(19);
-    expect(screen.getByLabelText('Yield (g)')).toHaveValue(36);
+    expect(time).toHaveValue('19');
+    expect(screen.getByLabelText('Yield (g)')).toHaveValue('36');
     expect(screen.getByRole('radio', { name: 'A bit sour' })).toBeChecked();
 
     await userEvent.clear(time);

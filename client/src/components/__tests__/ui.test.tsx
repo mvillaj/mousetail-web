@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LOADING_DELAY_MS } from '../../hooks/useDelayPassed';
 import {
   Confidence,
+  DecimalInput,
   Field,
   Modal,
   fitNumber,
@@ -556,6 +557,149 @@ describe('Working', () => {
   });
 });
 
+describe('DecimalInput', () => {
+  function Dose({
+    start = '',
+    onValue,
+    ...limits
+  }: {
+    start?: string;
+    onValue?: (text: string) => void;
+    min?: number;
+    max?: number;
+    step?: number | 'any';
+  }) {
+    const [dose, setDose] = useState(start);
+    return (
+      <>
+        <Field label="Dose (g)">
+          <DecimalInput
+            {...limits}
+            value={dose}
+            onChange={(text) => {
+              setDose(text);
+              onValue?.(text);
+            }}
+          />
+        </Field>
+        <button onClick={() => setDose('20')}>Use profile</button>
+        <output>{dose}</output>
+      </>
+    );
+  }
+  const input = () => screen.getByLabelText<HTMLInputElement>('Dose (g)');
+
+  it.each(['18,3', '18.3'])('reads %s as 18.3, and shows it as typed until blur', async (typed) => {
+    render(<Dose />);
+    await userEvent.type(input(), typed);
+    expect(input()).toHaveValue(typed);
+    expect(screen.getByRole('status')).toHaveTextContent(/^18\.3$/);
+    await userEvent.tab();
+    expect(input()).toHaveValue('18.3');
+  });
+
+  it('takes a pasted decimal comma', async () => {
+    render(<Dose />);
+    await userEvent.click(input());
+    await userEvent.paste(' 18,3 ');
+    expect(screen.getByRole('status')).toHaveTextContent(/^18\.3$/);
+  });
+
+  it.each(['１８．３', '１８，３', '١٨٫٣', '۱۸٫۳'])('reads %s as 18.3', async (typed) => {
+    render(<Dose />);
+    await userEvent.type(input(), typed);
+    expect(screen.getByRole('status')).toHaveTextContent(/^18\.3$/);
+    await userEvent.tab();
+    expect(input()).toHaveValue('18.3');
+  });
+
+  it('leaves IME text alone until it is finished, then reads it', () => {
+    render(<Dose start="20" />);
+    fireEvent.compositionStart(input());
+    fireEvent.change(input(), { target: { value: 'じゅう' } });
+    expect(input()).toHaveValue('じゅう');
+    expect(screen.getByRole('status')).toHaveTextContent(/^20$/);
+    fireEvent.change(input(), { target: { value: '１０' } });
+    fireEvent.compositionEnd(input());
+    expect(screen.getByRole('status')).toHaveTextContent(/^10$/);
+  });
+
+  it('goes back to the last number when an IME finishes on something else', () => {
+    render(<Dose start="20" />);
+    fireEvent.compositionStart(input());
+    fireEvent.change(input(), { target: { value: 'じゅう' } });
+    fireEvent.compositionEnd(input());
+    expect(input()).toHaveValue('20');
+  });
+
+  it('ignores letters and a second separator', async () => {
+    render(<Dose />);
+    await userEvent.type(input(), '1a8,3.5g');
+    expect(input()).toHaveValue('18,35');
+  });
+
+  it('takes a negative number', async () => {
+    render(<Dose />);
+    await userEvent.type(input(), '-2,5');
+    expect(screen.getByRole('status')).toHaveTextContent(/^-2\.5$/);
+  });
+
+  it('counts a lone sign or separator as empty, and blocks saving it', async () => {
+    const onValue = vi.fn();
+    render(<Dose onValue={onValue} />);
+    await userEvent.type(input(), '-');
+    expect(onValue).toHaveBeenLastCalledWith('');
+    expect(input()).toBeInvalid();
+    await userEvent.tab();
+    expect(input()).toHaveValue('');
+    expect(input()).toBeValid();
+  });
+
+  it('shows a value changed from outside over what was typed', async () => {
+    render(<Dose />);
+    await userEvent.type(input(), '18,');
+    // Not a click, which would blur the field first.
+    fireEvent.click(screen.getByRole('button', { name: 'Use profile' }));
+    expect(input()).toHaveValue('20');
+  });
+
+  it('is invalid past a limit or off the step', async () => {
+    render(<Dose min={1} max={50} step={0.1} />);
+    for (const [typed, problem] of [
+      ['0,5', 'Must be 1 or more.'],
+      ['183', 'Must be 50 or less.'],
+      ['18,35', 'Must be in steps of 0.1, counted from 1.'],
+      ['18,3', ''],
+    ]) {
+      await userEvent.clear(input());
+      await userEvent.type(input(), typed);
+      expect(input().validationMessage).toBe(problem);
+    }
+  });
+
+  it('takes any decimal with no min to count steps from', async () => {
+    render(<Dose step={0.1} />);
+    await userEvent.type(input(), '18,25');
+    expect(input()).toBeValid();
+  });
+
+  it('steps with the arrow keys, and stops at the limits', async () => {
+    render(<Dose start="49.8" min={1} max={50} step={0.1} />);
+    await userEvent.type(input(), '{ArrowUp}');
+    expect(input()).toHaveValue('49.9');
+    await userEvent.type(input(), '{ArrowUp}{ArrowUp}');
+    expect(input()).toHaveValue('50');
+    await userEvent.type(input(), '{ArrowDown}');
+    expect(input()).toHaveValue('49.9');
+  });
+
+  it('steps from the number held when there is no min', async () => {
+    render(<Dose start="5" step={2} />);
+    await userEvent.type(input(), '{ArrowUp}');
+    expect(input()).toHaveValue('7');
+  });
+});
+
 describe('NumberInput', () => {
   function Dose({ onValue }: { onValue?: (n: number) => void }) {
     const [dose, setDose] = useState(18);
@@ -581,7 +725,7 @@ describe('NumberInput', () => {
   it('is tied to its label and hint like a native input', () => {
     render(<Dose />);
     const input = screen.getByLabelText('Dose (g)');
-    expect(input).toHaveAttribute('type', 'number');
+    expect(input).toHaveRole('textbox');
     expect(input).toHaveAccessibleDescription('Grams in.');
   });
 
@@ -590,11 +734,21 @@ describe('NumberInput', () => {
     render(<Dose onValue={onValue} />);
     const input = screen.getByLabelText('Dose (g)');
     await userEvent.clear(input);
-    expect(input).toHaveValue(null);
+    expect(input).toHaveValue('');
     expect(onValue).not.toHaveBeenCalled();
     await userEvent.type(input, '20.5');
-    expect(input).toHaveValue(20.5);
+    expect(input).toHaveValue('20.5');
     expect(screen.getByRole('status')).toHaveTextContent('20.5');
+  });
+
+  it('takes a decimal comma', async () => {
+    render(<Dose />);
+    const input = screen.getByLabelText('Dose (g)');
+    await userEvent.clear(input);
+    await userEvent.type(input, '20,5');
+    expect(screen.getByRole('status')).toHaveTextContent('20.5');
+    await userEvent.tab();
+    expect(input).toHaveValue('20.5');
   });
 
   it('goes back to the last number when left empty', async () => {
@@ -602,7 +756,7 @@ describe('NumberInput', () => {
     const input = screen.getByLabelText('Dose (g)');
     await userEvent.clear(input);
     await userEvent.tab();
-    expect(input).toHaveValue(18);
+    expect(input).toHaveValue('18');
   });
 });
 
@@ -634,7 +788,7 @@ describe('NumberInput limits', () => {
     expect(onValue).not.toHaveBeenCalled();
     await userEvent.tab();
     expect(onValue).toHaveBeenLastCalledWith(5);
-    expect(input).toHaveValue(5);
+    expect(input).toHaveValue('5');
   });
 
   it('rounds what was typed to the step on blur', async () => {
@@ -644,7 +798,7 @@ describe('NumberInput limits', () => {
     await userEvent.clear(input);
     await userEvent.type(input, '2.3');
     await userEvent.tab();
-    expect(input).toHaveValue(2.5);
+    expect(input).toHaveValue('2.5');
   });
 
   it('leaves the value alone when the field is only passed through', async () => {
@@ -709,7 +863,7 @@ describe('NumberInput out of range', () => {
     await userEvent.type(input, '3.5');
     await userEvent.tab();
     expect(onAdjust).not.toHaveBeenCalled();
-    expect(input).toHaveValue(3.5);
+    expect(input).toHaveValue('3.5');
   });
 });
 
@@ -735,6 +889,7 @@ describe('fitNumber', () => {
     expect(fitNumber(5.4, { min: 1, max: 60 })).toBe(5);
     expect(fitNumber(5.6, {})).toBe(6);
     expect(fitNumber(12.345, { step: 'any' })).toBe(12.345);
+    expect(fitNumber(0.8, { min: 0.25, step: 0.5 })).toBe(0.75);
   });
 });
 

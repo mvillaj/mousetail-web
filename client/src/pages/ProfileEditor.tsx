@@ -54,6 +54,7 @@ import {
   fitNumber,
   Modal,
   NumberInput,
+  parseDecimal,
   Segmented,
   SaveButton,
   Working,
@@ -1103,11 +1104,8 @@ export default function ProfileEditor() {
                       onChange={(v) => patchInfusion(i, { pressureBar: v }, false)}
                       onBlur={(e) => {
                         // This render hasn't seen the field's own fit yet, so recompute it.
-                        const typed = e.currentTarget.value.trim();
-                        const bar =
-                          typed !== '' && Number.isFinite(Number(typed))
-                            ? fitNumber(Number(typed), stepBar)
-                            : inf.pressureBar;
+                        const typed = parseDecimal(e.currentTarget.value);
+                        const bar = typed === null ? inf.pressureBar : fitNumber(typed, stepBar);
                         patchInfusion(i, { pressureBar: bar });
                       }}
                       onAdjust={adjustNote(`Step ${step} pressure`, (v) => `${v} bar`)}

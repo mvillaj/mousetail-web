@@ -17,7 +17,7 @@ import { useMachines } from '../lib/machines';
 import EquipmentCardHead from '../components/EquipmentCardHead';
 import { FellowMark } from '../components/NavIcons';
 import { useToast } from '../components/Toast';
-import { Banner, Empty, Field, Modal } from '../components/ui';
+import { Banner, DecimalInput, Empty, Field, Modal } from '../components/ui';
 import { useTempUnit } from '../hooks/useTempUnit';
 
 // A catalogue machine is saved with its spec's note, which the footer already says in fewer words.
@@ -281,27 +281,24 @@ function AddMachine({ onSaved }: { onSaved: () => void }) {
           </Field>
           <div className="grid grid-3">
             <Field label={`Min temp (°${tempUnit})`}>
-              <input
-                type="number"
+              <DecimalInput
                 step={TEMP_STEP[tempUnit]}
                 value={custom.tempMin}
-                onChange={(e) => setCustom({ ...custom, tempMin: e.target.value })}
+                onChange={(tempMin) => setCustom({ ...custom, tempMin })}
               />
             </Field>
             <Field label={`Max temp (°${tempUnit})`}>
-              <input
-                type="number"
+              <DecimalInput
                 step={TEMP_STEP[tempUnit]}
                 value={custom.tempMax}
-                onChange={(e) => setCustom({ ...custom, tempMax: e.target.value })}
+                onChange={(tempMax) => setCustom({ ...custom, tempMax })}
               />
             </Field>
             <Field label="Max pressure (bar)">
-              <input
-                type="number"
+              <DecimalInput
                 step="0.1"
                 value={custom.maxPressureBar}
-                onChange={(e) => setCustom({ ...custom, maxPressureBar: e.target.value })}
+                onChange={(maxPressureBar) => setCustom({ ...custom, maxPressureBar })}
               />
             </Field>
           </div>

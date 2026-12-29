@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { snapToScale, type Grinder } from '@brewlab/shared';
 import { SlidingNumber } from './SlidingNumber';
+import { DecimalInput } from './ui';
 
 interface Props {
   grinder: Grinder | null;
@@ -136,10 +137,8 @@ export default function GrindDial({
           ) : null}
           {/* The input is what assistive tech reads; rolling digits cover it only while unfocused. */}
           <div className={`grind-dial-field${value === '' ? '' : ' has-value'}`}>
-            <input
+            <DecimalInput
               className="simple-number grind-dial-number"
-              type="number"
-              inputMode="decimal"
               placeholder="—"
               aria-labelledby={labelledBy}
               aria-describedby={describedBy}
@@ -148,7 +147,7 @@ export default function GrindDial({
               min={unchecked ? undefined : scale?.min}
               max={unchecked ? undefined : scale?.max}
               value={value}
-              onChange={(e) => onChange(e.target.value)}
+              onChange={onChange}
             />
             <SlidingNumber value={value} className="grind-dial-rolling" />
           </div>
