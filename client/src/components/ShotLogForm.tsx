@@ -25,7 +25,7 @@ import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import { fmt } from '../lib/format';
 import type { ScaleShot } from '../lib/shotDetector';
 import { useTempUnit } from '../hooks/useTempUnit';
-import { Banner, Field, RatingInput } from './ui';
+import { Banner, DecimalInput, Field, RatingInput } from './ui';
 import GrindDial from './GrindDial';
 import ShotGlass from './ShotGlass';
 
@@ -435,17 +435,15 @@ export default function ShotLogForm(props: Props) {
               )
             }
           >
-            <input
+            <DecimalInput
               className="shot-log-figure"
-              type="number"
-              inputMode="decimal"
               step="0.1"
               min="1"
               ref={timeInput}
               value={shotTimeS}
-              onChange={(e) => {
-                setShotTimeS(e.target.value);
-                if (weighed && e.target.value !== '') setTimeGiven(true);
+              onChange={(text) => {
+                setShotTimeS(text);
+                if (weighed && text !== '') setTimeGiven(true);
                 setTimeMissing(false);
               }}
               aria-invalid={timeMissing || undefined}
@@ -471,15 +469,13 @@ export default function ShotLogForm(props: Props) {
               )
             }
           >
-            <input
+            <DecimalInput
               className="shot-log-figure"
-              type="number"
-              inputMode="decimal"
               step="0.1"
               min="1"
               value={yieldGrams}
-              onChange={(e) => {
-                setYieldText(e.target.value);
+              onChange={(text) => {
+                setYieldText(text);
                 setYieldTyped(true);
               }}
               required
@@ -566,30 +562,22 @@ export default function ShotLogForm(props: Props) {
           ) : null}
           <div className="shot-log-figures">
             <Field label="Dose (g)">
-              <input
-                type="number"
-                inputMode="decimal"
-                step="0.1"
-                value={doseG}
-                onChange={(e) => setDoseG(e.target.value)}
-                required
-              />
+              <DecimalInput step="0.1" value={doseG} onChange={setDoseG} required />
             </Field>
             <Field
               label={`Temperature (°${tempUnit})`}
               hint={`${shownTemp(tempRange.min, tempUnit)}–${formatTemp(tempRange.max, tempUnit)} on this machine`}
             >
-              <input
-                type="number"
+              <DecimalInput
                 inputMode={tempUnit === 'C' ? 'decimal' : 'numeric'}
                 step={TEMP_STEP[tempUnit]}
                 min={shownTemp(tempRange.min, tempUnit)}
                 max={shownTemp(tempRange.max, tempUnit)}
                 value={brewTemp.text}
-                onChange={(e) =>
+                onChange={(text) =>
                   setBrewTemp({
-                    c: e.target.value === '' ? null : storedTemp(Number(e.target.value), tempUnit),
-                    text: e.target.value,
+                    c: text === '' ? null : storedTemp(Number(text), tempUnit),
+                    text,
                   })
                 }
               />

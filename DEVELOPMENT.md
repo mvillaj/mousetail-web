@@ -32,6 +32,7 @@ pnpm build        # build the app into client/dist
 pnpm start        # serve that build and the API on http://localhost:4000; run pnpm build first
 pnpm test         # shared + server (node:test) and client (Vitest)
 pnpm test:e2e     # Playwright browser tests (see below)
+pnpm test:updates # App updates, on three production builds
 pnpm typecheck    # tsc across all three packages
 pnpm lint         # ESLint
 pnpm format       # Prettier (CI runs format:check)
@@ -237,8 +238,27 @@ serves no manifest, so test the browser's dialog on a build.
 
 The app shell is cached, so it opens without a network and says so; your data is
 never cached on the device, so logging a shot still needs a connection.
-New versions apply while every Mousetail tab is hidden and nothing is unsaved;
-until then a banner offers _Reload_, so an update never restarts the app mid-shot. The service worker is only built by `pnpm build`, never in `pnpm dev`.
+
+Updates (`client/vite.config.ts`, `client/src/lib/appUpdate.ts`):
+
+- A page load asks the server first, so it gets the newest build. Offline, on a
+  server error or after three seconds it opens the build on the device, which is
+  always a complete one.
+- A page left open keeps its own build's files until a new worker takes over. That
+  happens once every Mousetail tab is closed, or all are hidden with nothing
+  unsaved; any page still on an older build then reloads,
+  but never while someone is looking at it.
+- Coming back to an open app looks for a release, at most once an hour. When one is
+  ready, the menus offer _Update Mousetail_, which reloads that tab only and
+  asks first if something would be lost.
+- Anything a reload would lose MUST hold it off with `holdUnsaved()`
+  (`client/src/lib/unsaved.ts`): forms, saves in flight, timers, a connected scale.
+- A new worker drops the last build's files. A page left behind, or one whose build was
+  replaced before it was saved, opens any page it hasn't loaded yet in the new build.
+- A client can be several releases behind the server: a tab left in view, or a device
+  back from months offline. API changes MUST keep working with older clients.
+
+`pnpm test:updates` checks this with three builds in a browser. The service worker is only built by `pnpm build`, never in `pnpm dev`.
 Regenerate the icons with `pnpm --filter @brewlab/client icons`: the home-screen
 PNGs come from `client/public/icon.svg`, and `favicon.ico` from the simpler,
 tab-sized `client/public/favicon-ico.svg`. Keep both full-bleed squares: phones

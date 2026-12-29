@@ -4,7 +4,7 @@ import { MemoryRouter, Link, Route, Routes } from 'react-router-dom';
 import { AnimatePresence, LazyMotion, domMax } from 'motion/react';
 import * as m from 'motion/react-m';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { hasUnsavedWork } from '../../lib/unsaved';
+import { confirmDiscard, hasUnsavedWork } from '../../lib/unsaved';
 import { useLeaveGuard } from '../useLeaveGuard';
 
 function Page({ active }: { active: boolean }) {
@@ -48,6 +48,24 @@ describe('useLeaveGuard', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Away' }));
     expect(confirm).not.toHaveBeenCalled();
     expect(screen.getByText('Elsewhere')).toBeInTheDocument();
+  });
+
+  it('does not ask again over a reload the person already agreed to', () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    renderPage(true);
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    confirmDiscard('Update now?');
+    expect(unload()).toBe(true);
+    confirm.mockReturnValue(true);
+    confirmDiscard('Update now?');
+    expect(unload()).toBe(false);
+    // The answer lasts as long as the page, which here is the whole file.
+    confirm.mockReturnValue(false);
+    confirmDiscard('Update now?');
   });
 
   it('asks nothing once its page is leaving', async () => {

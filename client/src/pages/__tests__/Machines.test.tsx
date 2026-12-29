@@ -182,7 +182,7 @@ describe('Add a machine', () => {
       '80–105°C',
     );
     const max = screen.getByLabelText('Max temp (°C)');
-    expect(max).toHaveValue(105);
+    expect(max).toHaveValue('105');
     await userEvent.clear(max);
     // Rounds to 80, the minimum.
     await userEvent.type(max, '80.1');

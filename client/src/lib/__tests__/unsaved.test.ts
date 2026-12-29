@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api } from '../api';
+import { api, setTokenGetter } from '../api';
 import { hasUnsavedWork, holdUnsaved } from '../unsaved';
 
 afterEach(() => {
@@ -34,6 +34,17 @@ describe('hasUnsavedWork', () => {
     expect(hasUnsavedWork()).toBe(true);
     second();
     expect(hasUnsavedWork()).toBe(false);
+  });
+
+  it('counts a save while its sign-in token is still loading, and lets go if that fails', async () => {
+    let fail = (_reason: Error) => {};
+    setTokenGetter(() => new Promise((_resolve, reject) => (fail = reject)));
+    const saving = api('/coffees/1', { method: 'PATCH', body: {} });
+    expect(hasUnsavedWork()).toBe(true);
+    fail(new Error('Signed out'));
+    await expect(saving).rejects.toThrow('Signed out');
+    expect(hasUnsavedWork()).toBe(false);
+    setTokenGetter(async () => null);
   });
 
   it.each([

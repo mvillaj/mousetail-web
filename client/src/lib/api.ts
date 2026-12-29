@@ -36,17 +36,18 @@ export async function api<T = unknown>(
   path: string,
   init: Omit<RequestInit, 'body'> & { body?: unknown } = {},
 ): Promise<T> {
-  const token = await tokenGetter();
   const hasBody = init.body !== undefined;
   // A Blob (a photo) goes up as itself, typed by its own type; anything else as JSON.
   const blob = init.body instanceof Blob ? init.body : null;
   const method = (init.method ?? 'GET').toUpperCase();
   const isRead = method === 'GET' || method === 'HEAD';
-  // A reload would drop the answer to a save, or to a profile design that takes a while.
+  // A reload would drop the answer to a save, or to a profile design that takes a while. Held before the
+  // token, which can need a request of its own.
   const releaseUnsaved = isRead ? null : holdUnsaved();
   let res: Response;
   let text: string;
   try {
+    const token = await tokenGetter();
     res = await fetch(`/api${path}`, {
       ...init,
       headers: {

@@ -144,14 +144,14 @@ describe('Log a shot page', () => {
     // An update must not reload the page under a pour.
     expect(hasUnsavedWork()).toBe(true);
     pull(37.2);
-    expect(screen.getByLabelText('Yield (g)')).toHaveValue(37.2);
+    expect(screen.getByLabelText('Yield (g)')).toHaveValue('37.2');
     await logIt();
     expect(posted[0]).toMatchObject({ yieldG: 37.2, shotTimeS: 27 });
 
     await userEvent.click(screen.getByRole('button', { name: 'Log the next shot' }));
-    await waitFor(() => expect(screen.getByLabelText('Yield (g)')).toHaveValue(null));
+    await waitFor(() => expect(screen.getByLabelText('Yield (g)')).toHaveValue(''));
     pull(34.8);
-    expect(screen.getByLabelText('Yield (g)')).toHaveValue(34.8);
+    expect(screen.getByLabelText('Yield (g)')).toHaveValue('34.8');
 
     page.unmount();
     expect(scale.gatt.connected).toBe(false);
@@ -238,7 +238,7 @@ describe('Log a shot page', () => {
 
     await userEvent.click(screen.getByRole('link', { name: 'Log shot tab' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Log a shot' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Time (s)')).toHaveValue(null);
+    expect(screen.getByLabelText('Time (s)')).toHaveValue('');
     expect(await lastShot()).toHaveTextContent('27 s');
   });
 
@@ -309,7 +309,7 @@ describe('Log a shot page', () => {
     await logIt();
 
     await userEvent.click(screen.getByRole('button', { name: 'Log the next shot' }));
-    expect(screen.getByLabelText('Yield (g)')).toHaveValue(null);
+    expect(screen.getByLabelText('Yield (g)')).toHaveValue('');
     expect(screen.getByText(/What landed in the cup/)).toHaveTextContent('last 41');
   });
 
@@ -317,7 +317,7 @@ describe('Log a shot page', () => {
     serve({ list: [], byId: { sht_old: shot('sht_old', { yieldG: 42 }) } });
     renderAt('/log?from=sht_old');
     await lastShot();
-    expect(screen.getByLabelText('Yield (g)')).toHaveValue(null);
+    expect(screen.getByLabelText('Yield (g)')).toHaveValue('');
     expect(screen.getByText(/What landed in the cup/)).toHaveTextContent('last 42');
   });
 });

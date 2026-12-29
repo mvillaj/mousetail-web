@@ -37,14 +37,6 @@
   flex: 1;
   text-wrap: pretty;
 }
-/* Not --wash: in dark that is the banner's own fill, and the button would vanish. */
-.app-status .btn {
-  flex: none;
-  background: color-mix(in oklab, var(--text) 8%, transparent);
-}
-.app-status .btn:hover {
-  background: color-mix(in oklab, var(--text) 14%, transparent);
-}
 @include bp.mobile {
   .app-status {
     bottom: calc(var(--tabbar-top) + 12px);

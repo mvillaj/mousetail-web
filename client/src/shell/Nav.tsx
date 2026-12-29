@@ -1,6 +1,9 @@
 import { Fragment, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { NavLink, matchPath } from 'react-router-dom';
+import { RefreshCw } from 'lucide-react';
 import { useActive } from '../hooks/useActive';
+import { useUpdateReady } from '../hooks/useUpdateReady';
+import { updateNow } from '../lib/appUpdate';
 import { Megaphone, Smartphone } from '../components/NavIcons';
 import UnreadMark from '../components/UnreadMark';
 import { opensHere, type NavLinkDef, type WhatsNewEntry, type navFor } from './navLinks';
@@ -103,6 +106,20 @@ function InstallItem({ rail, onInstall }: { rail: boolean; onInstall: () => void
   );
 }
 
+function UpdateItem({ rail }: { rail: boolean }) {
+  return (
+    <button
+      type="button"
+      className="nav-button"
+      onClick={() => updateNow()}
+      title={rail ? 'Update Mousetail' : undefined}
+    >
+      <RefreshCw className="nav-icon" aria-hidden="true" />
+      <span className="nav-text">Update Mousetail</span>
+    </button>
+  );
+}
+
 export default function Nav({
   groups,
   rail = false,
@@ -129,6 +146,7 @@ export default function Nav({
   onInstall?: () => void;
   ref?: RefObject<HTMLElement | null>;
 }) {
+  const updateReady = useUpdateReady();
   return (
     <nav className="nav" aria-label="Main" ref={ref}>
       {groups.map((group) => (
@@ -142,6 +160,7 @@ export default function Nav({
               <NavItem link={l} rail={rail} short={short} from={from} going={going} onGo={onGo} />
             </Fragment>
           ))}
+          {group.section === 'About' && updateReady ? <UpdateItem rail={rail} /> : null}
           {group.section === 'About' && onInstall ? (
             <InstallItem rail={rail} onInstall={onInstall} />
           ) : null}

@@ -1,5 +1,4 @@
 import { act, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppStatus from '../AppStatus';
 
@@ -47,12 +46,10 @@ describe('AppStatus', () => {
     expect(screen.queryByText(/you're offline/i)).not.toBeInTheDocument();
   });
 
-  it('offers a new version and leaves the page alone while it is in view', async () => {
+  it('never interrupts for a new version', () => {
     sw.needRefresh = true;
-    render(<AppStatus />);
-    expect(screen.getByText(/new version of mousetail/i)).toBeInTheDocument();
+    const { container } = render(<AppStatus />);
+    expect(container).toBeEmptyDOMElement();
     expect(sw.updateServiceWorker).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Reload' }));
-    expect(sw.updateServiceWorker).toHaveBeenCalledWith(true);
   });
 });

@@ -39,7 +39,8 @@ after(() => {
 test('the service worker always revalidates, so clients pick up new builds', async () => {
   const res = await fetch(`${base}/sw.js`);
   assert.equal(res.status, 200);
-  assert.equal(res.headers.get('cache-control'), 'no-cache');
+  // private keeps it out of Cloudflare, which would rewrite a bare no-cache.
+  assert.equal(res.headers.get('cache-control'), 'private, no-cache');
 });
 
 test('the manifest revalidates and carries its own media type', async () => {
@@ -117,6 +118,8 @@ test('a missing worker script is a 404, not the shell served as script', async (
 test('a missing asset is a 404, so a removed page chunk fails to load instead of running the shell', async () => {
   const res = await fetch(`${base}/assets/Coffees-gone.js`);
   assert.equal(res.status, 404);
+  // A deploy can add the file a moment later.
+  assert.equal(res.headers.get('cache-control'), 'no-store');
 });
 
 test('unknown API paths fall through to the JSON 404', async () => {

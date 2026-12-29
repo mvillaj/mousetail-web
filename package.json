@@ -2,7 +2,7 @@
   "name": "es1-brew-lab",
   "private": true,
   "license": "AGPL-3.0-only",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Espresso brew tracker and profile studio for the Fellow Espresso Series 1",
   "packageManager": "pnpm@12.30.1",
   "type": "module",
@@ -31,7 +31,8 @@
     "test:fellow": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test \"packages/fellow-es1/src/__tests__/*.test.ts\"",
     "test:server": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test \"server/src/**/*.test.ts\"",
     "test:client": "pnpm --filter @brewlab/client test",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:updates": "playwright test --config playwright.updates.config.ts"
   },
   "devDependencies": {
     "@clerk/backend": "^3.41.0",

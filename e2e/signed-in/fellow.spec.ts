@@ -255,12 +255,24 @@ async function openSentProfile(page: Page, name: string) {
   await page.reload();
 }
 
-test('syncing with Fellow shows where the machine copy stands without sending', async ({
+test('syncing with Fellow shows where the machine copy stands and can make it active, without sending', async ({
   page,
 }) => {
   await page.route('**/api/fellow/check/*', (route) =>
-    route.fulfill({ json: { status: 'in_sync' } }),
+    route.fulfill({
+      json: {
+        status: 'in_sync',
+        deviceId: 'FS_e2e',
+        fellowProfileId: 'fp_e2e',
+        active: false,
+      },
+    }),
   );
+  const activated: unknown[] = [];
+  await page.route('**/api/fellow/devices/FS_e2e/active-profile', async (route) => {
+    activated.push(route.request().postDataJSON());
+    await route.fulfill({ json: { activeProfileId: 'fp_e2e' } });
+  });
   const pushes: string[] = [];
   page.on('request', (request) => {
     if (request.url().includes('/api/fellow/push/')) pushes.push(request.url());
@@ -271,6 +283,9 @@ test('syncing with Fellow shows where the machine copy stands without sending', 
   await page.getByRole('button', { name: 'Sync with Fellow' }).click();
   const dialog = page.getByRole('dialog', { name: 'In sync' });
   await expect(dialog.getByText(/matches the one on your machine/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Activate' }).click();
+  await expect(dialog.getByRole('button', { name: 'Active', exact: true })).toBeVisible();
+  expect(activated).toEqual([{ profileId: 'fp_e2e' }]);
   expect(pushes).toHaveLength(0);
 });
 

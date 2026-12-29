@@ -806,7 +806,7 @@ describe('Profile editor number fields', () => {
     const dose = await screen.findByLabelText('Dose (g)');
     await userEvent.clear(dose);
     await userEvent.type(dose, '20');
-    expect(dose).toHaveValue(20);
+    expect(dose).toHaveValue('20');
     const ratio = screen.getByLabelText('Ratio (1:x)') as HTMLInputElement;
     const expected = Math.round(20 * Number(ratio.value) * 10) / 10;
     expect(screen.getByText(`Yield ${expected} g`)).toBeInTheDocument();
@@ -822,7 +822,7 @@ describe('Profile editor limits', () => {
     await userEvent.clear(temp);
     await userEvent.type(temp, '93');
     await userEvent.tab();
-    expect(temp).toHaveValue(122);
+    expect(temp).toHaveValue('122');
     const toast = await screen.findByRole('status');
     expect(toast).toHaveTextContent('Temp set to 122 °F');
     expect(toast).toHaveTextContent(
@@ -868,7 +868,7 @@ describe('Profile editor in Celsius', () => {
   it('keeps the exact stored temperature when something else is edited', async () => {
     const saved = patched({ profile: { ...lever.profile, brewTempC: 93.88 } });
     renderAt('/profiles/prf_lever');
-    expect(await screen.findByLabelText('Temp (°C)')).toHaveValue(94);
+    expect(await screen.findByLabelText('Temp (°C)')).toHaveValue('94');
     const dose = screen.getByLabelText('Dose (g)');
     await userEvent.clear(dose);
     await userEvent.type(dose, '17');
@@ -886,7 +886,7 @@ describe('Profile editor steps', () => {
     await userEvent.clear(ratio);
     await userEvent.type(ratio, '2.3');
     await userEvent.tab();
-    expect(ratio).toHaveValue(2.5);
+    expect(ratio).toHaveValue('2.5');
     const toast = await screen.findByRole('status');
     expect(toast).toHaveTextContent('Ratio set to 1:2.5');
     expect(toast).toHaveTextContent('1:2.3 falls between the steps the ES1 offers.');
@@ -900,7 +900,7 @@ describe('Profile editor steps', () => {
     await userEvent.clear(temp);
     await userEvent.type(temp, '199.4');
     await userEvent.tab();
-    expect(temp).toHaveValue(199);
+    expect(temp).toHaveValue('199');
     const toast = await screen.findByRole('status');
     expect(toast).toHaveTextContent('Temp set to 199 °F');
     expect(toast).toHaveTextContent('Temperatures here are set in whole degrees Fahrenheit.');
@@ -934,7 +934,7 @@ describe('Profile editor step times', () => {
     await userEvent.clear(ramp);
     await userEvent.type(ramp, '90');
     await userEvent.tab();
-    expect(ramp).toHaveValue(90);
+    expect(ramp).toHaveValue('90');
     expect(screen.queryByText(/Ramp-down time set to/)).not.toBeInTheDocument();
   });
 });
@@ -1328,7 +1328,7 @@ describe('Profile editor phase steps', () => {
     const after = screen.getAllByLabelText(/^Step \d+ seconds$/);
     expect(after).toHaveLength(before + 1);
     expect(after[1]).toHaveFocus();
-    expect(after[1]).toHaveValue(Number((after[0] as HTMLInputElement).value));
+    expect(after[1]).toHaveValue((after[0] as HTMLInputElement).value);
   });
 
   it('keeps focus on a step it moves, and says where it went', async () => {
@@ -1360,6 +1360,18 @@ describe('Profile editor phase steps', () => {
     expect(Number((end as HTMLInputElement).value)).toBeLessThanOrEqual(2);
   });
 
+  it('keeps a step pressure typed with a decimal comma', async () => {
+    lever();
+    await screen.findByLabelText('Ramp-down end bar');
+    const lastBar = screen
+      .getAllByLabelText(/^(Infusion|Step \d+) bar$/)
+      .at(-1) as HTMLInputElement;
+    await userEvent.clear(lastBar);
+    await userEvent.type(lastBar, '5,8');
+    await userEvent.tab();
+    expect(lastBar).toHaveValue('5.8');
+  });
+
   it('waits for the last step to be left before bringing the ramp end down, and says so', async () => {
     lever();
     const end = (await screen.findByLabelText('Ramp-down end bar')) as HTMLInputElement;
@@ -1377,13 +1389,13 @@ describe('Profile editor phase steps', () => {
     await userEvent.clear(lastBar());
     await userEvent.type(lastBar(), '5.8');
     await userEvent.tab();
-    expect(end).toHaveValue(5.5);
+    expect(end).toHaveValue('5.5');
     expect(screen.queryByText(/Ramp-down end set to/)).not.toBeInTheDocument();
 
     await userEvent.clear(lastBar());
     await userEvent.type(lastBar(), '4');
     await userEvent.tab();
-    expect(end).toHaveValue(4);
+    expect(end).toHaveValue('4');
     expect(await screen.findByText('Ramp-down end set to 4 bar')).toBeInTheDocument();
   });
 
@@ -1457,7 +1469,7 @@ describe('Profile editor phase steps', () => {
     await choose('More for pre-infusion', 'Remove pre-infusion');
     expect(screen.queryByLabelText('Pre-infusion seconds')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Add pre-infusion' }));
-    expect(screen.getByLabelText('Pre-infusion seconds')).toHaveValue(9);
+    expect(screen.getByLabelText('Pre-infusion seconds')).toHaveValue('9');
   });
 
   it('counts turning a phase off and on again as no change', async () => {
@@ -1484,7 +1496,7 @@ describe('Profile editor phase steps', () => {
     await userEvent.tab();
     await userEvent.click(screen.getByRole('button', { name: 'Add ramp down' }));
 
-    expect(screen.getByLabelText('Ramp-down end bar')).toHaveValue(3);
+    expect(screen.getByLabelText('Ramp-down end bar')).toHaveValue('3');
     expect(screen.queryByText(/Ramp-down end set to/)).not.toBeInTheDocument();
   });
 });
@@ -1607,11 +1619,38 @@ describe('syncing with Fellow', () => {
     expect(calls.some((c) => c.includes('/fellow/push'))).toBe(false);
   });
 
+  const inSync = (active: boolean) => () =>
+    json(200, { status: 'in_sync', deviceId: 'FS_1', fellowProfileId: 'fp_1', active });
+
+  it('offers to make a profile that is in sync active, without sending it', async () => {
+    const calls = serve(sent, inSync(false));
+    await sync();
+
+    const dialog = await screen.findByRole('dialog', { name: 'In sync' });
+    expect(within(dialog).getByRole('button', { name: 'Done' })).toHaveFocus();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Activate' }));
+
+    expect(await within(dialog).findByRole('button', { name: 'Active' })).toBeInTheDocument();
+    expect(calls).toContain('PUT /api/fellow/devices/FS_1/active-profile');
+    expect(calls).not.toContain('POST /api/fellow/push/prf_lever');
+  });
+
+  it('says a profile in sync is the active one, instead of offering to activate it', async () => {
+    serve(sent, inSync(true));
+    await sync();
+
+    const dialog = await screen.findByRole('dialog', { name: 'In sync' });
+    expect(within(dialog).getByText('This is your active profile.')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Activate' })).toBeNull();
+  });
+
   it('offers to send when Fellow is unchanged but this profile has unsent changes', async () => {
-    const calls = serve({ ...sent, syncState: 'stale' }, () => json(200, { status: 'in_sync' }));
+    const calls = serve({ ...sent, syncState: 'stale' }, inSync(false));
     await sync();
 
     const dialog = await screen.findByRole('dialog', { name: 'Fellow is unchanged' });
+    // The machine's copy is the older one, so it is sent before it can be made active.
+    expect(within(dialog).queryByRole('button', { name: 'Activate' })).toBeNull();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send to Fellow' }));
 
     expect(await screen.findByRole('dialog', { name: 'Sent' })).toBeInTheDocument();

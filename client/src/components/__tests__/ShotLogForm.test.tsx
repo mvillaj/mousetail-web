@@ -188,10 +188,10 @@ describe('ShotLogForm', () => {
     } as Shot;
     renderForm({ basedOn: last });
 
-    expect(grindInput()).toHaveValue(4);
-    expect(screen.getByLabelText('Yield (g)')).toHaveValue(null);
+    expect(grindInput()).toHaveValue('4');
+    expect(screen.getByLabelText('Yield (g)')).toHaveValue('');
     expect(screen.getByText(/What landed in the cup/)).toHaveTextContent('last 38');
-    expect(screen.getByLabelText('Time (s)')).toHaveValue(null);
+    expect(screen.getByLabelText('Time (s)')).toHaveValue('');
     expect(screen.getByText(/last shot/)).toHaveTextContent('last shot 4');
 
     await userEvent.type(screen.getByLabelText('Yield (g)'), '37');
@@ -224,15 +224,15 @@ describe('ShotLogForm', () => {
 
     it('fills in the yield, keeps it over the profile’s, and saves it', async () => {
       const { rerender } = render(form(null));
-      expect(yieldInput()).toHaveValue(36);
+      expect(yieldInput()).toHaveValue('36');
       rerender(form(weighed(35.4, 21.7)));
-      expect(yieldInput()).toHaveValue(35.4);
+      expect(yieldInput()).toHaveValue('35.4');
       expect(yieldInput()).toHaveAccessibleDescription(/From your scale · ratio/);
       await userEvent.selectOptions(screen.getByLabelText('Profile'), 'p2');
-      expect(yieldInput()).toHaveValue(35.4);
+      expect(yieldInput()).toHaveValue('35.4');
 
       // The scale can't see the shot start, so the time is still asked for.
-      expect(timeInput()).toHaveValue(null);
+      expect(timeInput()).toHaveValue('');
       expect(timeInput()).toHaveAccessibleDescription(
         "Your machine's time, not the scale's. The scale only sees the pour: 22 s.",
       );
@@ -250,22 +250,34 @@ describe('ShotLogForm', () => {
       await userEvent.clear(yieldInput());
       await userEvent.type(yieldInput(), '40');
       rerender(form(weighed(35.4, 21.7)));
-      expect(yieldInput()).toHaveValue(40);
+      expect(yieldInput()).toHaveValue('40');
       expect(yieldInput()).not.toHaveAccessibleDescription(/From your scale/);
+    });
+
+    it('reads a decimal comma in the time and in a corrected yield', async () => {
+      const { rerender } = render(form(weighed(35.4, 21.7, 1)));
+      await userEvent.type(timeInput(), '28,5');
+      await userEvent.clear(yieldInput());
+      await userEvent.type(yieldInput(), '36,2');
+      rerender(form(weighed(35.6, 21.7, 1)));
+      expect(yieldInput()).toHaveValue('36,2');
+      await userEvent.click(logButton());
+      await waitFor(() => expect(apiMock).toHaveBeenCalled());
+      expect(body()).toMatchObject({ yieldG: 36.2, shotTimeS: 28.5 });
     });
 
     it('takes a later pour until the time is in, and then only late drips', async () => {
       const { rerender } = render(form(weighed(18, 9, 1)));
       rerender(form(weighed(36, 22, 2)));
-      expect(yieldInput()).toHaveValue(36);
+      expect(yieldInput()).toHaveValue('36');
       await userEvent.type(timeInput(), '29');
       rerender(form(weighed(150, 18, 3)));
-      expect(yieldInput()).toHaveValue(36);
+      expect(yieldInput()).toHaveValue('36');
       // Retyping the time empties it for a moment.
       await userEvent.clear(timeInput());
-      expect(yieldInput()).toHaveValue(36);
+      expect(yieldInput()).toHaveValue('36');
       rerender(form(weighed(36.6, 22, 2)));
-      expect(yieldInput()).toHaveValue(36.6);
+      expect(yieldInput()).toHaveValue('36.6');
     });
 
     it('fills in over a target that a new profile put there', async () => {
@@ -273,9 +285,9 @@ describe('ShotLogForm', () => {
       await userEvent.clear(yieldInput());
       await userEvent.type(yieldInput(), '41');
       await userEvent.selectOptions(screen.getByLabelText('Profile'), 'p2');
-      expect(yieldInput()).not.toHaveValue(41);
+      expect(yieldInput()).not.toHaveValue('41');
       rerender(form(weighed(33.2, 21)));
-      expect(yieldInput()).toHaveValue(33.2);
+      expect(yieldInput()).toHaveValue('33.2');
     });
 
     it('questions a time shorter than the pour, but not one that only rounds down', async () => {
@@ -310,7 +322,7 @@ describe('ShotLogForm', () => {
     viewer.tempUnit = 'C';
     renderForm();
     const temp = screen.getByLabelText('Temperature (°C)');
-    expect(temp).toHaveValue(93);
+    expect(temp).toHaveValue('93');
     expect(screen.getByText('50–94 °C on this machine')).toBeInTheDocument();
     await userEvent.clear(temp);
     await userEvent.type(temp, '92.5');
@@ -325,7 +337,7 @@ describe('ShotLogForm', () => {
     // 92.9 °C reads 199 °F, as the profile's 93 °C does.
     current = { ...current, limits: { ...current.limits, tempC: { min: 50, max: 92.9 } } };
     renderForm();
-    expect(screen.getByLabelText('Temperature (°F)')).toHaveValue(199);
+    expect(screen.getByLabelText('Temperature (°F)')).toHaveValue('199');
     await userEvent.type(screen.getByLabelText('Time (s)'), '28');
     await userEvent.click(logButton());
     await waitFor(() => expect(apiMock).toHaveBeenCalled());
@@ -433,16 +445,16 @@ describe('ShotLogForm', () => {
   it('nudges and slides the grind setting', async () => {
     renderForm();
     await userEvent.click(screen.getByRole('button', { name: 'Raise the setting' }));
-    expect(grindInput()).toHaveValue(5);
+    expect(grindInput()).toHaveValue('5');
     await userEvent.click(screen.getByRole('button', { name: 'Raise the setting' }));
-    expect(grindInput()).toHaveValue(5.1);
+    expect(grindInput()).toHaveValue('5.1');
     await userEvent.click(screen.getByRole('button', { name: 'Lower the setting' }));
-    expect(grindInput()).toHaveValue(5);
+    expect(grindInput()).toHaveValue('5');
 
     fireEvent.change(screen.getByRole('slider', { name: /finer and coarser/i }), {
       target: { value: '2' },
     });
-    expect(grindInput()).toHaveValue(2);
+    expect(grindInput()).toHaveValue('2');
   });
 
   it('keeps typed decimals when a stepless setting is nudged, and stops at the end of the dial', async () => {
@@ -450,14 +462,14 @@ describe('ShotLogForm', () => {
     const raise = screen.getByRole('button', { name: 'Raise the setting' });
     await userEvent.type(grindInput(), '1.25');
     await userEvent.click(raise);
-    expect(grindInput()).toHaveValue(1.35);
+    expect(grindInput()).toHaveValue('1.35');
     await userEvent.click(screen.getByRole('button', { name: 'Lower the setting' }));
-    expect(grindInput()).toHaveValue(1.25);
+    expect(grindInput()).toHaveValue('1.25');
 
     await userEvent.clear(grindInput());
     await userEvent.type(grindInput(), '9.95');
     await userEvent.click(raise);
-    expect(grindInput()).toHaveValue(10);
+    expect(grindInput()).toHaveValue('10');
   });
 
   it('says a stepless grinder takes any number', () => {
@@ -474,14 +486,36 @@ describe('ShotLogForm', () => {
 
   it('picks the lowest setting from an empty dial', async () => {
     renderForm();
-    expect(grindInput()).toHaveValue(null);
+    expect(grindInput()).toHaveValue('');
     const slider = screen.getByRole('slider', { name: /finer and coarser/i });
     await userEvent.click(slider);
-    expect(grindInput()).toHaveValue(0);
+    expect(grindInput()).toHaveValue('0');
 
     await userEvent.clear(grindInput());
     fireEvent.keyDown(slider, { key: 'Home' });
-    expect(grindInput()).toHaveValue(0);
+    expect(grindInput()).toHaveValue('0');
+  });
+
+  it('logs decimals typed with a comma', async () => {
+    apiMock.mockResolvedValue({ shot: { id: 'sht_1' }, suggestion: null });
+    renderForm();
+    for (const [label, typed] of [
+      ['Time (s)', '27,5'],
+      ['Yield (g)', '36,4'],
+      ['Dose (g)', '18,3'],
+    ]) {
+      await userEvent.clear(screen.getByLabelText(label));
+      await userEvent.type(screen.getByLabelText(label), typed);
+    }
+    await userEvent.type(grindInput(), '4,5');
+    await userEvent.click(logButton());
+    await waitFor(() => expect(apiMock).toHaveBeenCalled());
+    expect(apiMock.mock.calls[0][1].body).toMatchObject({
+      shotTimeS: 27.5,
+      yieldG: 36.4,
+      doseG: 18.3,
+      grindSetting: 4.5,
+    });
   });
 
   it('unfolds the recipe when a field in it stops the save', async () => {
