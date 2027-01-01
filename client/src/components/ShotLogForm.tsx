@@ -45,8 +45,8 @@ interface LogProps extends Lists {
   basedOn?: Shot | null;
   // Connects a scale, shown beside the pull's heading.
   scaleControl?: ReactNode;
-  // Draws the pour, shown under the time and yield.
-  scaleCurve?: ReactNode;
+  // Shows the scale's readings above the time and yield, with the yield aimed for and the shot this form keeps.
+  scalePanel?: (targetG: number | null, captured: ScaleShot | null) => ReactNode;
   // The latest shot a scale weighed, if one has.
   scaleShot?: ScaleShot | null;
   // `weighed` is the scale's shot this one was logged from, if any.
@@ -59,7 +59,7 @@ interface EditProps extends Lists {
   defaultCoffeeId?: never;
   basedOn?: never;
   scaleControl?: never;
-  scaleCurve?: never;
+  scalePanel?: never;
   scaleShot?: never;
   onSaved: (shot: Shot) => void;
 }
@@ -84,6 +84,8 @@ function curveOf({ yieldG: scaleG, pourS, weightsG }: ScaleShot, typedG: number)
   if (Math.abs(typedG - scaleG) > SAME_CUP_G || lastsS > SHOT_CURVE_MAX_S) return undefined;
   return { stepS: SHOT_CURVE_STEP_S, pourS, weightsG };
 }
+
+const TIME_HINT = 'Total time on your machine, including pre-infusion.';
 
 const grinderLabel = (g: Grinder) =>
   g.scale.kind === 'stepless' ? `${g.name} · stepless` : g.name;
@@ -177,13 +179,14 @@ export default function ShotLogForm(props: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // A later pour replaces the first one weighed, but not once a time is in: that shot is over, and
-  // what's on the scale now is something else. Only its own late drips still count.
+  // A later pour replaces the first one weighed, but not once a time is in or its yield was corrected:
+  // that shot is over, and what's on the scale now is something else. Only its own late drips still count.
   const [weighed, setWeighed] = useState(scaleShot ?? null);
   // Kept while the time is retyped, when the field is empty for a moment.
   const [timeGiven, setTimeGiven] = useState(false);
   const samePour = scaleShot?.startedAt === weighed?.startedAt;
-  const open = !weighed || samePour || (!timeGiven && shotTimeS === '');
+  const [yieldCorrected, setYieldCorrected] = useState(false);
+  const open = !weighed || samePour || (!timeGiven && shotTimeS === '' && !yieldCorrected);
   if (scaleShot && scaleShot !== weighed && open) setWeighed(scaleShot);
   // What was typed is never overwritten.
   const yieldWeighed = weighed != null && !yieldTyped;
@@ -240,8 +243,11 @@ export default function ShotLogForm(props: Props) {
     const p = usable.find((x) => x.id === pid)?.profile;
     if (!p) return;
     setDoseG(String(p.doseG));
-    setYieldText(String(yieldG(p)));
-    setYieldTyped(false);
+    // A yield typed for a shot already weighed is a correction, not a target.
+    if (!(weighed && yieldTyped)) {
+      setYieldText(String(yieldG(p)));
+      setYieldTyped(false);
+    }
     setBrewTemp({ c: p.brewTempC, text: String(shownTemp(p.brewTempC, tempUnit)) });
   }
 
@@ -414,9 +420,10 @@ export default function ShotLogForm(props: Props) {
           <h2 id="log-pull">The pull</h2>
           {props.scaleControl}
         </div>
+        {props.scalePanel?.(record ? yieldG(record.profile) : null, weighed)}
         <div className="shot-log-figures">
           <Field
-            label="Time (s)"
+            label="Shot time (s)"
             hint={
               timeMissing ? (
                 <span className="shot-log-missing">
@@ -427,24 +434,15 @@ export default function ShotLogForm(props: Props) {
                   Your scale saw <span className="mono">{Math.round(weighed.pourS)}</span> s of
                   pour, so this looks short. Use your machine's time.
                 </span>
-              ) : weighed ? (
-                <>
-                  Your machine's time, not the scale's. The scale only sees the pour:{' '}
-                  <span className="nowrap">
-                    <span className="mono">{Math.round(weighed.pourS)}</span> s.
-                  </span>
-                </>
-              ) : editing ? (
-                'Pre-infusion included.'
               ) : basedOn ? (
                 <>
-                  Pre-infusion included ·{' '}
+                  {TIME_HINT}{' '}
                   <span className="nowrap">
-                    last <span className="mono">{fmt(basedOn.shotTimeS)}</span>
+                    Last <span className="mono">{fmt(basedOn.shotTimeS)}</span>.
                   </span>
                 </>
               ) : (
-                'From start to stop, pre-infusion included.'
+                TIME_HINT
               )
             }
           >
@@ -490,12 +488,12 @@ export default function ShotLogForm(props: Props) {
               onChange={(text) => {
                 setYieldText(text);
                 setYieldTyped(true);
+                if (weighed) setYieldCorrected(true);
               }}
               required
             />
           </Field>
         </div>
-        {props.scaleCurve}
       </section>
 
       <section className="shot-log-section" aria-labelledby="log-taste">

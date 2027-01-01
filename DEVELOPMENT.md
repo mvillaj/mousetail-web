@@ -165,13 +165,13 @@ weaker end.
 
 ## Bookoo scales
 
-`client/src/lib/bookoo.ts` reads the weight messages that the Themis Mini and Ultra share, from [Bookoo's published protocol](https://github.com/BooKooCode/OpenSource). Only the Ultra has been tested. Mousetail listens and never sends the scale a command.
+`client/src/lib/bookoo.ts` reads the weight messages that the Themis Mini and Ultra share, from [Bookoo's published protocol](https://github.com/BooKooCode/OpenSource). Only the Ultra has been tested. The one command Mousetail sends is the tare. Bookoo doesn't say which kind of Bluetooth write it expects, so the app uses the kind the scale advertises.
 
 `client/src/lib/shotDetector.ts` finds a shot from weight alone, because the Mini sends nothing that marks one. It doesn't use the scale's timer: in automatic mode that starts at the first drips and runs on until the dripping stops. The shot time is still typed, since the scale can't see when the shot was started. The tests replay two shots recorded from an Ultra.
 
 The detector also returns the pour as a weight every 0.25 s. `POST /shots` takes it as `curve` and keeps it in `shot_curves`, with a copy of the profile's stages, since the profile may change later. Only reads of a single shot return it, so lists stay small. Flow isn't stored: `client/src/lib/scaleCurve.ts` works it out from the weights over 2 s. The scale sends a flow of its own, but 0.2 to 0.3 s late.
 
-While coffee lands, `LiveCurve.tsx` draws the pour so far on the log page, timed from the first drips. Planned pressure waits for the shot page.
+`ScalePanel.tsx` shows the live weight and draws the pour on the log page, timed from its own start. Planned pressure waits for the shot page. `client/src/lib/scale.ts` owns what the scale reads now, and the form owns the shot it captured, so a tare, a lost connection or a reconnect can't change what is saved. A pour the scale was lost in is shown but never fills in a yield.
 
 The scale can't see the machine's button, so the shot page works the start of the pour back from the typed time: the shot and the pour stop together. That is an estimate, labelled as one and never saved. Times that match within a second leave nothing to estimate, so both start at zero. A shorter time than that can't be this pour's, and then the planned pressure is drawn on a clock of its own.
 

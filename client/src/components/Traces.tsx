@@ -40,6 +40,7 @@ export default function Traces({
   traces,
   spanS,
   markS,
+  target,
   at,
   onPoint,
 }: {
@@ -47,6 +48,8 @@ export default function Traces({
   spanS: number;
   // A moment marked down the chart.
   markS?: number;
+  // A value to reach, drawn across the first measure.
+  target?: number;
   at: number | null;
   onPoint: (at: number | null) => void;
 }) {
@@ -116,7 +119,10 @@ export default function Traces({
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
           role="img"
-          aria-label={drawn.map(({ label, summary }) => `${label}: ${summary}`).join(', ')}
+          aria-label={[
+            ...drawn.map(({ label, summary }) => `${label}: ${summary}`),
+            ...(target == null ? [] : [`Target: ${fmt(target)} ${main.unit}`]),
+          ].join(', ')}
         >
           {main.ticks.map((v) => (
             <line key={v} className="trace-grid" x1={0} x2={100} y1={main.y(v)} y2={main.y(v)} />
@@ -124,6 +130,15 @@ export default function Traces({
           <line className="trace-base" x1={0} x2={100} y1={100} y2={100} />
           {drawn.map(({ label, filled, area, colour }) =>
             filled ? <path key={label} className="trace-area" d={area} fill={colour} /> : null,
+          )}
+          {target == null ? null : (
+            <line
+              className="trace-target"
+              x1={0}
+              x2={100}
+              y1={main.y(target)}
+              y2={main.y(target)}
+            />
           )}
           {drawn.map(({ label, planned, line, colour }) => (
             <path
@@ -134,6 +149,15 @@ export default function Traces({
             />
           ))}
         </svg>
+        {target == null ? null : (
+          <span
+            className="trace-target-label"
+            style={{ top: `${main.y(target)}%` }}
+            aria-hidden="true"
+          >
+            Target
+          </span>
+        )}
         {markS != null ? <span className="trace-mark" style={{ left: left(markS) }} /> : null}
         {at != null ? <span className="trace-cursor" style={{ left: left(at) }} /> : null}
       </div>

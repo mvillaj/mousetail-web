@@ -89,7 +89,7 @@
 .trace-plot {
   position: relative;
   grid-row: 2;
-  height: 180px;
+  height: var(--trace-height, 180px);
 }
 .trace-axis {
   grid-column: 1;
@@ -140,6 +140,20 @@
 }
 .trace-line.planned {
   stroke-dasharray: 6 4;
+}
+.trace-target {
+  stroke: var(--action);
+  stroke-width: 1.5;
+}
+/* Under its line on the left, where the pour has not climbed yet. */
+.trace-target-label {
+  position: absolute;
+  left: 4px;
+  padding-top: 2px;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  color: var(--action-ink);
+  pointer-events: none;
 }
 .trace-mark,
 .trace-cursor {

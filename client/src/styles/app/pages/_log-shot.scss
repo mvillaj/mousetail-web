@@ -129,18 +129,10 @@
   flex: 1 1 0;
   align-items: center;
   justify-content: flex-end;
-  gap: 14px;
   min-width: 0;
 }
 .scale-control .card-menu {
   min-width: 0;
-}
-.scale-weight {
-  flex: none;
-  min-width: 5.5ch;
-  font-size: 1.1rem;
-  font-weight: 600;
-  text-align: right;
 }
 .scale-button {
   position: relative;
@@ -249,15 +241,6 @@
     min-height: 40px;
   }
 }
-/* More of the scale's name fits. */
-@include bp.phone {
-  .scale-control {
-    gap: 10px;
-  }
-  .scale-weight {
-    font-size: 1rem;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   [data-face='connecting'] .scale-mark {
     animation: skeleton-pulse 1.6s ease-in-out infinite;
@@ -268,14 +251,109 @@
     opacity: 0.55;
   }
 }
-.live-curve {
-  margin-top: 22px;
+/* The scale's readings, set in like the grind dial. Every row keeps its height, so a pour moves nothing below. */
+.scale-panel {
+  --trace-height: 130px;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
 }
-.live-curve-now {
-  margin: 0 0 8px;
+.scale-panel > p,
+.scale-panel > dl,
+.scale-panel-weight {
+  margin: 0;
 }
-.live-curve .shot-log-hint {
-  margin-top: 8px;
+.scale-panel-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.scale-panel-weight {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+.scale-panel-weight .mono {
+  font-size: 2.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.scale-panel-of {
+  color: var(--text-dim);
+}
+/* A plain button is the panel's own colour in the dark. */
+.btn.scale-panel-tare {
+  flex: none;
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+.btn.scale-panel-tare:hover:not(:disabled) {
+  background: var(--wash-strong);
+}
+.scale-panel-figures {
+  display: flex;
+  gap: 24px;
+}
+.scale-panel .scale-panel-figures {
+  margin-top: 10px;
+}
+.scale-panel-figures > div {
+  min-width: 5rem;
+}
+.scale-panel-figures dt {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+.scale-panel-figures dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 1.1rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.scale-panel .scale-panel-message {
+  margin: 10px 0 14px;
+  font-weight: 500;
+  text-wrap: pretty;
+}
+.scale-panel-message[data-tone='good'] {
+  color: var(--good);
+}
+.scale-panel-message[data-tone='warn'] {
+  color: var(--warn-text);
+}
+.scale-panel .trace-grid {
+  stroke: var(--border-strong);
+  stroke-opacity: 0.6;
+}
+.scale-panel .scale-panel-clock {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+@include bp.phone {
+  .scale-panel-figures {
+    gap: 16px;
+  }
+  .scale-panel-figures > div {
+    min-width: 4.5rem;
+  }
+}
+@media (pointer: coarse) {
+  .scale-panel-tare {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scale-panel {
+    animation: fade-in var(--motion-enter) var(--ease-out);
+  }
 }
 .shot-log-section:first-child .field + .shot-log-head {
   margin-top: 14px;

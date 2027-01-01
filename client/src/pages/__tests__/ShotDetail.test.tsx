@@ -300,7 +300,7 @@ describe('Shot page', () => {
     renderAt({ pathname: '/shots/sht_1', state: { back: '/shots?coffee=cof_a' } });
     await userEvent.click(await screen.findByRole('button', { name: 'More for this shot' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Edit shot' }));
-    const time = await screen.findByLabelText('Time (s)');
+    const time = await screen.findByLabelText('Shot time (s)');
     await userEvent.clear(time);
     await userEvent.type(time, '27');
     vi.mocked(globalThis.fetch).mockClear();
@@ -438,7 +438,7 @@ describe('Edit shot page', () => {
   it('opens with everything the shot says and saves it in place', async () => {
     const { writes } = serve();
     renderAt({ pathname: '/shots/sht_1/edit' });
-    const time = await screen.findByLabelText('Time (s)');
+    const time = await screen.findByLabelText('Shot time (s)');
     expect(time).toHaveValue('19');
     expect(screen.getByLabelText('Yield (g)')).toHaveValue('36');
     expect(screen.getByRole('radio', { name: 'A bit sour' })).toBeChecked();

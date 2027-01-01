@@ -28,7 +28,7 @@ test('a shot is logged on its own page, then the coach answers in place', async 
   // Pre-infusion is part of the shot time, so it isn't asked for.
   await expect(page.getByLabel(/pre-infusion/i)).toHaveCount(0);
 
-  await page.getByLabel('Time (s)').fill('22');
+  await page.getByLabel('Shot time (s)').fill('22');
   await page.getByLabel('Yield (g)').fill('36');
   await page.getByRole('radio', { name: 'Sour', exact: true }).click();
   await page.getByRole('button', { name: 'Log shot' }).click();
@@ -45,10 +45,10 @@ test('a shot is logged on its own page, then the coach answers in place', async 
 
   // The next shot follows this one: the recipe carries over, time and yield are measured again.
   await coach.getByRole('button', { name: 'Log the next shot' }).click();
-  await expect(page.getByLabel('Time (s)')).toHaveValue('');
+  await expect(page.getByLabel('Shot time (s)')).toHaveValue('');
   await expect(page.getByLabel('Yield (g)')).toHaveValue('');
   await expect(page.getByText(/What landed in the cup · last 36/)).toBeVisible();
-  await expect(page.getByText(/Pre-infusion included · last 22/)).toBeVisible();
+  await expect(page.getByText(/including pre-infusion\. Last 22/)).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Your last shot' })).toContainText(
     /The coach said grind \d+ steps? finer/,
   );
@@ -59,7 +59,7 @@ test('a shot is logged on its own page, then the coach answers in place', async 
 
 test('a dose typed with a decimal comma is logged as typed', async ({ page }) => {
   await page.goto('/log');
-  await page.getByLabel('Time (s)').fill('30');
+  await page.getByLabel('Shot time (s)').fill('30');
   await page.getByLabel('Yield (g)').fill('36');
   const dose = page.getByLabel('Dose (g)');
   if (!(await dose.isVisible())) await page.getByText('Recipe', { exact: true }).click();
@@ -78,7 +78,7 @@ test('a dose typed with a decimal comma is logged as typed', async ({ page }) =>
 
 test('a logged shot opens on its own page, can be corrected, and deleted', async ({ page }) => {
   await page.goto('/log');
-  await page.getByLabel('Time (s)').fill('31');
+  await page.getByLabel('Shot time (s)').fill('31');
   await page.getByLabel('Yield (g)').fill('38');
   await page.getByRole('button', { name: 'Log shot' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Shot logged' })).toBeVisible();
@@ -103,7 +103,7 @@ test('a logged shot opens on its own page, can be corrected, and deleted', async
   await page.getByRole('menuitem', { name: 'Edit shot' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Edit shot' })).toBeVisible();
   await expect(page.getByLabel('Yield (g)')).toHaveValue('38');
-  await page.getByLabel('Time (s)').fill('29');
+  await page.getByLabel('Shot time (s)').fill('29');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page).toHaveURL(/\/shots\/[^/]+$/);
   await expect(sheet).toContainText('29s');

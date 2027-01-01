@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { scaleMessage } from '../../test/scaleMessage';
-import { readWeight } from '../bookoo';
+import { readWeight, TARE } from '../bookoo';
 
 const bytes = (hex: string) =>
   new DataView(Uint8Array.from(hex.split(' '), (b) => parseInt(b, 16)).buffer);
+
+it('zeroes the scale with the bytes Bookoo publishes', () => {
+  expect([...TARE]).toEqual([0x03, 0x0a, 0x01, 0x00, 0x00, 0x08]);
+  // The last byte checks the rest.
+  expect(TARE.reduce((a, b) => a ^ b, 0)).toBe(0);
+});
 
 describe('readWeight', () => {
   it('reads a message recorded from a Themis Ultra, to the tenth it weighs in', () => {

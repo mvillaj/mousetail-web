@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 
 test('a pour is added to a logged shot and found again from the shot log', async ({ page }) => {
   await page.goto('/log');
-  await page.getByLabel('Time (s)').fill('29');
+  await page.getByLabel('Shot time (s)').fill('29');
   await page.getByLabel('Yield (g)').fill('37');
   await page.getByRole('button', { name: 'Log shot' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Shot logged' })).toBeVisible();
@@ -70,7 +70,7 @@ test('a pour is added to a logged shot and found again from the shot log', async
 
 test('a pour can be added straight from the Shot logged page', async ({ page }) => {
   await page.goto('/log');
-  await page.getByLabel('Time (s)').fill('28');
+  await page.getByLabel('Shot time (s)').fill('28');
   await page.getByLabel('Yield (g)').fill('36');
   await page.getByRole('button', { name: 'Log shot' }).click();
   const coach = page.getByRole('region', { name: 'What to change next' });
@@ -96,7 +96,7 @@ test('the cup photo is moved into place before it is saved, and saved as that sq
   page,
 }) => {
   await page.goto('/log');
-  await page.getByLabel('Time (s)').fill('28');
+  await page.getByLabel('Shot time (s)').fill('28');
   await page.getByLabel('Yield (g)').fill('36');
   await page.getByRole('button', { name: 'Log shot' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Shot logged' })).toBeVisible();

@@ -33,7 +33,7 @@ test('a page you come back to arrives with what it showed, while it refreshes', 
 // A save forgets every remembered answer, so the log has to be asked for again before it is opened.
 test('the shot log is ready to go back to after a shot is edited', async ({ page }) => {
   await page.goto('/log');
-  await page.getByLabel('Time (s)').fill('31');
+  await page.getByLabel('Shot time (s)').fill('31');
   await page.getByLabel('Yield (g)').fill('38');
   await page.getByRole('button', { name: 'Log shot' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Shot logged' })).toBeVisible();
@@ -43,7 +43,7 @@ test('the shot log is ready to go back to after a shot is edited', async ({ page
   await rows.first().click();
   await page.getByRole('button', { name: 'More for this shot' }).click();
   await page.getByRole('menuitem', { name: 'Edit shot' }).click();
-  await page.getByLabel('Time (s)').fill('27');
+  await page.getByLabel('Shot time (s)').fill('27');
   const listed = page.waitForResponse('**/api/shots?limit=*');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('region', { name: 'The shot' })).toContainText('27s');
@@ -60,7 +60,7 @@ test('the shot log is ready to go back to after a shot is edited', async ({ page
 
 test('the dashboard is ready to go back to after a shot is logged', async ({ page }) => {
   await page.goto('/log');
-  await page.getByLabel('Time (s)').fill('29');
+  await page.getByLabel('Shot time (s)').fill('29');
   await page.getByLabel('Yield (g)').fill('37');
   const listed = page.waitForResponse('**/api/shots?limit=*');
   await page.getByRole('button', { name: 'Log shot' }).click();

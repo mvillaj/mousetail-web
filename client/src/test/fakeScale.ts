@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { COMMAND_CHARACTERISTIC } from '../lib/bookoo';
 import { scaleMessage } from './scaleMessage';
 
 // A scale and the browser's Bluetooth around it. Give it back with `remove`.
@@ -7,7 +8,15 @@ export function fakeScale() {
     value: undefined as DataView | undefined,
     startNotifications: vi.fn(async () => weight),
   });
-  const service = { getCharacteristic: vi.fn(async () => weight) };
+  const command = {
+    properties: { write: true },
+    writeValueWithResponse: vi.fn(async (_bytes: Uint8Array) => {}),
+    writeValueWithoutResponse: vi.fn(async (_bytes: Uint8Array) => {}),
+  };
+  const getCharacteristic = vi.fn(async (id: number) =>
+    id === COMMAND_CHARACTERISTIC ? command : weight,
+  );
+  const service = { getCharacteristic };
   const device = Object.assign(new EventTarget(), {
     name: 'BOOKOO_SC_U',
     gatt: {
@@ -34,6 +43,13 @@ export function fakeScale() {
     requestDevice,
     getAvailability,
     gatt: device.gatt,
+    command,
+    // A scale that only sends, and takes no commands.
+    withoutCommands: () =>
+      getCharacteristic.mockImplementation(async (id) => {
+        if (id === COMMAND_CHARACTERISTIC) throw new DOMException('none', 'NotFoundError');
+        return weight;
+      }),
     send(grams: number) {
       weight.value = scaleMessage(grams);
       weight.dispatchEvent(new Event('characteristicvaluechanged'));
