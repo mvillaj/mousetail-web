@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { brotliCompressSync, constants as zlib } from 'node:zlib';
 import { dirname, join } from 'node:path';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, preprocessCSS, type Plugin, type ResolvedConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { DROP, WORD } from './src/components/brandMark.ts';
 
@@ -165,6 +165,63 @@ function precompressAssets(): Plugin {
   };
 }
 
+// The tokens the ground is made of, and the launch screen's ink on it, from every rule that sets one.
+async function groundTokens(config: ResolvedConfig): Promise<string> {
+  const file = join(config.root, 'src/styles/app/_tokens.scss');
+  const { code } = await preprocessCSS(readFileSync(file, 'utf8'), file, config);
+  const rules = code.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g);
+  return [...rules]
+    .map(([, selector, body]) => ({
+      selector: selector.trim(),
+      set: body.match(/(?:--(?:ground|body|bg|text)|color-scheme)\s*:[^;]+;/g) ?? [],
+    }))
+    .filter(({ set }) => set.length > 0)
+    .map(({ selector, set }) => `${selector}{${set.join('')}}`)
+    .join('\n');
+}
+
+// Gives the page its own ground from the first paint, not the browser's white until the stylesheet lands.
+function groundFirst(): Plugin[] {
+  const slot = '/* ground tokens */';
+  // Draws nothing. Safari stays white until a page has some content, and a background alone is none.
+  const content =
+    '<svg width="64" height="64" aria-hidden="true" style="position:absolute;top:0;left:0;pointer-events:none"></svg>';
+  let config: ResolvedConfig;
+  return [
+    {
+      name: 'mousetail:ground-tokens',
+      configResolved(resolved) {
+        config = resolved;
+      },
+      transformIndexHtml: {
+        order: 'pre',
+        async handler(html) {
+          if (!html.includes(slot)) throw new Error(`index.html has no ${slot}`);
+          const tokens = await groundTokens(config);
+          return html.replace(slot, () => tokens);
+        },
+      },
+    },
+    {
+      // A browser paints nothing at all while a stylesheet in the head loads. In the body one holds back
+      // only what follows it: the launch screen and the app. Safari would run the app without waiting for
+      // it, unstyled, so a script follows: every browser stops reading the page there until styles are in.
+      name: 'mousetail:stylesheet-in-body',
+      apply: 'build',
+      transformIndexHtml: {
+        order: 'post',
+        handler(html) {
+          const link = /\s*<link rel="stylesheet"[^>]*>/.exec(html)?.[0];
+          if (!link) throw new Error('The built page has no stylesheet link to move');
+          return html
+            .replace(link, '')
+            .replace('<body>', () => `<body>${content}${link}<script>0</script>`);
+        },
+      },
+    },
+  ];
+}
+
 // The wordmark the installed app shows until React draws more than the bare ground. In the HTML, so it
 // paints before any script loads; index.html styles it.
 function launchScreen(): Plugin {
@@ -207,6 +264,7 @@ export default defineConfig({
     preloadClerkJs(CLERK_JS_VERSION),
     precompressAssets(),
     launchScreen(),
+    groundFirst(),
     VitePWA({
       // Prompt, not auto: a reload mid-form throws the shot away. useBackgroundUpdate picks a safe moment.
       registerType: 'prompt',
@@ -221,8 +279,8 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         // The light crema ground: the theme everyone opens on until they pick.
-        background_color: '#f7f3ee',
-        theme_color: '#f7f3ee',
+        background_color: '#f2ebe3',
+        theme_color: '#f2ebe3',
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },

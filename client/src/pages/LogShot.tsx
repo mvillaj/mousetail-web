@@ -26,7 +26,7 @@ import PourSheet from '../components/PourSheet';
 import ScaleControl from '../components/ScaleControl';
 import ShotLogForm from '../components/ShotLogForm';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
-import { shotLogFrom } from './shotRequests';
+import { prefetchShotLog, shotLogFrom } from './shotRequests';
 
 // Where Done and the back link go. Only in-app paths are taken from link state.
 function backTarget(
@@ -368,6 +368,8 @@ export default function LogShot() {
                       if (weighed) scaleShotLogged(weighed);
                       setSaved({ shot, suggestion });
                       void shots.reload();
+                      // The save voided what the dashboard draws from; Done usually goes there.
+                      void prefetchShotLog('/shots');
                     }}
                   />
                 </div>

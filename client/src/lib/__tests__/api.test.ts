@@ -350,6 +350,30 @@ describe('remembered answers', () => {
     await waitFor(() => expect(result.current.data).toEqual([]));
   });
 
+  it('offers what a write voided as outdated, apart from the answer, until the new one lands', async () => {
+    const fetch = server({ '/coffees': ['Kenya'] });
+    const first = await visit('/coffees');
+    expect(first.result.current.outdated).toBeNull();
+    first.unmount();
+
+    await api('/coffees', { method: 'POST', body: {} });
+    fetch.answer('/coffees', ['Kenya', 'Brazil']);
+    const { result } = renderHook(() => useApi<string[]>('/coffees'));
+    expect(result.current).toMatchObject({ data: null, outdated: ['Kenya'], loading: true });
+    await waitFor(() => expect(result.current.data).toEqual(['Kenya', 'Brazil']));
+    expect(result.current.outdated).toBeNull();
+  });
+
+  it('gives way from outdated to the error when the new answer fails', async () => {
+    const fetch = server({ '/coffees': ['Kenya'] });
+    (await visit('/coffees')).unmount();
+    await api('/coffees', { method: 'POST', body: {} });
+    fetch.fail();
+    const { result } = renderHook(() => useApi<string[]>('/coffees'));
+    await waitFor(() => expect(result.current.error).toBe('Failed to fetch'));
+    expect(result.current.outdated).toBeNull();
+  });
+
   it('forgets even when the write fails', async () => {
     const fetch = server({ '/coffees': ['Kenya'] });
     (await visit('/coffees')).unmount();
@@ -387,6 +411,7 @@ describe('remembered answers', () => {
     fetch.answer('/coffees', ['mine']);
     const { result } = renderHook(() => useApi<string[]>('/coffees'));
     expect(result.current.data).toBeNull();
+    expect(result.current.outdated).toBeNull();
     await waitFor(() => expect(result.current.data).toEqual(['mine']));
   });
 });

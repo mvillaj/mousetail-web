@@ -547,30 +547,6 @@ button.account-initial:is(:hover, [aria-expanded='true']) {
     transform-box: fill-box;
     transform-origin: 50% 0;
   }
-
-  /* Placeholder rows match the real ones' heights, so the sidebar only ever adds rows. */
-  .shell-loading[data-sidebar='rail'] .sidebar .nav-group {
-    display: flex;
-    flex-direction: column;
-  }
-  .shell-loading[data-sidebar='rail'] .sidebar .skel-label {
-    visibility: hidden;
-    height: 19px;
-    margin: 12px 12px 4px;
-  }
-  .shell-loading[data-sidebar='rail'] .sidebar .nav-group:first-child .skel-label {
-    margin-top: 0;
-  }
-  .shell-loading[data-sidebar='rail'] .sidebar .skel-link {
-    width: 19px;
-    height: 19px;
-    margin: 9.5px 12px;
-  }
-  .shell-loading[data-sidebar='rail'] .sidebar .skel-account {
-    width: 28px;
-    height: 28px;
-    border-radius: 999px;
-  }
 }
 
 @include bp.desktop {

@@ -2,6 +2,8 @@ import { Suspense, useRef, useState, type CSSProperties } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { lastCapabilities } from '../lib/lastCapabilities';
+import { useAuth } from '../lib/auth';
 import { useMachines } from '../lib/machines';
 import { slideProgress, useSidebar } from '../hooks/useSidebar';
 import { useScrollToTop } from '../hooks/useScrollToTop';
@@ -21,9 +23,17 @@ import TabBar from './TabBar';
 import TopMenu from './TopMenu';
 import MoreSheet from './MoreSheet';
 
-export default function Shell({ children }: { children: React.ReactNode }) {
+// `pending` while sign-in and the bench load. The same shell stays up through it, so nothing remounts.
+export default function Shell({
+  pending = false,
+  children,
+}: {
+  pending?: boolean;
+  children: React.ReactNode;
+}) {
   const { capabilities } = useMachines();
-  const nav = navFor(capabilities);
+  const { accountId } = useAuth();
+  const nav = navFor(pending ? lastCapabilities(accountId) : capabilities);
   const [more, setMore] = useState(false);
   const standalone = useStandalone();
   const { canInstall, install, shownGuide, closeGuide } = useInstall();

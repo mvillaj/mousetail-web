@@ -14,6 +14,7 @@ import App from '../App';
 import MoreSheet from '../shell/MoreSheet';
 import { navFor } from '../shell/navLinks';
 import { LOADING_DELAY_MS } from '../hooks/useDelayPassed';
+import { forgetCapabilities, rememberCapabilities } from '../lib/lastCapabilities';
 import { ThemeProvider } from '../lib/theme';
 import { ToastProvider } from '../components/Toast';
 
@@ -43,6 +44,7 @@ vi.mock('../lib/auth', () => ({
     user: authReady && signedIn ? authUser : null,
     ready: authReady,
     signedIn,
+    accountId: signedIn ? 'ada' : null,
     logout: vi.fn(),
   }),
 }));
@@ -806,33 +808,52 @@ describe('loading', () => {
     vi.useRealTimers();
     authReady = true;
     signedIn = true;
+    forgetCapabilities();
   });
 
-  const renderLoading = () =>
-    renderBare(
-      <MemoryRouter>
-        <ThemeProvider>
-          <App />
-        </ThemeProvider>
-      </MemoryRouter>,
-    );
+  const loadingAt = (path: string) => (
+    <MemoryRouter initialEntries={[path]}>
+      <ThemeProvider>
+        <App />
+      </ThemeProvider>
+    </MemoryRouter>
+  );
+  const renderLoading = (path = '/') => render(loadingAt(path));
 
   it('shows nothing loading-shaped for a load that finishes quickly', () => {
     vi.useFakeTimers();
     authReady = false;
-    const { container } = renderLoading();
-    expect(container.querySelector('.boot')).toBeTruthy();
-    expect(screen.queryByRole('status')).toBeNull();
+    renderLoading('/shots');
+    expect(screen.queryByText('Loading page')).toBeNull();
+    expect(document.querySelector('.skeleton-text')).toBeNull();
   });
 
-  it('fills in the shell for a signed-in user once the load runs long', () => {
+  it("draws a signed-in user's menu at once, and the page's placeholders once the load runs long", () => {
     vi.useFakeTimers();
     authReady = false;
-    const { container } = renderLoading();
+    renderLoading('/shots');
+    const sidebar = within(screen.getByRole('complementary'));
+    expect(sidebar.getByRole('link', { name: 'Shot log' })).toHaveClass('active');
     act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
-    expect(screen.getByRole('status')).toHaveTextContent('Loading');
-    expect(container.querySelector('.shell-loading .sidebar')).toBeTruthy();
-    expect(screen.queryByText(/warming up/i)).toBeNull();
+    expect(screen.getByText('Loading page')).toBeTruthy();
+  });
+
+  it('keeps the same shell and dashboard on screen as sign-in finishes', () => {
+    rememberCapabilities('ada', { profiling: 'pressure', cloud: 'fellow' });
+    authReady = false;
+    const { rerender } = renderLoading();
+    const sidebar = screen.getByRole('complementary');
+    const link = within(sidebar).getByRole('link', { name: 'Shot log' });
+    const page = screen.getByRole('heading', { name: 'Dashboard page' });
+    // The last bench's rows, until this one is known to have none.
+    expect(within(sidebar).getByRole('link', { name: 'Profiles' })).toBeTruthy();
+
+    authReady = true;
+    rerender(loadingAt('/'));
+    expect(within(sidebar).queryByRole('link', { name: 'Profiles' })).toBeNull();
+    expect(screen.getByRole('complementary')).toBe(sidebar);
+    expect(within(sidebar).getByRole('link', { name: 'Shot log' })).toBe(link);
+    expect(screen.getByRole('heading', { name: 'Dashboard page' })).toBe(page);
   });
 
   // Before Clerk knows who this is, the visitor may be headed for the landing page.
@@ -843,6 +864,6 @@ describe('loading', () => {
     const { container } = renderLoading();
     act(() => vi.advanceTimersByTime(LOADING_DELAY_MS * 4));
     expect(container.querySelector('.boot')).toBeTruthy();
-    expect(container.querySelector('.shell-loading')).toBeNull();
+    expect(screen.queryByRole('complementary')).toBeNull();
   });
 });

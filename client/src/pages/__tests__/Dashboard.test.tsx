@@ -1,22 +1,24 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LOADING_DELAY_MS } from '../../hooks/useDelayPassed';
 import { ThemeProvider } from '../../lib/theme';
-import Dashboard from '../Dashboard';
+import Dashboard, { DASHBOARD_DELAY_MS, GATHER_MS } from '../Dashboard';
 
-vi.mock('../../lib/auth', () => ({
-  useAuth: () => ({ user: { id: 'usr_1', displayName: 'Ada Lovelace' } }),
-}));
+const ADA = { id: 'usr_1', displayName: 'Ada Lovelace' };
+let user: typeof ADA | null = ADA;
+vi.mock('../../lib/auth', () => ({ useAuth: () => ({ user }) }));
 
 // What each endpoint has answered so far. Null data with no error is still loading.
 let answers: Record<string, unknown> = {};
 let errors: Record<string, string> = {};
+// What a change to the log voided, offered until the new answer lands.
+let outdated: Record<string, unknown> = {};
 vi.mock('../../lib/api', () => ({
-  useApi: (path: string) => ({
-    data: path in answers ? answers[path] : null,
-    error: errors[path] ?? null,
-    loading: !(path in answers) && !(path in errors),
+  useApi: (path: string | null) => ({
+    data: path != null && path in answers ? answers[path] : null,
+    outdated: path != null && !(path in answers) ? (outdated[path] ?? null) : null,
+    error: path == null ? null : (errors[path] ?? null),
+    loading: path != null && !(path in answers) && !(path in errors),
     reload: vi.fn(),
     setData: vi.fn(),
   }),
@@ -50,84 +52,233 @@ beforeEach(() => {
   vi.useFakeTimers();
   answers = {};
   errors = {};
+  outdated = {};
+  user = ADA;
 });
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
-// Placeholders that grew into full cards pushed the page down on every reload.
+const LOADING = 'Loading your dashboard…';
+const REVIEWING = 'Reviewing your last shot…';
+const coachCard = () => screen.getByRole('region', { name: 'What to change next' });
+// Still to come: its room is held, out of sight and out of the accessibility tree.
+const held = (selector: string) => document.querySelector(selector)?.closest('.is-room') != null;
+const loadingCup = () => document.querySelector('.dash-waiting');
+const aShot = {
+  id: 'shot_1',
+  coffeeId: 'cof_1',
+  coffeeName: 'Guji',
+  brewedAt: new Date().toISOString(),
+  doseG: 18,
+  yieldG: 36,
+  shotTimeS: 28,
+  grindSetting: 12,
+  rating: 4,
+  tasteBalance: 0,
+  flavourNotes: [],
+};
+const oneShot = {
+  ...loaded,
+  '/shots?limit=200': [aShot],
+  '/shots/meta/stats': { ...loaded['/shots/meta/stats'], total: 1 },
+  '/coffees': [{ id: 'cof_1', finishedAt: null, freezer: [] }],
+};
+
+const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+
 describe('Dashboard first load', () => {
-  it('shows only the greeting while a quick load is in flight', () => {
+  it('draws no part of itself, greeting included, and says nothing of a quick wait', () => {
     renderPage();
+    for (const part of ['.page-head', '.coach', '.dialin-card', '.dash-summary', '.recent-shots']) {
+      expect(held(part), part).toBe(true);
+    }
+    wait(DASHBOARD_DELAY_MS - 1);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(loadingCup()).not.toHaveAttribute('data-shown');
+  });
+
+  it('shows and announces one loading indicator when the load runs long', () => {
+    renderPage();
+    wait(DASHBOARD_DELAY_MS);
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent(LOADING);
+    expect(document.querySelectorAll('.waiting-cup')).toHaveLength(1);
+    expect(loadingCup()).toHaveAttribute('data-shown');
+  });
+
+  it('brings every section in whole and at once, and lets the indicator fade out', () => {
+    const { rerender } = renderPage();
+    wait(DASHBOARD_DELAY_MS);
+    answers = { ...oneShot };
+    rerender(page());
+
+    expect(document.querySelector('.is-room')).toBeNull();
+    for (const part of ['.page-head', '.dash-top', '.dash-summary', '.recent-shots']) {
+      expect(document.querySelector(part), part).toHaveAttribute('data-enter', 'reveal');
+    }
+    // What is on a card comes in with it, with no movement of its own and no pour.
+    expect(document.querySelector('[data-enter] [data-enter], [data-change]')).toBeNull();
+    expect(coachCard()).not.toHaveAttribute('data-pours');
     expect(screen.getByRole('heading', { level: 1, name: /, Ada$/ })).toBeTruthy();
-    expect(screen.queryByText('Loading your last shot…')).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'Recent shots' })).toBeNull();
+    expect(screen.getByText(/^Last pull/)).toBeTruthy();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+
+    const leaving = loadingCup() as HTMLElement;
+    expect(leaving).not.toHaveAttribute('data-shown');
+    fireEvent.transitionEnd(leaving);
+    expect(document.querySelector('.waiting-cup')).toBeNull();
   });
 
-  it('brings in the placeholders once the load runs long', () => {
+  it('never brings in the indicator after a quick load', () => {
+    const { rerender } = renderPage();
+    answers = { ...oneShot };
+    rerender(page());
+    wait(DASHBOARD_DELAY_MS * 2);
+    expect(document.querySelector('.waiting-cup')).toBeNull();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
+  it('greets by name from the first, once sign-in has finished', () => {
+    user = null;
+    answers = { ...oneShot };
+    const { rerender } = renderPage();
+    expect(screen.queryByRole('heading', { level: 1 })?.closest('.is-room')).toBeTruthy();
+
+    user = ADA;
+    rerender(page());
+    expect(screen.getByRole('heading', { level: 1, name: /, Ada$/ })).toBeTruthy();
+    expect(held('.page-head')).toBe(false);
+  });
+
+  it('gives answers that land close together the time to arrive as one, and no more', () => {
+    answers = { ...oneShot };
+    delete answers['/shots/meta/stats'];
     renderPage();
-    act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
-    expect(screen.getByRole('status')).toHaveTextContent('Loading your shots');
+    wait(GATHER_MS - 1);
+    expect(held('.recent-shots')).toBe(true);
+    wait(1);
+    expect(held('.recent-shots')).toBe(false);
+    expect(held('.coach')).toBe(false);
+    expect(document.querySelector('.dash-summary.is-room')).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('waits for the stats too, so their strip never slots in between the cards', () => {
+  it('does not bring in the totals ahead of the shots', () => {
+    answers = { '/shots/meta/stats': oneShot['/shots/meta/stats'] };
+    renderPage();
+    wait(DASHBOARD_DELAY_MS * 2);
+    expect(held('.dash-summary')).toBe(true);
+  });
+
+  it('lets go of the totals’ place once the shots say there is nothing to total', () => {
     answers = { ...loaded };
     delete answers['/shots/meta/stats'];
     renderPage();
-    expect(screen.queryByRole('heading', { name: 'Recent shots' })).toBeNull();
+    wait(GATHER_MS);
+    expect(document.querySelector('.dash-summary')).toBeNull();
   });
 
-  it("holds the stats strip's place on a slow load, so Recent shots never drops", () => {
-    renderPage();
-    act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
-    const pending = document.querySelector('.dash-summary.is-pending');
-    expect(pending).toBeTruthy();
-    expect(pending?.getAttribute('aria-hidden')).toBe('true');
-    // The placeholders are hidden from screen readers; aria-busy holds the card's height.
-    expect(document.querySelector('.dialin-card[aria-busy="true"]')).toBeTruthy();
+  it('names a failure only once there is a page for it', () => {
+    errors = { '/shots/meta/stats': 'Request failed (500)' };
+    const { rerender } = renderPage();
+    wait(DASHBOARD_DELAY_MS);
+    expect(screen.queryByText(/^Couldn't load/)).toBeNull();
+    answers = { ...oneShot };
+    delete answers['/shots/meta/stats'];
+    rerender(page());
+    expect(screen.getByText(/^Couldn't load your totals/)).toBeTruthy();
   });
 
-  it('drops the stats placeholder once the shots say there is nothing to total', () => {
+  it('is on screen, not loading, when the shots fail', () => {
+    errors = { '/shots?limit=200': 'Request failed (500)' };
     answers = { ...loaded };
-    delete answers['/shots/meta/stats'];
+    delete answers['/shots?limit=200'];
     renderPage();
-    act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
-    expect(document.querySelector('.dash-summary.is-pending')).toBeNull();
+    expect(screen.getByText(/^Couldn't load your shots/)).toBeTruthy();
+    expect(document.querySelector('.is-room')).toBeNull();
+    expect(loadingCup()).toBeNull();
+  });
+});
+
+describe('Dashboard with answers in hand', () => {
+  it('draws them at once on coming back, with nothing entering', () => {
+    answers = { ...oneShot };
+    renderPage();
+    expect(within(coachCard()).getByRole('heading', { name: 'Keep this grind' })).toBeTruthy();
+    expect(document.querySelector('.waiting-cup')).toBeNull();
+    expect(document.querySelector('[data-enter], [data-change], [data-pours]')).toBeNull();
   });
 
-  it('keeps the stats placeholder while shots are in but their totals are not', () => {
-    answers = {
-      ...loaded,
-      '/shots?limit=200': [
-        {
-          id: 'shot_1',
-          coffeeId: null,
-          coffeeName: null,
-          brewedAt: new Date().toISOString(),
-          doseG: 18,
-          yieldG: 36,
-          shotTimeS: 28,
-          grindSetting: 12,
-          rating: 4,
-          tasteBalance: 0,
-          flavourNotes: [],
-        },
-      ],
-    };
-    delete answers['/shots/meta/stats'];
-    renderPage();
-    act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
-    expect(document.querySelector('.dash-summary.is-pending')).toBeTruthy();
-  });
-
-  it('draws the cards at full size once everything is in', () => {
+  it('welcomes someone with no shots yet', () => {
     answers = { ...loaded };
     renderPage();
     expect(screen.getByRole('heading', { name: 'Pull your first shot' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Recent shots' })).toBeTruthy();
-    expect(screen.queryByText('Loading…')).toBeNull();
-    expect(document.querySelector('.dash-summary.is-pending')).toBeNull();
+    expect(document.querySelector('.is-room')).toBeNull();
+  });
+});
+
+describe('Dashboard after a change to the log', () => {
+  const changed = { ...aShot, id: 'shot_2', shotTimeS: 16, tasteBalance: -2 };
+
+  it('keeps its cards and layout, but not the old advice, while the coach looks at the change', () => {
+    outdated = { ...oneShot };
+    const { rerender } = renderPage();
+    const coach = coachCard();
+    const table = screen.getByRole('table');
+    expect(document.querySelector('.dash-summary')).toHaveTextContent('1shot logged');
+    expect(screen.getByRole('heading', { name: 'Dialing in Guji' })).toBeTruthy();
+    expect(coach).toHaveAttribute('aria-busy', 'true');
+    expect(coach.querySelector('h2')?.closest('.is-room')).toBeTruthy();
+    expect(within(coach).queryByRole('link')).toBeNull();
+    // The wait is the coach's alone, and its cup is there from the start.
+    expect(loadingCup()).toBeNull();
+    expect(document.querySelector('.coach-waiting')).toHaveAttribute('data-shown');
+    wait(DASHBOARD_DELAY_MS);
+    expect(screen.getByRole('status')).toHaveTextContent(REVIEWING);
+
+    answers = {
+      ...oneShot,
+      '/shots?limit=200': [changed, aShot],
+      '/shots/meta/stats': { ...oneShot['/shots/meta/stats'], total: 2 },
+    };
+    rerender(page());
+    expect(coachCard()).toBe(coach);
+    expect(screen.getByRole('table')).toBe(table);
+    expect(within(coach).getByRole('heading', { name: /finer$/ })).toBeTruthy();
+    expect(coach).toHaveAttribute('data-change', 'reveal');
+    expect(coach).toHaveAttribute('data-pours');
+    expect(document.querySelector('.dash-top')).not.toHaveAttribute('data-enter');
+    const totals = document.querySelector('.dash-summary');
+    expect(totals).toHaveTextContent('2shots logged');
+    expect(totals).toHaveAttribute('data-enter', 'update');
+  });
+
+  it('pours no new cup when the assessment comes back the same', () => {
+    outdated = { ...oneShot };
+    const { rerender } = renderPage();
+    answers = { ...oneShot };
+    rerender(page());
+    expect(within(coachCard()).getByRole('heading', { name: 'Keep this grind' })).toBeTruthy();
+    expect(coachCard()).not.toHaveAttribute('data-pours');
+  });
+
+  it('pours when a refresh changes the assessment on screen', () => {
+    answers = { ...oneShot };
+    const { rerender } = renderPage();
+    answers = { ...oneShot, '/shots?limit=200': [changed, aShot] };
+    rerender(page());
+    expect(coachCard()).toHaveAttribute('data-pours');
+    expect(coachCard()).toHaveAttribute('data-change', 'update');
+  });
+
+  it('does not coach on new shots with outdated bags', () => {
+    outdated = { ...oneShot };
+    answers = { ...oneShot };
+    delete answers['/coffees'];
+    renderPage();
+    act(() => vi.advanceTimersByTime(DASHBOARD_DELAY_MS));
+    expect(coachCard()).toHaveAttribute('aria-busy', 'true');
   });
 });
 
@@ -158,9 +309,9 @@ describe('Dashboard coach and finished bags', () => {
     };
     delete answers['/coffees'];
     const { rerender } = renderPage();
-    act(() => vi.advanceTimersByTime(LOADING_DELAY_MS));
-    expect(screen.getByRole('status')).toHaveTextContent('Loading your shots');
-    expect(screen.queryByRole('region', { name: 'What to change next' })).toBeNull();
+    act(() => vi.advanceTimersByTime(DASHBOARD_DELAY_MS));
+    expect(screen.getByRole('status')).toHaveTextContent(LOADING);
+    expect(held('.coach')).toBe(true);
 
     answers['/coffees'] = [
       { id: 'cof_done', finishedAt: new Date().toISOString(), freezer: [] },
