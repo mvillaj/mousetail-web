@@ -140,7 +140,7 @@ describe('Log a shot page', () => {
 
     expect(hasUnsavedWork()).toBe(false);
     await userEvent.click(screen.getByRole('button', { name: 'Connect scale' }));
-    await screen.findByRole('button', { name: 'Disconnect' });
+    await screen.findByRole('button', { name: 'BOOKOO_SC_U, connected' });
     // An update must not reload the page under a pour.
     expect(hasUnsavedWork()).toBe(true);
     pull(37.2);

@@ -22,7 +22,12 @@ const pickerClosed = () =>
 describe('scale connection', () => {
   it('shows the weight, and the shot once it is over', async () => {
     await lib.connectScale();
-    expect(lib.scaleState()).toMatchObject({ status: 'on', weightG: null, shot: null });
+    expect(lib.scaleState()).toMatchObject({
+      status: 'on',
+      name: 'BOOKOO_SC_U',
+      weightG: null,
+      shot: null,
+    });
 
     const clock = vi.spyOn(performance, 'now');
     const { t, g } = recorded[0];
@@ -74,13 +79,20 @@ describe('scale connection', () => {
     clock.mockRestore();
   });
 
-  it('says so when nothing was picked, and offers the list again', async () => {
+  it('says nothing when the list is closed, and offers it again', async () => {
     pickerClosed();
     await lib.connectScale();
-    expect(lib.scaleState()).toMatchObject({ status: 'off', problem: 'not-picked' });
+    expect(lib.scaleState()).toMatchObject({ status: 'off', problem: null });
 
     await lib.connectScale();
     expect(lib.scaleState()).toMatchObject({ status: 'on', problem: null });
+  });
+
+  it('says so when there is no Bluetooth to list scales with', async () => {
+    pickerClosed();
+    scale.getAvailability.mockResolvedValueOnce(false);
+    await lib.connectScale();
+    expect(lib.scaleState()).toMatchObject({ status: 'off', problem: 'no-bluetooth' });
   });
 
   it('opens the list again after a scale could not be reached', async () => {

@@ -9,6 +9,7 @@ export function fakeScale() {
   });
   const service = { getCharacteristic: vi.fn(async () => weight) };
   const device = Object.assign(new EventTarget(), {
+    name: 'BOOKOO_SC_U',
     gatt: {
       connected: false,
       connect: vi.fn(async () => {
@@ -23,10 +24,15 @@ export function fakeScale() {
     },
   });
   const requestDevice = vi.fn(async (_options: RequestDeviceOptions) => device);
-  Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: { requestDevice } });
+  const getAvailability = vi.fn(async () => true);
+  Object.defineProperty(navigator, 'bluetooth', {
+    configurable: true,
+    value: { requestDevice, getAvailability },
+  });
 
   return {
     requestDevice,
+    getAvailability,
     gatt: device.gatt,
     send(grams: number) {
       weight.value = scaleMessage(grams);
