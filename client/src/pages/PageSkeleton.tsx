@@ -791,7 +791,7 @@ export function ShotHeadSkeleton() {
 }
 
 const SAMPLE_READOUT = [
-  { label: 'Time', value: '28s' },
+  { label: 'Shot time', value: '28s' },
   { label: 'In → out', value: '18 → 36g' },
   { label: 'Ratio', value: '1:2' },
   { label: 'Grind', value: '4.2' },

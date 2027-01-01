@@ -23,8 +23,7 @@ const pour = (seconds: number, gPerS: number) =>
       scale.send(Math.round(grams * 10) / 10);
     }
   });
-const weight = () => screen.queryByRole('img', { name: /^Weight/ });
-const flow = () => screen.queryByRole('img', { name: /^Flow/ });
+const graph = () => screen.queryByRole('img', { name: /^Weight/ });
 
 beforeEach(async () => {
   // On from the last test: a pour is known by when it began.
@@ -46,17 +45,17 @@ afterAll(() => scale.remove());
 describe('LiveCurve', () => {
   it('draws the pour as it lands, then the whole of it', () => {
     pour(2, 0);
-    expect(weight()).not.toBeInTheDocument();
+    expect(graph()).not.toBeInTheDocument();
     pour(10, 1.8);
     expect(screen.getByRole('group', { name: 'Pouring now' })).toBeInTheDocument();
-    expect(weight()).toHaveAccessibleName('Weight: 18 g');
-    expect(flow()).toHaveAccessibleName(/^Flow: 1\.[789] g\/s$/);
+    expect(graph()).toHaveAccessibleName(/^Weight: 18 g,/);
+    expect(graph()).toHaveAccessibleName(/Flow: 1\.[789] g\/s$/);
     pour(10, 2.2);
-    expect(weight()).toHaveAccessibleName('Weight: 40 g');
+    expect(graph()).toHaveAccessibleName(/^Weight: 40 g,/);
     pour(3, 0);
     expect(screen.getByRole('group', { name: 'The pour' })).toBeInTheDocument();
-    expect(weight()).toHaveAccessibleName('Weight: 40 g');
-    expect(flow()).toHaveAccessibleName(/^Flow: peak 2\.[23] g\/s$/);
+    expect(graph()).toHaveAccessibleName(/^Weight: 40 g,/);
+    expect(graph()).toHaveAccessibleName(/Flow: peak 2\.[23] g\/s$/);
   });
 
   it('leaves once the shot is logged, late drips and all', () => {
@@ -66,16 +65,16 @@ describe('LiveCurve', () => {
     const { shot } = scaleState();
     if (!shot) throw new Error('No shot was found');
     act(() => scaleShotLogged(shot));
-    expect(weight()).not.toBeInTheDocument();
+    expect(graph()).not.toBeInTheDocument();
     pour(1, 0.8);
-    expect(weight()).not.toBeInTheDocument();
+    expect(graph()).not.toBeInTheDocument();
   });
 
   it('keeps a finished pour when the scale is lost, but not one cut short', async () => {
     pour(2, 0);
     pour(10, 1.8);
     act(() => scale.drop());
-    expect(weight()).not.toBeInTheDocument();
+    expect(graph()).not.toBeInTheDocument();
 
     grams = 0;
     await act(connectScale);
@@ -83,12 +82,12 @@ describe('LiveCurve', () => {
     pour(20, 1.8);
     pour(3, 0);
     act(() => scale.drop());
-    expect(weight()).toHaveAccessibleName('Weight: 36 g');
+    expect(graph()).toHaveAccessibleName(/^Weight: 36 g,/);
   });
 
   it('shows nothing for a few drips', () => {
     pour(2, 0);
     pour(2, 0.5);
-    expect(weight()).not.toBeInTheDocument();
+    expect(graph()).not.toBeInTheDocument();
   });
 });

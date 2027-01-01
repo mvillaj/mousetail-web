@@ -1,3 +1,5 @@
+@use '../breakpoints' as bp;
+
 .chart {
   width: 100%;
   display: block;
@@ -46,44 +48,71 @@
   }
 }
 
-/* Small charts over one time axis (Traces.tsx). The SVG stretches to its box, so labels are text beside it. */
+/* One or two measures of a shot (Traces.tsx). The SVG stretches to its box, so labels are text beside it.
+   Both axis columns are always kept, so charts one above the other line up. */
 .traces {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr);
-  column-gap: 10px;
-}
-.trace {
-  display: contents;
+  grid-template-columns: 26px minmax(0, 1fr) 26px;
+  column-gap: 8px;
 }
 .trace-head {
-  grid-column: 2;
+  grid-column: 1 / -1;
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 0 8px;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin: 0 0 12px;
   font-size: 0.85rem;
 }
-.trace-label {
+.trace-key {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+.trace-key svg {
+  align-self: center;
+  width: 16px;
+  height: 4px;
+}
+.trace-key .trace-line.planned {
+  stroke-dasharray: 4 2;
+}
+.trace-label,
+.trace-unit,
+.trace-at {
   color: var(--text-dim);
+}
+.trace-at {
+  margin-left: auto;
 }
 .trace-axis,
 .trace-plot {
   position: relative;
-  height: 84px;
-  margin-bottom: 22px;
+  grid-row: 2;
+  height: 180px;
 }
 .trace-axis {
+  grid-column: 1;
   font-family: var(--mono);
   font-size: 0.75rem;
   color: var(--text-dim);
+}
+.trace-axis[data-side='right'] {
+  grid-column: 3;
+  color: var(--cool);
 }
 .trace-axis > span {
   position: absolute;
   right: 0;
   transform: translateY(-50%);
 }
+.trace-axis[data-side='right'] > span {
+  right: auto;
+  left: 0;
+}
 /* A sideways drag reads the chart; an up or down one still scrolls the page. */
 .trace-plot {
+  grid-column: 2;
   touch-action: pan-y;
 }
 .trace-plot svg {
@@ -101,6 +130,9 @@
 .trace-base {
   stroke: var(--border-strong);
 }
+.trace-area {
+  fill-opacity: 0.1;
+}
 .trace-line {
   fill: none;
   stroke-width: 2;
@@ -115,7 +147,7 @@
   top: 0;
   bottom: 0;
   width: 0;
-  border-left: 1px dashed var(--border-strong);
+  border-left: 1px dashed var(--text-faint);
   pointer-events: none;
 }
 .trace-cursor {
@@ -125,7 +157,7 @@
   grid-column: 2;
   position: relative;
   height: 20px;
-  margin-top: -14px;
+  margin-top: 8px;
   font-family: var(--mono);
   font-size: 0.75rem;
   color: var(--text-dim);
@@ -140,4 +172,17 @@
 }
 .trace-ticks > span[data-edge='end'] {
   transform: translateX(-100%);
+}
+/* A reading of both lines and the moment stays on one row, or the chart would move under the finger. */
+@include bp.phone {
+  .trace-head {
+    column-gap: 10px;
+    font-size: 0.8rem;
+  }
+  .trace-key {
+    gap: 4px;
+  }
+  .trace-key svg {
+    width: 10px;
+  }
 }

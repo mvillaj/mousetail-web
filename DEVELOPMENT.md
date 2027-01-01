@@ -173,7 +173,7 @@ The detector also returns the pour as a weight every 0.25 s. `POST /shots` takes
 
 While coffee lands, `LiveCurve.tsx` draws the pour so far on the log page, timed from the first drips. Planned pressure waits for the shot page.
 
-The scale can't see the machine's button, so the shot page works the start of the pour back from the typed time: the shot and the pour stop together. A shorter time than the pour can't be the machine's, and then no pressure is drawn.
+The scale can't see the machine's button, so the shot page works the start of the pour back from the typed time: the shot and the pour stop together. That is an estimate, labelled as one and never saved. Times that match within a second leave nothing to estimate, so both start at zero. A shorter time than that can't be this pour's, and then the planned pressure is drawn on a clock of its own.
 
 Web Bluetooth needs HTTPS or `localhost`, so testing from a tablet on your network needs a deployed build.
 
