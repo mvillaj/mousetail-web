@@ -46,28 +46,48 @@ describe('flow from weight', () => {
 describe('scale traces', () => {
   it("puts the pour at the end of the shot's time, over the pressure up to the stop", () => {
     const traces = scaleTraces(curve, 28);
-    expect(traces.pourFromS).toBe(8);
+    expect(traces).toMatchObject({ pourStart: 'estimated', pourFromS: 8 });
     expect(traces.weight[0]).toEqual({ t: 8, v: 0 });
     expect(traces.flow[0].t).toBe(8);
     // The profile runs 40 s, but the machine was stopped at 28.
     expect(traces.pressure[0]).toEqual({ t: 0, v: 0 });
     expect(traces.pressure.at(-1)?.t).toBe(28);
     // The last drips land after the stop.
-    expect(traces.spanS).toBe(30);
+    expect(traces).toMatchObject({ spanS: 30, planSpanS: 30 });
   });
 
   it('moves the pour when the time is corrected', () => {
     expect(scaleTraces(curve, 31).pourFromS).toBe(11);
   });
 
-  it('allows a time that only rounds below the pour', () => {
-    const traces = scaleTraces({ ...curve, pourS: 20.7 }, 20);
-    expect(traces).toMatchObject({ linedUp: true, pourFromS: 0 });
+  it.each([
+    { shorterBy: -1.1, pourStart: 'estimated' },
+    { shorterBy: -1, pourStart: 'too-close' },
+    { shorterBy: -0.4, pourStart: 'too-close' },
+    { shorterBy: 0, pourStart: 'too-close' },
+    { shorterBy: 0.5, pourStart: 'too-close' },
+    { shorterBy: 1, pourStart: 'too-close' },
+    { shorterBy: 1.1, pourStart: 'not-aligned' },
+  ])('with a time $shorterBy s shorter than the pour is $pourStart, and never before zero', (c) => {
+    const traces = scaleTraces(curve, 20 - c.shorterBy);
+    expect(traces.pourStart).toBe(c.pourStart);
+    expect(traces.pourFromS).toBeCloseTo(c.pourStart === 'estimated' ? -c.shorterBy : 0);
+    const times = [...traces.weight, ...traces.flow, ...traces.pressure].map((p) => p.t);
+    expect(Math.min(...times)).toBeGreaterThanOrEqual(0);
   });
 
-  it("draws no pressure against a time that can't be the machine's", () => {
+  it("keeps the scale's own spacing wherever the pour is placed", () => {
+    for (const shotTimeS of [28, 20, 15]) {
+      const { weight } = scaleTraces(curve, shotTimeS);
+      expect(weight[40].t - weight[0].t).toBeCloseTo(10);
+    }
+  });
+
+  it('draws the whole plan on its own clock when the time is shorter than the pour', () => {
     const traces = scaleTraces(curve, 15);
-    expect(traces).toMatchObject({ linedUp: false, pourFromS: 0, pressure: [], spanS: 22 });
+    expect(traces).toMatchObject({ pourStart: 'not-aligned', pourFromS: 0, spanS: 22 });
+    expect(traces.pressure.at(-1)?.t).toBe(40);
+    expect(traces.planSpanS).toBe(40);
   });
 
   it('has no pressure without a profile', () => {

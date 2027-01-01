@@ -183,49 +183,100 @@ describe('Shot page', () => {
         ],
       },
     };
-    const card = () => screen.findByRole('region', { name: 'On the scale' });
+    const card = () => screen.findByRole('region', { name: 'Extraction' });
+    const plan = (name = 'Planned pressure: peak 9 bar') => screen.queryByRole('img', { name });
+    const openPlan = async () =>
+      userEvent.click(
+        within(await card()).getByText('Planned pressure', { selector: 'summary *' }),
+      );
 
-    it('draws the weight, the flow and the planned pressure', async () => {
+    it('draws the weight and flow as one graph, under what they came to', async () => {
       serve({ ...SHOT, shotTimeS: 28, curve });
       renderAt('/shots/sht_1');
       const scale = within(await card());
-      expect(scale.getByRole('img', { name: 'Weight: 36 g' })).toBeInTheDocument();
-      expect(scale.getByRole('img', { name: 'Flow: peak 1.8 g/s' })).toBeInTheDocument();
-      expect(scale.getByRole('img', { name: 'Planned pressure: peak 9 bar' })).toBeInTheDocument();
-      expect(await card()).toHaveTextContent('20 s of pour in this 28 s shot');
-      expect(await card()).toHaveTextContent('about 8 s in');
+      expect(
+        scale.getByRole('img', { name: 'Weight: 36 g, Flow: peak 1.8 g/s' }),
+      ).toBeInTheDocument();
+      const figure = (term: string) => scale.getByText(term).closest('div');
+      expect(figure('Final yield')).toHaveTextContent('36g');
+      expect(figure('Peak flow')).toHaveTextContent('1.8g/s');
+      expect(figure('Pour time')).toHaveTextContent('20s');
+      expect(await card()).toHaveTextContent(
+        'about when the pour began, 8 s in. Estimated from your 28 s shot time minus 20 s of pour.',
+      );
+      // The machine's time keeps its own name, apart from the pour's.
+      const sheet = within(screen.getByRole('region', { name: 'The shot' }));
+      expect(sheet.getByText('Shot time').closest('div')).toHaveTextContent('28s');
     });
 
-    it('reads every line where it is pointed at', async () => {
+    it('folds the planned pressure away, and says it was not measured', async () => {
       serve({ ...SHOT, shotTimeS: 28, curve });
       renderAt('/shots/sht_1');
-      const plot = within(await card()).getByRole('img', { name: /^Flow/ }).parentElement;
-      if (!plot) throw new Error('No plot');
-      // 30 s across: the last drips land 2 s after the stop.
-      plot.getBoundingClientRect = () => new DOMRect(0, 0, 300, 80);
-      fireEvent.pointerMove(plot, { clientX: 180 });
-      expect(await card()).toHaveTextContent('Weight18 g at 18 s');
-      expect(await card()).toHaveTextContent('Flow1.8 g/s at 18 s');
-      expect(await card()).toHaveTextContent('Planned pressure9 bar at 18 s');
-      // Before the first drips there is only pressure.
-      fireEvent.pointerMove(plot, { clientX: 40 });
-      expect(await card()).toHaveTextContent('Weight— at 4 s');
-      fireEvent.pointerLeave(plot);
-      expect(await card()).toHaveTextContent('Weight36 g');
+      const fold = (await card()).querySelector('details');
+      expect(fold).not.toHaveAttribute('open');
+      await openPlan();
+      expect(fold).toHaveAttribute('open');
+      expect(plan()).toBeInTheDocument();
+      expect(fold).toHaveTextContent(
+        'Pressure is based on your brew profile, not measured by the machine.',
+      );
     });
 
-    it('leaves the pressure out when the time is shorter than the pour', async () => {
+    const pointAt = (name: RegExp, clientX: number) => {
+      const plot = screen.getByRole('img', { name }).parentElement;
+      if (!plot) throw new Error('No plot');
+      plot.getBoundingClientRect = () => new DOMRect(0, 0, 300, 80);
+      fireEvent.pointerMove(plot, { clientX });
+      return plot;
+    };
+
+    it('reads every line where either graph is pointed at', async () => {
+      serve({ ...SHOT, shotTimeS: 28, curve });
+      renderAt('/shots/sht_1');
+      await card();
+      await openPlan();
+      // 30 s across: the last drips land 2 s after the stop.
+      const plot = pointAt(/^Weight/, 180);
+      expect(await card()).toHaveTextContent('Weight 18 g');
+      expect(await card()).toHaveTextContent('Flow 1.8 g/s');
+      expect(await card()).toHaveTextContent('Planned pressure 9 bar');
+      // Before the pour there is only pressure.
+      pointAt(/^Planned pressure/, 40);
+      expect(await card()).toHaveTextContent('Weight —');
+      expect(await card()).toHaveTextContent('Planned pressure 9 bar');
+      fireEvent.pointerLeave(plot);
+      expect(await card()).not.toHaveTextContent('Weight —');
+    });
+
+    it('claims no pour start when the times match but for rounding', async () => {
+      serve({ ...SHOT, shotTimeS: 19.5, curve });
+      renderAt('/shots/sht_1');
+      expect(await card()).toHaveTextContent('too close to estimate when the pour began');
+      expect(await card()).not.toHaveTextContent('Estimated from');
+    });
+
+    it('keeps the planned pressure on its own clock when the time is shorter than the pour', async () => {
       serve({ ...SHOT, shotTimeS: 15, curve });
       renderAt('/shots/sht_1');
-      expect(await card()).toHaveTextContent('longer than this shot’s 15 s');
-      expect(screen.queryByRole('img', { name: /Planned pressure/ })).not.toBeInTheDocument();
+      expect(await card()).toHaveTextContent('15 s shot time is shorter than the 20 s of pour');
+      await openPlan();
+      expect(plan()).toBeInTheDocument();
+      expect(await card()).toHaveTextContent('timed from the start of the profile');
+      pointAt(/^Weight/, 150);
+      expect(await card()).toHaveTextContent('Planned pressure bar');
+    });
+
+    it('has no planned pressure without a profile', async () => {
+      serve({ ...SHOT, shotTimeS: 28, curve: { ...curve, plan: null } });
+      renderAt('/shots/sht_1');
+      expect(await card()).not.toHaveTextContent('Planned pressure');
     });
 
     it('is not shown for a shot without a scale', async () => {
       serve({ ...SHOT, curve: null });
       renderAt('/shots/sht_1');
       await screen.findByRole('region', { name: 'The shot' });
-      expect(screen.queryByRole('region', { name: 'On the scale' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Extraction' })).not.toBeInTheDocument();
     });
   });
 

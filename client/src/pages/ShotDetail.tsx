@@ -13,7 +13,7 @@ import { useToast } from '../components/Toast';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
 import PourSheet from '../components/PourSheet';
 import FadeInPhoto from '../components/FadeInPhoto';
-import ScaleCurve from '../components/ScaleCurve';
+import ExtractionCard from '../components/ExtractionCard';
 import { HeldPlace, Placeholder, ShotCoachSkeleton } from '../components/Skeletons';
 import { prefetchShotLog, shotLogFrom, shotRequest } from './shotRequests';
 import { coffeeRequests } from './coffeeRequests';
@@ -248,7 +248,7 @@ function ShotSheet({
           <div className="shot-body">
             <dl className="shot-readout">
               <div>
-                <dt>Time</dt>
+                <dt>Shot time</dt>
                 <dd>
                   {fmt(s.shotTimeS)}
                   <span className="shot-unit">s</span>
@@ -314,7 +314,7 @@ function ShotSheet({
           )}
         </section>
 
-        {s.curve ? <ScaleCurve curve={s.curve} shotTimeS={s.shotTimeS} /> : null}
+        {s.curve ? <ExtractionCard curve={s.curve} shotTimeS={s.shotTimeS} /> : null}
       </div>
 
       <AnimatePresence>

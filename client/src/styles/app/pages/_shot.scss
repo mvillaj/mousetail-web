@@ -944,11 +944,21 @@
 .shot-coach .confidence {
   margin-top: 4px;
 }
-.shot-scale h2 {
-  margin: 0 0 16px;
+.shot-extraction h2 {
+  margin: 0 0 14px;
   font-size: 1.05rem;
 }
-.shot-scale-note {
+.shot-extraction .shot-readout {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 20px;
+}
+.shot-extraction .shot-log-more {
+  margin-top: 16px;
+}
+.shot-extraction-plan {
+  padding: 8px 0 4px;
+}
+.shot-extraction-note {
   max-width: 62ch;
   margin: 14px 0 0;
   font-size: 0.92rem;
@@ -1041,6 +1051,15 @@
   }
   .shot-readout dd {
     font-size: 1.4rem;
+  }
+  /* Three short figures keep one row, even on a phone. */
+  .shot-extraction .shot-readout {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-top: none;
+  }
+  .shot-extraction .shot-readout > div {
+    padding: 0 10px 0 0;
+    border-bottom: none;
   }
   .shot-coach {
     padding: 16px 18px;

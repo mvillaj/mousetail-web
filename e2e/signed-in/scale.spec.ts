@@ -71,7 +71,7 @@ test('a connected scale fills in the yield, and its curve is kept with the shot'
   await pour(-20, 101);
   // Half way, it is drawn as it lands.
   const live = page.getByRole('group', { name: 'Pouring now' });
-  await expect(live.getByRole('img', { name: 'Weight: 18 g' })).toBeVisible();
+  await expect(live.getByRole('img', { name: /^Weight: 18 g,/ })).toBeVisible();
   await pour(101, 231);
   await expect(page.getByRole('group', { name: 'The pour' })).toBeVisible();
 
@@ -94,9 +94,13 @@ test('a connected scale fills in the yield, and its curve is kept with the shot'
     .filter({ has: page.getByRole('cell') })
     .first()
     .click();
-  const scale = page.getByRole('region', { name: 'On the scale' });
-  await expect(scale.getByRole('img', { name: 'Weight: 36 g' })).toBeVisible();
-  await expect(scale.getByRole('img', { name: /^Flow: peak 1\.[89] g\/s$/ })).toBeVisible();
-  await expect(scale.getByRole('img', { name: /^Planned pressure/ })).toBeVisible();
-  await expect(scale).toContainText('20 s of pour in this 27 s shot, so it began about 7 s in');
+  const scale = page.getByRole('region', { name: 'Extraction' });
+  await expect(
+    scale.getByRole('img', { name: /^Weight: 36 g, Flow: peak 1\.[89] g\/s$/ }),
+  ).toBeVisible();
+  await expect(scale).toContainText('about when the pour began, 7 s in');
+  const plan = scale.getByRole('img', { name: /^Planned pressure/ });
+  await expect(plan).toBeHidden();
+  await scale.getByText('Planned pressure').first().click();
+  await expect(plan).toBeVisible();
 });

@@ -1,4 +1,4 @@
-import { useState, type PointerEvent } from 'react';
+import type { PointerEvent } from 'react';
 import { fmt } from '../lib/format';
 import type { TracePoint } from '../lib/scaleCurve';
 import { timeTicks } from './charts';
@@ -6,23 +6,27 @@ import { timeTicks } from './charts';
 export interface Trace {
   label: string;
   unit: string;
-  // What it came to, shown until a moment is pointed at.
+  // What it came to, for a screen reader.
   summary: string;
   colour: string;
   points: TracePoint[];
-  // The lines across it, the last at the top. Defaults to round numbers that hold its highest point.
+  // The values marked on its axis, the last at the top. Defaults to round numbers that hold its highest point.
   ticks?: number[];
   // Its scale reaches at least this, so a line still being drawn doesn't keep changing height.
   atLeast?: number;
+  // Shaded down to zero.
+  filled?: boolean;
   // Drawn dashed: asked for, not measured.
   planned?: boolean;
 }
 
-// Two or three round values above zero, the last at or above `max`.
+// Every axis is cut into as many parts, so two of them share one set of lines.
+const INTERVALS = 4;
+const STEPS = [0.5, 1, 2, 5, 10, 15, 20, 25, 50];
+
 function valueTicks(max: number): number[] {
-  const step = [0.5, 1, 2, 5, 10, 20, 50].find((s) => max / s <= 3) ?? 100;
-  const count = Math.max(1, Math.ceil(max / step));
-  return Array.from({ length: count }, (_, i) => (i + 1) * step);
+  const step = STEPS.find((s) => s * INTERVALS >= max) ?? Math.ceil(max / INTERVALS / 100) * 100;
+  return Array.from({ length: INTERVALS }, (_, i) => (i + 1) * step);
 }
 
 function valueAt(points: TracePoint[], t: number): number | null {
@@ -30,82 +34,109 @@ function valueAt(points: TracePoint[], t: number): number | null {
   return points.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), points[0]).v;
 }
 
-// Measures of one shot, each on its own scale, over one time axis. Pointing at a moment reads them all.
+// One or two measures of a shot over one time axis, the first read on the left and the second on the right.
+// The caller holds the moment pointed at, so charts on the same clock can share it.
 export default function Traces({
   traces,
   spanS,
   markS,
+  at,
+  onPoint,
 }: {
-  traces: Trace[];
+  traces: [Trace] | [Trace, Trace];
   spanS: number;
-  // A moment marked down every trace.
+  // A moment marked down the chart.
   markS?: number;
+  at: number | null;
+  onPoint: (at: number | null) => void;
 }) {
-  const [at, setAt] = useState<number | null>(null);
   const span = Math.max(1, spanS);
   const left = (t: number) => `${(t / span) * 100}%`;
 
   function point(e: PointerEvent<HTMLDivElement>) {
     const box = e.currentTarget.getBoundingClientRect();
     if (!box.width) return;
-    setAt(Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * span);
+    onPoint(Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)) * span);
   }
+
+  const drawn = traces.map((trace) => {
+    const { points, atLeast = 0 } = trace;
+    const ticks = trace.ticks ?? valueTicks(Math.max(atLeast, ...points.map((p) => p.v)));
+    const top = ticks[ticks.length - 1];
+    const y = (v: number) => 100 - (v / top) * 100;
+    const x = (t: number) => ((t / span) * 100).toFixed(2);
+    const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(p.t)},${y(p.v).toFixed(2)}`).join(' ');
+    const area = points.length
+      ? `${line} L${x(points[points.length - 1].t)},100 L${x(points[0].t)},100 Z`
+      : '';
+    return { ...trace, ticks, y, line, area, now: at == null ? null : valueAt(points, at) };
+  });
+  const [main] = drawn;
 
   return (
     <div className="traces">
-      {traces.map(({ label, unit, summary, colour, points, atLeast = 0, planned, ...trace }) => {
-        const ticks = trace.ticks ?? valueTicks(Math.max(atLeast, ...points.map((p) => p.v)));
-        const top = ticks[ticks.length - 1];
-        const y = (v: number) => 100 - (v / top) * 100;
-        const now = at == null ? null : valueAt(points, at);
-        const line = points
-          .map((p, i) => `${i ? 'L' : 'M'}${((p.t / span) * 100).toFixed(2)},${y(p.v).toFixed(2)}`)
-          .join(' ');
-        return (
-          <div key={label} className="trace">
-            <p className="trace-head">
-              <span className="trace-label">{label}</span>
-              <span className="mono">
-                {at == null
-                  ? summary
-                  : `${fmt(now)}${now == null ? '' : ` ${unit}`} at ${fmt(at, 0)} s`}
-              </span>
-            </p>
-            <div className="trace-axis" aria-hidden="true">
-              {ticks.map((v) => (
-                <span key={v} style={{ top: `${y(v)}%` }}>
-                  {v}
-                </span>
-              ))}
-            </div>
-            <div
-              className="trace-plot"
-              onPointerMove={point}
-              onPointerDown={point}
-              onPointerLeave={() => setAt(null)}
-            >
-              <svg
-                viewBox="0 0 100 100"
-                preserveAspectRatio="none"
-                role="img"
-                aria-label={`${label}: ${summary}`}
-              >
-                {ticks.map((v) => (
-                  <line key={v} className="trace-grid" x1={0} x2={100} y1={y(v)} y2={y(v)} />
-                ))}
-                <line className="trace-base" x1={0} x2={100} y1={100} y2={100} />
-                <path
-                  className={planned ? 'trace-line planned' : 'trace-line'}
-                  d={line}
-                  stroke={colour}
-                />
-              </svg>
-              {markS != null ? <span className="trace-mark" style={{ left: left(markS) }} /> : null}
-              {at != null ? <span className="trace-cursor" style={{ left: left(at) }} /> : null}
-            </div>
-          </div>
-        );
-      })}
+      <p className="trace-head">
+        {drawn.map(({ label, unit, colour, planned, now }) => (
+          <span key={label} className="trace-key">
+            <svg viewBox="0 0 16 4" aria-hidden="true">
+              <line
+                className={planned ? 'trace-line planned' : 'trace-line'}
+                x2={16}
+                y1={2}
+                y2={2}
+                stroke={colour}
+              />
+            </svg>
+            <span className="trace-label">{label}</span>{' '}
+            {at == null ? (
+              <span className="trace-unit">{unit}</span>
+            ) : (
+              <span className="mono">{now == null ? fmt(now) : `${fmt(now)} ${unit}`}</span>
+            )}
+          </span>
+        ))}
+        {at == null ? null : <span className="trace-at mono">{fmt(at, 0)} s</span>}
+      </p>
+      {drawn.map(({ label, ticks, y }, i) => (
+        <div key={label} className="trace-axis" data-side={i ? 'right' : 'left'} aria-hidden="true">
+          {ticks.map((v) => (
+            <span key={v} style={{ top: `${y(v)}%` }}>
+              {v}
+            </span>
+          ))}
+        </div>
+      ))}
+      <div
+        className="trace-plot"
+        onPointerMove={point}
+        onPointerDown={point}
+        onPointerLeave={() => onPoint(null)}
+      >
+        <svg
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={drawn.map(({ label, summary }) => `${label}: ${summary}`).join(', ')}
+        >
+          {main.ticks.map((v) => (
+            <line key={v} className="trace-grid" x1={0} x2={100} y1={main.y(v)} y2={main.y(v)} />
+          ))}
+          <line className="trace-base" x1={0} x2={100} y1={100} y2={100} />
+          {drawn.map(({ label, filled, area, colour }) =>
+            filled ? <path key={label} className="trace-area" d={area} fill={colour} /> : null,
+          )}
+          {drawn.map(({ label, planned, line, colour }) => (
+            <path
+              key={label}
+              className={planned ? 'trace-line planned' : 'trace-line'}
+              d={line}
+              stroke={colour}
+            />
+          ))}
+        </svg>
+        {markS != null ? <span className="trace-mark" style={{ left: left(markS) }} /> : null}
+        {at != null ? <span className="trace-cursor" style={{ left: left(at) }} /> : null}
+      </div>
       <div className="trace-ticks" aria-hidden="true">
         {timeTicks(span).map((t) => (
           <span
