@@ -169,9 +169,11 @@ function precompressAssets(): Plugin {
 async function groundTokens(config: ResolvedConfig): Promise<string> {
   const file = join(config.root, 'src/styles/app/_tokens.scss');
   const { code } = await preprocessCSS(readFileSync(file, 'utf8'), file, config);
-  const rules = code.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g);
-  return [...rules]
-    .map(([, selector, body]) => ({
+  return code
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split('}')
+    .map((rule) => rule.split('{').slice(-2))
+    .map(([selector, body = '']) => ({
       selector: selector.trim(),
       set: body.match(/(?:--(?:ground|body|bg|text)|color-scheme)\s*:[^;]+;/g) ?? [],
     }))
@@ -211,7 +213,7 @@ function groundFirst(): Plugin[] {
       transformIndexHtml: {
         order: 'post',
         handler(html) {
-          const link = /\s*<link rel="stylesheet"[^>]*>/.exec(html)?.[0];
+          const link = /<link rel="stylesheet"[^<>]*>/.exec(html)?.[0];
           if (!link) throw new Error('The built page has no stylesheet link to move');
           return html
             .replace(link, '')
