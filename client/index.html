@@ -26,6 +26,15 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Mousetail" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <!-- The page's ground, for the paint before the stylesheet arrives. groundFirst in vite.config.ts
+         puts the ground's tokens from _tokens.scss here, so no colour is repeated. -->
+    <style>
+      /* ground tokens */
+      html,
+      body {
+        background: var(--bg);
+      }
+    </style>
     <!-- Resolve the theme before the stylesheet paints, so a light-mode reload
          never flashes the dark palette. Kept inline and dependency-free on
          purpose: anything deferred is already too late. -->
@@ -62,6 +71,11 @@
           document.documentElement.dataset.theme = 'light';
           document.documentElement.dataset.finish = 'crema';
         }
+        // The browser's own bar matches from the start too. Without color-mix there is no ground to copy.
+        var ground = getComputedStyle(document.documentElement).backgroundColor;
+        if (ground && ground !== 'transparent' && ground !== 'rgba(0, 0, 0, 0)') {
+          document.querySelector('meta[name="theme-color"]').content = ground;
+        }
       })();
     </script>
     <!-- The launch screen vite.config.ts writes into the body. Inline, so it is styled at first paint.
@@ -80,8 +94,8 @@
         z-index: 1000;
         display: grid;
         place-items: center;
-        background: var(--bg, #f7f3ee);
-        color: var(--text, #2b211c);
+        background: var(--bg);
+        color: var(--text);
         pointer-events: none;
         transition:
           opacity 0.35s ease-out,

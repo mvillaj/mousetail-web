@@ -1,5 +1,6 @@
 import { setupClerkTestingToken } from '@clerk/testing/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { settled } from '../settled';
 
 const NAME = 'What’s new in Mousetail';
 const dialog = (page: Page) => page.getByRole('dialog', { name: NAME });
@@ -88,6 +89,8 @@ test('on a phone the toast sits at the bottom edge, moves nothing, and opens the
     const box = await heading.boundingBox();
     return box && { x: box.x, y: box.y, height: box.height };
   };
+  await expect(heading).toBeVisible();
+  await settled(page);
   const before = await place();
   expect(before).not.toBeNull();
   // Once its entrance has settled.

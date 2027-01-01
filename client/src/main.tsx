@@ -70,7 +70,7 @@ createRoot(document.getElementById('root')!).render(
                     <ToastProvider>
                       {/* For pages outside the shell: sign-in, privacy and terms. */}
                       <PageErrorBoundary standalone>
-                        <Suspense fallback={<Loading shell={false} />}>
+                        <Suspense fallback={<Loading />}>
                           <App />
                         </Suspense>
                       </PageErrorBoundary>

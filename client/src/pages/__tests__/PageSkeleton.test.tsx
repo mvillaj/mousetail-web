@@ -38,7 +38,6 @@ afterEach(() => {
 
 describe('PageSkeleton', () => {
   it.each([
-    ['/', /, Ada$/],
     ['/coffees', /^My coffees$/],
     ['/shots', /^Shot log$/],
   ])('draws the page at %s under its own heading', (pathname, heading) => {

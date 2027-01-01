@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { LogOut, Palette } from 'lucide-react';
+import { useEntrance } from '../hooks/useEntrance';
 import { useAuth } from '../lib/auth';
 import { FinishPicker, ThemeToggle } from '../components/Appearance';
 
@@ -12,6 +13,7 @@ export default function AccountSettings({
   rail?: boolean;
 }) {
   const { user, logout } = useAuth();
+  const entrance = useEntrance(user ? 'account' : null);
   const [open, setOpen] = useState(false);
   const toggle = () => setOpen(!open);
   // The first toggle shuts it for good.
@@ -68,7 +70,9 @@ export default function AccountSettings({
         )}
         {/* Out of sight in the rail, so out of reach too. */}
         <div className="account-line" inert={rail}>
-          <span className="account-name">{user?.displayName}</span>
+          <span className="account-name" data-enter={entrance}>
+            {user?.displayName}
+          </span>
           {inline ? null : (
             <button
               className="btn btn-ghost btn-icon"

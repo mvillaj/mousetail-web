@@ -11,26 +11,23 @@ import { useAuth as useClerkAuth } from '@clerk/clerk-react';
 import type { Machine, Me, PublicUser } from '@brewlab/shared';
 import { DASHBOARD_REQUESTS } from '../pages/dashboardRequests';
 import { api, clearCache, prefetch, setTokenGetter } from './api';
+import { forgetCapabilities } from './lastCapabilities';
 
 // Only an id: it says the local account exists, so prefetching can't race first-sight provisioning.
 const ONBOARDED_KEY = 'brewlab.onboarded';
 
-function wasOnboarded(clerkUserId: string): boolean {
+// Who was signed in on this device when it last loaded, if anyone: sign-out clears it.
+function lastAccountHere(): string | null {
   try {
-    return localStorage.getItem(ONBOARDED_KEY) === clerkUserId;
+    return localStorage.getItem(ONBOARDED_KEY);
   } catch {
-    return false;
+    return null;
   }
 }
 
-// Whether someone was signed in on this device when it last loaded: sign-out clears it. Lets work
-// for a signed-in visit start before sign-in has finished.
+// Lets work for a signed-in visit start before sign-in has finished.
 export function wasSignedInHere(): boolean {
-  try {
-    return localStorage.getItem(ONBOARDED_KEY) != null;
-  } catch {
-    return false;
-  }
+  return lastAccountHere() != null;
 }
 
 function rememberOnboarded(clerkUserId: string | null) {
@@ -46,8 +43,11 @@ interface AuthState {
   // The local profile row, not the Clerk one — routes key off `users.id`.
   user: PublicUser | null;
   ready: boolean;
-  // Clerk has a session, whether or not `/auth/me` has answered yet.
+  // Clerk has a session, whether or not `/auth/me` has answered yet. Until Clerk loads, whether someone
+  // was signed in here last time: enough to draw the app's frame, never to show anyone's data.
   signedIn: boolean;
+  // Whose session it is by the same rule, as Clerk names them. Scopes what this device remembers.
+  accountId: string | null;
   // Lets MachineProvider skip a second request. Null until loaded, and after sign-out.
   initialMachines: Machine[] | null;
   logout: () => void;
@@ -65,6 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<PublicUser | null>(null);
   const [initialMachines, setInitialMachines] = useState<Machine[] | null>(null);
   const [ready, setReady] = useState(false);
+  const [accountBefore] = useState(lastAccountHere);
 
   // During render, not in an effect: child effects run first, so MachineProvider would fetch without a getter and 401.
   setTokenGetter(getToken);
@@ -73,6 +74,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!isLoaded) return;
     if (!isSignedIn) {
       clearCache();
+      // The session ended somewhere else: the next load goes straight to the landing page.
+      rememberOnboarded(null);
+      forgetCapabilities();
       setUser(null);
       setInitialMachines(null);
       setReady(true);
@@ -81,9 +85,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let cancelled = false;
     setReady(false);
-    // A new session, maybe another account: nothing read for the last one carries over.
+    // A new session, maybe another account: nothing read for the last one carries over. Pages stay up
+    // through this, so the user MUST go too, or they would keep drawing the last one's answers.
+    setUser(null);
+    setInitialMachines(null);
     clearCache();
-    if (clerkUserId && window.location.pathname === '/' && wasOnboarded(clerkUserId)) {
+    if (clerkUserId && window.location.pathname === '/' && lastAccountHere() === clerkUserId) {
       void prefetch(DASHBOARD_REQUESTS);
     }
     api<Me>('/auth/me')
@@ -107,13 +114,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: AuthState = {
     user,
     ready,
-    signedIn: Boolean(isLoaded && isSignedIn),
+    signedIn: isLoaded ? Boolean(isSignedIn) : accountBefore != null,
+    accountId: isLoaded ? (clerkUserId ?? null) : accountBefore,
     initialMachines,
     logout: () => {
       setUser(null);
       setInitialMachines(null);
       clearCache();
       rememberOnboarded(null);
+      forgetCapabilities();
       void signOut();
     },
     setUser,

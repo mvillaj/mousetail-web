@@ -3,13 +3,14 @@ import { useEffect, useState } from 'react';
 // Most loads finish inside this, so they never flash a loading state.
 export const LOADING_DELAY_MS = 250;
 
-// False until `ms` after the component mounts, then true for good.
-export function useDelayPassed(ms = LOADING_DELAY_MS): boolean {
+// False until `ms` after the component mounts, or after `running` turns true, then true for good.
+export function useDelayPassed(ms = LOADING_DELAY_MS, running = true): boolean {
   const [passed, setPassed] = useState(false);
   useEffect(() => {
+    if (!running) return;
     const t = setTimeout(() => setPassed(true), ms);
     return () => clearTimeout(t);
-  }, [ms]);
+  }, [ms, running]);
   return passed;
 }
 

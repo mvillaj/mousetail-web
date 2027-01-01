@@ -1,14 +1,22 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { lastCapabilities } from '../lastCapabilities';
 import { MachineProvider, useMachines } from '../machines';
 
 let currentUser: { id: string } | null = null;
 let initialMachines: unknown[] | null = null;
-vi.mock('../auth', () => ({ useAuth: () => ({ user: currentUser, initialMachines }) }));
+vi.mock('../auth', () => ({
+  useAuth: () => ({ user: currentUser, accountId: 'ada', initialMachines }),
+}));
 
 function Probe() {
-  const { ready, capabilities } = useMachines();
-  return <div data-testid="probe">{ready ? `ready:${capabilities.cloud}` : 'loading'}</div>;
+  const { ready, capabilities, reload } = useMachines();
+  return (
+    <>
+      <div data-testid="probe">{ready ? `ready:${capabilities.cloud}` : 'loading'}</div>
+      <button onClick={() => void reload()}>Reload</button>
+    </>
+  );
 }
 
 const es1 = {
@@ -73,5 +81,52 @@ describe('MachineProvider', () => {
     );
     expect(screen.getByTestId('probe')).toHaveTextContent('ready:fellow');
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  // So the next load draws the menu this bench gives, even when it changed since /auth/me.
+  it('remembers what the default machine can do as the bench changes', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('[]', { status: 200 })),
+    );
+    currentUser = { id: 'usr_1' };
+    initialMachines = [es1];
+    render(
+      <MachineProvider>
+        <Probe />
+      </MachineProvider>,
+    );
+    expect(lastCapabilities('ada')).toEqual({ profiling: 'pressure', cloud: 'fellow' });
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() =>
+      expect(lastCapabilities('ada')).toEqual({ profiling: 'none', cloud: null }),
+    );
+  });
+
+  it('ignores an answer for the last account once another has signed in', async () => {
+    let answer: (response: Response) => void = () => {};
+    const fetch = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)));
+    vi.stubGlobal('fetch', fetch);
+    const bench = () => (
+      <MachineProvider>
+        <Probe />
+      </MachineProvider>
+    );
+    currentUser = { id: 'usr_1' };
+    initialMachines = [];
+    const { rerender } = render(bench());
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+
+    currentUser = { id: 'usr_2' };
+    initialMachines = [es1];
+    rerender(bench());
+    expect(screen.getByTestId('probe')).toHaveTextContent('ready:fellow');
+    await act(async () => {
+      answer(new Response('[]', { status: 200 }));
+      await new Promise((done) => setTimeout(done));
+    });
+    expect(screen.getByTestId('probe')).toHaveTextContent('ready:fellow');
+    expect(lastCapabilities('ada')).toEqual({ profiling: 'pressure', cloud: 'fellow' });
   });
 });
