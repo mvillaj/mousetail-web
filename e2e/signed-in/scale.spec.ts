@@ -47,18 +47,33 @@ test('a connected scale fills in the yield, and its curve is kept with the shot'
   await page.getByRole('button', { name: 'Connect scale' }).click();
   await expect(page.getByRole('button', { name: 'Disconnect' })).toBeVisible();
 
-  // 36 g over 20 s, then still. Sent at once, on a clock that runs ahead only while it is sent.
+  // 36 g over 20 s, then still. Each part is sent at once, on a clock that runs ahead only while it is sent.
   await page.evaluate(() => {
-    const { weigh } = window as unknown as { weigh: (tenths: number) => void };
-    const clock = performance.now;
     let now = performance.now();
-    performance.now = () => now;
-    for (let i = -20; i <= 230; i++) {
-      now += 100;
-      weigh(Math.round(Math.min(200, Math.max(0, i)) * 1.8));
-    }
-    performance.now = clock;
+    Object.assign(window, {
+      pour: (from: number, to: number) => {
+        const { weigh } = window as unknown as { weigh: (tenths: number) => void };
+        const clock = performance.now;
+        performance.now = () => now;
+        for (let i = from; i < to; i++) {
+          now += 100;
+          weigh(Math.round(Math.min(200, Math.max(0, i)) * 1.8));
+        }
+        performance.now = clock;
+      },
+    });
   });
+  const pour = (from: number, to: number) =>
+    page.evaluate(
+      ([a, b]) => (window as unknown as { pour: (a: number, b: number) => void }).pour(a, b),
+      [from, to],
+    );
+  await pour(-20, 101);
+  // Half way, it is drawn as it lands.
+  const live = page.getByRole('group', { name: 'Pouring now' });
+  await expect(live.getByRole('img', { name: 'Weight: 18 g' })).toBeVisible();
+  await pour(101, 231);
+  await expect(page.getByRole('group', { name: 'The pour' })).toBeVisible();
 
   await expect(page.getByLabel('Yield (g)')).toHaveValue('36');
   await expect(page.getByText(/From your scale · ratio/)).toBeVisible();

@@ -17,6 +17,8 @@ interface Sample {
 
 export interface ShotDetector {
   readonly pouring: boolean;
+  // The pour under way, as `ScaleShot` has it. Null when none is.
+  pourSoFar(): Pick<ScaleShot, 'startedAt' | 'weightsG'> | null;
   // Takes each reading in turn, with its time in ms. Answers with the shot once it is over.
   add(t: number, g: number): ScaleShot | null;
 }
@@ -105,9 +107,16 @@ export function createShotDetector(): ShotDetector {
     soakG = null;
   }
 
+  const pouring = () => pour != null && settledAt == null && soakG == null;
+
   return {
     get pouring() {
-      return pour != null && settledAt == null && soakG == null;
+      return pouring();
+    },
+
+    pourSoFar() {
+      if (!pour || !rest || !pouring()) return null;
+      return { startedAt: rest.t, weightsG: evenly(pour, rest) };
     },
 
     add(t, g) {
