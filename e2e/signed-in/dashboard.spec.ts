@@ -82,7 +82,7 @@ test('on a phone, the top bar and greeting hold still while the dashboard loads'
 
 test('a recent shot on the dashboard opens its own page', async ({ page }) => {
   await page.goto('/log');
-  await page.getByLabel('Time (s)').fill('27');
+  await page.getByLabel('Shot time (s)').fill('27');
   await page.getByLabel('Yield (g)').fill('36');
   await page.getByRole('button', { name: 'Log shot' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Shot logged' })).toBeVisible();

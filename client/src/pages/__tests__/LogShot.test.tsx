@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BUILT_IN_MACHINES, suggestNextShot, type Coffee, type Shot } from '@brewlab/shared';
 import { clearCache } from '../../lib/api';
 import { hasUnsavedWork } from '../../lib/unsaved';
@@ -99,7 +99,7 @@ const renderAt = (entry: string | { pathname: string; search?: string; state?: u
 const lastShot = () => screen.findByRole('complementary', { name: 'Your last shot' });
 
 async function logIt(time = '27') {
-  await userEvent.type(screen.getByLabelText('Time (s)'), time);
+  await userEvent.type(screen.getByLabelText('Shot time (s)'), time);
   const yieldInput = screen.getByLabelText('Yield (g)');
   if ((yieldInput as HTMLInputElement).value === '') await userEvent.type(yieldInput, '36');
   await userEvent.click(screen.getByRole('button', { name: 'Log shot' }));
@@ -112,51 +112,104 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+const panel = () => screen.queryByRole('group', { name: 'Your scale' });
+
 describe('Log a shot page', () => {
   it('offers no scale in a browser without Bluetooth', async () => {
     serve({ list: [shot('sht_1')] });
     renderAt('/log');
     await lastShot();
     expect(screen.queryByRole('button', { name: 'Connect scale' })).not.toBeInTheDocument();
+    expect(panel()).not.toBeInTheDocument();
   });
 
-  it('fills in each shot’s own yield from one connection, and lets go on leaving', async () => {
-    const scale = fakeScale();
-    let now = 0;
-    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
-    const pull = (yieldG: number) =>
-      act(() => {
-        const read = (grams: number) => {
-          now += 100;
-          scale.send(Math.round(grams * 10) / 10);
-        };
-        for (let i = 0; i < 40; i++) read(0);
-        for (let i = 1; i <= 200; i++) read((yieldG * i) / 200);
-        for (let i = 0; i < 30; i++) read(yieldG);
-      });
-    const { posted } = serve({ list: [shot('sht_1')] });
-    const page = renderAt('/log');
-    await lastShot();
+  describe('with a scale', () => {
+    // One for both tests: the app remembers the scale it connected to.
+    let scale: ReturnType<typeof fakeScale>;
+    beforeAll(() => {
+      scale = fakeScale();
+    });
+    afterAll(() => scale.remove());
 
-    expect(hasUnsavedWork()).toBe(false);
-    await userEvent.click(screen.getByRole('button', { name: 'Connect scale' }));
-    await screen.findByRole('button', { name: 'BOOKOO_SC_U, connected' });
-    // An update must not reload the page under a pour.
-    expect(hasUnsavedWork()).toBe(true);
-    pull(37.2);
-    expect(screen.getByLabelText('Yield (g)')).toHaveValue('37.2');
-    await logIt();
-    expect(posted[0]).toMatchObject({ yieldG: 37.2, shotTimeS: 27 });
+    it('fills in each shot’s own yield from one connection, and lets go on leaving', async () => {
+      let now = 0;
+      const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+      const pull = (yieldG: number) =>
+        act(() => {
+          const read = (grams: number) => {
+            now += 100;
+            scale.send(Math.round(grams * 10) / 10);
+          };
+          for (let i = 0; i < 40; i++) read(0);
+          for (let i = 1; i <= 200; i++) read((yieldG * i) / 200);
+          for (let i = 0; i < 30; i++) read(yieldG);
+        });
+      const { posted } = serve({ list: [shot('sht_1')] });
+      const page = renderAt('/log');
+      await lastShot();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Log the next shot' }));
-    await waitFor(() => expect(screen.getByLabelText('Yield (g)')).toHaveValue(''));
-    pull(34.8);
-    expect(screen.getByLabelText('Yield (g)')).toHaveValue('34.8');
+      expect(hasUnsavedWork()).toBe(false);
+      await userEvent.click(screen.getByRole('button', { name: 'Connect scale' }));
+      await screen.findByRole('button', { name: 'BOOKOO_SC_U, connected' });
+      // An update must not reload the page under a pour.
+      expect(hasUnsavedWork()).toBe(true);
+      pull(37.2);
+      expect(screen.getByLabelText('Yield (g)')).toHaveValue('37.2');
+      expect(panel()).toHaveTextContent('Got it. Now add your shot time.');
+      await logIt();
+      expect(posted[0]).toMatchObject({ yieldG: 37.2, shotTimeS: 27 });
 
-    page.unmount();
-    expect(scale.gatt.connected).toBe(false);
-    clock.mockRestore();
-    scale.remove();
+      await userEvent.click(screen.getByRole('button', { name: 'Log the next shot' }));
+      await waitFor(() => expect(screen.getByLabelText('Yield (g)')).toHaveValue(''));
+      expect(panel()).toHaveTextContent('Ready when you are.');
+      pull(34.8);
+      expect(screen.getByLabelText('Yield (g)')).toHaveValue('34.8');
+
+      page.unmount();
+      expect(scale.gatt.connected).toBe(false);
+      clock.mockRestore();
+    });
+
+    it('saves the pour it captured, whatever the scale does afterwards', async () => {
+      // On from the other tests: a pour is known by when it began.
+      let now = 1_000_000;
+      const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+      const read = (count: number, gramsAt: (i: number) => number) =>
+        act(() => {
+          for (let i = 1; i <= count; i++) {
+            now += 100;
+            scale.send(Math.round(gramsAt(i) * 10) / 10);
+          }
+        });
+      const { posted } = serve({ list: [shot('sht_1')] });
+      const page = renderAt('/log');
+      await lastShot();
+      await userEvent.click(screen.getByRole('button', { name: 'Connect scale' }));
+      await screen.findByRole('button', { name: 'BOOKOO_SC_U, connected' });
+      read(40, () => 0);
+      read(200, (i) => (36 * i) / 200);
+      read(30, () => 36);
+
+      const yieldInput = screen.getByLabelText('Yield (g)');
+      await userEvent.clear(yieldInput);
+      await userEvent.type(yieldInput, '36.5');
+      await userEvent.click(screen.getByRole('button', { name: 'Tare' }));
+      read(40, () => 0);
+      act(() => scale.drop());
+      await userEvent.click(screen.getByRole('button', { name: 'Reconnect scale' }));
+      await screen.findByRole('button', { name: 'BOOKOO_SC_U, connected' });
+      // Something else is poured onto it before the shot is logged.
+      read(40, () => 0);
+      read(200, (i) => (60 * i) / 200);
+      read(30, () => 60);
+      await logIt();
+
+      expect(posted[0]).toMatchObject({ yieldG: 36.5, shotTimeS: 27 });
+      const { curve } = posted[0] as { curve: { weightsG: number[] } };
+      expect(curve.weightsG.at(-1)).toBe(36);
+      page.unmount();
+      clock.mockRestore();
+    });
   });
 
   it('follows the latest shot of a bag that is still open', async () => {
@@ -238,7 +291,7 @@ describe('Log a shot page', () => {
 
     await userEvent.click(screen.getByRole('link', { name: 'Log shot tab' }));
     expect(screen.getByRole('heading', { level: 1, name: 'Log a shot' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Time (s)')).toHaveValue('');
+    expect(screen.getByLabelText('Shot time (s)')).toHaveValue('');
     expect(await lastShot()).toHaveTextContent('27 s');
   });
 
@@ -267,7 +320,7 @@ describe('Log a shot page', () => {
     const { unmount } = renderAt('/log');
     await lastShot();
     await logIt();
-    await waitFor(() => expect(screen.queryByLabelText('Time (s)')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByLabelText('Shot time (s)')).not.toBeInTheDocument());
     expect(hasUnsavedWork()).toBe(true);
     unmount();
     expect(hasUnsavedWork()).toBe(false);

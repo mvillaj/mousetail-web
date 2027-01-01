@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeScale } from '../../test/fakeScale';
+import { TARE } from '../bookoo';
 import recorded from './fixtures/recordedShots.json';
 
 let scale: ReturnType<typeof fakeScale>;
@@ -123,6 +124,36 @@ describe('scale connection', () => {
     await lib.connectScale();
     expect(scale.requestDevice).toHaveBeenCalledOnce();
     expect(lib.scaleState()).toMatchObject({ status: 'on', problem: null });
+  });
+
+  it('zeroes the scale, by the kind of write it takes', async () => {
+    await lib.connectScale();
+    expect(lib.scaleState().canTare).toBe(true);
+    await lib.tareScale();
+    expect(scale.command.writeValueWithResponse).toHaveBeenCalledExactlyOnceWith(TARE);
+
+    scale.command.properties.write = false;
+    await lib.tareScale();
+    expect(scale.command.writeValueWithoutResponse).toHaveBeenCalledExactlyOnceWith(TARE);
+    expect(lib.scaleState()).toMatchObject({ status: 'on', problem: null });
+  });
+
+  it('says when the scale could not be zeroed, until it is', async () => {
+    await lib.connectScale();
+    scale.command.writeValueWithResponse.mockRejectedValueOnce(new DOMException('busy'));
+    await lib.tareScale();
+    expect(lib.scaleState()).toMatchObject({ status: 'on', problem: 'tare-failed' });
+    await lib.tareScale();
+    expect(lib.scaleState().problem).toBeNull();
+  });
+
+  it('still weighs with a scale that takes no commands', async () => {
+    scale.withoutCommands();
+    await lib.connectScale();
+    scale.send(12);
+    expect(lib.scaleState()).toMatchObject({ status: 'on', canTare: false, weightG: 12 });
+    await lib.tareScale();
+    expect(lib.scaleState().problem).toBeNull();
   });
 
   it('lets go quietly when asked to, even while still connecting', async () => {

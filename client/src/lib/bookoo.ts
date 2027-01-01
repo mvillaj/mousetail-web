@@ -1,6 +1,10 @@
 // The Themis Mini and Ultra share these: https://github.com/BooKooCode/OpenSource
 export const SCALE_SERVICE = 0x0ffe;
 export const WEIGHT_CHARACTERISTIC = 0xff11;
+export const COMMAND_CHARACTERISTIC = 0xff12;
+
+// Zeroes the scale. The last byte is the XOR of the rest.
+export const TARE = Uint8Array.of(0x03, 0x0a, 0x01, 0x00, 0x00, 0x08);
 
 const READING_LENGTH = 20;
 const MINUS = '-'.charCodeAt(0);

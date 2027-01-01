@@ -23,8 +23,8 @@ import { useWakeLock } from '../hooks/useWakeLock';
 import CheckMark from '../components/CheckMark';
 import { Banner, Confidence, Modal } from '../components/ui';
 import PourSheet from '../components/PourSheet';
-import LiveCurve from '../components/LiveCurve';
 import ScaleControl from '../components/ScaleControl';
+import ScalePanel from '../components/ScalePanel';
 import ShotLogForm from '../components/ShotLogForm';
 import ShotGlass, { tasteLabel } from '../components/ShotGlass';
 import { prefetchShotLog, shotLogFrom } from './shotRequests';
@@ -364,10 +364,12 @@ export default function LogShot() {
                     defaultCoffeeId={following ? undefined : (coffeeParam ?? undefined)}
                     basedOn={basedOn}
                     scaleControl={<ScaleControl />}
-                    scaleCurve={<LiveCurve />}
+                    scalePanel={(targetG, captured) => (
+                      <ScalePanel targetG={targetG} captured={captured} />
+                    )}
                     scaleShot={scaleShot}
                     onSaved={(shot, suggestion, weighed) => {
-                      if (weighed) scaleShotLogged(weighed);
+                      scaleShotLogged(weighed);
                       setSaved({ shot, suggestion });
                       void shots.reload();
                       // The save voided what the dashboard draws from; Done usually goes there.

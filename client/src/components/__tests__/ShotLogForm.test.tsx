@@ -151,7 +151,7 @@ describe('ShotLogForm', () => {
 
     await userEvent.selectOptions(screen.getByLabelText('Profile'), 'p2');
     await userEvent.type(grindInput(), '3');
-    await userEvent.type(screen.getByLabelText('Time (s)'), '31.5');
+    await userEvent.type(screen.getByLabelText('Shot time (s)'), '31.5');
     await userEvent.click(screen.getByRole('radio', { name: 'A bit sour' }));
     await userEvent.click(screen.getByRole('button', { name: '4 stars' }));
     await userEvent.click(logButton());
@@ -191,15 +191,15 @@ describe('ShotLogForm', () => {
     expect(grindInput()).toHaveValue('4');
     expect(screen.getByLabelText('Yield (g)')).toHaveValue('');
     expect(screen.getByText(/What landed in the cup/)).toHaveTextContent('last 38');
-    expect(screen.getByLabelText('Time (s)')).toHaveValue('');
+    expect(screen.getByLabelText('Shot time (s)')).toHaveValue('');
     expect(screen.getByText(/last shot/)).toHaveTextContent('last shot 4');
 
     await userEvent.type(screen.getByLabelText('Yield (g)'), '37');
     await userEvent.click(logButton());
     expect(apiMock).not.toHaveBeenCalled();
     expect(screen.getByText('Type the time off your timer.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Time (s)')).toHaveFocus();
-    expect(screen.getByLabelText('Time (s)')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Shot time (s)')).toHaveFocus();
+    expect(screen.getByLabelText('Shot time (s)')).toHaveAttribute('aria-invalid', 'true');
   });
 
   describe('with a shot from a scale', () => {
@@ -221,7 +221,7 @@ describe('ShotLogForm', () => {
       weightsG: [0, yieldG / 2, yieldG],
     });
     const yieldInput = () => screen.getByLabelText('Yield (g)');
-    const timeInput = () => screen.getByLabelText('Time (s)');
+    const timeInput = () => screen.getByLabelText('Shot time (s)');
 
     it('fills in the yield, keeps it over the profile’s, and saves it', async () => {
       const { rerender } = render(form(null));
@@ -235,7 +235,7 @@ describe('ShotLogForm', () => {
       // The scale can't see the shot start, so the time is still asked for.
       expect(timeInput()).toHaveValue('');
       expect(timeInput()).toHaveAccessibleDescription(
-        "Your machine's time, not the scale's. The scale only sees the pour: 22 s.",
+        'Total time on your machine, including pre-infusion.',
       );
       await userEvent.click(logButton());
       expect(timeInput()).toHaveAccessibleDescription('Type the time your machine shows.');
@@ -307,6 +307,20 @@ describe('ShotLogForm', () => {
       expect(body().curve).toBeUndefined();
     });
 
+    it('keeps a corrected yield over a new profile and a later pour', async () => {
+      const { rerender } = render(form(weighed(35.4, 21.7, 1)));
+      await userEvent.clear(yieldInput());
+      await userEvent.type(yieldInput(), '36');
+      await userEvent.selectOptions(screen.getByLabelText('Profile'), 'p2');
+      expect(yieldInput()).toHaveValue('36');
+      rerender(form(weighed(150, 18, 2)));
+      await userEvent.type(timeInput(), '29');
+      await userEvent.click(logButton());
+      await waitFor(() => expect(apiMock).toHaveBeenCalled());
+      // The curve is still the corrected shot's, not the later pour's.
+      expect(body()).toMatchObject({ yieldG: 36, curve: { weightsG: [0, 17.7, 35.4] } });
+    });
+
     it('fills in over a target that a new profile put there', async () => {
       const { rerender } = render(form(null));
       await userEvent.clear(yieldInput());
@@ -320,7 +334,7 @@ describe('ShotLogForm', () => {
     it('questions a time shorter than the pour, but not one that only rounds down', async () => {
       render(form(weighed(36, 21.7)));
       await userEvent.type(timeInput(), '21');
-      expect(timeInput()).toHaveAccessibleDescription(/The scale only sees the pour/);
+      expect(timeInput()).toHaveAccessibleDescription(/^Total time on your machine/);
       await userEvent.clear(timeInput());
       await userEvent.type(timeInput(), '19');
       expect(timeInput()).toHaveAccessibleDescription(/22 s of pour, so this looks short/);
@@ -354,7 +368,7 @@ describe('ShotLogForm', () => {
     await userEvent.clear(temp);
     await userEvent.type(temp, '92.5');
     expect(screen.getByText('Recipe').closest('details')).toHaveTextContent('92.5 °C');
-    await userEvent.type(screen.getByLabelText('Time (s)'), '28');
+    await userEvent.type(screen.getByLabelText('Shot time (s)'), '28');
     await userEvent.click(logButton());
     await waitFor(() => expect(apiMock).toHaveBeenCalled());
     expect(body()).toMatchObject({ brewTempC: 92.5 });
@@ -365,7 +379,7 @@ describe('ShotLogForm', () => {
     current = { ...current, limits: { ...current.limits, tempC: { min: 50, max: 92.9 } } };
     renderForm();
     expect(screen.getByLabelText('Temperature (°F)')).toHaveValue('199');
-    await userEvent.type(screen.getByLabelText('Time (s)'), '28');
+    await userEvent.type(screen.getByLabelText('Shot time (s)'), '28');
     await userEvent.click(logButton());
     await waitFor(() => expect(apiMock).toHaveBeenCalled());
     expect(body()).toMatchObject({ brewTempC: 92.9 });
@@ -379,7 +393,7 @@ describe('ShotLogForm', () => {
     expect(screen.queryByLabelText(/pre-infusion/i)).not.toBeInTheDocument();
     expect(screen.getByText('Recipe').closest('details')).toHaveAttribute('open');
 
-    await userEvent.type(screen.getByLabelText('Time (s)'), '28');
+    await userEvent.type(screen.getByLabelText('Shot time (s)'), '28');
     await userEvent.click(logButton());
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(body()).toMatchObject({ profileId: null, preInfusionS: null, doseG: 18, yieldG: 36 });
@@ -527,7 +541,7 @@ describe('ShotLogForm', () => {
     apiMock.mockResolvedValue({ shot: { id: 'sht_1' }, suggestion: null });
     renderForm();
     for (const [label, typed] of [
-      ['Time (s)', '27,5'],
+      ['Shot time (s)', '27,5'],
       ['Yield (g)', '36,4'],
       ['Dose (g)', '18,3'],
     ]) {
@@ -551,7 +565,7 @@ describe('ShotLogForm', () => {
     fireEvent.change(screen.getByLabelText('Dose (g)'), { target: { value: '' } });
     expect(recipe).not.toHaveAttribute('open');
 
-    await userEvent.type(screen.getByLabelText('Time (s)'), '27');
+    await userEvent.type(screen.getByLabelText('Shot time (s)'), '27');
     await userEvent.click(logButton());
     expect(apiMock).not.toHaveBeenCalled();
     expect(recipe).toHaveAttribute('open');
