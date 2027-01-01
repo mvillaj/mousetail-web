@@ -14,28 +14,9 @@ scripts/*.har
 # Local deployment notes. Kept out of the repository deliberately: the file is an
 # ordered list of what is weakest about a live service, and this repo is public.
 DEPLOYING.md
-# Local working notes, same reasoning as DEPLOYING.md.
-TODO.md
-# Long-form comments kept from the comment cleanup.
-NOTES.md
-# Impeccable design skill: a local install (~32 MB with its binaries), not part of
-# the app. Only its outputs are tracked: PRODUCT.md, DESIGN.md and
-# .impeccable/design.json.
-.claude/skills/impeccable/
-.claude/agents/impeccable-*.md
 .github/skills/impeccable/
 .github/agents/impeccable-*.agent.md
 .github/hooks/impeccable.json
-.impeccable/config.local.json
-# Its working files: review screenshots, decision-page logs, caches, build state.
-**/.impeccable/review/
-**/.impeccable/questions/
-**/.impeccable/live/
-**/.impeccable/build/
-**/.impeccable/mocks/
-**/.impeccable/hook.cache.json
-**/.impeccable/hook.pending.json
-**/.impeccable/critique/
 # Per-user Claude Code settings.
 .claude/settings.local.json
 # Playwright: saved sign-in session (a live Clerk session token) and run output.
@@ -48,9 +29,14 @@ playwright-report/
 *.tsbuildinfo
 
 # Local development and AI tooling
-/CLAUDE.md
-/PRODUCT.md
-/DESIGN.md
-/.impeccable/
-/client/.impeccable/
+CLAUDE.md
+AGENTS.MD
+TODO.md
+NOTES.md
+PRODUCT.md
+DESIGN.md
+.impeccable/
 /.claude/
+/.agents/
+/.codex/
+/.specs/

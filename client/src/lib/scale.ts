@@ -1,11 +1,13 @@
 import { readWeight, SCALE_SERVICE, WEIGHT_CHARACTERISTIC } from './bookoo';
 import { createShotDetector, type ScaleShot } from './shotDetector';
 
-export type ScaleProblem = 'not-picked' | 'unreachable' | 'lost';
+export type ScaleProblem = 'no-bluetooth' | 'unreachable' | 'lost';
 
 export interface ScaleState {
   status: 'off' | 'connecting' | 'on';
   problem: ScaleProblem | null;
+  // What the connected scale calls itself, as the browser's list showed it.
+  name: string | null;
   weightG: number | null;
   pouring: boolean;
   // The pour under way as weights every SHOT_CURVE_STEP_S. Empty when none is.
@@ -16,7 +18,7 @@ export interface ScaleState {
 
 const CONNECT_TIMEOUT_MS = 15_000;
 const NO_TRACE: readonly number[] = [];
-const OFF = { status: 'off', weightG: null, pouring: false, trace: NO_TRACE } as const;
+const OFF = { status: 'off', name: null, weightG: null, pouring: false, trace: NO_TRACE } as const;
 
 let state: ScaleState = { ...OFF, problem: null, shot: null };
 // Kept while the page is open, so connecting again skips the browser's list.
@@ -44,6 +46,15 @@ export function subscribeToScale(notify: () => void) {
 
 // Chrome and Edge on a computer or Android. No browser on an iPhone or iPad, nor Safari or Firefox.
 export const scaleSupported = () => navigator.bluetooth != null;
+
+async function bluetoothAvailable() {
+  try {
+    return await navigator.bluetooth.getAvailability();
+  } catch {
+    // Can't tell, so nothing is claimed.
+    return true;
+  }
+}
 
 function onReading(this: BluetoothRemoteGATTCharacteristic) {
   const weightG = this.value ? readWeight(this.value) : null;
@@ -92,10 +103,12 @@ export async function connectScale(): Promise<void> {
         optionalServices: [SCALE_SERVICE],
       });
     } catch (err) {
-      if (mine !== attempt) return;
-      // Closing the list and finding nothing in it are the same error.
+      // Closing the list is the same error as having no Bluetooth to list with. Only the second is a problem.
       const closed = err instanceof DOMException && err.name === 'NotFoundError';
-      update({ ...OFF, problem: closed ? 'not-picked' : 'unreachable' });
+      const available = await bluetoothAvailable();
+      if (mine !== attempt) return;
+      const problem = closed ? null : 'unreachable';
+      update({ ...OFF, problem: available ? problem : 'no-bluetooth' });
       return;
     }
     if (mine !== attempt) return;
@@ -110,7 +123,7 @@ export async function connectScale(): Promise<void> {
     if (!scale.gatt?.connected) throw new Error('The scale disconnected');
     scale.addEventListener('gattserverdisconnected', onLost);
     detector = createShotDetector();
-    update({ status: 'on' });
+    update({ status: 'on', name: scale.name ?? null });
   } catch {
     if (mine !== attempt) return;
     // The next press opens the list again, in case this was the wrong device.

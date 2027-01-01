@@ -117,35 +117,156 @@
   justify-content: space-between;
   gap: 12px;
 }
-/* The scale's message takes a line of its own under the heading and the button. */
+/* The scale's message takes a line of its own under the heading and the control. */
 .shot-log-pull-head {
   flex-wrap: wrap;
   align-items: center;
   row-gap: 0;
 }
+/* Takes the room the heading leaves, so a long name is cut short and never wraps. */
 .scale-control {
-  display: contents;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  min-width: 0;
 }
-.scale-control .btn {
-  flex: none;
+.scale-control .card-menu {
+  min-width: 0;
 }
 .scale-weight {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-left: auto;
-}
-.scale-weight .mono {
+  flex: none;
   min-width: 5.5ch;
   font-size: 1.1rem;
   font-weight: 600;
   text-align: right;
 }
-.scale-control .shot-log-hint {
-  flex-basis: 100%;
+.scale-button {
+  position: relative;
+  display: grid;
+  justify-items: end;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: opacity var(--motion-press);
 }
-.scale-control .shot-log-hint:not(:empty) {
+/* A full touch target around one line of text. */
+.scale-button::after {
+  content: '';
+  position: absolute;
+  inset: -6px -8px;
+}
+.scale-button:active {
+  opacity: 0.6;
+}
+.scale-button:focus-visible {
+  outline-offset: 5px;
+}
+/* The states share one cell, so one fades out as the next fades in. */
+.scale-face {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--ink);
+  transition: color var(--motion-press);
+  --ink: var(--text-dim);
+}
+/* The grind slider's accent: as it is for the icon, and in its shade for text on the words. */
+.scale-face[data-face='off'],
+.scale-face[data-face='connecting'] {
+  --ink: var(--action-ink);
+}
+.scale-face[data-face='off'] svg,
+.scale-face[data-face='connecting'] svg {
+  color: var(--action);
+}
+.scale-face[data-face='lost'] {
+  --ink: var(--warn-text);
+}
+/* Only where there is a pointer: a tap would leave it on, over the next state's colour. */
+@media (hover: hover) {
+  .scale-button:hover .scale-face:not([data-face='connecting']) {
+    color: color-mix(in oklab, var(--ink) 45%, var(--text));
+  }
+}
+.scale-button:has([data-face='connecting']) {
+  cursor: default;
+}
+/* One width for every mark, so the words don't move as it changes. */
+.scale-mark {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 16px;
+}
+.scale-mark svg {
+  width: 16px;
+  height: 16px;
+}
+.scale-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--good);
+}
+.scale-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Holds the width of the words it stands in for, so the icon stays put. */
+.scale-label::after {
+  content: attr(data-hold);
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.scale-chevron {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.shot-log-hint.scale-problem {
+  flex-basis: 100%;
   margin-top: 8px;
+}
+@media (pointer: coarse) {
+  .scale-button {
+    min-height: 40px;
+  }
+}
+/* More of the scale's name fits. */
+@include bp.phone {
+  .scale-control {
+    gap: 10px;
+  }
+  .scale-weight {
+    font-size: 1rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-face='connecting'] .scale-mark {
+    animation: skeleton-pulse 1.6s ease-in-out infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-face='connecting'] .scale-mark {
+    opacity: 0.55;
+  }
 }
 .live-curve {
   margin-top: 22px;

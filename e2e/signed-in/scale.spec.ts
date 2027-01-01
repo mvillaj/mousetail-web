@@ -29,7 +29,7 @@ test('a connected scale fills in the yield, and its curve is kept with the shot'
         gatt.connected = false;
       },
     };
-    const device = Object.assign(new EventTarget(), { gatt });
+    const device = Object.assign(new EventTarget(), { gatt, name: 'BOOKOO_SC_U' });
     Object.defineProperty(navigator, 'bluetooth', {
       value: { requestDevice: async () => device },
     });
@@ -45,7 +45,7 @@ test('a connected scale fills in the yield, and its curve is kept with the shot'
   });
   await page.goto('/log');
   await page.getByRole('button', { name: 'Connect scale' }).click();
-  await expect(page.getByRole('button', { name: 'Disconnect' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'BOOKOO_SC_U, connected' })).toBeVisible();
 
   // 36 g over 20 s, then still. Each part is sent at once, on a clock that runs ahead only while it is sent.
   await page.evaluate(() => {

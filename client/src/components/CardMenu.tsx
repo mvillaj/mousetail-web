@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Ellipsis, type LucideIcon } from 'lucide-react';
 
@@ -7,9 +7,28 @@ export type CardMenuItem = { label: string; icon?: LucideIcon; danger?: boolean 
   { onSelect: () => void } | { to: string; state?: unknown }
 );
 
+interface CardMenuTrigger {
+  className: string;
+  content: ReactNode;
+  // Runs in place of opening the menu, so one button keeps focus when what it does changes.
+  onPress?: () => void;
+}
+
 // Arrow keys move through it; Escape or an outside click closes it and returns focus to the button.
-export default function CardMenu({ label, items }: { label: string; items: CardMenuItem[] }) {
+export default function CardMenu({
+  label,
+  items,
+  trigger,
+}: {
+  label: string;
+  items: CardMenuItem[];
+  // The button's own look, in place of the ⋯.
+  trigger?: CardMenuTrigger;
+}) {
   const [open, setOpen] = useState(false);
+  const onPress = trigger?.onPress;
+  // The menu went away while open. It MUST NOT be open when it comes back.
+  if (open && onPress) setOpen(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -65,14 +84,14 @@ export default function CardMenu({ label, items }: { label: string; items: CardM
       <button
         ref={button}
         type="button"
-        className="btn btn-ghost btn-icon"
+        className={trigger?.className ?? 'btn btn-ghost btn-icon'}
         aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
+        aria-haspopup={onPress ? undefined : 'menu'}
+        aria-expanded={onPress ? undefined : open}
         aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen((o) => !o)}
+        onClick={onPress ?? (() => setOpen((o) => !o))}
       >
-        <Ellipsis aria-hidden="true" />
+        {trigger?.content ?? <Ellipsis aria-hidden="true" />}
       </button>
       {open ? (
         <div
