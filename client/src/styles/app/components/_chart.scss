@@ -45,3 +45,99 @@
     stroke-dashoffset: 0;
   }
 }
+
+/* Small charts over one time axis (Traces.tsx). The SVG stretches to its box, so labels are text beside it. */
+.traces {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  column-gap: 10px;
+}
+.trace {
+  display: contents;
+}
+.trace-head {
+  grid-column: 2;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+}
+.trace-label {
+  color: var(--text-dim);
+}
+.trace-axis,
+.trace-plot {
+  position: relative;
+  height: 84px;
+  margin-bottom: 22px;
+}
+.trace-axis {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+.trace-axis > span {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+}
+/* A sideways drag reads the chart; an up or down one still scrolls the page. */
+.trace-plot {
+  touch-action: pan-y;
+}
+.trace-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.trace-plot :is(line, path) {
+  vector-effect: non-scaling-stroke;
+}
+.trace-grid {
+  stroke: var(--border);
+}
+.trace-base {
+  stroke: var(--border-strong);
+}
+.trace-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.trace-line.planned {
+  stroke-dasharray: 6 4;
+}
+.trace-mark,
+.trace-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed var(--border-strong);
+  pointer-events: none;
+}
+.trace-cursor {
+  border-left: 1px solid var(--text-faint);
+}
+.trace-ticks {
+  grid-column: 2;
+  position: relative;
+  height: 20px;
+  margin-top: -14px;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+.trace-ticks > span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+}
+.trace-ticks > span[data-edge='start'] {
+  transform: none;
+}
+.trace-ticks > span[data-edge='end'] {
+  transform: translateX(-100%);
+}

@@ -2,6 +2,8 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import {
+  SHOT_CURVE_MAX_S,
+  SHOT_CURVE_STEP_S,
   TEMP_STEP,
   fitTempToLimits,
   formatRatio,
@@ -23,6 +25,7 @@ import { api } from '../lib/api';
 import { useMachines } from '../lib/machines';
 import { useLeaveGuard } from '../hooks/useLeaveGuard';
 import { fmt } from '../lib/format';
+import { POUR_SLACK_S } from '../lib/scaleCurve';
 import type { ScaleShot } from '../lib/shotDetector';
 import { useTempUnit } from '../hooks/useTempUnit';
 import { Banner, DecimalInput, Field, RatingInput } from './ui';
@@ -69,8 +72,15 @@ const TASTE_CHOICES = [
   { value: 2, label: 'Bitter' },
 ] as const;
 
-// The machine shows whole seconds, and the scale notices the stop a moment late.
-const POUR_SLACK_S = 1;
+// A yield typed further than this from the scale's was a different cup.
+const SAME_CUP_G = 2;
+
+// The scale's readings to save with the shot. A pour too long to keep saves without them.
+function curveOf({ yieldG: scaleG, pourS, weightsG }: ScaleShot, typedG: number) {
+  const lastsS = (weightsG.length - 1) * SHOT_CURVE_STEP_S;
+  if (Math.abs(typedG - scaleG) > SAME_CUP_G || lastsS > SHOT_CURVE_MAX_S) return undefined;
+  return { stepS: SHOT_CURVE_STEP_S, pourS, weightsG };
+}
 
 const grinderLabel = (g: Grinder) =>
   g.scale.kind === 'stepless' ? `${g.name} · stepless` : g.name;
@@ -286,7 +296,7 @@ export default function ShotLogForm(props: Props) {
       } else {
         const res = await api<{ shot: Shot; suggestion: Suggestion }>('/shots', {
           method: 'POST',
-          body,
+          body: { ...body, curve: weighed ? curveOf(weighed, body.yieldG) : undefined },
         });
         props.onSaved(res.shot, res.suggestion, weighed);
       }

@@ -5,13 +5,14 @@ import {
   grindSettingError,
   settingToMicrons,
   shownTemp,
+  type NewShotInput,
   type PourInput,
   type Shot,
   type ShotInput,
 } from '@brewlab/shared';
 import { bool, inTransaction, nowIso } from './db.ts';
 import { deletePhotoObjects, putPhotoObject, type PhotoObject } from './photo-store.ts';
-import { required, toGrinder, toMachine, toShot } from './rows.ts';
+import { required, toGrinder, toMachine, toProfile, toShot, toShotCurve } from './rows.ts';
 import { tempUnitOf } from './temp-unit.ts';
 
 // Write rules for shots live here, not in the route, so they can be tested in memory.
@@ -36,7 +37,9 @@ export type ShotWrite = { shot: Shot } | { error: string };
 
 export function shotFor(db: DatabaseSync, shotId: string, userId: string): Shot | null {
   const row = db.prepare(`${SELECT} WHERE s.id = ? AND s.user_id = ?`).get(shotId, userId);
-  return row ? toShot(row) : null;
+  if (!row) return null;
+  const curve = db.prepare('SELECT * FROM shot_curves WHERE shot_id = ?').get(shotId);
+  return { ...toShot(row), curve: curve ? toShotCurve(curve) : null };
 }
 
 export function listShots(
@@ -149,11 +152,20 @@ function micronsFor(
   return { microns: Math.round(settingToMicrons(grinder, grindSetting)) };
 }
 
+// The pressure a profile asks for, as JSON to keep with a shot. Null without a profile that has any.
+function planOf(db: DatabaseSync, profileId: string | null | undefined): string | null {
+  if (!profileId) return null;
+  const row = db.prepare('SELECT * FROM brew_profiles WHERE id = ?').get(profileId);
+  const profile = row ? toProfile(row).profile : null;
+  if (!profile?.stages?.length) return null;
+  return JSON.stringify({ stages: profile.stages, transition: profile.transition });
+}
+
 export function createShot(
   db: DatabaseSync,
   userId: string,
   shotId: string,
-  s: ShotInput,
+  s: NewShotInput,
 ): ShotWrite {
   const badLink = linkError(db, userId, s);
   if (badLink) return { error: badLink };
@@ -163,35 +175,47 @@ export function createShot(
   const grind = micronsFor(db, userId, s.grinderId, s.grindSetting);
   if ('error' in grind) return grind;
 
-  db.prepare(
-    `INSERT INTO shots (id, user_id, coffee_id, grinder_id, machine_id, profile_id, brewed_at, grind_setting, grind_microns,
-       dose_g, yield_g, shot_time_s, pre_infusion_s, brew_temp_c, peak_pressure_bar, basket, wdt,
-       rating, taste_balance, flavour_notes, notes, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    shotId,
-    userId,
-    s.coffeeId ?? null,
-    s.grinderId ?? null,
-    machine?.id ?? null,
-    s.profileId ?? null,
-    s.brewedAt ?? nowIso(),
-    s.grindSetting ?? null,
-    grind.microns,
-    s.doseG,
-    s.yieldG,
-    s.shotTimeS,
-    s.preInfusionS ?? null,
-    s.brewTempC ?? null,
-    s.peakPressureBar ?? null,
-    s.basket ?? null,
-    bool(s.wdt),
-    s.rating ?? null,
-    s.tasteBalance ?? null,
-    JSON.stringify(s.flavourNotes ?? []),
-    s.notes ?? null,
-    nowIso(),
-  );
+  inTransaction(db, () => {
+    db.prepare(
+      `INSERT INTO shots (id, user_id, coffee_id, grinder_id, machine_id, profile_id, brewed_at, grind_setting, grind_microns,
+         dose_g, yield_g, shot_time_s, pre_infusion_s, brew_temp_c, peak_pressure_bar, basket, wdt,
+         rating, taste_balance, flavour_notes, notes, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      shotId,
+      userId,
+      s.coffeeId ?? null,
+      s.grinderId ?? null,
+      machine?.id ?? null,
+      s.profileId ?? null,
+      s.brewedAt ?? nowIso(),
+      s.grindSetting ?? null,
+      grind.microns,
+      s.doseG,
+      s.yieldG,
+      s.shotTimeS,
+      s.preInfusionS ?? null,
+      s.brewTempC ?? null,
+      s.peakPressureBar ?? null,
+      s.basket ?? null,
+      bool(s.wdt),
+      s.rating ?? null,
+      s.tasteBalance ?? null,
+      JSON.stringify(s.flavourNotes ?? []),
+      s.notes ?? null,
+      nowIso(),
+    );
+    if (s.curve)
+      db.prepare(
+        'INSERT INTO shot_curves (shot_id, step_s, pour_s, weights_g, plan) VALUES (?, ?, ?, ?, ?)',
+      ).run(
+        shotId,
+        s.curve.stepS,
+        s.curve.pourS,
+        JSON.stringify(s.curve.weightsG),
+        planOf(db, s.profileId),
+      );
+  });
   return { shot: required(shotFor(db, shotId, userId) ?? undefined, 'Shot') };
 }
 
@@ -226,35 +250,42 @@ export function updateShot(
     microns = grind.microns;
   }
 
-  db.prepare(
-    `UPDATE shots SET coffee_id = ?, grinder_id = ?, machine_id = ?, profile_id = ?, brewed_at = ?,
-       grind_setting = ?, grind_microns = ?, dose_g = ?, yield_g = ?, shot_time_s = ?, pre_infusion_s = ?,
-       brew_temp_c = ?, peak_pressure_bar = ?, basket = ?, wdt = ?, rating = ?, taste_balance = ?,
-       flavour_notes = ?, notes = ?
-     WHERE id = ? AND user_id = ?`,
-  ).run(
-    s.coffeeId ?? null,
-    s.grinderId ?? null,
-    s.machineId ?? null,
-    s.profileId ?? null,
-    s.brewedAt ?? before.brewedAt,
-    s.grindSetting ?? null,
-    microns,
-    s.doseG,
-    s.yieldG,
-    s.shotTimeS,
-    s.preInfusionS ?? null,
-    s.brewTempC ?? null,
-    s.peakPressureBar ?? null,
-    s.basket ?? null,
-    bool(s.wdt),
-    s.rating ?? null,
-    s.tasteBalance ?? null,
-    JSON.stringify(s.flavourNotes ?? []),
-    s.notes ?? null,
-    shotId,
-    userId,
-  );
+  inTransaction(db, () => {
+    db.prepare(
+      `UPDATE shots SET coffee_id = ?, grinder_id = ?, machine_id = ?, profile_id = ?, brewed_at = ?,
+         grind_setting = ?, grind_microns = ?, dose_g = ?, yield_g = ?, shot_time_s = ?, pre_infusion_s = ?,
+         brew_temp_c = ?, peak_pressure_bar = ?, basket = ?, wdt = ?, rating = ?, taste_balance = ?,
+         flavour_notes = ?, notes = ?
+       WHERE id = ? AND user_id = ?`,
+    ).run(
+      s.coffeeId ?? null,
+      s.grinderId ?? null,
+      s.machineId ?? null,
+      s.profileId ?? null,
+      s.brewedAt ?? before.brewedAt,
+      s.grindSetting ?? null,
+      microns,
+      s.doseG,
+      s.yieldG,
+      s.shotTimeS,
+      s.preInfusionS ?? null,
+      s.brewTempC ?? null,
+      s.peakPressureBar ?? null,
+      s.basket ?? null,
+      bool(s.wdt),
+      s.rating ?? null,
+      s.tasteBalance ?? null,
+      JSON.stringify(s.flavourNotes ?? []),
+      s.notes ?? null,
+      shotId,
+      userId,
+    );
+    if ((s.profileId ?? null) !== before.profileId)
+      db.prepare('UPDATE shot_curves SET plan = ? WHERE shot_id = ?').run(
+        planOf(db, s.profileId),
+        shotId,
+      );
+  });
   return { shot: required(shotFor(db, shotId, userId) ?? undefined, 'Shot') };
 }
 

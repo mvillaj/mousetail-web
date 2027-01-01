@@ -61,6 +61,7 @@ import {
   newBagSchema,
   spareBagSchema,
   pourInputSchema,
+  newShotSchema,
   shotInputSchema,
 } from '../schemas.ts';
 import { flowRate, isDialedIn, ratioOf, suggestNextShot } from '../dialin.ts';
@@ -1298,4 +1299,21 @@ test('a roaster name saves up to its limit, and is refused past it', () => {
     brewProfileInputSchema.safeParse(input('x'.repeat(PROFILE_ROASTER_MAX + 1))).success,
     false,
   );
+});
+
+test("a new shot takes a scale's curve within limits, and an edit takes none", () => {
+  const shot = { doseG: 18, yieldG: 36, shotTimeS: 29 };
+  const curve = { stepS: 0.25, pourS: 22, weightsG: [0, 18, 36] };
+  const takes = (over: object) =>
+    newShotSchema.safeParse({ ...shot, curve: { ...curve, ...over } }).success;
+  assert.equal(newShotSchema.safeParse(shot).success, true);
+  assert.equal(takes({}), true);
+  // Three minutes, both ends included.
+  assert.equal(takes({ weightsG: Array(721).fill(1) }), true);
+  assert.equal(takes({ weightsG: Array(722).fill(1) }), false);
+  assert.equal(takes({ weightsG: [0, -1] }), false);
+  assert.equal(takes({ weightsG: [0, '36'] }), false);
+  assert.equal(takes({ stepS: 0 }), false);
+  assert.equal(takes({ pourS: 181 }), false);
+  assert.equal('curve' in shotInputSchema.parse({ ...shot, curve }), false);
 });

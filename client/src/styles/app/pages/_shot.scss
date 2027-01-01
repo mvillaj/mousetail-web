@@ -944,6 +944,17 @@
 .shot-coach .confidence {
   margin-top: 4px;
 }
+.shot-scale h2 {
+  margin: 0 0 16px;
+  font-size: 1.05rem;
+}
+.shot-scale-note {
+  max-width: 62ch;
+  margin: 14px 0 0;
+  font-size: 0.92rem;
+  color: var(--text-dim);
+  text-wrap: pretty;
+}
 /* The press and the menu stay one row, even on a phone. */
 .shot-head-actions {
   flex-wrap: nowrap;

@@ -165,6 +165,70 @@ describe('Shot page', () => {
     );
   });
 
+  describe('weighed by a scale', () => {
+    const curve = {
+      stepS: 0.25,
+      pourS: 20,
+      weightsG: Array.from({ length: 89 }, (_, i) => Math.min(36, i * 0.45)),
+      plan: {
+        stages: [
+          {
+            id: 's',
+            kind: 'infusion' as const,
+            durationS: 40,
+            pressureBar: 9,
+            endPressureBar: 9,
+            flowLimitMlS: 4,
+          },
+        ],
+      },
+    };
+    const card = () => screen.findByRole('region', { name: 'On the scale' });
+
+    it('draws the weight, the flow and the planned pressure', async () => {
+      serve({ ...SHOT, shotTimeS: 28, curve });
+      renderAt('/shots/sht_1');
+      const scale = within(await card());
+      expect(scale.getByRole('img', { name: 'Weight: 36 g' })).toBeInTheDocument();
+      expect(scale.getByRole('img', { name: 'Flow: peak 1.8 g/s' })).toBeInTheDocument();
+      expect(scale.getByRole('img', { name: 'Planned pressure: peak 9 bar' })).toBeInTheDocument();
+      expect(await card()).toHaveTextContent('20 s of pour in this 28 s shot');
+      expect(await card()).toHaveTextContent('about 8 s in');
+    });
+
+    it('reads every line where it is pointed at', async () => {
+      serve({ ...SHOT, shotTimeS: 28, curve });
+      renderAt('/shots/sht_1');
+      const plot = within(await card()).getByRole('img', { name: /^Flow/ }).parentElement;
+      if (!plot) throw new Error('No plot');
+      // 30 s across: the last drips land 2 s after the stop.
+      plot.getBoundingClientRect = () => new DOMRect(0, 0, 300, 80);
+      fireEvent.pointerMove(plot, { clientX: 180 });
+      expect(await card()).toHaveTextContent('Weight18 g at 18 s');
+      expect(await card()).toHaveTextContent('Flow1.8 g/s at 18 s');
+      expect(await card()).toHaveTextContent('Planned pressure9 bar at 18 s');
+      // Before the first drips there is only pressure.
+      fireEvent.pointerMove(plot, { clientX: 40 });
+      expect(await card()).toHaveTextContent('Weight— at 4 s');
+      fireEvent.pointerLeave(plot);
+      expect(await card()).toHaveTextContent('Weight36 g');
+    });
+
+    it('leaves the pressure out when the time is shorter than the pour', async () => {
+      serve({ ...SHOT, shotTimeS: 15, curve });
+      renderAt('/shots/sht_1');
+      expect(await card()).toHaveTextContent('longer than this shot’s 15 s');
+      expect(screen.queryByRole('img', { name: /Planned pressure/ })).not.toBeInTheDocument();
+    });
+
+    it('is not shown for a shot without a scale', async () => {
+      serve({ ...SHOT, curve: null });
+      renderAt('/shots/sht_1');
+      await screen.findByRole('region', { name: 'The shot' });
+      expect(screen.queryByRole('region', { name: 'On the scale' })).not.toBeInTheDocument();
+    });
+  });
+
   it('edits from its menu, then returns to the shot without stacking a second copy', async () => {
     serve();
     renderAt('/shots/sht_1');

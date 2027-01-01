@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { STOCK_PROFILES, shotInputSchema, type ShotInput } from '@brewlab/shared';
+import {
+  STOCK_PROFILES,
+  newShotSchema,
+  shotInputSchema,
+  type NewShotInput,
+  type ShotInput,
+} from '@brewlab/shared';
 
 // rows.ts opens the app's database on import; keep that one in memory too.
 process.env.BREWLAB_DB = ':memory:';
@@ -328,4 +334,79 @@ test("nobody can pour on, photograph or strip someone else's shot", () => {
   const mine = shotFor(db, 'sht_1', 'usr_me');
   assert.equal(mine?.milkDrink, null);
   assert.equal(getPhotoObject(db, photoKey(mine?.photoUrl ?? null))?.mime, 'image/jpeg');
+});
+
+const addProfile = (db: DatabaseSync, id: string, name: string) => {
+  const profile = STOCK_PROFILES.find((p) => p.name === name);
+  assert.ok(profile);
+  db.prepare(
+    'INSERT INTO brew_profiles (id, user_id, name, profile, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+  ).run(id, 'usr_me', name, JSON.stringify(profile), '2026-01-01', '2026-01-01');
+  return profile;
+};
+
+const CURVE = { stepS: 0.25, pourS: 21.7, weightsG: [0, 0.4, 0.9, 36] } as const;
+
+function weighed(db: DatabaseSync, over: Partial<NewShotInput> = {}) {
+  const result = createShot(
+    db,
+    'usr_me',
+    'sht_w',
+    newShotSchema.parse({ ...input(), curve: CURVE, ...over }),
+  );
+  assert.ok('shot' in result);
+  return result.shot;
+}
+
+test("a weighed shot keeps the scale's curve and its profile's pressure, and lists leave them out", () => {
+  const db = bench();
+  const dark = addProfile(db, 'prf_dark', 'Dark roast');
+  const { curve } = weighed(db, { profileId: 'prf_dark' });
+  assert.deepEqual(curve?.weightsG, CURVE.weightsG);
+  assert.equal(curve?.pourS, 21.7);
+  assert.deepEqual(curve?.plan?.stages, dark.stages);
+
+  // The profile is edited, then deleted. The shot keeps what it was pulled with.
+  db.prepare("UPDATE brew_profiles SET profile = '{}' WHERE id = 'prf_dark'").run();
+  db.prepare("DELETE FROM brew_profiles WHERE id = 'prf_dark'").run();
+  assert.deepEqual(shotFor(db, 'sht_w', 'usr_me')?.curve?.plan?.stages, dark.stages);
+
+  const [listed] = listShots(db, 'usr_me', { limit: 10 });
+  assert.equal('curve' in listed, false);
+  assert.equal(logged(db).curve, null);
+});
+
+test('an edit or a pour keeps the curve, and only another profile replaces the pressure', () => {
+  const db = bench();
+  const dark = addProfile(db, 'prf_dark', 'Dark roast');
+  weighed(db, { profileId: 'prf_dark' });
+  const other = STOCK_PROFILES.find((p) => p.name !== 'Dark roast');
+  assert.ok(other);
+  addProfile(db, 'prf_other', other.name);
+  db.prepare("UPDATE brew_profiles SET profile = '{}' WHERE id = 'prf_dark'").run();
+
+  const edited = updateShot(db, 'usr_me', 'sht_w', input({ profileId: 'prf_dark', yieldG: 30 }));
+  assert.ok(edited && 'shot' in edited);
+  assert.deepEqual(edited.shot.curve?.weightsG, CURVE.weightsG);
+  assert.deepEqual(edited.shot.curve?.plan?.stages, dark.stages);
+
+  const poured = setShotPour(db, 'usr_me', 'sht_w', { milkDrink: 'latte', latteArt: null });
+  assert.deepEqual(poured?.curve, edited.shot.curve);
+
+  const swapped = updateShot(db, 'usr_me', 'sht_w', input({ profileId: 'prf_other' }));
+  assert.ok(swapped && 'shot' in swapped);
+  assert.deepEqual(swapped.shot.curve?.plan?.stages, other.stages);
+  assert.deepEqual(swapped.shot.curve?.weightsG, CURVE.weightsG);
+
+  const cleared = updateShot(db, 'usr_me', 'sht_w', input({ profileId: null }));
+  assert.ok(cleared && 'shot' in cleared);
+  assert.equal(cleared.shot.curve?.plan, null);
+});
+
+test('deleting a weighed shot deletes its curve', () => {
+  const db = bench();
+  db.exec('PRAGMA foreign_keys = ON');
+  weighed(db);
+  assert.equal(deleteShot(db, 'usr_me', 'sht_w'), true);
+  assert.equal(db.prepare('SELECT 1 FROM shot_curves').get(), undefined);
 });
