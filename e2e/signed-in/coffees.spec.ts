@@ -439,9 +439,10 @@ for (const { screen, width, height } of [
     const me = page.waitForResponse('**/api/auth/me');
     await page.goto('/coffees/cof_1');
     const { id: ownerId } = await (await me).json();
-    await expect(
-      page.locator('.shell:not(.shell-loading) .bag-sheet .skeleton-photo'),
-    ).toBeVisible();
+    const photo = page.locator('.bag-sheet .skeleton-photo');
+    await expect(photo.filter({ visible: true })).toHaveCount(1);
+    // React keeps the shell's placeholders, hidden, until the page's code is in.
+    await expect(photo).toHaveCount(1);
     await page.evaluate(() => document.fonts.ready);
     const placeholders = await tops();
 

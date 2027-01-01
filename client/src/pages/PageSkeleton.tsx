@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Popover } from '@base-ui/react/popover';
 import type { ReactNode, Ref } from 'react';
+import { useEntrance } from '../hooks/useEntrance';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { ArrowRight as SendArrow, Copy as CopyIcon } from '../components/NavIcons';
 import { curveBarFraction } from '../components/charts';
@@ -31,7 +32,6 @@ import {
   BagDialInSkeleton,
   BagShotsSkeleton,
   BagSummarySkeleton,
-  CoachSkeleton,
   CoffeeCardSkeleton,
   CoffeeRowSkeleton,
   ConfidenceSkeleton,
@@ -77,23 +77,34 @@ export const RECENT_COLUMNS = 7;
 // Every column of the shot log, the cup's included, so a day's heading spans the whole table.
 export const LOGBOOK_COLUMNS = 10;
 
-// With no line yet, a no-break space holds its place.
-export function DashboardHead({ line, log }: { line?: string; log: boolean }) {
+// The greeting, name and line are one piece, held back until `shown`. With no line, a no-break space
+// holds its place.
+export function DashboardHead({
+  shown,
+  line,
+  log,
+}: {
+  shown: boolean;
+  line?: string;
+  log: boolean;
+}) {
   const { user } = useAuth();
+  const entrance = useEntrance(shown ? 'up' : null);
+  const logEntrance = useEntrance(log ? 'log' : null, shown);
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Morning' : hour < 18 ? 'Afternoon' : 'Evening';
   const firstName = user?.displayName?.split(' ')[0];
   return (
-    <div className="page-head spread">
+    <div className={`page-head spread${shown ? '' : ' is-room'}`} data-enter={entrance}>
       <div>
         <h1>
           {greeting}
-          {firstName ? `, ${firstName}` : ''}
+          {firstName ? `, ${firstName}` : null}
         </h1>
         <p>{line ?? '\u00a0'}</p>
       </div>
       {log ? (
-        <Link className="btn btn-primary btn-lg head-log" to="/log">
+        <Link className="btn btn-primary btn-lg head-log" to="/log" data-enter={logEntrance}>
           <Plus aria-hidden="true" />
           Log a shot
         </Link>
@@ -111,14 +122,13 @@ const SAMPLE_TOTALS = [
   { value: '12', label: 'days brewing in the past month' },
 ];
 
-export function PendingSummary() {
+// Holds the room of the totals and draws nothing.
+export function SummaryRoom() {
   return (
-    <p className="dash-summary is-pending" aria-hidden="true">
+    <p className="dash-summary is-room" aria-hidden="true">
       {SAMPLE_TOTALS.map(({ value, label }) => (
         <span key={label}>
-          <b>
-            <SkeletonText>{value}</SkeletonText>
-          </b>
+          <b>{value}</b>
           {label}
         </span>
       ))}
@@ -166,45 +176,24 @@ export function LogbookCountSkeleton() {
 const SAMPLE_DAYS = ['Today', 'Yesterday', 'Friday'];
 const SHOTS_PER_DAY = RECENT_SHOTS / SAMPLE_DAYS.length;
 
-// Shaped for a regular: a coach suggestion over their recent shots. Who it is isn't known until the
-// shots land, so a first visit (the coach's welcome) or a bag just finished or frozen still changes
-// the coach card's height, and stacked, the dial-in card holds the height of a strip with changes.
-export function DashboardBodySkeleton() {
+// Holds the room of the recent shots and draws nothing: the sheet is there, its rows still to come.
+export function RecentShotsRoom() {
   return (
-    <>
-      <div className="dash-top">
-        <CoachSkeleton />
-        <section className="card dialin-card" aria-busy="true">
-          <div className="card-head">
-            <h2>Dial-in</h2>
-          </div>
-          <p className="faint small">Loading…</p>
-        </section>
-      </div>
-      <PendingSummary />
-      <section className="recent-shots">
-        <RecentShotsHeading />
-        <div className="recent-log">
-          <table className="table recent-table">
-            <RecentShotsColumns />
-            {SAMPLE_DAYS.map((day, d) => (
-              <tbody key={day}>
-                <tr className="logbook-day">
-                  <th colSpan={RECENT_COLUMNS} scope="rowgroup">
-                    <span className="logbook-date">
-                      <SkeletonText>{day}</SkeletonText>
-                    </span>
-                  </th>
-                </tr>
-                {Array.from({ length: SHOTS_PER_DAY }, (_, i) => (
-                  <RecentShotRowSkeleton key={i} index={d * SHOTS_PER_DAY + i} />
-                ))}
-              </tbody>
-            ))}
-          </table>
-        </div>
-      </section>
-    </>
+    <table className="table recent-table is-room" aria-hidden="true">
+      <RecentShotsColumns />
+      {SAMPLE_DAYS.map((day, d) => (
+        <tbody key={day}>
+          <tr className="logbook-day">
+            <th colSpan={RECENT_COLUMNS} scope="rowgroup">
+              <span className="logbook-date">{day}</span>
+            </th>
+          </tr>
+          {Array.from({ length: SHOTS_PER_DAY }, (_, i) => (
+            <RecentShotRowSkeleton key={i} index={d * SHOTS_PER_DAY + i} />
+          ))}
+        </tbody>
+      ))}
+    </table>
   );
 }
 
@@ -889,14 +878,6 @@ export function PageSkeleton({ pathname }: { pathname: string }) {
   const { capabilities, ready: benchReady } = useMachines();
   const [address] = useSearchParams();
   const at = (path: string) => matchPath(path, pathname) != null;
-  if (at('/')) {
-    return (
-      <>
-        <DashboardHead log={false} />
-        <DashboardBodySkeleton />
-      </>
-    );
-  }
   if (at('/coffees')) {
     return (
       <>

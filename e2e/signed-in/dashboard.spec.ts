@@ -1,5 +1,6 @@
 import { setupClerkTestingToken } from '@clerk/testing/playwright';
 import { expect, test } from '@playwright/test';
+import { settled } from '../settled';
 
 test.beforeEach(async ({ page }) => {
   await setupClerkTestingToken({ page });
@@ -18,8 +19,14 @@ test('getting started put the chosen grinder and machine on the bench', async ({
   await expect(page.getByText(/ES1|Espresso Series 1/).first()).toBeVisible();
 });
 
-// /auth/me carries the bench, so /machines isn't requested; a slow load fills the shell's frame.
-test('a slow reload fills in the shell and asks for the bench only once', async ({ page }) => {
+// /auth/me carries the bench, so /machines isn't requested.
+test('a slow reload has the menu from the start, and asks for the bench only once', async ({
+  page,
+}) => {
+  // Leaves the bench remembered here, as any earlier visit does.
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Profiles' })).toBeVisible();
+
   const machineCalls: string[] = [];
   page.on('request', (r) => {
     if (new URL(r.url()).pathname === '/api/machines') machineCalls.push(r.url());
@@ -29,11 +36,23 @@ test('a slow reload fills in the shell and asks for the bench only once', async 
     await route.continue();
   });
 
-  await page.goto('/');
+  await page.reload();
+  // A row only this bench has. Held on to, to see that it is never replaced.
+  const profiles = page.getByRole('link', { name: 'Profiles' });
+  await expect(profiles).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /, E2E$/ })).toHaveCount(0);
+  const row = await profiles.elementHandle();
+  // No half-drawn page behind the wait: neither a bare card nor a greeting without its name.
+  await expect(page.locator('.coach')).toBeHidden();
+  await expect(page.locator('.page-head')).toBeHidden();
   // The toast stack keeps a status region of its own on every page, so name this one.
-  await expect(page.getByRole('status').filter({ hasText: /^Loading$/ })).toHaveCount(1);
-  await expect(page.getByText(/warming up/i)).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: /^Loading your dashboard/ })).toHaveCount(
+    1,
+  );
+
   await expect(page.getByRole('heading', { level: 1, name: /, E2E$/ })).toBeVisible();
+  await expect(page.locator('.coach:not([aria-busy])')).toBeVisible();
+  expect(await row?.evaluate((el) => el.isConnected)).toBe(true);
   expect(machineCalls).toEqual([]);
 });
 
@@ -42,8 +61,9 @@ test('on a phone, the top bar and greeting hold still while the dashboard loads'
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route('**/api/shots**', async (route) => {
-    await new Promise((r) => setTimeout(r, 800));
+  // The coach waits on the coffees; the greeting and the shots do not.
+  await page.route('**/api/coffees', async (route) => {
+    await new Promise((r) => setTimeout(r, 1500));
     await route.continue();
   });
 
@@ -55,10 +75,7 @@ test('on a phone, the top bar and greeting hold still while the dashboard loads'
   expect(before.bar?.y).toBe(0);
 
   await expect(page.getByRole('heading', { name: 'Recent shots' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Dial-in progress' })).not.toHaveAttribute(
-    'aria-busy',
-    'true',
-  );
+  await expect(page.getByRole('region', { name: 'Dial-in progress' })).toBeVisible();
   expect((await bar.boundingBox())?.y).toBe(0);
   expect(Math.abs((await heading.boundingBox())!.y - before.heading!.y)).toBeLessThan(2);
 });
@@ -141,18 +158,20 @@ for (const { screen, width, height } of [
     };
 
     await page.goto('/');
-    await expect(page.locator('.shell:not(.shell-loading) .coach[aria-busy]')).toBeVisible();
+    await expect(page.locator('.dash-waiting[data-shown]')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const placeholders = await tops();
 
     release['/api/coffees']();
     release['/api/shots']();
-    await expect(page.getByRole('region', { name: 'What to change next' })).toBeVisible();
-    await expect(page.locator('.dash-summary.is-pending')).toBeVisible();
+    await expect(page.locator('.coach:not([aria-busy])')).toBeVisible();
+    await expect(page.locator('.dash-summary.is-room')).toBeAttached();
+    await settled(page);
     expectHeld(await tops(), placeholders);
 
     release['/api/shots/meta/stats']();
-    await expect(page.locator('.dash-summary:not(.is-pending)')).toBeVisible();
+    await expect(page.locator('.dash-summary:not(.is-room)')).toBeVisible();
+    await settled(page);
     expectHeld(await tops(), placeholders);
   });
 }
@@ -160,8 +179,8 @@ for (const { screen, width, height } of [
 test('in forced colours, the sample text in the placeholders stays hidden', async ({ page }) => {
   await page.emulateMedia({ forcedColors: 'active' });
   await page.route('**/api/shots**', () => {});
-  await page.goto('/');
-  const sample = page.locator('.shell:not(.shell-loading) .dash-summary .skeleton-text').first();
+  await page.goto('/shots');
+  const sample = page.locator('.logbook .skeleton-text').first();
   await expect(sample).toBeVisible();
   await expect(sample).toHaveCSS('color', 'rgba(0, 0, 0, 0)');
   await expect(sample).toHaveCSS('forced-color-adjust', 'none');

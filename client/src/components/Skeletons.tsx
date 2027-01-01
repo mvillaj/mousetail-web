@@ -226,51 +226,42 @@ export function RecentShotRowSkeleton({ index }: { index: number }) {
   );
 }
 
-// The coach card as it reads with a suggestion, its most common state. The sample text is as long as
-// typical advice, so it takes as many lines.
-export function CoachSkeleton() {
+// Holds the coach card at the height of a suggestion, its most common state, and draws nothing. The
+// sample text is as long as typical advice, so it takes as many lines at every width.
+export function CoachRoom() {
   return (
-    // aria-busy takes the loading card's held height on a narrow screen.
-    <section className="coach" aria-busy="true">
-      <span className="coach-cup">
+    <>
+      <span className="coach-cup is-room" aria-hidden="true">
         <ShotGlass yieldG={0} width={108} className="coach-glass" saucer />
       </span>
-      <div>
-        <h2 className="coach-headline">
-          <SkeletonText>Grind 2 steps finer</SkeletonText>
-        </h2>
+      <div className="is-room" aria-hidden="true">
+        <h2 className="coach-headline">Grind 2 steps finer</h2>
         <p className="coach-reason">
-          <SkeletonText>
-            17s is 11s short of your usual 28s. Tighten the grind before touching anything else.
-          </SkeletonText>
+          17s is 11s short of your usual 28s. Tighten the grind before touching anything else.
         </p>
         <div className="coach-readings-fit">
           <dl className="coach-readings">
             {['Dose', 'Yield', 'Grind', 'Time'].map((label) => (
               <div key={label}>
                 <dt>{label}</dt>
-                <dd>
-                  <SkeletonText>18.0</SkeletonText>
-                </dd>
+                <dd>18.0</dd>
               </div>
             ))}
           </dl>
         </div>
       </div>
-      <div className="coach-actions">
-        <span className="btn btn-primary skeleton-block">
+      <div className="coach-actions is-room" aria-hidden="true">
+        <span className="btn btn-primary">
           <Plus />
           Log the next shot
         </span>
-        <span className="btn btn-ghost coach-coffee skeleton-block">
+        <span className="btn btn-ghost coach-coffee">
           <Coffee />
           <span className="coach-coffee-name">Ethiopia Guji Hambela</span>
         </span>
-        <span className="confidence">
-          <SkeletonText>Fairly sure</SkeletonText>
-        </span>
+        <span className="confidence">Fairly sure</span>
       </div>
-    </section>
+    </>
   );
 }
 

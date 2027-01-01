@@ -56,12 +56,15 @@ export function useWhatsNew() {
     });
   });
   const leave = useEffectEvent(putToastAway);
+  // The shell is up before the account is known, and there is nobody to tell until it is.
+  const known = user != null;
   useEffect(() => {
+    if (!known) return;
     arrive(cameFrom.current);
     cameFrom.current = pathname;
     // It belongs to the dashboard, so it doesn't follow them into a form.
     return () => leave();
-  }, [pathname]);
+  }, [pathname, known]);
 
   return { latest, unseen, open, show, close: () => setOpen(false) };
 }

@@ -57,3 +57,25 @@ test('the shot log is ready to go back to after a shot is edited', async ({ page
   await page.getByRole('main').getByRole('link', { name: 'Shot log' }).click();
   await expect(rows.first()).toContainText('27s', { timeout: 1000 });
 });
+
+test('the dashboard is ready to go back to after a shot is logged', async ({ page }) => {
+  await page.goto('/log');
+  await page.getByLabel('Time (s)').fill('29');
+  await page.getByLabel('Yield (g)').fill('37');
+  const listed = page.waitForResponse('**/api/shots?limit=*');
+  await page.getByRole('button', { name: 'Log shot' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Shot logged' })).toBeVisible();
+  await (await listed).finished();
+
+  // From here the server is slow, so advice drawn now was already in hand.
+  await page.route('**/api/shots?limit=*', async (route) => {
+    await new Promise((r) => setTimeout(r, 3000));
+    await route.continue();
+  });
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Dashboard' })
+    .click();
+  const coach = page.getByRole('region', { name: 'What to change next' });
+  await expect(coach).toContainText('29 s', { timeout: 1000 });
+});

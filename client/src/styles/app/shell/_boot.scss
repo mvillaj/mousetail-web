@@ -2,35 +2,11 @@
 .boot {
   min-height: 100vh;
 }
-.shell-loading {
-  animation: fade-in 0.2s var(--ease-out);
-}
 .skel {
   display: block;
   border-radius: 6px;
   background: var(--surface-2);
   animation: skel-pulse 1.6s ease-in-out infinite;
-}
-.skel-label {
-  width: 64px;
-  height: 10px;
-  margin: 16px 12px 10px;
-}
-.nav-group:first-child .skel-label {
-  margin-top: 2px;
-}
-.skel-link {
-  height: 14px;
-  margin: 12px;
-  width: 62%;
-}
-.skel-link:nth-child(odd) {
-  width: 48%;
-}
-.skel-account {
-  height: 14px;
-  width: 50%;
-  margin: 6px 0 10px;
 }
 .skel-title {
   height: 32px;
@@ -45,29 +21,6 @@
 .skel-card {
   height: 200px;
   border-radius: var(--radius-md);
-}
-/* The menu button's 36px box (44px on touch, as .btn-icon), clipped to the 22px mark it holds.
-   Keeps the bar's height when the button lands. */
-.topbar .skel-menu {
-  width: 36px;
-  height: 36px;
-  margin-right: -8px;
-  clip-path: inset(7px round 6px);
-}
-@media (pointer: coarse) {
-  .topbar .skel-menu {
-    width: 44px;
-    height: 44px;
-    clip-path: inset(11px round 6px);
-  }
-}
-.tabbar .skel-dot {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-}
-.shell-loading .tabbar .tab-log {
-  box-shadow: none;
 }
 @keyframes skel-pulse {
   50% {

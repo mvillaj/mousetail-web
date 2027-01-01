@@ -263,6 +263,82 @@
   width: 15px;
   height: 15px;
 }
+/* Holds no room of its own; what it waits for says where it goes. */
+.waiting-cup {
+  position: absolute;
+  display: grid;
+  align-items: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--motion-reveal) ease-out;
+}
+.waiting-cup:not([data-shown]) {
+  transition-duration: var(--motion-exit);
+}
+.waiting-cup[data-shown] {
+  opacity: 1;
+}
+.waiting-cup p {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  font-variation-settings: 'opsz' 48;
+  text-wrap: balance;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .waiting-cup .liquid-group {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: cup-swirl 6s linear infinite;
+  }
+  .waiting-cup:not([data-shown]) .liquid-group {
+    animation-play-state: paused;
+  }
+}
+@keyframes cup-swirl {
+  to {
+    transform: rotate(1turn);
+  }
+}
+/* Where the dashboard will be, clear of the menu. Ahead of the cards in the page, so they cover it as
+   they come in. */
+.dash-waiting {
+  left: 0;
+  right: 0;
+  height: 50svh;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  color: var(--text-dim);
+}
+.dash-waiting .shot-glass {
+  translate: var(--cup-centre-shift) 0;
+}
+.dash-waiting p {
+  font-size: 1.05rem;
+}
+/* Placed in the first row: over the cup and the words, clear of the actions. The cup sits exactly
+   where the shot's will. */
+.coach-waiting {
+  inset: 0;
+  grid-area: 1 / 1 / 2 / -1;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 24px;
+}
+.coach-waiting p {
+  opacity: 0;
+  transition: opacity var(--motion-reveal) ease-out;
+}
+.coach-waiting p[data-shown] {
+  opacity: 1;
+}
+/* The pour is for an assessment that changed. On any other visit the cup is simply full. */
+.dash-top .coach:not([data-pours]) .coach-glass .liquid-group {
+  animation: none;
+}
 .coach.is-empty {
   grid-template-columns: auto minmax(0, 1fr);
 }
@@ -421,8 +497,9 @@
   gap: 6px;
 }
 
-/* Placeholders match the loaded cards' heights so Recent shots doesn't drop. */
-.dash-top > [aria-busy='true'] {
+/* While loading, the cards hold about their loaded heights so Recent shots doesn't drop. */
+.dash-top.is-room > section,
+.dash-top > .coach[aria-busy='true'] {
   min-height: 290px;
 }
 
@@ -456,11 +533,12 @@
   .dash-top {
     grid-template-columns: minmax(0, 1fr);
   }
-  .dash-top > [aria-busy='true'] {
+  .dash-top.is-room > section,
+  .dash-top > .coach[aria-busy='true'] {
     min-height: 255px;
   }
   /* Stacked, the dial-in card stands alone; this is its height with a change row. */
-  .dash-top > .dialin-card[aria-busy='true'] {
+  .dash-top.is-room > .dialin-card {
     min-height: 252px;
   }
 }

@@ -14,6 +14,59 @@
     animation-duration: 0s;
   }
 }
+/* A section the page waited for, its surface and all; see useEntrance. The rise pins nothing fixed. */
+[data-enter='reveal'],
+/* Content coming into a surface that is already there, all of it together. The surface holds still. */
+[data-change='reveal'] > :not(.waiting-cup, .card-head) {
+  animation: reveal var(--motion-reveal) ease-out;
+}
+/* --spring would have the fade nearly over in four frames, so only the rise takes it. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-enter='reveal'],
+  [data-change='reveal'] > :not(.waiting-cup, .card-head) {
+    animation:
+      reveal var(--motion-reveal) ease-out,
+      rise var(--motion-reveal) var(--spring);
+  }
+}
+/* A label in the menu, which holds still: it fades in, or is simply there. */
+.account [data-enter='reveal'] {
+  animation-name: reveal;
+}
+@media (prefers-reduced-motion: reduce) {
+  .account [data-enter='reveal'] {
+    animation: none;
+  }
+}
+/* Already on screen, and now newer. */
+[data-enter='update'],
+[data-change='update'] > :not(.waiting-cup, .card-head) {
+  animation: arrive var(--motion-page) ease-out;
+}
+/* The sections bring the page in: its own fade on top would double theirs. Zero, as above, so that it
+   does not replay later. */
+.main > .page:has(> .is-room, > [data-enter='reveal']) {
+  animation-duration: 0s;
+}
+/* The installed app's launch screen fades off a page already in place, for the same reason. It takes
+   longer to leave than a reveal does, so nothing is left to play once it has gone. */
+body:has(> #launch:not([data-done])) [data-enter='reveal'] {
+  animation-duration: 0s;
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(6px);
+  }
+}
+/* Holds the room of what is still loading, and draws nothing. */
+.is-room {
+  visibility: hidden;
+}
 /* A tapped destination whose page is slow to load. Most arrive inside the wait, and never show it. */
 @media (prefers-reduced-motion: no-preference) {
   [data-going] .nav-icon {
@@ -57,8 +110,7 @@
   .sheet-overlay,
   .sheet-overlay[data-closing],
   .sheet-overlay[data-closing] .sheet,
-  .skel,
-  .shell-loading {
+  .skel {
     animation: none;
   }
   .btn:active:not(:disabled),

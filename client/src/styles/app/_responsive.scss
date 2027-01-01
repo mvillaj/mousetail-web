@@ -72,8 +72,18 @@
     width: 58px;
     height: auto;
   }
-  .coach > div:not(.coach-actions) {
+  .coach > div:not(.coach-actions, .coach-waiting) {
     padding-right: 64px;
+  }
+  /* The corner cup is too small to carry the wait, so it is centred on the whole card instead. */
+  .coach-waiting {
+    grid-area: auto;
+    grid-template-columns: auto;
+    align-content: center;
+    justify-items: center;
+    gap: 16px;
+    padding: 18px;
+    text-align: center;
   }
   /* The readings sit below the cup, so they take the full width. */
   .coach-readings-fit {
@@ -105,10 +115,11 @@
     flex: 1 1 100%;
     justify-content: center;
   }
-  .dash-top > [aria-busy='true'] {
+  .dash-top.is-room > section,
+  .dash-top > .coach[aria-busy='true'] {
     min-height: 265px;
   }
-  .dash-top > .dialin-card[aria-busy='true'] {
+  .dash-top.is-room > .dialin-card {
     min-height: 285px;
   }
   .dialin-strip {

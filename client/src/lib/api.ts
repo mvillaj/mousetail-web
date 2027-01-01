@@ -125,17 +125,24 @@ function clearPrefetched() {
 // every prefetch with them: the one rule that can't miss a page.
 const answers = new Map<string, unknown>();
 
+// What each path last answered before a write voided it. Never served as the answer: a page MAY hold its
+// layout with it while the new one is on its way.
+const outdated = new Map<string, unknown>();
+
 // A read only remembers its answer if no write happened while it was out.
 let generation = 0;
 
 function forgetAnswers() {
   generation += 1;
+  for (const [path, data] of answers) outdated.set(path, data);
   answers.clear();
   clearPrefetched();
 }
 
 function remember(path: string, data: unknown, since: number) {
-  if (since === generation) answers.set(path, data);
+  if (since !== generation) return;
+  answers.set(path, data);
+  outdated.delete(path);
 }
 
 // For a page about to open on what a write just answered. Call it after the write, which forgets every answer.
@@ -149,6 +156,7 @@ const recalled = (path: string | null) =>
 // Everything this module holds for the signed-in account. Sign-out calls it.
 export function clearCache() {
   forgetAnswers();
+  outdated.clear();
 }
 
 function peekPrefetched(path: string | null): Prefetched | undefined {
@@ -172,9 +180,12 @@ const settledData = (entry: Prefetched | undefined) =>
 const knownData = (path: string | null) =>
   recalled(path)?.data ?? settledData(peekPrefetched(path));
 
+const outdatedData = (path: string | null) => (path ? (outdated.get(path) ?? null) : null);
+
 // Remembered or already-prefetched data is on screen from the first render.
 export function useApi<T>(path: string | null) {
   const [data, setData] = useState<T | null>(() => knownData(path) as T | null);
+  const [before, setBefore] = useState<T | null>(() => outdatedData(path) as T | null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(() => Boolean(path) && data == null);
   const first = useRef(true);
@@ -187,6 +198,7 @@ export function useApi<T>(path: string | null) {
     const known = knownData(path) as T | null;
     setShownPath(path);
     setData(known);
+    setBefore(outdatedData(path) as T | null);
     setError(null);
     setLoading(Boolean(path) && known == null);
   }
@@ -236,5 +248,7 @@ export function useApi<T>(path: string | null) {
   const load = useEffectEvent(() => void reload());
   useEffect(() => load(), [path]);
 
-  return { data, error, loading, reload, setData };
+  // Only while there is neither an answer nor a failure to show instead.
+  const outdatedAnswer = data == null && error == null ? before : null;
+  return { data, outdated: outdatedAnswer, error, loading, reload, setData };
 }

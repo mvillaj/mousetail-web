@@ -38,7 +38,7 @@ const RETURNING = {
   lastSeenAnnouncement: null as string | null,
   lastPresentedAnnouncement: null as string | null,
 };
-let initialUser = RETURNING;
+let initialUser: typeof RETURNING | null = RETURNING;
 vi.mock('../../lib/auth', async () => {
   const { createContext, useContext, useState } = await import('react');
   const Ctx = createContext({});
@@ -46,7 +46,12 @@ vi.mock('../../lib/auth', async () => {
     useAuth: () => useContext(Ctx),
     AuthProvider: ({ children }: { children: ReactNode }) => {
       const [user, setUser] = useState(initialUser);
-      return <Ctx.Provider value={{ user, setUser, logout: vi.fn() }}>{children}</Ctx.Provider>;
+      return (
+        <Ctx.Provider value={{ user, setUser, logout: vi.fn() }}>
+          {user ? null : <button onClick={() => setUser(RETURNING)}>Finish signing in</button>}
+          {children}
+        </Ctx.Provider>
+      );
     },
   };
 });
@@ -120,6 +125,15 @@ describe('the toast', () => {
     await waitFor(() => expect(posted('presented')).toContainEqual({ id: NEWS.id }));
     expect(posted('seen')).toHaveLength(0);
     expect(entry()).toHaveAccessibleName(UNREAD);
+  });
+
+  // The shell is on screen before the account is known.
+  it('waits for the account, then tells them', () => {
+    initialUser = null;
+    renderAt('/');
+    expect(toast()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Finish signing in' }));
+    expect(toast()).toHaveTextContent('Something new is brewing.');
   });
 
   it('stays away once they were told, have read it, or joined since', () => {
